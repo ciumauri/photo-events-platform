@@ -40,16 +40,6 @@ export function PhotoModal({
           <DialogTitle>Visualizacao da foto</DialogTitle>
         </VisuallyHidden>
         <div className="relative flex flex-col">
-          {/* Close button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-2 top-2 z-10 bg-background/50 hover:bg-background/80"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-
           {/* Image */}
           <div className="relative aspect-[4/3] w-full bg-secondary">
             <Image
@@ -74,7 +64,7 @@ export function PhotoModal({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute left-2 top-1/2 -translate-y-1/2 bg-background/50 hover:bg-background/80"
+                className="absolute left-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-accent/40 hover:bg-accent/70 text-accent-foreground shadow-lg"
                 onClick={onPrevious}
               >
                 <ChevronLeft className="h-6 w-6" />
@@ -84,7 +74,7 @@ export function PhotoModal({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute right-2 top-1/2 -translate-y-1/2 bg-background/50 hover:bg-background/80"
+                className="absolute right-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-accent/40 hover:bg-accent/70 text-accent-foreground shadow-lg"
                 onClick={onNext}
               >
                 <ChevronRight className="h-6 w-6" />
