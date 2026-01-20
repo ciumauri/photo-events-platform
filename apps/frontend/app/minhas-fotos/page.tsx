@@ -208,11 +208,11 @@ export default function MyPhotosPage() {
                   <div>
                     <h2 className="text-lg font-semibold">{event.name}</h2>
                     <p className="text-sm text-muted-foreground">
-                      {new Intl.DateTimeFormat("pt-BR", {
+                      {new Date(event.date).toLocaleDateString("pt-BR", {
                         day: "2-digit",
                         month: "long",
                         year: "numeric",
-                      }).format(event.date)}{" "}
+                      })}{" "}
                       - {event.location}
                     </p>
                   </div>

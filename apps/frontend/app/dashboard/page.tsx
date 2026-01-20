@@ -220,7 +220,7 @@ export default function DashboardPage() {
                     <CardContent className="p-4">
                       <h3 className="font-semibold line-clamp-1">{event.name}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {new Intl.DateTimeFormat("pt-BR").format(event.date)} - {event.location}
+                        {new Date(event.date).toLocaleDateString("pt-BR")} - {event.location}
                       </p>
                       {eventWallet && (
                         <div className="mt-4 space-y-2">

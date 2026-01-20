@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
@@ -20,11 +21,17 @@ const categoryLabels: Record<Event["category"], string> = {
 }
 
 export function EventCard({ event }: EventCardProps) {
-  const formattedDate = new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(event.date)
+  const [formattedDate, setFormattedDate] = useState<string>("")
+
+  useEffect(() => {
+    const date = new Date(event.date)
+    const formatted = new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(date)
+    setFormattedDate(formatted)
+  }, [event.date])
 
   return (
     <Link href={`/evento/${event.id}`}>

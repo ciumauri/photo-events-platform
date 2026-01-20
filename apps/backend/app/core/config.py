@@ -27,7 +27,14 @@ class Settings(BaseSettings):
     mercado_pago_public_key: str = ""
     
     # CORS
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: str = "http://localhost:3000"
+    
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Converte cors_origins string em lista"""
+        if isinstance(self.cors_origins, str):
+            return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return self.cors_origins if isinstance(self.cors_origins, list) else ["http://localhost:3000"]
     
     class Config:
         env_file = ".env"

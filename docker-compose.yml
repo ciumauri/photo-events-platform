@@ -47,7 +47,7 @@ services:
     volumes:
       - ./apps/backend:/app
     command: >
-      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     networks:
       - photo-events-network
     healthcheck:
@@ -57,7 +57,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Frontend Next.js
+  # Frontend Next.js (Production Mode)
   frontend:
     build:
       context: .

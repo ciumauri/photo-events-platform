@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
@@ -122,12 +122,18 @@ export default function EventPageClient({ id }: { id: string }) {
     )
   }
 
-  const formattedDate = new Intl.DateTimeFormat("pt-BR", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  }).format(event.date)
+  const [formattedDate, setFormattedDate] = useState<string>("")
+
+  useEffect(() => {
+    const date = new Date(event.date)
+    const formatted = new Intl.DateTimeFormat("pt-BR", {
+      weekday: "long",
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    }).format(date)
+    setFormattedDate(formatted)
+  }, [event.date])
 
   const cartTotal = cart.reduce((sum, item) => sum + item.photo.price, 0)
 
