@@ -8,6 +8,18 @@ from alembic import context
 from app.core.config import settings
 from app.core.database import Base
 
+# Importar todos os modelos para que o Alembic os detecte
+from app.models import (
+    User,
+    Event,
+    Photo,
+    Order,
+    OrderItem,
+    Wallet,
+    WalletEventBalance,
+    WalletTransaction,
+)
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
