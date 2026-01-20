@@ -7,6 +7,7 @@ services:
       dockerfile: ./apps/frontend/Dockerfile.dev
     environment:
       - NODE_ENV=development
+      - NEXT_PUBLIC_API_URL=http://backend:8000
     volumes:
       - ./apps/frontend:/app/apps/frontend
       - ./package.json:/app/package.json

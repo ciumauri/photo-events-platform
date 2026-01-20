@@ -1,0 +1,7 @@
+/**
+ * API client - Exporta todas as funções de API
+ */
+
+export * from "./config"
+export * from "./events"
+export * from "./photos"

@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Header } from "@/components/header"
 import { EventCard } from "@/components/event-card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Search, SlidersHorizontal } from "lucide-react"
-import { mockEvents } from "@/lib/mock-data"
+import { Search, SlidersHorizontal, Loader2 } from "lucide-react"
+import { fetchEvents } from "@/lib/api"
+import type { Event } from "@/lib/types"
 
 const categories = [
   { value: "all", label: "Todos" },
@@ -20,8 +21,29 @@ const categories = [
 export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("all")
+  const [events, setEvents] = useState<Event[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const filteredEvents = mockEvents.filter((event) => {
+  useEffect(() => {
+    async function loadEvents() {
+      try {
+        setIsLoading(true)
+        setError(null)
+        const data = await fetchEvents()
+        setEvents(data)
+      } catch (err) {
+        console.error("Error loading events:", err)
+        setError("Erro ao carregar eventos. Tente novamente mais tarde.")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    loadEvents()
+  }, [])
+
+  const filteredEvents = events.filter((event) => {
     const matchesSearch =
       event.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       event.location.toLowerCase().includes(searchQuery.toLowerCase())
@@ -88,12 +110,39 @@ export default function HomePage() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
-            {filteredEvents.length} evento{filteredEvents.length !== 1 ? "s" : ""} encontrado
-            {filteredEvents.length !== 1 ? "s" : ""}
+            {isLoading ? (
+              "Carregando eventos..."
+            ) : error ? (
+              "Erro ao carregar eventos"
+            ) : (
+              <>
+                {filteredEvents.length} evento{filteredEvents.length !== 1 ? "s" : ""} encontrado
+                {filteredEvents.length !== 1 ? "s" : ""}
+              </>
+            )}
           </h2>
         </div>
 
-        {filteredEvents.length > 0 ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="h-8 w-8 animate-spin text-accent" />
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="rounded-full bg-destructive/10 p-4">
+              <Search className="h-8 w-8 text-destructive" />
+            </div>
+            <h3 className="mt-4 font-medium">Erro ao carregar eventos</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => window.location.reload()}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        ) : filteredEvents.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEvents.map((event) => (
               <EventCard key={event.id} event={event} />

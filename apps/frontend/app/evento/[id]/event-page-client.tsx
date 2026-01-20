@@ -24,12 +24,16 @@ import {
   ChevronDown,
   User,
 } from "lucide-react"
-import { mockEvents, mockPhotos } from "@/lib/mock-data"
-import type { Photo, CartItem } from "@/lib/types"
+import { fetchEventById, fetchPhotosByEventId } from "@/lib/api"
+import { mockPhotos } from "@/lib/mock-data" // TODO: Remover quando endpoint de fotos estiver pronto
+import type { Photo, CartItem, Event } from "@/lib/types"
+import { Loader2 } from "lucide-react"
 
 export default function EventPageClient({ id }: { id: string }) {
-  const event = mockEvents.find((e) => e.id === id)
-  const eventPhotos = mockPhotos.filter((p) => p.eventId === id)
+  const [event, setEvent] = useState<Event | null>(null)
+  const [eventPhotos, setEventPhotos] = useState<Photo[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
@@ -39,6 +43,41 @@ export default function EventPageClient({ id }: { id: string }) {
   const [isSearching, setIsSearching] = useState(false)
   const [searchProgress, setSearchProgress] = useState(0)
   const [facialResults, setFacialResults] = useState<string[]>([])
+
+  useEffect(() => {
+    async function loadEventData() {
+      try {
+        setIsLoading(true)
+        setError(null)
+        
+        // Buscar evento
+        const eventData = await fetchEventById(id)
+        if (!eventData) {
+          setError("Evento não encontrado")
+          setIsLoading(false)
+          return
+        }
+        setEvent(eventData)
+
+        // Buscar fotos (TODO: Implementar endpoint no backend)
+        // Por enquanto, usar dados mockados como fallback
+        try {
+          const photos = await fetchPhotosByEventId(id)
+          setEventPhotos(photos.length > 0 ? photos : mockPhotos.filter((p) => p.eventId === id))
+        } catch (photoError) {
+          console.warn("Error loading photos, using mock data:", photoError)
+          setEventPhotos(mockPhotos.filter((p) => p.eventId === id))
+        }
+      } catch (err) {
+        console.error("Error loading event:", err)
+        setError("Erro ao carregar evento. Tente novamente mais tarde.")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    loadEventData()
+  }, [id])
 
   const togglePhotoSelection = (photo: Photo) => {
     const newSelection = new Set(selectedPhotos)
@@ -111,10 +150,20 @@ export default function EventPageClient({ id }: { id: string }) {
     return eventPhotos
   }, [eventPhotos, facialResults])
 
-  if (!event) {
+  if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="text-2xl font-bold">Evento nao encontrado</h1>
+        <Loader2 className="h-8 w-8 animate-spin text-accent" />
+        <p className="mt-4 text-muted-foreground">Carregando evento...</p>
+      </div>
+    )
+  }
+
+  if (error || !event) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
+        <h1 className="text-2xl font-bold">Evento não encontrado</h1>
+        <p className="mt-2 text-muted-foreground">{error || "O evento solicitado não existe."}</p>
         <Link href="/">
           <Button className="mt-4">Voltar para Home</Button>
         </Link>
