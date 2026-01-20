@@ -102,3 +102,51 @@ export async function fetchEventById(id: string): Promise<Event | null> {
         throw error
     }
 }
+
+export interface CreateEventData {
+    name: string
+    date: string // ISO date string
+    location?: string
+    cover_image?: string
+    category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro"
+    price_per_photo?: number
+    status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+}
+
+/**
+ * Cria um novo evento (apenas para fotógrafos)
+ */
+export async function createEvent(eventData: CreateEventData): Promise<Event> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null
+    if (!token) {
+        throw new Error("Usuário não autenticado")
+    }
+
+    try {
+        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.events}`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(eventData),
+        })
+
+        if (!response.ok) {
+            let errorMessage = response.statusText
+            try {
+                const errorData = await response.json()
+                errorMessage = errorData.detail || errorData.message || errorMessage
+            } catch {
+                // Se não conseguir parsear JSON, usar statusText
+            }
+            throw new Error(`Failed to create event: ${errorMessage}`)
+        }
+
+        const data: ApiEvent = await response.json()
+        return mapApiEventToEvent(data)
+    } catch (error) {
+        console.error("Error creating event:", error)
+        throw error
+    }
+}

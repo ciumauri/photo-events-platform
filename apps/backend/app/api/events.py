@@ -4,7 +4,9 @@ from uuid import UUID
 
 from app.core.database import get_db
 from app.services.event_service import EventService
-from app.schemas.event import EventResponse
+from app.schemas.event import EventCreate, EventResponse
+from app.api.dependencies import get_current_user, require_role
+from app.models.user import User
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -15,6 +17,18 @@ def list_events(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     service = EventService(db)
     events = service.list_events(skip=skip, limit=limit)
     return events
+
+
+@router.post("/", response_model=EventResponse, status_code=201)
+def create_event(
+    event_data: EventCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """Cria um novo evento (apenas para fotógrafos)"""
+    service = EventService(db)
+    event = service.create_event(event_data, current_user.id)
+    return event
 
 
 @router.get("/{event_id}", response_model=EventResponse)

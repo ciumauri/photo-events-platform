@@ -42,13 +42,32 @@ import {
   Upload,
   Settings,
 } from "lucide-react"
-import { fetchEvents } from "@/lib/api"
+import { fetchEvents, createEvent } from "@/lib/api"
 import type { Event } from "@/lib/types"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Loader2 } from "lucide-react"
 
 export default function DashboardPage() {
   const [selectedEventForWithdraw, setSelectedEventForWithdraw] = useState<string | null>(null)
   const [photographerEvents, setPhotographerEvents] = useState<Event[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isCreateEventOpen, setIsCreateEventOpen] = useState(false)
+  const [isCreatingEvent, setIsCreatingEvent] = useState(false)
+  const [createEventError, setCreateEventError] = useState<string | null>(null)
+  
+  // Form state
+  const [eventName, setEventName] = useState("")
+  const [eventDate, setEventDate] = useState("")
+  const [eventLocation, setEventLocation] = useState("")
+  const [eventCoverImage, setEventCoverImage] = useState("")
+  const [eventCategory, setEventCategory] = useState<"casamento" | "formatura" | "festa" | "corporativo" | "outro">("outro")
+  const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
   
   // TODO: Implementar endpoints para stats e wallet
   const stats = {
@@ -82,6 +101,41 @@ export default function DashboardPage() {
     }
     loadEvents()
   }, [])
+
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsCreatingEvent(true)
+    setCreateEventError(null)
+
+    try {
+      const newEvent = await createEvent({
+        name: eventName,
+        date: new Date(eventDate).toISOString(),
+        location: eventLocation || undefined,
+        cover_image: eventCoverImage || undefined,
+        category: eventCategory,
+        price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
+        status: "PUBLISHED",
+      })
+
+      // Adicionar o novo evento à lista
+      setPhotographerEvents([...photographerEvents, newEvent])
+      
+      // Limpar formulário e fechar modal
+      setEventName("")
+      setEventDate("")
+      setEventLocation("")
+      setEventCoverImage("")
+      setEventCategory("outro")
+      setEventPricePerPhoto("")
+      setIsCreateEventOpen(false)
+    } catch (error) {
+      console.error("Error creating event:", error)
+      setCreateEventError(error instanceof Error ? error.message : "Erro ao criar evento")
+    } finally {
+      setIsCreatingEvent(false)
+    }
+  }
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
@@ -117,7 +171,7 @@ export default function DashboardPage() {
               <Settings className="mr-2 h-4 w-4" />
               Configuracoes
             </Button>
-            <Button size="sm">
+            <Button size="sm" onClick={() => setIsCreateEventOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Novo Evento
             </Button>
@@ -412,6 +466,119 @@ export default function DashboardPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Create Event Dialog */}
+      <Dialog open={isCreateEventOpen} onOpenChange={setIsCreateEventOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Criar Novo Evento</DialogTitle>
+            <DialogDescription>
+              Preencha os dados do novo evento
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateEvent} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="eventName">Nome do Evento *</Label>
+              <Input
+                id="eventName"
+                value={eventName}
+                onChange={(e) => setEventName(e.target.value)}
+                placeholder="Ex: Casamento João e Maria"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="eventDate">Data do Evento *</Label>
+              <Input
+                id="eventDate"
+                type="datetime-local"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="eventLocation">Localização</Label>
+              <Input
+                id="eventLocation"
+                value={eventLocation}
+                onChange={(e) => setEventLocation(e.target.value)}
+                placeholder="Ex: São Paulo, SP"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="eventCoverImage">URL da Imagem de Capa</Label>
+              <Input
+                id="eventCoverImage"
+                value={eventCoverImage}
+                onChange={(e) => setEventCoverImage(e.target.value)}
+                placeholder="https://..."
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="eventCategory">Categoria</Label>
+                <Select value={eventCategory} onValueChange={(value: any) => setEventCategory(value)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="casamento">Casamento</SelectItem>
+                    <SelectItem value="formatura">Formatura</SelectItem>
+                    <SelectItem value="festa">Festa</SelectItem>
+                    <SelectItem value="corporativo">Corporativo</SelectItem>
+                    <SelectItem value="outro">Outro</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="eventPricePerPhoto">Preço por Foto (R$)</Label>
+                <Input
+                  id="eventPricePerPhoto"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={eventPricePerPhoto}
+                  onChange={(e) => setEventPricePerPhoto(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+
+            {createEventError && (
+              <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                {createEventError}
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsCreateEventOpen(false)}
+                disabled={isCreatingEvent}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={isCreatingEvent}>
+                {isCreatingEvent ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Criando...
+                  </>
+                ) : (
+                  "Criar Evento"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
