@@ -1,6 +1,6 @@
 """Configuração e fixtures para testes"""
 
-# IMPORTANTE: Fazer patch do UUID ANTES de importar os modelos
+# IMPORTANTE: Fazer patch do UUID e BYTEA ANTES de importar os modelos
 import sqlalchemy.dialects.postgresql
 from sqlalchemy import String, TypeDecorator
 from uuid import UUID
@@ -10,6 +10,10 @@ class GUID(TypeDecorator):
     """UUID compatível com SQLite e PostgreSQL"""
     impl = String
     cache_ok = True
+
+    def __init__(self, *args, **kwargs):
+        # Ignorar argumentos como as_uuid=True que são específicos do PostgreSQL
+        super().__init__()
 
     def load_dialect_impl(self, dialect):
         if dialect.name == 'postgresql':
@@ -53,37 +57,13 @@ class CompatibleBYTEA(TypeDecorator):
             return dialect.type_descriptor(LargeBinary())
 
 
-# Monkey patch: substituir UUID e BYTEA do PostgreSQL por tipos compatíveis com SQLite
+# Monkey patch: substituir UUID e BYTEA do PostgreSQL
 original_uuid = sqlalchemy.dialects.postgresql.UUID
 original_bytea = sqlalchemy.dialects.postgresql.BYTEA
 
-# Criar classes que funcionam como as originais mas retornam tipos compatíveis
-class PatchedUUID:
-    """Classe que substitui UUID do PostgreSQL"""
-    def __init__(self, *args, **kwargs):
-        self.args = args
-        self.kwargs = kwargs
-    
-    def __call__(self, *args, **kwargs):
-        return GUID()
-
-# Fazer PatchedUUID se comportar como uma classe
-PatchedUUID.__new__ = lambda cls, *args, **kwargs: GUID()
-
-class PatchedBYTEA:
-    """Classe que substitui BYTEA do PostgreSQL"""
-    def __init__(self, *args, **kwargs):
-        self.args = args
-        self.kwargs = kwargs
-    
-    def __call__(self, *args, **kwargs):
-        return CompatibleBYTEA()
-
-# Fazer PatchedBYTEA se comportar como uma classe
-PatchedBYTEA.__new__ = lambda cls, *args, **kwargs: CompatibleBYTEA()
-
-sqlalchemy.dialects.postgresql.UUID = PatchedUUID
-sqlalchemy.dialects.postgresql.BYTEA = PatchedBYTEA
+# Substituir diretamente - as classes GUID e CompatibleBYTEA já funcionam
+sqlalchemy.dialects.postgresql.UUID = GUID
+sqlalchemy.dialects.postgresql.BYTEA = CompatibleBYTEA
 
 # AGORA podemos importar os modelos
 import pytest

@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2 } from "lucide-react"
-import { mockPhotos, mockEvents } from "@/lib/mock-data"
+import { fetchEventById, fetchPhotosByEventId } from "@/lib/api"
 import type { Photo, Event } from "@/lib/types"
 
 function PaymentContent() {
@@ -21,27 +21,45 @@ function PaymentContent() {
   const [cartItems, setCartItems] = useState<{ photo: Photo; event: Event }[]>([])
 
   useEffect(() => {
-    const itemIds = searchParams.get("items")?.split(",") || []
-    const eventId = searchParams.get("event")
+    async function loadCartItems() {
+      const itemIds = searchParams.get("items")?.split(",") || []
+      const eventId = searchParams.get("event")
 
-    if (itemIds.length === 0) {
-      router.push("/")
-      return
+      if (itemIds.length === 0) {
+        router.push("/")
+        return
+      }
+
+      try {
+        // Buscar evento
+        const event = eventId ? await fetchEventById(eventId) : null
+        if (!event) {
+          router.push("/")
+          return
+        }
+
+        // Buscar fotos
+        const photos = await fetchPhotosByEventId(eventId || "")
+        const items = itemIds
+          .map((id) => {
+            const photo = photos.find((p) => p.id === id)
+            if (photo && event) {
+              return { photo, event }
+            }
+            return null
+          })
+          .filter(Boolean) as { photo: Photo; event: Event }[]
+
+        setCartItems(items)
+      } catch (error) {
+        console.error("Error loading cart items:", error)
+        router.push("/")
+      } finally {
+        setIsLoading(false)
+      }
     }
 
-    const items = itemIds
-      .map((id) => {
-        const photo = mockPhotos.find((p) => p.id === id)
-        const event = mockEvents.find((e) => e.id === eventId || e.id === photo?.eventId)
-        if (photo && event) {
-          return { photo, event }
-        }
-        return null
-      })
-      .filter(Boolean) as { photo: Photo; event: Event }[]
-
-    setCartItems(items)
-    setIsLoading(false)
+    loadCartItems()
   }, [searchParams, router])
 
   const total = cartItems.reduce((sum, item) => sum + item.photo.price, 0)
@@ -61,7 +79,7 @@ function PaymentContent() {
   if (paymentComplete) {
     return (
       <div className="min-h-screen bg-background">
-        <Header isLoggedIn userName="Maria Silva" />
+        <Header />
         <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">

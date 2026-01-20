@@ -18,10 +18,18 @@ def list_events(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
 
 
 @router.get("/{event_id}", response_model=EventResponse)
-def get_event(event_id: UUID, db: Session = Depends(get_db)):
+def get_event(event_id: str, db: Session = Depends(get_db)):
     """Obtém um evento por ID"""
+    # Validar se é um UUID válido
+    try:
+        event_uuid = UUID(event_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail=f"ID de evento inválido: '{event_id}'. Esperado formato UUID."
+        )
+
     service = EventService(db)
-    event = service.get_event(event_id)
+    event = service.get_event(event_uuid)
     if not event:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
     return event

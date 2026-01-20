@@ -53,7 +53,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header isLoggedIn userName="Maria Silva" isPhotographer />
+      <Header />
 
       {/* Hero Section */}
       <section className="border-b border-border bg-card/50">

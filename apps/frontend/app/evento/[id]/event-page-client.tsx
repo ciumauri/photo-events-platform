@@ -25,7 +25,6 @@ import {
   User,
 } from "lucide-react"
 import { fetchEventById, fetchPhotosByEventId } from "@/lib/api"
-import { mockPhotos } from "@/lib/mock-data" // TODO: Remover quando endpoint de fotos estiver pronto
 import type { Photo, CartItem, Event } from "@/lib/types"
 import { Loader2 } from "lucide-react"
 
@@ -60,18 +59,18 @@ export default function EventPageClient({ id }: { id: string }) {
         }
         setEvent(eventData)
 
-        // Buscar fotos (TODO: Implementar endpoint no backend)
-        // Por enquanto, usar dados mockados como fallback
+        // Buscar fotos
         try {
           const photos = await fetchPhotosByEventId(id)
-          setEventPhotos(photos.length > 0 ? photos : mockPhotos.filter((p) => p.eventId === id))
+          setEventPhotos(photos)
         } catch (photoError) {
-          console.warn("Error loading photos, using mock data:", photoError)
-          setEventPhotos(mockPhotos.filter((p) => p.eventId === id))
+          console.warn("Error loading photos:", photoError)
+          setEventPhotos([])
         }
       } catch (err) {
         console.error("Error loading event:", err)
-        setError("Erro ao carregar evento. Tente novamente mais tarde.")
+        const errorMessage = err instanceof Error ? err.message : "Erro ao carregar evento. Tente novamente mais tarde."
+        setError(errorMessage)
       } finally {
         setIsLoading(false)
       }
@@ -189,7 +188,7 @@ export default function EventPageClient({ id }: { id: string }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header isLoggedIn userName="Maria Silva" isPhotographer />
+      <Header />
 
       <div className="relative h-64 sm:h-80">
         <Image

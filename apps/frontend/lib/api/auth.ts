@@ -1,0 +1,174 @@
+/**
+ * API functions para autenticação
+ */
+
+import { API_BASE_URL } from "./config"
+
+export interface RegisterData {
+  email: string
+  password: string
+  role?: "CLIENT" | "PHOTOGRAPHER"
+}
+
+export interface LoginData {
+  email: string
+  password: string
+}
+
+export interface AuthResponse {
+  access_token: string
+  refresh_token: string
+  token_type: string
+  user: {
+    id: string
+    email: string
+    role: string
+  }
+}
+
+export interface User {
+  id: string
+  email: string
+  role: "CLIENT" | "PHOTOGRAPHER" | "ADMIN"
+  created_at: string
+}
+
+/**
+ * Registra um novo usuário
+ */
+export async function register(data: RegisterData): Promise<User> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: data.email,
+        password: data.password,
+        role: data.role || "CLIENT",
+      }),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.detail || "Erro ao registrar usuário")
+    }
+
+    return await response.json()
+  } catch (error) {
+    console.error("Error registering user:", error)
+    throw error
+  }
+}
+
+/**
+ * Faz login e retorna tokens
+ */
+export async function login(data: LoginData): Promise<AuthResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.detail || "Email ou senha incorretos")
+    }
+
+    const authData = await response.json()
+    
+    // Salvar tokens no localStorage
+    if (typeof window !== "undefined") {
+      localStorage.setItem("access_token", authData.access_token)
+      localStorage.setItem("refresh_token", authData.refresh_token)
+      localStorage.setItem("user", JSON.stringify(authData.user))
+    }
+    
+    return authData
+  } catch (error) {
+    console.error("Error logging in:", error)
+    throw error
+  }
+}
+
+/**
+ * Faz logout
+ */
+export function logout(): void {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("access_token")
+    localStorage.removeItem("refresh_token")
+    localStorage.removeItem("user")
+  }
+}
+
+/**
+ * Obtém token de acesso do localStorage
+ */
+export function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null
+  return localStorage.getItem("access_token")
+}
+
+/**
+ * Obtém usuário do localStorage
+ */
+export function getStoredUser(): User | null {
+  if (typeof window === "undefined") return null
+  const userStr = localStorage.getItem("user")
+  if (!userStr) return null
+  try {
+    return JSON.parse(userStr)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Verifica se usuário está autenticado
+ */
+export function isAuthenticated(): boolean {
+  return getAccessToken() !== null
+}
+
+/**
+ * Obtém informações do usuário autenticado
+ */
+export async function getCurrentUser(): Promise<User | null> {
+  const token = getAccessToken()
+  if (!token) return null
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    })
+
+    if (!response.ok) {
+      // Token inválido, fazer logout
+      logout()
+      return null
+    }
+
+    const user = await response.json()
+    
+    // Atualizar localStorage
+    if (typeof window !== "undefined") {
+      localStorage.setItem("user", JSON.stringify(user))
+    }
+    
+    return user
+  } catch (error) {
+    console.error("Error fetching current user:", error)
+    logout()
+    return null
+  }
+}

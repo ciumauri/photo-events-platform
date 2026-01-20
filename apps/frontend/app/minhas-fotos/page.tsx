@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Header } from "@/components/header"
 import { PhotoCard } from "@/components/photo-card"
 import { PhotoModal } from "@/components/photo-modal"
@@ -16,36 +16,38 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Search, Download, ImageIcon, Calendar, Filter } from "lucide-react"
-import { mockPhotos, mockEvents } from "@/lib/mock-data"
+import { fetchEvents, fetchPhotosByEventId } from "@/lib/api"
 import type { Photo, Event } from "@/lib/types"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import Loading from "./loading"
-
-// Simulated purchased photos
-const purchasedPhotoIds = ["p3", "p8"]
 
 export default function MyPhotosPage() {
   const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedEvent, setSelectedEvent] = useState<string>("all")
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
+  const [purchasedPhotos, setPurchasedPhotos] = useState<{ photo: Photo; event: Event }[]>([])
+  const [events, setEvents] = useState<Event[]>([])
+  const [isLoading, setIsLoading] = useState(true)
 
-  // Get purchased photos with their event info
-  const purchasedPhotos = useMemo(() => {
-    return mockPhotos
-      .filter((p) => purchasedPhotoIds.includes(p.id))
-      .map((photo) => ({
-        photo: { ...photo, isPurchased: true },
-        event: mockEvents.find((e) => e.id === photo.eventId) as Event,
-      }))
+  // Carregar fotos compradas (TODO: Implementar endpoint no backend)
+  useEffect(() => {
+    async function loadPurchasedPhotos() {
+      try {
+        setIsLoading(true)
+        // Por enquanto, não há endpoint para fotos compradas
+        // TODO: Implementar endpoint /api/photos/purchased
+        setPurchasedPhotos([])
+        setEvents([])
+      } catch (error) {
+        console.error("Error loading purchased photos:", error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    loadPurchasedPhotos()
   }, [])
-
-  // Get unique events from purchased photos
-  const events = useMemo(() => {
-    const eventIds = [...new Set(purchasedPhotos.map((p) => p.event.id))]
-    return mockEvents.filter((e) => eventIds.includes(e.id))
-  }, [purchasedPhotos])
 
   // Filter photos
   const filteredPhotos = useMemo(() => {
@@ -90,7 +92,7 @@ export default function MyPhotosPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header isLoggedIn userName="Maria Silva" isPhotographer />
+      <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}

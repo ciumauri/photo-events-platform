@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
+import { useAuth } from "@/lib/contexts/auth-context"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -15,16 +16,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
 import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon } from "lucide-react"
 
-interface HeaderProps {
-  isLoggedIn?: boolean
-  isPhotographer?: boolean
-  userName?: string
-  userAvatar?: string
-}
-
-export function Header({ isLoggedIn = false, isPhotographer = false, userName = "", userAvatar }: HeaderProps) {
+export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { theme, setTheme } = useTheme()
+  const { user, logout, isLoading } = useAuth()
+  
+  const isLoggedIn = !!user
+  const isPhotographer = user?.role === "PHOTOGRAPHER"
+  const userName = user?.email?.split("@")[0] || ""
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -58,7 +57,7 @@ export function Header({ isLoggedIn = false, isPhotographer = false, userName = 
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
-                    <AvatarImage src={userAvatar || "/placeholder.svg"} alt={userName} />
+                    <AvatarImage src="/placeholder.svg" alt={userName} />
                     <AvatarFallback className="bg-accent text-accent-foreground">
                       {userName.charAt(0).toUpperCase()}
                     </AvatarFallback>
@@ -102,7 +101,10 @@ export function Header({ isLoggedIn = false, isPhotographer = false, userName = 
                   />
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:text-destructive">
+                <DropdownMenuItem 
+                  className="text-destructive focus:text-destructive"
+                  onClick={logout}
+                >
                   <LogOut className="mr-2 h-4 w-4" />
                   Sair
                 </DropdownMenuItem>
@@ -110,10 +112,12 @@ export function Header({ isLoggedIn = false, isPhotographer = false, userName = 
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm">
-                Entrar
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/login">Entrar</Link>
               </Button>
-              <Button size="sm">Cadastrar</Button>
+              <Button size="sm" asChild>
+                <Link href="/cadastro">Cadastrar</Link>
+              </Button>
             </div>
           )}
         </div>
@@ -160,14 +164,20 @@ export function Header({ isLoggedIn = false, isPhotographer = false, userName = 
             )}
             {!isLoggedIn && (
               <div className="flex flex-col gap-2 pt-4">
-                <Button variant="outline" className="w-full bg-transparent">
-                  Entrar
+                <Button variant="outline" className="w-full bg-transparent" asChild>
+                  <Link href="/login">Entrar</Link>
                 </Button>
-                <Button className="w-full">Cadastrar</Button>
+                <Button className="w-full" asChild>
+                  <Link href="/cadastro">Cadastrar</Link>
+                </Button>
               </div>
             )}
             {isLoggedIn && (
-              <Button variant="ghost" className="mt-4 w-full justify-start text-destructive hover:text-destructive">
+              <Button 
+                variant="ghost" 
+                className="mt-4 w-full justify-start text-destructive hover:text-destructive"
+                onClick={logout}
+              >
                 <LogOut className="mr-2 h-4 w-4" />
                 Sair
               </Button>

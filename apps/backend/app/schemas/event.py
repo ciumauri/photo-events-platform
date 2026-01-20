@@ -1,14 +1,20 @@
 from pydantic import BaseModel
 from datetime import datetime
 from uuid import UUID
+from decimal import Decimal
+from typing import Optional
 
-from app.models.event import EventStatus
+from app.models.event import EventStatus, EventCategory
 
 
 class EventBase(BaseModel):
     name: str
     date: datetime
     status: EventStatus = EventStatus.DRAFT
+    location: Optional[str] = None
+    cover_image: Optional[str] = None
+    category: Optional[EventCategory] = None
+    price_per_photo: Optional[Decimal] = None
 
 
 class EventCreate(EventBase):

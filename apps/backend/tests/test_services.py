@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from app.services.event_service import EventService
 from app.schemas.event import EventCreate
-from app.models.event import EventStatus
+from app.models.event import Event, EventStatus
 
 
 class TestEventService:

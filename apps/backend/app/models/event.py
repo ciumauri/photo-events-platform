@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, String, DateTime, ForeignKey, Enum as SQLEnum, Numeric
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -14,6 +14,14 @@ class EventStatus(str, enum.Enum):
     ARCHIVED = "ARCHIVED"
 
 
+class EventCategory(str, enum.Enum):
+    CASAMENTO = "casamento"
+    FORMATURA = "formatura"
+    FESTA = "festa"
+    CORPORATIVO = "corporativo"
+    OUTRO = "outro"
+
+
 class Event(Base):
     __tablename__ = "events"
 
@@ -22,6 +30,10 @@ class Event(Base):
     name = Column(String, nullable=False)
     date = Column(DateTime(timezone=True), nullable=False)
     status = Column(SQLEnum(EventStatus), nullable=False, default=EventStatus.DRAFT)
+    location = Column(String, nullable=True)
+    cover_image = Column(String, nullable=True)  # URL da imagem de capa
+    category = Column(SQLEnum(EventCategory), nullable=True)
+    price_per_photo = Column(Numeric(10, 2), nullable=True)  # Preço por foto em reais
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

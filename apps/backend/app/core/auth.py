@@ -5,22 +5,38 @@ Utilitários de autenticação: hash de senha e JWT
 from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
-from passlib.context import CryptContext
+import bcrypt
 
 from app.core.config import settings
 
-# Contexto para hash de senhas
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+def _truncate_password(password: str) -> bytes:
+    """Trunca senha para 72 bytes (limitação do bcrypt)"""
+    password_bytes = password.encode('utf-8')
+    if len(password_bytes) > 72:
+        # Truncar para 72 bytes
+        password_bytes = password_bytes[:72]
+        # Remover bytes incompletos no final se necessário (caracteres UTF-8)
+        while len(password_bytes) > 0 and (password_bytes[-1] & 0xC0) == 0x80:
+            password_bytes = password_bytes[:-1]
+    return password_bytes
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verifica se a senha está correta"""
-    return pwd_context.verify(plain_password, hashed_password)
+    password_bytes = _truncate_password(plain_password)
+    try:
+        return bcrypt.checkpw(password_bytes, hashed_password.encode('utf-8'))
+    except Exception:
+        return False
 
 
 def get_password_hash(password: str) -> str:
-    """Gera hash da senha"""
-    return pwd_context.hash(password)
+    """Gera hash da senha usando bcrypt"""
+    password_bytes = _truncate_password(password)
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password_bytes, salt)
+    return hashed.decode('utf-8')
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:

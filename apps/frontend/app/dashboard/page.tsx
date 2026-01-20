@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
@@ -42,14 +42,46 @@ import {
   Upload,
   Settings,
 } from "lucide-react"
-import { mockEvents, mockDashboardStats, mockWallet } from "@/lib/mock-data"
+import { fetchEvents } from "@/lib/api"
+import type { Event } from "@/lib/types"
 
 export default function DashboardPage() {
   const [selectedEventForWithdraw, setSelectedEventForWithdraw] = useState<string | null>(null)
-  const stats = mockDashboardStats
-  const wallet = mockWallet
+  const [photographerEvents, setPhotographerEvents] = useState<Event[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  
+  // TODO: Implementar endpoints para stats e wallet
+  const stats = {
+    totalEvents: photographerEvents.length,
+    totalPhotos: 0,
+    totalSales: 0,
+    totalRevenue: 0,
+    pendingWithdrawal: 0,
+    recentSales: [],
+  }
+  const wallet = {
+    photographerId: "",
+    totalBalance: 0,
+    availableBalance: 0,
+    pendingBalance: 0,
+    events: [],
+  }
 
-  const photographerEvents = mockEvents.filter((e) => e.photographerId === "ph1")
+  useEffect(() => {
+    async function loadEvents() {
+      try {
+        setIsLoading(true)
+        const events = await fetchEvents()
+        // TODO: Filtrar apenas eventos do fotógrafo logado
+        setPhotographerEvents(events)
+      } catch (error) {
+        console.error("Error loading events:", error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    loadEvents()
+  }, [])
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
@@ -69,7 +101,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header isLoggedIn userName="Studio Foto Pro" isPhotographer />
+      <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}
