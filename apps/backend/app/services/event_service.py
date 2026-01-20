@@ -25,5 +25,9 @@ class EventService:
             name=event_data.name,
             date=event_data.date,
             status=event_data.status,
+            location=event_data.location,
+            cover_image=event_data.cover_image,
+            category=event_data.category,
+            price_per_photo=event_data.price_per_photo,
         )
         return self.repository.create(event)

@@ -38,7 +38,7 @@ export function Header() {
           <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Eventos
           </Link>
-          {isLoggedIn && (
+          {isLoggedIn && !isPhotographer && (
             <Link href="/minhas-fotos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               Minhas Fotos
             </Link>
@@ -71,12 +71,14 @@ export function Header() {
                   </div>
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/minhas-fotos" className="flex items-center">
-                    <ImageIcon className="mr-2 h-4 w-4" />
-                    Minhas Fotos
-                  </Link>
-                </DropdownMenuItem>
+                {!isPhotographer && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/minhas-fotos" className="flex items-center">
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      Minhas Fotos
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 {isPhotographer && (
                   <DropdownMenuItem asChild>
                     <Link href="/dashboard" className="flex items-center">
@@ -144,7 +146,7 @@ export function Header() {
             >
               Eventos
             </Link>
-            {isLoggedIn && (
+            {isLoggedIn && !isPhotographer && (
               <Link
                 href="/minhas-fotos"
                 className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"

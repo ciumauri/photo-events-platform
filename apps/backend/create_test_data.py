@@ -17,12 +17,25 @@ def create_test_data():
     db: Session = SessionLocal()
 
     try:
-        # Verificar se fotógrafo já existe
-        photographer = db.query(User).filter(User.email == "fotografo@teste.com").first()
+        # Buscar fotógrafo existente (prioridade: fotografo@registraae.com ou variações)
+        photographer = (
+            db.query(User)
+            .filter(
+                User.email.in_(["fotografo@registraae.com", "fotografo@regstraae.com"]),
+                User.role == UserRole.PHOTOGRAPHER,
+            )
+            .first()
+        )
+
+        # Se não encontrar, buscar qualquer fotógrafo
+        if not photographer:
+            photographer = db.query(User).filter(User.role == UserRole.PHOTOGRAPHER).first()
+
+        # Se ainda não encontrar, criar um novo
         if not photographer:
             photographer = User(
                 id=uuid.uuid4(),
-                email="fotografo@teste.com",
+                email="fotografo@registraae.com",
                 password_hash=bcrypt.hashpw("senha123".encode(), bcrypt.gensalt()).decode(),
                 role=UserRole.PHOTOGRAPHER,
             )
@@ -31,7 +44,7 @@ def create_test_data():
             db.refresh(photographer)
             print(f"✅ Fotógrafo criado: {photographer.email} (ID: {photographer.id})")
         else:
-            print(f"✅ Fotógrafo já existe: {photographer.email} (ID: {photographer.id})")
+            print(f"✅ Fotógrafo encontrado: {photographer.email} (ID: {photographer.id})")
 
         # Criar eventos
         events_data = [
