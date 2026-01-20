@@ -1,0 +1,89 @@
+export interface User {
+  id: string
+  name: string
+  email: string
+  avatar?: string
+  role: 'customer' | 'photographer'
+  createdAt: Date
+}
+
+export interface Event {
+  id: string
+  name: string
+  date: Date
+  location: string
+  coverImage: string
+  photographerId: string
+  photographerName: string
+  totalPhotos: number
+  pricePerPhoto: number
+  category: 'casamento' | 'formatura' | 'festa' | 'corporativo' | 'outro'
+}
+
+export interface Photo {
+  id: string
+  eventId: string
+  thumbnailUrl: string // URL com marca d'agua
+  originalUrl?: string // URL original (so apos compra)
+  price: number
+  isPurchased: boolean
+  purchasedAt?: Date
+}
+
+export interface CartItem {
+  photo: Photo
+  event: Event
+}
+
+export interface Purchase {
+  id: string
+  userId: string
+  photoId: string
+  eventId: string
+  amount: number
+  paymentMethod: 'pix' | 'card'
+  status: 'pending' | 'confirmed' | 'failed'
+  createdAt: Date
+  confirmedAt?: Date
+}
+
+export interface Wallet {
+  photographerId: string
+  totalBalance: number
+  availableBalance: number
+  pendingBalance: number
+  events: EventBalance[]
+}
+
+export interface EventBalance {
+  eventId: string
+  eventName: string
+  totalSales: number
+  pendingAmount: number
+  availableAmount: number
+  withdrawnAmount: number
+}
+
+export interface FacialSearchResult {
+  photoId: string
+  confidence: number
+  photo: Photo
+}
+
+export interface DashboardStats {
+  totalEvents: number
+  totalPhotos: number
+  totalSales: number
+  totalRevenue: number
+  pendingWithdrawal: number
+  recentSales: RecentSale[]
+}
+
+export interface RecentSale {
+  id: string
+  photoId: string
+  eventName: string
+  amount: number
+  date: Date
+  customerName?: string
+}

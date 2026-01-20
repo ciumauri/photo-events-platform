@@ -1,0 +1,385 @@
+"use client"
+
+import { useState } from "react"
+import Link from "next/link"
+import Image from "next/image"
+import { Header } from "@/components/header"
+import { StatsCard } from "@/components/stats-card"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Calendar,
+  ImageIcon,
+  DollarSign,
+  TrendingUp,
+  Plus,
+  ArrowUpRight,
+  Wallet,
+  Clock,
+  CheckCircle2,
+  Upload,
+  Settings,
+} from "lucide-react"
+import { mockEvents, mockDashboardStats, mockWallet } from "@/lib/mock-data"
+
+export default function DashboardPage() {
+  const [selectedEventForWithdraw, setSelectedEventForWithdraw] = useState<string | null>(null)
+  const stats = mockDashboardStats
+  const wallet = mockWallet
+
+  const photographerEvents = mockEvents.filter((e) => e.photographerId === "ph1")
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    }).format(value)
+  }
+
+  const formatDate = (date: Date) => {
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date)
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header isLoggedIn userName="Studio Foto Pro" isPhotographer />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* Page Header */}
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1>
+            <p className="mt-1 text-muted-foreground">
+              Gerencie seus eventos e acompanhe suas vendas
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm">
+              <Settings className="mr-2 h-4 w-4" />
+              Configuracoes
+            </Button>
+            <Button size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              Novo Evento
+            </Button>
+          </div>
+        </div>
+
+        {/* Stats Grid */}
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatsCard
+            title="Total de Eventos"
+            value={stats.totalEvents}
+            icon={Calendar}
+            trend={{ value: 12, isPositive: true }}
+          />
+          <StatsCard
+            title="Fotos Enviadas"
+            value={stats.totalPhotos.toLocaleString()}
+            icon={ImageIcon}
+          />
+          <StatsCard
+            title="Vendas Totais"
+            value={stats.totalSales}
+            icon={TrendingUp}
+            trend={{ value: 8, isPositive: true }}
+          />
+          <StatsCard
+            title="Receita Total"
+            value={formatCurrency(stats.totalRevenue)}
+            icon={DollarSign}
+            description={`${formatCurrency(stats.pendingWithdrawal)} pendente`}
+          />
+        </div>
+
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="bg-secondary">
+            <TabsTrigger value="overview">Visao Geral</TabsTrigger>
+            <TabsTrigger value="events">Meus Eventos</TabsTrigger>
+            <TabsTrigger value="wallet">Carteira</TabsTrigger>
+          </TabsList>
+
+          {/* Overview Tab */}
+          <TabsContent value="overview" className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Recent Sales */}
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle>Vendas Recentes</CardTitle>
+                  <CardDescription>Ultimas vendas dos seus eventos</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {stats.recentSales.map((sale) => (
+                      <div key={sale.id} className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
+                            <ImageIcon className="h-5 w-5 text-accent" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium line-clamp-1">{sale.eventName}</p>
+                            <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
+                          </div>
+                        </div>
+                        <span className="font-medium text-accent">
+                          +{formatCurrency(sale.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Wallet Summary */}
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Wallet className="h-5 w-5" />
+                    Carteira
+                  </CardTitle>
+                  <CardDescription>Resumo do seu saldo</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-lg bg-accent/10 p-4">
+                      <p className="text-sm text-muted-foreground">Disponivel para saque</p>
+                      <p className="mt-1 text-2xl font-bold text-accent">
+                        {formatCurrency(wallet.availableBalance)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-secondary p-4">
+                      <p className="text-sm text-muted-foreground">Pendente</p>
+                      <p className="mt-1 text-2xl font-bold">
+                        {formatCurrency(wallet.pendingBalance)}
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-2 flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Saldo Total</span>
+                      <span className="font-medium">{formatCurrency(wallet.totalBalance)}</span>
+                    </div>
+                    <Progress
+                      value={(wallet.availableBalance / wallet.totalBalance) * 100}
+                      className="h-2"
+                    />
+                  </div>
+                  <Button className="w-full">Solicitar Saque</Button>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          {/* Events Tab */}
+          <TabsContent value="events" className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {photographerEvents.map((event) => {
+                const eventWallet = wallet.events.find((e) => e.eventId === event.id)
+                return (
+                  <Card key={event.id} className="border-border bg-card">
+                    <div className="relative aspect-video overflow-hidden rounded-t-lg">
+                      <Image
+                        src={event.coverImage || "/placeholder.svg"}
+                        alt={event.name}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
+                      <Badge className="absolute right-2 top-2 bg-accent text-accent-foreground">
+                        {event.totalPhotos} fotos
+                      </Badge>
+                    </div>
+                    <CardContent className="p-4">
+                      <h3 className="font-semibold line-clamp-1">{event.name}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {new Intl.DateTimeFormat("pt-BR").format(event.date)} - {event.location}
+                      </p>
+                      {eventWallet && (
+                        <div className="mt-4 space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Vendas</span>
+                            <span className="font-medium">
+                              {formatCurrency(eventWallet.totalSales)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="flex items-center gap-1 text-muted-foreground">
+                              <CheckCircle2 className="h-3 w-3 text-success" />
+                              Disponivel
+                            </span>
+                            <span className="font-medium text-success">
+                              {formatCurrency(eventWallet.availableAmount)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="flex items-center gap-1 text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              Pendente
+                            </span>
+                            <span>{formatCurrency(eventWallet.pendingAmount)}</span>
+                          </div>
+                        </div>
+                      )}
+                      <div className="mt-4 flex gap-2">
+                        <Button variant="outline" size="sm" className="flex-1 bg-transparent" asChild>
+                          <Link href={`/evento/${event.id}`}>
+                            <ArrowUpRight className="mr-1 h-4 w-4" />
+                            Ver
+                          </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" className="flex-1 bg-transparent">
+                          <Upload className="mr-1 h-4 w-4" />
+                          Enviar
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          </TabsContent>
+
+          {/* Wallet Tab */}
+          <TabsContent value="wallet" className="space-y-6">
+            <Card className="border-border bg-card">
+              <CardHeader>
+                <CardTitle>Saldo por Evento</CardTitle>
+                <CardDescription>
+                  Gerencie seus saques por evento. Cada saque e vinculado a um evento especifico.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-border">
+                      <TableHead>Evento</TableHead>
+                      <TableHead className="text-right">Total Vendido</TableHead>
+                      <TableHead className="text-right">Disponivel</TableHead>
+                      <TableHead className="text-right">Pendente</TableHead>
+                      <TableHead className="text-right">Sacado</TableHead>
+                      <TableHead className="text-right">Acao</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {wallet.events.map((eventBalance) => (
+                      <TableRow key={eventBalance.eventId} className="border-border">
+                        <TableCell className="font-medium">{eventBalance.eventName}</TableCell>
+                        <TableCell className="text-right">
+                          {formatCurrency(eventBalance.totalSales)}
+                        </TableCell>
+                        <TableCell className="text-right text-success">
+                          {formatCurrency(eventBalance.availableAmount)}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground">
+                          {formatCurrency(eventBalance.pendingAmount)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {formatCurrency(eventBalance.withdrawnAmount)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={eventBalance.availableAmount === 0}
+                              >
+                                Sacar
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="border-border bg-card">
+                              <DialogHeader>
+                                <DialogTitle>Solicitar Saque</DialogTitle>
+                                <DialogDescription>
+                                  Saque do evento: {eventBalance.eventName}
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="space-y-4 py-4">
+                                <div className="rounded-lg bg-accent/10 p-4">
+                                  <p className="text-sm text-muted-foreground">Disponivel para saque</p>
+                                  <p className="text-2xl font-bold text-accent">
+                                    {formatCurrency(eventBalance.availableAmount)}
+                                  </p>
+                                </div>
+                                <div className="space-y-2">
+                                  <Label htmlFor="amount">Valor do saque</Label>
+                                  <Input
+                                    id="amount"
+                                    type="number"
+                                    placeholder="0,00"
+                                    max={eventBalance.availableAmount}
+                                    className="bg-secondary"
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label htmlFor="pix">Chave PIX</Label>
+                                  <Input
+                                    id="pix"
+                                    placeholder="Sua chave PIX"
+                                    className="bg-secondary"
+                                  />
+                                </div>
+                              </div>
+                              <DialogFooter>
+                                <Button variant="outline">Cancelar</Button>
+                                <Button>Confirmar Saque</Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Total Summary */}
+            <Card className="border-border bg-card">
+              <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
+                <div>
+                  <p className="text-sm text-muted-foreground">Saldo total disponivel</p>
+                  <p className="text-3xl font-bold text-accent">
+                    {formatCurrency(wallet.availableBalance)}
+                  </p>
+                </div>
+                <Button size="lg">
+                  <Wallet className="mr-2 h-4 w-4" />
+                  Sacar Tudo
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  )
+}

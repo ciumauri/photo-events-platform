@@ -1,0 +1,109 @@
+"use client"
+
+import Image from "next/image"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { ShoppingCart, Trash2, CreditCard } from "lucide-react"
+import type { CartItem } from "@/lib/types"
+
+interface CartSidebarProps {
+  isOpen: boolean
+  onClose: () => void
+  items: CartItem[]
+  onRemoveItem: (photoId: string) => void
+  onCheckout: () => void
+}
+
+export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }: CartSidebarProps) {
+  const total = items.reduce((sum, item) => sum + item.photo.price, 0)
+
+  return (
+    <Sheet open={isOpen} onOpenChange={onClose}>
+      <SheetContent className="flex w-full flex-col border-border bg-card sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2">
+            <ShoppingCart className="h-5 w-5" />
+            Carrinho ({items.length})
+          </SheetTitle>
+        </SheetHeader>
+
+        {items.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+            <div className="rounded-full bg-secondary p-4">
+              <ShoppingCart className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <div>
+              <p className="font-medium">Carrinho vazio</p>
+              <p className="text-sm text-muted-foreground">
+                Adicione fotos ao carrinho para continuar
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <ScrollArea className="flex-1 -mx-6 px-6">
+              <div className="space-y-4 py-4">
+                {items.map((item) => (
+                  <div
+                    key={item.photo.id}
+                    className="flex items-start gap-3 rounded-lg border border-border bg-secondary/50 p-3"
+                  >
+                    <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
+                      <Image
+                        src={item.photo.thumbnailUrl || "/placeholder.svg"}
+                        alt="Foto"
+                        fill
+                        className="object-cover"
+                        sizes="64px"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium line-clamp-1">{item.event.name}</p>
+                      <p className="text-sm text-muted-foreground">Foto #{item.photo.id}</p>
+                      <p className="mt-1 font-medium text-accent">
+                        R$ {item.photo.price.toFixed(2)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={() => onRemoveItem(item.photo.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+
+            <div className="mt-auto space-y-4">
+              <Separator />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>R$ {total.toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Total</span>
+                  <span className="text-lg font-semibold text-accent">R$ {total.toFixed(2)}</span>
+                </div>
+              </div>
+              <SheetFooter className="flex-col gap-2 sm:flex-col">
+                <Button className="w-full" size="lg" onClick={onCheckout}>
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  Finalizar Compra
+                </Button>
+                <Button variant="outline" className="w-full bg-transparent" onClick={onClose}>
+                  Continuar Comprando
+                </Button>
+              </SheetFooter>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}

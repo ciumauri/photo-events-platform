@@ -1,0 +1,226 @@
+"use client"
+
+import { useState, useEffect, Suspense } from "react"
+import { useSearchParams, useRouter } from "next/navigation"
+import Link from "next/link"
+import Image from "next/image"
+import { Header } from "@/components/header"
+import { PaymentMethods } from "@/components/payment-methods"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { ChevronLeft, CheckCircle2, Download, Share2, Loader2 } from "lucide-react"
+import { mockPhotos, mockEvents } from "@/lib/mock-data"
+import type { Photo, Event } from "@/lib/types"
+
+function PaymentContent() {
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const [paymentComplete, setPaymentComplete] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [cartItems, setCartItems] = useState<{ photo: Photo; event: Event }[]>([])
+
+  useEffect(() => {
+    const itemIds = searchParams.get("items")?.split(",") || []
+    const eventId = searchParams.get("event")
+
+    if (itemIds.length === 0) {
+      router.push("/")
+      return
+    }
+
+    const items = itemIds
+      .map((id) => {
+        const photo = mockPhotos.find((p) => p.id === id)
+        const event = mockEvents.find((e) => e.id === eventId || e.id === photo?.eventId)
+        if (photo && event) {
+          return { photo, event }
+        }
+        return null
+      })
+      .filter(Boolean) as { photo: Photo; event: Event }[]
+
+    setCartItems(items)
+    setIsLoading(false)
+  }, [searchParams, router])
+
+  const total = cartItems.reduce((sum, item) => sum + item.photo.price, 0)
+
+  const handlePaymentComplete = () => {
+    setPaymentComplete(true)
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-accent" />
+      </div>
+    )
+  }
+
+  if (paymentComplete) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header isLoggedIn userName="Maria Silva" />
+        <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
+              <CheckCircle2 className="h-10 w-10 text-success" />
+            </div>
+            <h1 className="text-2xl font-bold sm:text-3xl">Pagamento Confirmado!</h1>
+            <p className="mt-2 text-muted-foreground">
+              Suas fotos ja estao disponiveis para download
+            </p>
+          </div>
+
+          <Card className="mt-8 border-border bg-card">
+            <CardHeader>
+              <CardTitle>Suas Fotos</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {cartItems.map((item) => (
+                  <div
+                    key={item.photo.id}
+                    className="group relative overflow-hidden rounded-lg border border-border"
+                  >
+                    <div className="relative aspect-square">
+                      <Image
+                        src={item.photo.thumbnailUrl || "/placeholder.svg"}
+                        alt="Foto comprada"
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 640px) 100vw, 300px"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">
+                        <Button size="sm" variant="secondary">
+                          <Download className="mr-1 h-4 w-4" />
+                          Download
+                        </Button>
+                        <Button size="sm" variant="secondary">
+                          <Share2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <p className="text-sm font-medium line-clamp-1">{item.event.name}</p>
+                      <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <Separator className="my-6" />
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button className="flex-1">
+                  <Download className="mr-2 h-4 w-4" />
+                  Baixar Todas ({cartItems.length})
+                </Button>
+                <Button variant="outline" asChild className="flex-1 bg-transparent">
+                  <Link href="/minhas-fotos">Ver Minhas Fotos</Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="mt-6 text-center">
+            <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
+              Voltar para eventos
+            </Link>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header isLoggedIn userName="Maria Silva" />
+
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ChevronLeft className="mr-1 h-4 w-4" />
+          Voltar
+        </Link>
+
+        <h1 className="mb-8 text-2xl font-bold sm:text-3xl">Finalizar Compra</h1>
+
+        <div className="grid gap-8 lg:grid-cols-5">
+          {/* Payment Methods */}
+          <div className="lg:col-span-3">
+            <PaymentMethods total={total} onPaymentComplete={handlePaymentComplete} />
+          </div>
+
+          {/* Order Summary */}
+          <div className="lg:col-span-2">
+            <Card className="sticky top-24 border-border bg-card">
+              <CardHeader>
+                <CardTitle>Resumo do Pedido</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {cartItems.map((item) => (
+                  <div key={item.photo.id} className="flex items-start gap-3">
+                    <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
+                      <Image
+                        src={item.photo.thumbnailUrl || "/placeholder.svg"}
+                        alt="Foto"
+                        fill
+                        className="object-cover"
+                        sizes="64px"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium line-clamp-1">{item.event.name}</p>
+                      <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                    </div>
+                    <p className="text-sm font-medium">R$ {item.photo.price.toFixed(2)}</p>
+                  </div>
+                ))}
+
+                <Separator />
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      Subtotal ({cartItems.length} foto{cartItems.length !== 1 ? "s" : ""})
+                    </span>
+                    <span>R$ {total.toFixed(2)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Total</span>
+                    <span className="text-xl font-bold text-accent">R$ {total.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="rounded-lg bg-secondary/50 p-3">
+                  <p className="text-xs text-muted-foreground">
+                    Apos o pagamento, suas fotos serao liberadas automaticamente sem marca dagua
+                    e ficaram disponiveis em "Minhas Fotos".
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function Loading() {
+  return null
+}
+
+export default function PaymentPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <PaymentContent />
+    </Suspense>
+  )
+}

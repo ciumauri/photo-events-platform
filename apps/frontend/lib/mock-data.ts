@@ -1,0 +1,140 @@
+import type { Event, Photo, Purchase, DashboardStats, Wallet } from './types'
+
+export const mockEvents: Event[] = [
+  {
+    id: '1',
+    name: 'Casamento Ana & Pedro',
+    date: new Date('2026-01-15'),
+    location: 'Sao Paulo, SP',
+    coverImage: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80',
+    photographerId: 'ph1',
+    photographerName: 'Studio Foto Pro',
+    totalPhotos: 342,
+    pricePerPhoto: 15,
+    category: 'casamento',
+  },
+  {
+    id: '2',
+    name: 'Formatura Turma 2025 - Direito USP',
+    date: new Date('2025-12-20'),
+    location: 'Sao Paulo, SP',
+    coverImage: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&q=80',
+    photographerId: 'ph1',
+    photographerName: 'Studio Foto Pro',
+    totalPhotos: 856,
+    pricePerPhoto: 12,
+    category: 'formatura',
+  },
+  {
+    id: '3',
+    name: 'Festa de 15 Anos - Julia',
+    date: new Date('2026-01-10'),
+    location: 'Rio de Janeiro, RJ',
+    coverImage: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=800&q=80',
+    photographerId: 'ph2',
+    photographerName: 'Click Momentos',
+    totalPhotos: 245,
+    pricePerPhoto: 10,
+    category: 'festa',
+  },
+  {
+    id: '4',
+    name: 'Conferencia Tech 2026',
+    date: new Date('2026-01-18'),
+    location: 'Belo Horizonte, MG',
+    coverImage: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80',
+    photographerId: 'ph1',
+    photographerName: 'Studio Foto Pro',
+    totalPhotos: 428,
+    pricePerPhoto: 8,
+    category: 'corporativo',
+  },
+]
+
+export const mockPhotos: Photo[] = [
+  { id: 'p1', eventId: '1', thumbnailUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=400&q=80', price: 15, isPurchased: false },
+  { id: 'p2', eventId: '1', thumbnailUrl: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=400&q=80', price: 15, isPurchased: false },
+  { id: 'p3', eventId: '1', thumbnailUrl: 'https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?w=400&q=80', price: 15, isPurchased: true, purchasedAt: new Date() },
+  { id: 'p4', eventId: '1', thumbnailUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=400&q=80', price: 15, isPurchased: false },
+  { id: 'p5', eventId: '1', thumbnailUrl: 'https://images.unsplash.com/photo-1606216794074-735e91aa2c92?w=400&q=80', price: 15, isPurchased: false },
+  { id: 'p6', eventId: '1', thumbnailUrl: 'https://images.unsplash.com/photo-1591604466107-ec97de577aff?w=400&q=80', price: 15, isPurchased: false },
+  { id: 'p7', eventId: '2', thumbnailUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=400&q=80', price: 12, isPurchased: false },
+  { id: 'p8', eventId: '2', thumbnailUrl: 'https://images.unsplash.com/photo-1627556704302-624286467c65?w=400&q=80', price: 12, isPurchased: true, purchasedAt: new Date() },
+  { id: 'p9', eventId: '2', thumbnailUrl: 'https://images.unsplash.com/photo-1564585222527-c2777a5bc6cb?w=400&q=80', price: 12, isPurchased: false },
+  { id: 'p10', eventId: '3', thumbnailUrl: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=400&q=80', price: 10, isPurchased: false },
+  { id: 'p11', eventId: '3', thumbnailUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&q=80', price: 10, isPurchased: false },
+  { id: 'p12', eventId: '4', thumbnailUrl: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=400&q=80', price: 8, isPurchased: false },
+]
+
+export const mockPurchases: Purchase[] = [
+  {
+    id: 'pur1',
+    userId: 'u1',
+    photoId: 'p3',
+    eventId: '1',
+    amount: 15,
+    paymentMethod: 'pix',
+    status: 'confirmed',
+    createdAt: new Date('2026-01-18'),
+    confirmedAt: new Date('2026-01-18'),
+  },
+  {
+    id: 'pur2',
+    userId: 'u1',
+    photoId: 'p8',
+    eventId: '2',
+    amount: 12,
+    paymentMethod: 'card',
+    status: 'confirmed',
+    createdAt: new Date('2026-01-17'),
+    confirmedAt: new Date('2026-01-17'),
+  },
+]
+
+export const mockWallet: Wallet = {
+  photographerId: 'ph1',
+  totalBalance: 4850,
+  availableBalance: 3200,
+  pendingBalance: 1650,
+  events: [
+    {
+      eventId: '1',
+      eventName: 'Casamento Ana & Pedro',
+      totalSales: 2400,
+      pendingAmount: 450,
+      availableAmount: 1950,
+      withdrawnAmount: 0,
+    },
+    {
+      eventId: '2',
+      eventName: 'Formatura Turma 2025',
+      totalSales: 1800,
+      pendingAmount: 600,
+      availableAmount: 1200,
+      withdrawnAmount: 0,
+    },
+    {
+      eventId: '4',
+      eventName: 'Conferencia Tech 2026',
+      totalSales: 650,
+      pendingAmount: 600,
+      availableAmount: 50,
+      withdrawnAmount: 0,
+    },
+  ],
+}
+
+export const mockDashboardStats: DashboardStats = {
+  totalEvents: 4,
+  totalPhotos: 1871,
+  totalSales: 127,
+  totalRevenue: 4850,
+  pendingWithdrawal: 1650,
+  recentSales: [
+    { id: 's1', photoId: 'p1', eventName: 'Casamento Ana & Pedro', amount: 15, date: new Date('2026-01-19T10:30:00') },
+    { id: 's2', photoId: 'p7', eventName: 'Formatura Turma 2025', amount: 12, date: new Date('2026-01-19T09:15:00') },
+    { id: 's3', photoId: 'p12', eventName: 'Conferencia Tech 2026', amount: 8, date: new Date('2026-01-18T22:45:00') },
+    { id: 's4', photoId: 'p2', eventName: 'Casamento Ana & Pedro', amount: 15, date: new Date('2026-01-18T18:20:00') },
+    { id: 's5', photoId: 'p8', eventName: 'Formatura Turma 2025', amount: 12, date: new Date('2026-01-18T14:00:00') },
+  ],
+}
