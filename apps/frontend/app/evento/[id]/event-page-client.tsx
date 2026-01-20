@@ -43,6 +43,7 @@ export default function EventPageClient({ id }: { id: string }) {
   const [isSearching, setIsSearching] = useState(false)
   const [searchProgress, setSearchProgress] = useState(0)
   const [facialResults, setFacialResults] = useState<string[]>([])
+  const [formattedDate, setFormattedDate] = useState<string>("")
 
   useEffect(() => {
     async function loadEventData() {
@@ -78,6 +79,19 @@ export default function EventPageClient({ id }: { id: string }) {
 
     loadEventData()
   }, [id])
+
+  useEffect(() => {
+    if (event) {
+      const date = new Date(event.date)
+      const formatted = new Intl.DateTimeFormat("pt-BR", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }).format(date)
+      setFormattedDate(formatted)
+    }
+  }, [event?.date])
 
   const togglePhotoSelection = (photo: Photo) => {
     const newSelection = new Set(selectedPhotos)
@@ -170,19 +184,6 @@ export default function EventPageClient({ id }: { id: string }) {
       </div>
     )
   }
-
-  const [formattedDate, setFormattedDate] = useState<string>("")
-
-  useEffect(() => {
-    const date = new Date(event.date)
-    const formatted = new Intl.DateTimeFormat("pt-BR", {
-      weekday: "long",
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    }).format(date)
-    setFormattedDate(formatted)
-  }, [event.date])
 
   const cartTotal = cart.reduce((sum, item) => sum + item.photo.price, 0)
 

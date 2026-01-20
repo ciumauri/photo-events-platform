@@ -1,0 +1,78 @@
+"""
+Serviço de autenticação
+"""
+
+from sqlalchemy.orm import Session
+from uuid import UUID
+from fastapi import HTTPException, status
+
+from app.repositories.user_repository import UserRepository
+from app.models.user import User, UserRole
+from app.core.auth import verify_password, get_password_hash, create_access_token, create_refresh_token
+from app.schemas.user import UserCreate, UserLogin
+
+
+class AuthService:
+    def __init__(self, db: Session):
+        self.repository = UserRepository(db)
+
+    def register_user(self, user_data: UserCreate) -> User:
+        """Registra um novo usuário"""
+        # Verificar se email já existe
+        existing_user = self.repository.get_by_email(user_data.email)
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email já cadastrado"
+            )
+
+        # Criar usuário
+        user = User(
+            email=user_data.email,
+            password_hash=get_password_hash(user_data.password),
+            role=user_data.role,
+        )
+        
+        return self.repository.create(user)
+
+    def authenticate_user(self, login_data: UserLogin) -> dict:
+        """Autentica usuário e retorna tokens"""
+        # Buscar usuário
+        user = self.repository.get_by_email(login_data.email)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email ou senha incorretos"
+            )
+
+        # Verificar senha
+        if not verify_password(login_data.password, user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email ou senha incorretos"
+            )
+
+        # Criar tokens
+        token_data = {
+            "sub": str(user.id),
+            "email": user.email,
+            "role": user.role.value,
+        }
+        
+        access_token = create_access_token(token_data)
+        refresh_token = create_refresh_token(token_data)
+
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+            "user": {
+                "id": str(user.id),
+                "email": user.email,
+                "role": user.role.value,
+            }
+        }
+
+    def get_user_by_id(self, user_id: UUID) -> User | None:
+        """Obtém usuário por ID"""
+        return self.repository.get_by_id(user_id)
