@@ -5,37 +5,41 @@ class Settings(BaseSettings):
     # App
     app_name: str = "Photo Events Platform"
     debug: bool = False
-    
+
     # Database
     database_url: str = "postgresql://user:password@localhost:5432/photo_events"
-    
+
     # JWT
     secret_key: str = "your-secret-key-change-in-production"
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
-    
-    # S3
-    s3_endpoint_url: str = ""
+
+    # S3 Storage (Tebi ou AWS S3)
+    # Para Tebi: configure s3_endpoint_url com a URL do Tebi
+    # Para AWS S3: deixe s3_endpoint_url vazio
+    s3_endpoint_url: str = ""  # URL do Tebi (ex: https://tebi.example.com) ou vazio para AWS S3
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     s3_bucket_name: str = ""
     s3_region: str = "us-east-1"
-    
+
     # Payment
     mercado_pago_access_token: str = ""
     mercado_pago_public_key: str = ""
-    
+
     # CORS
     cors_origins: str = "http://localhost:3000"
-    
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Converte cors_origins string em lista"""
         if isinstance(self.cors_origins, str):
             return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
-        return self.cors_origins if isinstance(self.cors_origins, list) else ["http://localhost:3000"]
-    
+        return (
+            self.cors_origins if isinstance(self.cors_origins, list) else ["http://localhost:3000"]
+        )
+
     class Config:
         env_file = ".env"
         case_sensitive = False

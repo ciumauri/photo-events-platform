@@ -1,0 +1,187 @@
+"""
+Serviço de armazenamento de fotos
+Suporta Tebi (compatível com S3) e AWS S3
+"""
+
+import boto3
+from botocore.client import Config
+from botocore.exceptions import ClientError
+from typing import BinaryIO, Optional
+from uuid import UUID
+import io
+
+from app.core.config import settings
+
+
+class StorageService:
+    """Serviço para upload e gerenciamento de fotos no storage S3-compatible"""
+    
+    def __init__(self):
+        """Inicializa cliente S3 (Tebi ou AWS S3)"""
+        self.bucket_name = settings.s3_bucket_name
+        
+        # Configurar cliente S3
+        # Se endpoint_url estiver configurado, usa Tebi (S3-compatible)
+        # Caso contrário, usa AWS S3 padrão
+        if settings.s3_endpoint_url:
+            # Tebi ou outro serviço S3-compatible
+            self.s3_client = boto3.client(
+                's3',
+                endpoint_url=settings.s3_endpoint_url,
+                aws_access_key_id=settings.s3_access_key_id,
+                aws_secret_access_key=settings.s3_secret_access_key,
+                region_name=settings.s3_region,
+                config=Config(signature_version='s3v4')
+            )
+        else:
+            # AWS S3 padrão
+            self.s3_client = boto3.client(
+                's3',
+                aws_access_key_id=settings.s3_access_key_id,
+                aws_secret_access_key=settings.s3_secret_access_key,
+                region_name=settings.s3_region
+            )
+    
+    def upload_photo(
+        self,
+        event_id: UUID,
+        photo_id: UUID,
+        file_content: BinaryIO,
+        filename: str,
+        is_watermark: bool = False
+    ) -> str:
+        """
+        Faz upload de uma foto
+        
+        Args:
+            event_id: ID do evento
+            photo_id: ID da foto
+            file_content: Conteúdo do arquivo (BinaryIO)
+            filename: Nome do arquivo
+            is_watermark: Se True, é a versão com watermark (pública)
+        
+        Returns:
+            Caminho S3 do arquivo (ex: s3://bucket/photos/event_id/photo_id/original.jpg)
+        """
+        if not self.bucket_name:
+            raise ValueError("S3 bucket não configurado")
+        
+        # Determinar tipo de arquivo
+        file_type = "watermark" if is_watermark else "original"
+        
+        # Construir caminho: photos/{event_id}/{photo_id}/{tipo}.{ext}
+        file_ext = filename.split('.')[-1] if '.' in filename else 'jpg'
+        s3_key = f"photos/{event_id}/{photo_id}/{file_type}.{file_ext}"
+        
+        try:
+            # Fazer upload
+            self.s3_client.upload_fileobj(
+                file_content,
+                self.bucket_name,
+                s3_key,
+                ExtraArgs={
+                    'ContentType': f'image/{file_ext}',
+                    # Original é privado, watermark é público
+                    'ACL': 'private' if not is_watermark else 'public-read'
+                }
+            )
+            
+            # Retornar caminho S3
+            return f"s3://{self.bucket_name}/{s3_key}"
+        
+        except ClientError as e:
+            raise Exception(f"Erro ao fazer upload da foto: {str(e)}")
+    
+    def get_presigned_url(self, s3_path: str, expiration: int = 3600) -> Optional[str]:
+        """
+        Gera URL pré-assinada para acesso temporário a foto
+        
+        Args:
+            s3_path: Caminho S3 (ex: s3://bucket/photos/...)
+            expiration: Tempo de expiração em segundos (padrão: 1 hora)
+        
+        Returns:
+            URL pré-assinada ou None em caso de erro
+        """
+        try:
+            # Extrair bucket e key do caminho S3
+            if s3_path.startswith("s3://"):
+                path_parts = s3_path.replace("s3://", "").split("/", 1)
+                bucket = path_parts[0]
+                key = path_parts[1] if len(path_parts) > 1 else ""
+            else:
+                # Assumir que é apenas a key, usar bucket configurado
+                bucket = self.bucket_name
+                key = s3_path
+            
+            # Gerar URL pré-assinada
+            url = self.s3_client.generate_presigned_url(
+                'get_object',
+                Params={'Bucket': bucket, 'Key': key},
+                ExpiresIn=expiration
+            )
+            return url
+        
+        except ClientError as e:
+            print(f"Erro ao gerar URL pré-assinada: {str(e)}")
+            return None
+    
+    def get_public_url(self, s3_path: str) -> Optional[str]:
+        """
+        Gera URL pública para fotos com watermark (públicas)
+        
+        Args:
+            s3_path: Caminho S3
+        
+        Returns:
+            URL pública ou None
+        """
+        try:
+            # Extrair bucket e key
+            if s3_path.startswith("s3://"):
+                path_parts = s3_path.replace("s3://", "").split("/", 1)
+                bucket = path_parts[0]
+                key = path_parts[1] if len(path_parts) > 1 else ""
+            else:
+                bucket = self.bucket_name
+                key = s3_path
+            
+            # Construir URL pública
+            if settings.s3_endpoint_url:
+                # Tebi ou S3-compatible
+                endpoint = settings.s3_endpoint_url.rstrip('/')
+                return f"{endpoint}/{bucket}/{key}"
+            else:
+                # AWS S3
+                return f"https://{bucket}.s3.{settings.s3_region}.amazonaws.com/{key}"
+        
+        except Exception as e:
+            print(f"Erro ao gerar URL pública: {str(e)}")
+            return None
+    
+    def delete_photo(self, s3_path: str) -> bool:
+        """
+        Deleta uma foto do storage
+        
+        Args:
+            s3_path: Caminho S3 da foto
+        
+        Returns:
+            True se deletado com sucesso, False caso contrário
+        """
+        try:
+            # Extrair bucket e key
+            if s3_path.startswith("s3://"):
+                path_parts = s3_path.replace("s3://", "").split("/", 1)
+                bucket = path_parts[0]
+                key = path_parts[1] if len(path_parts) > 1 else ""
+            else:
+                bucket = self.bucket_name
+                key = s3_path
+            
+            self.s3_client.delete_object(Bucket=bucket, Key=key)
+            return True
+        
+        except ClientError as e:
+            print(f"Erro ao deletar foto: {str(e)}")
+            return False
