@@ -41,13 +41,15 @@ export function PhotoModal({
         </VisuallyHidden>
         <div className="relative flex flex-col">
           {/* Image */}
-          <div className="relative aspect-[4/3] w-full bg-secondary">
+          <div className="relative aspect-[4/3] w-full bg-secondary" onContextMenu={(e) => e.preventDefault()}>
             <Image
               src={photo.thumbnailUrl || "/placeholder.svg"}
               alt="Foto do evento"
               fill
               className="object-contain"
               sizes="(max-width: 1024px) 100vw, 896px"
+              onContextMenu={(e) => e.preventDefault()}
+              draggable={false}
             />
 
             {/* Watermark for unpurchased */}

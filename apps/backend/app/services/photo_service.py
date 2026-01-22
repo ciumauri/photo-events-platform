@@ -6,6 +6,7 @@ import uuid
 from app.repositories.photo_repository import PhotoRepository
 from app.repositories.event_repository import EventRepository
 from app.services.storage_service import StorageService
+from app.services.watermark_service import WatermarkService
 from app.models.photo import Photo
 
 
@@ -14,6 +15,7 @@ class PhotoService:
         self.repository = PhotoRepository(db)
         self.event_repository = EventRepository(db)
         self.storage = StorageService()
+        self.watermark_service = WatermarkService()
 
     def upload_photo(
         self,
@@ -24,13 +26,13 @@ class PhotoService:
     ) -> Photo:
         """
         Faz upload de uma foto para o evento
-        
+
         Args:
             event_id: ID do evento
             file_content: Conteúdo do arquivo em bytes
             filename: Nome do arquivo
             photographer_id: ID do fotógrafo (para validação)
-        
+
         Returns:
             Foto criada
         """
@@ -38,13 +40,13 @@ class PhotoService:
         event = self.event_repository.get_by_id(event_id)
         if not event:
             raise ValueError("Evento não encontrado")
-        
+
         if event.photographer_id != photographer_id:
             raise ValueError("Evento não pertence ao fotógrafo")
-        
+
         # Criar ID da foto
         photo_id = uuid.uuid4()
-        
+
         # Fazer upload da foto original (privada)
         original_file = BytesIO(file_content)
         original_path = self.storage.upload_photo(
@@ -55,10 +57,10 @@ class PhotoService:
             filename=filename,
             is_watermark=False,
         )
-        
-        # Por enquanto, usar a mesma foto como watermark
-        # TODO: Implementar geração de watermark
-        watermark_file = BytesIO(file_content)
+
+        # Aplicar marca d'água na imagem
+        watermarked_content = self.watermark_service.apply_watermark(file_content)
+        watermark_file = BytesIO(watermarked_content)
         watermark_path = self.storage.upload_photo(
             event_id=event_id,
             event_name=event.name,
@@ -67,7 +69,7 @@ class PhotoService:
             filename=filename,
             is_watermark=True,
         )
-        
+
         # Criar registro da foto no banco
         photo = Photo(
             id=photo_id,
@@ -75,9 +77,9 @@ class PhotoService:
             original_path=original_path,
             watermark_path=watermark_path,
         )
-        
+
         created_photo = self.repository.create(photo)
-        
+
         # Garantir que relacionamentos não sejam carregados acidentalmente
         # Isso evita recursão infinita na serialização Pydantic
         return created_photo
@@ -93,27 +95,27 @@ class PhotoService:
     def delete_photo(self, photo_id: UUID, photographer_id: UUID) -> bool:
         """
         Deleta uma foto
-        
+
         Args:
             photo_id: ID da foto
             photographer_id: ID do fotógrafo (para validação)
-        
+
         Returns:
             True se deletado com sucesso
         """
         photo = self.repository.get_by_id(photo_id)
         if not photo:
             return False
-        
+
         # Verificar se evento pertence ao fotógrafo
         event = self.event_repository.get_by_id(photo.event_id)
         if not event or event.photographer_id != photographer_id:
             raise ValueError("Foto não pertence ao fotógrafo")
-        
+
         # Deletar do storage
         self.storage.delete_photo(photo.original_path)
         self.storage.delete_photo(photo.watermark_path)
-        
+
         # Deletar do banco
         self.repository.delete(photo)
         return True

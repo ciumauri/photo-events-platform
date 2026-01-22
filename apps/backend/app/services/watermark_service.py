@@ -1,0 +1,156 @@
+"""
+Serviço para aplicar marca d'água em imagens
+"""
+
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont
+from typing import BinaryIO
+
+
+class WatermarkService:
+    """Serviço para aplicar marca d'água em imagens"""
+
+    def apply_watermark(self, image_bytes: bytes) -> bytes:
+        """
+        Aplica marca d'água pesada na imagem
+        
+        Args:
+            image_bytes: Conteúdo da imagem em bytes
+            
+        Returns:
+            Imagem com marca d'água em bytes
+        """
+        # Abrir imagem
+        image = Image.open(BytesIO(image_bytes))
+        
+        # Converter para RGBA se necessário
+        if image.mode != 'RGBA':
+            image = image.convert('RGBA')
+        
+        width, height = image.size
+        
+        # Criar camada de marca d'água
+        watermark = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(watermark)
+        
+        # Configurações da marca d'água
+        watermark_opacity = 180  # 0-255, quanto maior, mais opaco
+        text_color = (255, 255, 255, watermark_opacity)  # Branco semi-transparente
+        line_color = (255, 255, 255, 100)  # Linhas brancas mais transparentes
+        
+        # Tentar carregar fonte, usar padrão se não encontrar
+        try:
+            # Tentar usar fonte padrão do sistema Linux
+            font_large = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(height * 0.08))
+            font_medium = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(height * 0.05))
+            font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(height * 0.04))
+        except:
+            try:
+                # Fallback para outras fontes comuns
+                font_large = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", int(height * 0.08))
+                font_medium = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", int(height * 0.05))
+                font_small = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", int(height * 0.04))
+            except:
+                # Usar fonte padrão do PIL
+                font_large = ImageFont.load_default()
+                font_medium = ImageFont.load_default()
+                font_small = ImageFont.load_default()
+        
+        # 1. Linhas diagonais em toda a imagem
+        line_spacing = 50
+        for i in range(-height, width + height, line_spacing):
+            # Linha diagonal principal
+            draw.line([(i, 0), (i + height, height)], fill=line_color, width=2)
+            # Linha diagonal secundária (sentido oposto)
+            draw.line([(i, height), (i + height, 0)], fill=line_color, width=2)
+        
+        # 2. Texto "#PROIBIDO REPRODUÇÃO" repetido várias vezes (rotacionado)
+        prohibited_text = "#PROIBIDO REPRODUÇÃO"
+        text_positions = [
+            (width * 0.1, height * 0.1),  # Topo esquerdo
+            (width * 0.7, height * 0.15),  # Topo direito
+            (width * 0.15, height * 0.5),  # Meio esquerdo
+            (width * 0.65, height * 0.55),  # Meio direito
+            (width * 0.1, height * 0.9),  # Baixo esquerdo
+        ]
+        
+        for x, y in text_positions:
+            # Criar texto em imagem separada para rotacionar
+            text_bbox = draw.textbbox((0, 0), prohibited_text, font=font_medium)
+            text_w = text_bbox[2] - text_bbox[0]
+            text_h = text_bbox[3] - text_bbox[1]
+            text_img = Image.new('RGBA', (int(text_w * 1.5), int(text_h * 1.5)), (0, 0, 0, 0))
+            text_draw = ImageDraw.Draw(text_img)
+            text_draw.text((text_w * 0.25, text_h * 0.25), prohibited_text, fill=text_color, font=font_medium)
+            text_img = text_img.rotate(-30, expand=True, fillcolor=(0, 0, 0, 0))
+            # Colar na posição correta
+            paste_x = int(x - text_img.width // 2)
+            paste_y = int(y - text_img.height // 2)
+            watermark.paste(text_img, (paste_x, paste_y), text_img)
+        
+        # 3. Barras verticais com "PARA USO EXCLUSIVO"
+        exclusive_text = "PARA USO EXCLUSIVO"
+        bar_width = int(width * 0.15)
+        bar_height = height
+        
+        # Barra esquerda
+        bar_left = Image.new('RGBA', (bar_width, bar_height), (0, 0, 255, 150))  # Azul semi-transparente
+        bar_draw_left = ImageDraw.Draw(bar_left)
+        # Texto vertical na barra
+        text_bbox = bar_draw_left.textbbox((0, 0), exclusive_text, font=font_small)
+        text_width = text_bbox[2] - text_bbox[0]
+        text_height = text_bbox[3] - text_bbox[1]
+        # Rotacionar texto 90 graus
+        text_img_left = Image.new('RGBA', (text_height, text_width), (0, 0, 0, 0))
+        text_draw_left = ImageDraw.Draw(text_img_left)
+        text_draw_left.text((0, 0), exclusive_text, fill=(255, 255, 255, 255), font=font_small)
+        text_img_left = text_img_left.rotate(90, expand=True, fillcolor=(0, 0, 0, 0))
+        # Centralizar na barra
+        paste_x = (bar_width - text_img_left.width) // 2
+        paste_y = (bar_height - text_img_left.height) // 2
+        bar_left.paste(text_img_left, (paste_x, paste_y), text_img_left)
+        watermark.paste(bar_left, (0, 0), bar_left)
+        
+        # Barra direita
+        bar_right = Image.new('RGBA', (bar_width, bar_height), (0, 0, 255, 150))
+        bar_draw_right = ImageDraw.Draw(bar_right)
+        text_img_right = Image.new('RGBA', (text_height, text_width), (0, 0, 0, 0))
+        text_draw_right = ImageDraw.Draw(text_img_right)
+        text_draw_right.text((0, 0), exclusive_text, fill=(255, 255, 255, 255), font=font_small)
+        text_img_right = text_img_right.rotate(90, expand=True, fillcolor=(0, 0, 0, 0))
+        paste_x = (bar_width - text_img_right.width) // 2
+        paste_y = (bar_height - text_img_right.height) // 2
+        bar_right.paste(text_img_right, (paste_x, paste_y), text_img_right)
+        watermark.paste(bar_right, (width - bar_width, 0), bar_right)
+        
+        # 4. Texto "VALORIZE O FOTÓGRAFO" no canto inferior direito (diagonal)
+        photographer_text = "VALORIZE O FOTÓGRAFO"
+        text_bbox_photog = draw.textbbox((0, 0), photographer_text, font=font_medium)
+        text_w_photog = text_bbox_photog[2] - text_bbox_photog[0]
+        text_h_photog = text_bbox_photog[3] - text_bbox_photog[1]
+        text_img_photog = Image.new('RGBA', (int(text_w_photog * 1.5), int(text_h_photog * 1.5)), (0, 0, 0, 0))
+        text_draw_photog = ImageDraw.Draw(text_img_photog)
+        text_draw_photog.text((text_w_photog * 0.25, text_h_photog * 0.25), photographer_text, fill=text_color, font=font_medium)
+        text_img_photog = text_img_photog.rotate(-30, expand=True, fillcolor=(0, 0, 0, 0))
+        paste_x_photog = int(width * 0.6 - text_img_photog.width // 2)
+        paste_y_photog = int(height * 0.85 - text_img_photog.height // 2)
+        watermark.paste(text_img_photog, (paste_x_photog, paste_y_photog), text_img_photog)
+        
+        # 5. Combinar marca d'água com imagem original
+        watermarked = Image.alpha_composite(image, watermark)
+        
+        # Converter de volta para RGB (remover canal alpha para JPEG)
+        if watermarked.mode == 'RGBA':
+            # Criar fundo branco para imagens com transparência
+            rgb_image = Image.new('RGB', watermarked.size, (255, 255, 255))
+            rgb_image.paste(watermarked, mask=watermarked.split()[3])  # Usar canal alpha como máscara
+            watermarked = rgb_image
+        else:
+            watermarked = watermarked.convert('RGB')
+        
+        # Salvar em bytes
+        output = BytesIO()
+        watermarked.save(output, format='JPEG', quality=85, optimize=True)
+        output.seek(0)
+        
+        return output.getvalue()

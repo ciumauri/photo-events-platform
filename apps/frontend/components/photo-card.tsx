@@ -52,14 +52,17 @@ export function PhotoCard({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleClick}
+      onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="relative aspect-square overflow-hidden">
+      <div className="relative aspect-square overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
         <Image
           src={photo.thumbnailUrl || "/placeholder.svg"}
           alt="Foto do evento"
           fill
           className="object-cover transition-transform duration-300 group-hover:scale-105"
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          onContextMenu={(e) => e.preventDefault()}
+          draggable={false}
         />
 
         {/* Watermark overlay for unpurchased photos */}

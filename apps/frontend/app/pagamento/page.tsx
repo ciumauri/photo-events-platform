@@ -102,13 +102,15 @@ function PaymentContent() {
                     key={item.photo.id}
                     className="group relative overflow-hidden rounded-lg border border-border"
                   >
-                    <div className="relative aspect-square">
+                    <div className="relative aspect-square" onContextMenu={(e) => e.preventDefault()}>
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto comprada"
                         fill
                         className="object-cover"
                         sizes="(max-width: 640px) 100vw, 300px"
+                        onContextMenu={(e) => e.preventDefault()}
+                        draggable={false}
                       />
                       <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">
                         <Button size="sm" variant="secondary">
@@ -182,13 +184,15 @@ function PaymentContent() {
               <CardContent className="space-y-4">
                 {cartItems.map((item) => (
                   <div key={item.photo.id} className="flex items-start gap-3">
-                    <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
+                    <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md" onContextMenu={(e) => e.preventDefault()}>
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto"
                         fill
                         className="object-cover"
                         sizes="64px"
+                        onContextMenu={(e) => e.preventDefault()}
+                        draggable={false}
                       />
                     </div>
                     <div className="flex-1 min-w-0">
