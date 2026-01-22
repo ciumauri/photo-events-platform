@@ -3,7 +3,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { login as apiLogin, logout as apiLogout, getStoredUser, getCurrentUser, isAuthenticated, type User, type LoginData } from "@/lib/api/auth"
+import { login as apiLogin, logout as apiLogout, getStoredUser, getCurrentUser, isAuthenticated, type LoginData } from "@/lib/api/auth"
+import type { User } from "@/lib/types"
 
 interface AuthContextType {
   user: User | null
@@ -25,12 +26,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Carregar usuário do localStorage na inicialização
     const storedUser = getStoredUser()
     if (storedUser && isAuthenticated()) {
-      setUser(storedUser)
+      // Mapear para tipo User
+      const user: User = {
+        id: storedUser.id,
+        email: storedUser.email,
+        role: storedUser.role as User['role'],
+        created_at: storedUser.created_at,
+      }
+      setUser(user)
       // Verificar se token ainda é válido
       getCurrentUser()
         .then((currentUser) => {
           if (currentUser) {
-            setUser(currentUser)
+            const mappedUser: User = {
+              id: currentUser.id,
+              email: currentUser.email,
+              role: currentUser.role as User['role'],
+              created_at: currentUser.created_at,
+            }
+            setUser(mappedUser)
           } else {
             setUser(null)
           }
@@ -49,7 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (data: LoginData) => {
     try {
       const authResponse = await apiLogin(data)
-      setUser(authResponse.user)
+      // Mapear resposta da API para tipo User
+      const user: User = {
+        id: authResponse.user.id,
+        email: authResponse.user.email,
+        role: authResponse.user.role as User['role'],
+      }
+      setUser(user)
       // Extrair nome do email (parte antes do @)
       const userName = authResponse.user.email.split("@")[0]
       toast.success("Login realizado com sucesso!", {
@@ -72,7 +92,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = async () => {
     const currentUser = await getCurrentUser()
-    setUser(currentUser)
+    if (currentUser) {
+      const mappedUser: User = {
+        id: currentUser.id,
+        email: currentUser.email,
+        role: currentUser.role as User['role'],
+        created_at: currentUser.created_at,
+      }
+      setUser(mappedUser)
+    } else {
+      setUser(null)
+    }
   }
 
   return (

@@ -1,10 +1,11 @@
 export interface User {
   id: string
-  name: string
+  name?: string
   email: string
   avatar?: string
-  role: 'customer' | 'photographer'
-  createdAt: Date
+  role: 'customer' | 'photographer' | 'CLIENT' | 'PHOTOGRAPHER' | 'ADMIN'
+  createdAt?: Date
+  created_at?: string
 }
 
 export interface Event {

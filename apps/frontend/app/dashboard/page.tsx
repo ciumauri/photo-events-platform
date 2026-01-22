@@ -37,7 +37,7 @@ import {
   TrendingUp,
   Plus,
   ArrowUpRight,
-  Wallet,
+  Wallet as WalletIcon,
   Clock,
   CheckCircle2,
   Upload,
@@ -320,7 +320,7 @@ export default function DashboardPage() {
               <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <Wallet className="h-5 w-5" />
+                    <WalletIcon className="h-5 w-5" />
                     Carteira
                   </CardTitle>
                   <CardDescription>Resumo do seu saldo</CardDescription>
@@ -545,7 +545,7 @@ export default function DashboardPage() {
                   </p>
                 </div>
                 <Button size="lg">
-                  <Wallet className="mr-2 h-4 w-4" />
+                  <WalletIcon className="mr-2 h-4 w-4" />
                   Sacar Tudo
                 </Button>
               </CardContent>

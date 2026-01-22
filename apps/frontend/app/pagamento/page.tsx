@@ -161,7 +161,7 @@ function PaymentContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header isLoggedIn userName="Maria Silva" />
+      <Header />
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         <Link
