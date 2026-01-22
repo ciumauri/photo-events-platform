@@ -46,9 +46,10 @@ async def upload_photo(
         photo_created_at = photo.created_at
         watermark_path = photo.watermark_path
         
-        # Gerar URL pública para watermark (preview)
+        # Gerar URL pré-assinada para watermark (preview)
+        # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
         storage = StorageService()
-        watermark_url = storage.get_public_url(watermark_path)
+        watermark_url = storage.get_presigned_url(watermark_path, expiration=604800)  # 7 dias
         
         # Criar resposta explicitamente a partir dos atributos para evitar recursão
         # Não usar from_attributes=True diretamente no objeto Photo para evitar
@@ -77,8 +78,33 @@ def list_photos_by_event(
 ):
     """Lista todas as fotos de um evento"""
     service = PhotoService(db)
+    storage = StorageService()
     photos = service.list_photos_by_event(event_id)
-    return photos
+    
+    # Gerar URLs pré-assinadas para as fotos com watermark (válidas por 7 dias)
+    # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
+    result = []
+    for photo in photos:
+        # Sempre usar URL pré-assinada (válida por 7 dias) para garantir acesso
+        # Funciona para qualquer serviço S3-compatible (Tebi, AWS S3, etc)
+        watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=604800)  # 7 dias
+        
+        if not watermark_url:
+            # Se falhar, tentar novamente ou logar erro
+            print(f"AVISO: Falha ao gerar URL pré-assinada para foto {photo.id}")
+            watermark_url = None  # Frontend deve tratar None
+        
+        result.append(
+            PhotoResponse(
+                id=photo.id,
+                event_id=photo.event_id,
+                original_path=photo.original_path,
+                watermark_path=photo.watermark_path,
+                watermark_url=watermark_url,
+                created_at=photo.created_at,
+            )
+        )
+    return result
 
 
 @router.get("/{photo_id}", response_model=PhotoResponse)
@@ -88,10 +114,22 @@ def get_photo(
 ):
     """Obtém uma foto por ID"""
     service = PhotoService(db)
+    storage = StorageService()
     photo = service.get_photo(photo_id)
     if not photo:
         raise HTTPException(status_code=404, detail="Foto não encontrada")
-    return photo
+    
+    # Gerar URL pré-assinada para watermark
+    watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=604800)  # 7 dias
+    
+    return PhotoResponse(
+        id=photo.id,
+        event_id=photo.event_id,
+        original_path=photo.original_path,
+        watermark_path=photo.watermark_path,
+        watermark_url=watermark_url,
+        created_at=photo.created_at,
+    )
 
 
 @router.delete("/{photo_id}", status_code=204)

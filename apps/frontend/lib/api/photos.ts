@@ -11,6 +11,7 @@ export interface ApiPhoto {
     event_id: string
     original_path: string
     watermark_path: string
+    watermark_url: string | null
     created_at: string
 }
 
@@ -53,8 +54,10 @@ export async function fetchPhotosByEventId(eventId: string): Promise<Photo[]> {
 
         const data: ApiPhoto[] = await response.json()
 
-        // TODO: Gerar URLs públicas para watermark
-        return data.map((photo) => mapApiPhotoToPhoto(photo))
+        // Usar watermark_url se disponível, senão usar placeholder
+        return data.map((photo) =>
+            mapApiPhotoToPhoto(photo, photo.watermark_url || undefined)
+        )
     } catch (error) {
         console.error("Error fetching photos:", error)
         throw error
