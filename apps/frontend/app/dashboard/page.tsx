@@ -45,7 +45,7 @@ import {
   Pencil,
 } from "lucide-react"
 import { fetchEvents, createEvent, updateEvent } from "@/lib/api"
-import type { Event } from "@/lib/types"
+import type { Event, DashboardStats, RecentSale } from "@/lib/types"
 import {
   Select,
   SelectContent,
@@ -77,13 +77,13 @@ export default function DashboardPage() {
   const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
   
   // TODO: Implementar endpoints para stats e wallet
-  const stats = {
+  const stats: DashboardStats = {
     totalEvents: photographerEvents.length,
     totalPhotos: 0,
     totalSales: 0,
     totalRevenue: 0,
     pendingWithdrawal: 0,
-    recentSales: [],
+    recentSales: [] as RecentSale[],
   }
   const wallet = {
     photographerId: "",
