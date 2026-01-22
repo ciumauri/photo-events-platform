@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { login as apiLogin, logout as apiLogout, getStoredUser, getCurrentUser, isAuthenticated, type User, type LoginData } from "@/lib/api/auth"
 
 interface AuthContextType {
@@ -49,6 +50,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const authResponse = await apiLogin(data)
       setUser(authResponse.user)
+      // Extrair nome do email (parte antes do @)
+      const userName = authResponse.user.email.split("@")[0]
+      toast.success("Login realizado com sucesso!", {
+        description: `Bem-vindo, ${userName}!`,
+      })
       router.push("/")
     } catch (error) {
       throw error
@@ -58,6 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     apiLogout()
     setUser(null)
+    toast.info("Logout realizado", {
+      description: "Você foi desconectado com sucesso.",
+    })
     router.push("/")
   }
 

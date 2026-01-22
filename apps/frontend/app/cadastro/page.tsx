@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import Link from "next/link"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
@@ -28,12 +29,20 @@ export default function RegisterPage() {
 
     // Validações
     if (password !== confirmPassword) {
-      setError("As senhas não coincidem")
+      const errorMsg = "As senhas não coincidem"
+      setError(errorMsg)
+      toast.error("Erro de validação", {
+        description: errorMsg,
+      })
       return
     }
 
     if (password.length < 6) {
-      setError("A senha deve ter pelo menos 6 caracteres")
+      const errorMsg = "A senha deve ter pelo menos 6 caracteres"
+      setError(errorMsg)
+      toast.error("Erro de validação", {
+        description: errorMsg,
+      })
       return
     }
 
@@ -41,9 +50,16 @@ export default function RegisterPage() {
 
     try {
       await register({ email, password, role })
+      toast.success("Cadastro realizado com sucesso!", {
+        description: `Conta ${role === "PHOTOGRAPHER" ? "de fotógrafo" : "de cliente"} criada. Faça login para continuar.`,
+      })
       router.push("/login?registered=true")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao cadastrar. Tente novamente.")
+      const errorMessage = err instanceof Error ? err.message : "Erro ao cadastrar. Tente novamente."
+      setError(errorMessage)
+      toast.error("Erro ao cadastrar", {
+        description: errorMessage,
+      })
     } finally {
       setIsLoading(false)
     }

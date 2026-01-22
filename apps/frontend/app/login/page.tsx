@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { toast } from "sonner"
 import Link from "next/link"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
@@ -41,9 +42,14 @@ export default function LoginPage() {
 
     try {
       await login({ email, password })
+      // Toast será exibido pelo AuthContext
       router.push("/")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao fazer login. Tente novamente.")
+      const errorMessage = err instanceof Error ? err.message : "Erro ao fazer login. Tente novamente."
+      setError(errorMessage)
+      toast.error("Erro ao fazer login", {
+        description: errorMessage,
+      })
     } finally {
       setIsLoading(false)
     }

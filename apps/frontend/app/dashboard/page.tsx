@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
+import { toast } from "sonner"
 import { Header } from "@/components/header"
 import { StatsCard } from "@/components/stats-card"
 import { Button } from "@/components/ui/button"
@@ -128,6 +129,10 @@ export default function DashboardPage() {
       // Adicionar o novo evento à lista
       setPhotographerEvents([...photographerEvents, newEvent])
       
+      toast.success("Evento criado com sucesso!", {
+        description: `${newEvent.name} foi adicionado à sua lista de eventos.`,
+      })
+      
       // Limpar formulário e fechar modal
       setEventName("")
       setEventDate("")
@@ -138,7 +143,11 @@ export default function DashboardPage() {
       setIsCreateEventOpen(false)
     } catch (error) {
       console.error("Error creating event:", error)
-      setCreateEventError(error instanceof Error ? error.message : "Erro ao criar evento")
+      const errorMessage = error instanceof Error ? error.message : "Erro ao criar evento"
+      setCreateEventError(errorMessage)
+      toast.error("Erro ao criar evento", {
+        description: errorMessage,
+      })
     } finally {
       setIsCreatingEvent(false)
     }
@@ -175,6 +184,10 @@ export default function DashboardPage() {
       // Atualizar o evento na lista
       setPhotographerEvents(photographerEvents.map(e => e.id === updatedEvent.id ? updatedEvent : e))
       
+      toast.success("Evento atualizado com sucesso!", {
+        description: `As alterações em ${updatedEvent.name} foram salvas.`,
+      })
+      
       // Limpar formulário e fechar modal
       setEditingEvent(null)
       setEventName("")
@@ -185,7 +198,11 @@ export default function DashboardPage() {
       setEventPricePerPhoto("")
     } catch (error) {
       console.error("Error updating event:", error)
-      setUpdateEventError(error instanceof Error ? error.message : "Erro ao atualizar evento")
+      const errorMessage = error instanceof Error ? error.message : "Erro ao atualizar evento"
+      setUpdateEventError(errorMessage)
+      toast.error("Erro ao atualizar evento", {
+        description: errorMessage,
+      })
     } finally {
       setIsUpdatingEvent(false)
     }

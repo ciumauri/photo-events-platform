@@ -1,6 +1,7 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react"
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react"
+import { toast } from "sonner"
 import type { CartItem, Photo, Event } from "@/lib/types"
 
 interface CartContextType {
@@ -66,13 +67,19 @@ function loadCartFromStorage(): CartItem[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([])
   const [cartOpen, setCartOpen] = useState(false)
+  const previousCartLengthRef = useRef<number>(0)
+  const lastAddedPhotoRef = useRef<{ photoId: string; price: number; eventName: string } | null>(null)
+  const lastRemovedPhotoRef = useRef<boolean>(false)
+  const isInitialMountRef = useRef(true)
 
   // Carregar carrinho do localStorage na inicialização
   useEffect(() => {
     const savedCart = loadCartFromStorage()
     if (savedCart.length > 0) {
       setCart(savedCart)
+      previousCartLengthRef.current = savedCart.length
     }
+    isInitialMountRef.current = false
   }, [])
 
   // Salvar carrinho no localStorage sempre que mudar
@@ -85,23 +92,83 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [cart])
 
+  // Detectar quando uma foto é adicionada ou removida e disparar toast
+  useEffect(() => {
+    // Ignorar no mount inicial
+    if (isInitialMountRef.current) {
+      return
+    }
+
+    const previousLength = previousCartLengthRef.current
+    const currentLength = cart.length
+
+    // Se o carrinho aumentou, uma foto foi adicionada
+    if (currentLength > previousLength && lastAddedPhotoRef.current) {
+      const { photoId, price, eventName } = lastAddedPhotoRef.current
+      
+      // Verificar se a foto realmente está no carrinho
+      if (cart.some((item) => item.photo.id === photoId)) {
+        toast.success("Foto adicionada ao carrinho!", {
+          description: `R$ ${price.toFixed(2)} - ${eventName}`,
+        })
+      }
+      
+      // Limpar referência
+      lastAddedPhotoRef.current = null
+    }
+    
+    // Se o carrinho diminuiu, uma foto foi removida
+    if (currentLength < previousLength && lastRemovedPhotoRef.current) {
+      toast.success("Foto removida do carrinho", {
+        description: "A foto foi removida com sucesso.",
+      })
+      
+      // Limpar referência
+      lastRemovedPhotoRef.current = false
+    }
+    
+    // Atualizar referência do tamanho anterior
+    previousCartLengthRef.current = cart.length
+  }, [cart])
+
   const addToCart = (photo: Photo, event: Event) => {
     setCart((currentCart) => {
       // Verificar se a foto já está no carrinho
       if (currentCart.some((item) => item.photo.id === photo.id)) {
+        toast.info("Foto já está no carrinho", {
+          description: "Esta foto já foi adicionada anteriormente.",
+        })
         return currentCart
       }
+      
+      // Salvar referência da foto adicionada para o toast
+      lastAddedPhotoRef.current = {
+        photoId: photo.id,
+        price: photo.price,
+        eventName: event.name,
+      }
+      
       return [...currentCart, { photo, event }]
     })
   }
 
   const removeFromCart = (photoId: string) => {
-    setCart((currentCart) => currentCart.filter((item) => item.photo.id !== photoId))
+    setCart((currentCart) => {
+      const item = currentCart.find((item) => item.photo.id === photoId)
+      if (item) {
+        // Marcar que uma foto foi removida para o toast
+        lastRemovedPhotoRef.current = true
+      }
+      return currentCart.filter((item) => item.photo.id !== photoId)
+    })
   }
 
   const clearCart = () => {
     setCart([])
     localStorage.removeItem(CART_STORAGE_KEY)
+    toast.info("Carrinho limpo", {
+      description: "Todas as fotos foram removidas do carrinho.",
+    })
   }
 
   const isInCart = (photoId: string) => {

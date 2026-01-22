@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
+import { toast } from "sonner"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
@@ -66,6 +67,10 @@ function PaymentContent() {
 
   const handlePaymentComplete = () => {
     setPaymentComplete(true)
+    toast.success("Pagamento confirmado!", {
+      description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
+      duration: 5000,
+    })
   }
 
   if (isLoading) {
@@ -184,7 +189,7 @@ function PaymentContent() {
               <CardContent className="space-y-4">
                 {cartItems.map((item) => (
                   <div key={item.photo.id} className="flex items-start gap-3">
-                    <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md" onContextMenu={(e) => e.preventDefault()}>
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md" onContextMenu={(e) => e.preventDefault()}>
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto"

@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Upload, X, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
@@ -77,6 +78,9 @@ export function PhotoUpload({ eventId, onUploadSuccess }: PhotoUploadProps) {
     try {
       await Promise.all(uploadPromises)
       setUploadProgress(100)
+      toast.success("Fotos enviadas com sucesso!", {
+        description: `${successfulUploads.length} foto(s) foram enviadas.`,
+      })
       setTimeout(() => {
         setIsUploading(false)
         setUploadProgress(0)
@@ -89,7 +93,11 @@ export function PhotoUpload({ eventId, onUploadSuccess }: PhotoUploadProps) {
         }
       }, 1000)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao fazer upload das fotos")
+      const errorMessage = err instanceof Error ? err.message : "Erro ao fazer upload das fotos"
+      setError(errorMessage)
+      toast.error("Erro ao enviar fotos", {
+        description: errorMessage,
+      })
       setIsUploading(false)
       setUploadProgress(0)
     }
