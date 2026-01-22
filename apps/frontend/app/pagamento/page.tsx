@@ -38,8 +38,8 @@ function PaymentContent() {
           return
         }
 
-        // Buscar fotos
-        const photos = await fetchPhotosByEventId(eventId || "")
+        // Buscar fotos com o preço do evento
+        const photos = await fetchPhotosByEventId(eventId || "", event.pricePerPhoto)
         const items = itemIds
           .map((id) => {
             const photo = photos.find((p) => p.id === id)
