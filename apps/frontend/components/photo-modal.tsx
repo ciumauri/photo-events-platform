@@ -39,9 +39,9 @@ export function PhotoModal({
         <VisuallyHidden>
           <DialogTitle>Visualizacao da foto</DialogTitle>
         </VisuallyHidden>
-        <div className="relative flex flex-col">
+        <div className="flex flex-col">
           {/* Image */}
-          <div className="relative aspect-[4/3] w-full bg-secondary" onContextMenu={(e) => e.preventDefault()}>
+          <div className="relative aspect-4/3 w-full shrink-0 bg-secondary" onContextMenu={(e) => e.preventDefault()}>
             <Image
               src={photo.thumbnailUrl || "/placeholder.svg"}
               alt="Foto do evento"
@@ -85,7 +85,7 @@ export function PhotoModal({
           </div>
 
           {/* Actions bar */}
-          <div className="flex items-center justify-between border-t border-border p-4">
+          <div className="flex items-center justify-between border-t border-border px-4 py-3 shrink-0">
             <div className="flex items-center gap-2">
               {photo.isPurchased || isPurchasedView ? (
                 <Badge className="bg-success text-success-foreground">Comprada</Badge>
@@ -105,7 +105,12 @@ export function PhotoModal({
                     Download
                   </Button>
                 </>
-              ) : null}
+              ) : (
+                <Button size="sm" onClick={() => onAddToCart?.(photo)}>
+                  <ShoppingCart className="mr-2 h-4 w-4" />
+                  Adicionar ao Carrinho
+                </Button>
+              )}
             </div>
           </div>
         </div>
