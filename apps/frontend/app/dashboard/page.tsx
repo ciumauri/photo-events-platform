@@ -77,20 +77,22 @@ export default function DashboardPage() {
   const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
   
   // TODO: Implementar endpoints para stats e wallet
+  const recentSales: RecentSale[] = []
   const stats: DashboardStats = {
     totalEvents: photographerEvents.length,
     totalPhotos: 0,
     totalSales: 0,
     totalRevenue: 0,
     pendingWithdrawal: 0,
-    recentSales: [] as RecentSale[],
+    recentSales,
   }
+  const walletEvents: EventBalance[] = []
   const wallet: Wallet = {
     photographerId: "",
     totalBalance: 0,
     availableBalance: 0,
     pendingBalance: 0,
-    events: [] as EventBalance[],
+    events: walletEvents,
   }
 
   const loadEvents = async () => {
