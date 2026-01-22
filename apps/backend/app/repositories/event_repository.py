@@ -25,3 +25,8 @@ class EventRepository:
         self.db.commit()
         self.db.refresh(event)
         return event
+
+    def update(self, event: Event) -> Event:
+        self.db.commit()
+        self.db.refresh(event)
+        return event

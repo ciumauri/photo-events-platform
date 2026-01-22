@@ -41,8 +41,9 @@ import {
   CheckCircle2,
   Upload,
   Settings,
+  Pencil,
 } from "lucide-react"
-import { fetchEvents, createEvent } from "@/lib/api"
+import { fetchEvents, createEvent, updateEvent } from "@/lib/api"
 import type { Event } from "@/lib/types"
 import {
   Select,
@@ -62,6 +63,9 @@ export default function DashboardPage() {
   const [isCreatingEvent, setIsCreatingEvent] = useState(false)
   const [createEventError, setCreateEventError] = useState<string | null>(null)
   const [uploadEventId, setUploadEventId] = useState<string | null>(null)
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null)
+  const [isUpdatingEvent, setIsUpdatingEvent] = useState(false)
+  const [updateEventError, setUpdateEventError] = useState<string | null>(null)
   
   // Form state
   const [eventName, setEventName] = useState("")
@@ -137,6 +141,53 @@ export default function DashboardPage() {
       setCreateEventError(error instanceof Error ? error.message : "Erro ao criar evento")
     } finally {
       setIsCreatingEvent(false)
+    }
+  }
+
+  const handleEditEvent = (event: Event) => {
+    setEditingEvent(event)
+    setEventName(event.name)
+    setEventDate(new Date(event.date).toISOString().split('T')[0])
+    setEventLocation(event.location || "")
+    setEventCoverImage(event.coverImage || "")
+    setEventCategory(event.category)
+    setEventPricePerPhoto(event.pricePerPhoto.toString())
+    setUpdateEventError(null)
+  }
+
+  const handleUpdateEvent = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingEvent) return
+
+    setIsUpdatingEvent(true)
+    setUpdateEventError(null)
+
+    try {
+      const updatedEvent = await updateEvent(editingEvent.id, {
+        name: eventName,
+        date: new Date(eventDate).toISOString(),
+        location: eventLocation || undefined,
+        cover_image: eventCoverImage || undefined,
+        category: eventCategory,
+        price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
+      })
+
+      // Atualizar o evento na lista
+      setPhotographerEvents(photographerEvents.map(e => e.id === updatedEvent.id ? updatedEvent : e))
+      
+      // Limpar formulário e fechar modal
+      setEditingEvent(null)
+      setEventName("")
+      setEventDate("")
+      setEventLocation("")
+      setEventCoverImage("")
+      setEventCategory("outro")
+      setEventPricePerPhoto("")
+    } catch (error) {
+      console.error("Error updating event:", error)
+      setUpdateEventError(error instanceof Error ? error.message : "Erro ao atualizar evento")
+    } finally {
+      setIsUpdatingEvent(false)
     }
   }
 
@@ -343,6 +394,15 @@ export default function DashboardPage() {
                             <ArrowUpRight className="mr-1 h-4 w-4" />
                             Ver
                           </Link>
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="flex-1 bg-transparent"
+                          onClick={() => handleEditEvent(event)}
+                        >
+                          <Pencil className="mr-1 h-4 w-4" />
+                          Editar
                         </Button>
                         <Button 
                           variant="outline" 
@@ -581,6 +641,136 @@ export default function DashboardPage() {
                   </>
                 ) : (
                   "Criar Evento"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Event Dialog */}
+      <Dialog open={!!editingEvent} onOpenChange={(open) => !open && setEditingEvent(null)}>
+        <DialogContent className="sm:max-w-[425px] border-border bg-card">
+          <DialogHeader>
+            <DialogTitle>Editar Evento</DialogTitle>
+            <DialogDescription>
+              Atualize as informações do evento.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateEvent} className="grid gap-4 py-4">
+            {updateEventError && (
+              <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                {updateEventError}
+              </div>
+            )}
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-name" className="text-right">
+                Nome
+              </Label>
+              <Input
+                id="edit-name"
+                name="name"
+                value={eventName}
+                onChange={(e) => setEventName(e.target.value)}
+                className="col-span-3"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-date" className="text-right">
+                Data
+              </Label>
+              <Input
+                id="edit-date"
+                name="date"
+                type="date"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                className="col-span-3"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-location" className="text-right">
+                Localização
+              </Label>
+              <Input
+                id="edit-location"
+                name="location"
+                value={eventLocation}
+                onChange={(e) => setEventLocation(e.target.value)}
+                className="col-span-3"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-cover_image" className="text-right">
+                URL Imagem
+              </Label>
+              <Input
+                id="edit-cover_image"
+                name="cover_image"
+                value={eventCoverImage}
+                onChange={(e) => setEventCoverImage(e.target.value)}
+                className="col-span-3"
+                placeholder="https://images.unsplash.com/..."
+                required
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-category" className="text-right">
+                Categoria
+              </Label>
+              <Select
+                name="category"
+                value={eventCategory}
+                onValueChange={(value) => setEventCategory(value as Event["category"])}
+                required
+              >
+                <SelectTrigger className="col-span-3">
+                  <SelectValue placeholder="Selecione uma categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="casamento">Casamento</SelectItem>
+                  <SelectItem value="formatura">Formatura</SelectItem>
+                  <SelectItem value="festa">Festa</SelectItem>
+                  <SelectItem value="corporativo">Corporativo</SelectItem>
+                  <SelectItem value="outro">Outro</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-price_per_photo" className="text-right">
+                Preço/Foto
+              </Label>
+              <Input
+                id="edit-price_per_photo"
+                name="price_per_photo"
+                type="number"
+                step="0.01"
+                value={eventPricePerPhoto}
+                onChange={(e) => setEventPricePerPhoto(e.target.value)}
+                className="col-span-3"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingEvent(null)}
+                disabled={isUpdatingEvent}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={isUpdatingEvent}>
+                {isUpdatingEvent ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Atualizando...
+                  </>
+                ) : (
+                  "Atualizar Evento"
                 )}
               </Button>
             </DialogFooter>

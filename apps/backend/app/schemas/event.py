@@ -21,6 +21,16 @@ class EventCreate(EventBase):
     pass
 
 
+class EventUpdate(BaseModel):
+    name: Optional[str] = None
+    date: Optional[datetime] = None
+    status: Optional[EventStatus] = None
+    location: Optional[str] = None
+    cover_image: Optional[str] = None
+    category: Optional[EventCategory] = None
+    price_per_photo: Optional[Decimal] = None
+
+
 class EventResponse(EventBase):
     id: UUID
     photographer_id: UUID

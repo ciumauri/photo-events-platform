@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 
 from app.repositories.event_repository import EventRepository
-from app.schemas.event import EventCreate, EventResponse
+from app.schemas.event import EventCreate, EventUpdate, EventResponse
 from app.models.event import Event
 
 
@@ -31,3 +31,19 @@ class EventService:
             price_per_photo=event_data.price_per_photo,
         )
         return self.repository.create(event)
+
+    def update_event(self, event_id: UUID, event_data: EventUpdate, photographer_id: UUID) -> Event:
+        """Atualiza um evento"""
+        event = self.repository.get_by_id(event_id)
+        if not event:
+            raise ValueError("Evento não encontrado")
+
+        if event.photographer_id != photographer_id:
+            raise ValueError("Evento não pertence ao fotógrafo")
+
+        # Atualizar apenas campos fornecidos
+        update_data = event_data.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(event, field, value)
+
+        return self.repository.update(event)

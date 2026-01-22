@@ -114,6 +114,16 @@ export interface CreateEventData {
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }
 
+export interface UpdateEventData {
+    name?: string
+    date?: string // ISO date string
+    location?: string
+    cover_image?: string
+    category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro"
+    price_per_photo?: number
+    status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+}
+
 /**
  * Cria um novo evento (apenas para fotógrafos)
  */
@@ -148,6 +158,47 @@ export async function createEvent(eventData: CreateEventData): Promise<Event> {
         return mapApiEventToEvent(data)
     } catch (error) {
         console.error("Error creating event:", error)
+        throw error
+    }
+}
+
+/**
+ * Atualiza um evento existente (apenas para fotógrafos)
+ */
+export async function updateEvent(eventId: string, eventData: UpdateEventData): Promise<Event> {
+    const token = getAccessToken()
+    if (!token) {
+        throw new Error("Usuário não autenticado")
+    }
+
+    try {
+        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.event(eventId)}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+                ...eventData,
+                price_per_photo: eventData.price_per_photo?.toFixed(2), // Enviar como string com 2 casas decimais
+            }),
+        })
+
+        if (!response.ok) {
+            let errorMessage = response.statusText
+            try {
+                const errorData = await response.json()
+                errorMessage = errorData.detail || errorData.message || errorMessage
+            } catch {
+                // Se não conseguir parsear JSON, usar statusText
+            }
+            throw new Error(`Failed to update event: ${errorMessage}`)
+        }
+
+        const data: ApiEvent = await response.json()
+        return mapApiEventToEvent(data)
+    } catch (error) {
+        console.error("Error updating event:", error)
         throw error
     }
 }
