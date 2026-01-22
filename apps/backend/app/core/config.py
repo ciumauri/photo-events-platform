@@ -16,9 +16,10 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
 
     # S3 Storage (Tebi ou AWS S3)
-    # Para Tebi: configure s3_endpoint_url com a URL do Tebi
+    # Para Tebi: configure s3_endpoint_url com https://s3.tebi.io
     # Para AWS S3: deixe s3_endpoint_url vazio
-    s3_endpoint_url: str = ""  # URL do Tebi (ex: https://tebi.example.com) ou vazio para AWS S3
+    # Documentação Tebi: https://docs.tebi.io/guides/python-boto3
+    s3_endpoint_url: str = ""  # URL do Tebi (https://s3.tebi.io) ou vazio para AWS S3
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     s3_bucket_name: str = ""

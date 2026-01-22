@@ -52,6 +52,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Loader2 } from "lucide-react"
+import { PhotoUpload } from "@/components/photo-upload"
 
 export default function DashboardPage() {
   const [selectedEventForWithdraw, setSelectedEventForWithdraw] = useState<string | null>(null)
@@ -60,6 +61,7 @@ export default function DashboardPage() {
   const [isCreateEventOpen, setIsCreateEventOpen] = useState(false)
   const [isCreatingEvent, setIsCreatingEvent] = useState(false)
   const [createEventError, setCreateEventError] = useState<string | null>(null)
+  const [uploadEventId, setUploadEventId] = useState<string | null>(null)
   
   // Form state
   const [eventName, setEventName] = useState("")
@@ -86,19 +88,20 @@ export default function DashboardPage() {
     events: [],
   }
 
-  useEffect(() => {
-    async function loadEvents() {
-      try {
-        setIsLoading(true)
-        const events = await fetchEvents()
-        // TODO: Filtrar apenas eventos do fotógrafo logado
-        setPhotographerEvents(events)
-      } catch (error) {
-        console.error("Error loading events:", error)
-      } finally {
-        setIsLoading(false)
-      }
+  const loadEvents = async () => {
+    try {
+      setIsLoading(true)
+      const events = await fetchEvents()
+      // TODO: Filtrar apenas eventos do fotógrafo logado
+      setPhotographerEvents(events)
+    } catch (error) {
+      console.error("Error loading events:", error)
+    } finally {
+      setIsLoading(false)
     }
+  }
+
+  useEffect(() => {
     loadEvents()
   }, [])
 
@@ -341,7 +344,12 @@ export default function DashboardPage() {
                             Ver
                           </Link>
                         </Button>
-                        <Button variant="outline" size="sm" className="flex-1 bg-transparent">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="flex-1 bg-transparent"
+                          onClick={() => setUploadEventId(event.id)}
+                        >
                           <Upload className="mr-1 h-4 w-4" />
                           Enviar
                         </Button>
@@ -577,6 +585,33 @@ export default function DashboardPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload Photos Dialog */}
+      <Dialog open={!!uploadEventId} onOpenChange={(open) => !open && setUploadEventId(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Enviar Fotos</DialogTitle>
+            <DialogDescription>
+              Selecione as fotos para enviar ao evento
+            </DialogDescription>
+          </DialogHeader>
+          {uploadEventId && (
+            <PhotoUpload
+              eventId={uploadEventId}
+              onUploadSuccess={async () => {
+                setUploadEventId(null)
+                // Recarregar eventos para atualizar contagem de fotos
+                await loadEvents()
+              }}
+            />
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUploadEventId(null)}>
+              Fechar
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

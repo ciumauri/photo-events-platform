@@ -1,5 +1,6 @@
 from app.schemas.user import UserBase, UserCreate, UserResponse, UserLogin
 from app.schemas.event import EventBase, EventCreate, EventResponse
+from app.schemas.photo import PhotoResponse, PhotoUploadResponse
 
 __all__ = [
     "UserBase",
@@ -9,4 +10,6 @@ __all__ = [
     "EventBase",
     "EventCreate",
     "EventResponse",
+    "PhotoResponse",
+    "PhotoUploadResponse",
 ]

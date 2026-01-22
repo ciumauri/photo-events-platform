@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api import events, auth
+from app.api import events, auth, photos
 
 app = FastAPI(
     title="Photo Events Platform API",
@@ -21,6 +21,7 @@ app.add_middleware(
 # Rotas
 app.include_router(auth.router)
 app.include_router(events.router)
+app.include_router(photos.router)
 
 
 @app.get("/")

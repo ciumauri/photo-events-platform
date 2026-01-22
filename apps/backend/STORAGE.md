@@ -33,7 +33,9 @@ s3://bucket-name/
 
 ```bash
 # Para Tebi
-S3_ENDPOINT_URL=https://tebi.example.com
+# Endpoint oficial do Tebi: https://s3.tebi.io
+# Documentação: https://docs.tebi.io/guides/python-boto3
+S3_ENDPOINT_URL=https://s3.tebi.io
 S3_ACCESS_KEY_ID=your-access-key
 S3_SECRET_ACCESS_KEY=your-secret-key
 S3_BUCKET_NAME=photo-events-bucket

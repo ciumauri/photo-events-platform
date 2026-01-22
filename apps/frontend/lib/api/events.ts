@@ -3,6 +3,7 @@
  */
 
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
+import { getAccessToken } from "./auth"
 import type { Event } from "../types"
 
 export interface ApiEvent {
@@ -117,7 +118,7 @@ export interface CreateEventData {
  * Cria um novo evento (apenas para fotógrafos)
  */
 export async function createEvent(eventData: CreateEventData): Promise<Event> {
-    const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null
+    const token = getAccessToken()
     if (!token) {
         throw new Error("Usuário não autenticado")
     }

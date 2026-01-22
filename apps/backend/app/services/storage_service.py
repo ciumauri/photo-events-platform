@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 from typing import BinaryIO, Optional
 from uuid import UUID
 import io
+import os
 
 from app.core.config import settings
 
@@ -22,17 +23,61 @@ class StorageService:
 
         # Configurar cliente S3
         # Se endpoint_url estiver configurado, usa Tebi (S3-compatible)
+        # Endpoint do Tebi: https://s3.tebi.io
         # Caso contrário, usa AWS S3 padrão
         if settings.s3_endpoint_url:
             # Tebi ou outro serviço S3-compatible
-            self.s3_client = boto3.client(
-                "s3",
-                endpoint_url=settings.s3_endpoint_url,
+            # Seguindo a documentação do Tebi: https://docs.tebi.io/guides/python-boto3
+            
+            # Definir variáveis de ambiente
+            os.environ["AWS_DEFAULT_REGION"] = settings.s3_region
+            os.environ["AWS_REGION"] = settings.s3_region
+            
+            # Desabilitar completamente o sistema de retry que causa loops
+            # Criar sessão customizada sem handlers de retry
+            session = boto3.Session(
                 aws_access_key_id=settings.s3_access_key_id,
                 aws_secret_access_key=settings.s3_secret_access_key,
                 region_name=settings.s3_region,
-                config=Config(signature_version="s3v4"),
             )
+            
+            # Configuração que desabilita retry e detecção de região
+            config = Config(
+                signature_version="s3v4",
+                s3={
+                    "addressing_style": "path",
+                },
+                retries={
+                    "max_attempts": 0,  # Desabilitar completamente retries
+                    "mode": "standard",
+                },
+            )
+            
+            # Criar cliente com sessão customizada
+            self.s3_client = session.client(
+                "s3",
+                endpoint_url=settings.s3_endpoint_url,
+                config=config,
+            )
+            
+            # Remover TODOS os handlers de retry que podem causar loops
+            try:
+                # Remover handler de redirect_from_error
+                event_emitter = self.s3_client.meta.events
+                # Listar e remover todos os handlers de needs-retry.s3
+                handlers_to_remove = []
+                if hasattr(event_emitter, '_emitter'):
+                    handlers = event_emitter._emitter._handlers.get('needs-retry.s3', [])
+                    for handler in handlers:
+                        if 'redirect_from_error' in str(handler):
+                            handlers_to_remove.append(handler)
+                    for handler in handlers_to_remove:
+                        try:
+                            event_emitter.unregister('needs-retry.s3', handler)
+                        except:
+                            pass
+            except Exception:
+                pass
         else:
             # AWS S3 padrão
             self.s3_client = boto3.client(
@@ -45,6 +90,7 @@ class StorageService:
     def upload_photo(
         self,
         event_id: UUID,
+        event_name: str,
         photo_id: UUID,
         file_content: BinaryIO,
         filename: str,
@@ -55,13 +101,14 @@ class StorageService:
 
         Args:
             event_id: ID do evento
+            event_name: Nome do evento (usado para criar pasta)
             photo_id: ID da foto
             file_content: Conteúdo do arquivo (BinaryIO)
             filename: Nome do arquivo
             is_watermark: Se True, é a versão com watermark (pública)
 
         Returns:
-            Caminho S3 do arquivo (ex: s3://bucket/photos/event_id/photo_id/original.jpg)
+            Caminho S3 do arquivo (ex: s3://bucket/photos/{event_name}/{photo_id}/original.jpg)
         """
         if not self.bucket_name:
             raise ValueError("S3 bucket não configurado")
@@ -69,21 +116,36 @@ class StorageService:
         # Determinar tipo de arquivo
         file_type = "watermark" if is_watermark else "original"
 
-        # Construir caminho: photos/{event_id}/{photo_id}/{tipo}.{ext}
+        # Normalizar nome do evento para usar como nome de pasta (remover caracteres especiais)
+        import re
+
+        safe_event_name = re.sub(r"[^a-zA-Z0-9_-]", "_", event_name).strip("_")
+
+        # Construir caminho: photos/{event_name}/{photo_id}/{tipo}.{ext}
         file_ext = filename.split(".")[-1] if "." in filename else "jpg"
-        s3_key = f"photos/{event_id}/{photo_id}/{file_type}.{file_ext}"
+        s3_key = f"photos/{safe_event_name}/{photo_id}/{file_type}.{file_ext}"
 
         try:
+            # Resetar posição do arquivo para o início
+            file_content.seek(0)
+
+            # Preparar argumentos extras
+            extra_args = {
+                "ContentType": f"image/{file_ext}",
+            }
+
+            # ACL pode não ser suportado por todos os serviços S3-compatible
+            # Remover ACL e usar políticas de bucket ou URLs pré-assinadas
+            # Se necessário, configurar ACL via políticas de bucket
+            # extra_args["ACL"] = "private" if not is_watermark else "public-read"
+
             # Fazer upload
+            # A configuração (Config) já foi feita na criação do cliente
             self.s3_client.upload_fileobj(
                 file_content,
                 self.bucket_name,
                 s3_key,
-                ExtraArgs={
-                    "ContentType": f"image/{file_ext}",
-                    # Original é privado, watermark é público
-                    "ACL": "private" if not is_watermark else "public-read",
-                },
+                ExtraArgs=extra_args,
             )
 
             # Retornar caminho S3
