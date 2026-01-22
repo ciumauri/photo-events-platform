@@ -25,7 +25,8 @@ import {
   User,
 } from "lucide-react"
 import { fetchEventById, fetchPhotosByEventId } from "@/lib/api"
-import type { Photo, CartItem, Event } from "@/lib/types"
+import type { Photo, Event } from "@/lib/types"
+import { useCart } from "@/lib/contexts/cart-context"
 import { Loader2 } from "lucide-react"
 
 export default function EventPageClient({ id }: { id: string }) {
@@ -35,9 +36,10 @@ export default function EventPageClient({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
 
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
-  const [cartOpen, setCartOpen] = useState(false)
-  const [cart, setCart] = useState<CartItem[]>([])
   const [facialSearchOpen, setFacialSearchOpen] = useState(false)
+  
+  // Usar contexto do carrinho
+  const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
   const [isSearching, setIsSearching] = useState(false)
   const [searchProgress, setSearchProgress] = useState(0)
   const [facialResults, setFacialResults] = useState<string[]>([])
@@ -91,15 +93,13 @@ export default function EventPageClient({ id }: { id: string }) {
     }
   }, [event?.date])
 
-  const addToCart = (photo: Photo) => {
+  const handleAddToCart = (photo: Photo) => {
     if (!event) return
-    // Verificar se a foto já está no carrinho
-    if (cart.find((item) => item.photo.id === photo.id)) return
-    setCart([...cart, { photo, event }])
+    addToCart(photo, event)
   }
 
-  const removeFromCart = (photoId: string) => {
-    setCart(cart.filter((item) => item.photo.id !== photoId))
+  const handleRemoveFromCart = (photoId: string) => {
+    removeFromCart(photoId)
   }
 
   const currentPhotoIndex = useMemo(() => {
@@ -162,8 +162,6 @@ export default function EventPageClient({ id }: { id: string }) {
       </div>
     )
   }
-
-  const cartTotal = cart.reduce((sum, item) => sum + item.photo.price, 0)
 
   return (
     <div className="min-h-screen bg-background">
@@ -266,9 +264,9 @@ export default function EventPageClient({ id }: { id: string }) {
             <Button variant="outline" className="relative bg-transparent" onClick={() => setCartOpen(true)}>
               <ShoppingCart className="mr-2 h-4 w-4" />
               Carrinho
-              {cart.length > 0 && (
+              {cartCount > 0 && (
                 <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-medium text-accent-foreground">
-                  {cart.length}
+                  {cartCount}
                 </span>
               )}
             </Button>
@@ -276,18 +274,15 @@ export default function EventPageClient({ id }: { id: string }) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {displayPhotos.map((photo) => {
-            const isInCart = cart.some((item) => item.photo.id === photo.id)
-            return (
-              <PhotoCard
-                key={photo.id}
-                photo={photo}
-                isSelected={isInCart}
-                onSelect={addToCart}
-                onView={setViewingPhoto}
-              />
-            )
-          })}
+          {displayPhotos.map((photo) => (
+            <PhotoCard
+              key={photo.id}
+              photo={photo}
+              isSelected={isInCart(photo.id)}
+              onSelect={handleAddToCart}
+              onView={setViewingPhoto}
+            />
+          ))}
         </div>
 
         {displayPhotos.length === 0 && (
@@ -305,7 +300,7 @@ export default function EventPageClient({ id }: { id: string }) {
         photo={viewingPhoto}
         isOpen={!!viewingPhoto}
         onClose={() => setViewingPhoto(null)}
-        onAddToCart={addToCart}
+        onAddToCart={viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
         onPrevious={handlePreviousPhoto}
         onNext={handleNextPhoto}
         hasPrevious={currentPhotoIndex > 0}
@@ -316,18 +311,18 @@ export default function EventPageClient({ id }: { id: string }) {
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
         items={cart}
-        onRemoveItem={removeFromCart}
+        onRemoveItem={handleRemoveFromCart}
         onCheckout={() => {
           setCartOpen(false)
-          window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&event=${event.id}`
+          window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&event=${event?.id || ""}`
         }}
       />
 
-      {cart.length > 0 && (
+      {cartCount > 0 && (
         <div className="fixed bottom-4 left-4 right-4 z-40 sm:hidden">
           <Button className="w-full shadow-lg" size="lg" onClick={() => setCartOpen(true)}>
             <ShoppingCart className="mr-2 h-4 w-4" />
-            Ver Carrinho ({cart.length}) - R$ {cartTotal.toFixed(2)}
+            Ver Carrinho ({cartCount}) - R$ {cartTotal.toFixed(2)}
           </Button>
         </div>
       )}
