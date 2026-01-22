@@ -30,6 +30,7 @@ export function PhotoCard({
   const [isHovered, setIsHovered] = useState(false)
 
   const handleClick = () => {
+    // Ao clicar na foto, apenas visualizar
     if (onView) {
       onView(photo)
     }
@@ -37,6 +38,7 @@ export function PhotoCard({
 
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation()
+    // Adicionar ao carrinho ao clicar no botão de carrinho
     if (onSelect && !photo.isPurchased) {
       onSelect(photo)
     }
@@ -83,33 +85,33 @@ export function PhotoCard({
           </Badge>
         )}
 
-        {/* Hover overlay */}
-        {(isHovered || showActions) && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">
-            <Button size="icon" variant="secondary" onClick={handleClick}>
-              <Eye className="h-4 w-4" />
-            </Button>
-            {!photo.isPurchased && !isPurchasedView && (
-              <Button
-                size="icon"
-                variant={isSelected ? "default" : "secondary"}
-                onClick={handleSelect}
-              >
-                <ShoppingCart className="h-4 w-4" />
+          {/* Hover overlay */}
+          {(isHovered || showActions) && (
+            <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
+              <Button size="icon" variant="secondary" onClick={(e) => { e.stopPropagation(); if (onView) onView(photo); }}>
+                <Eye className="h-4 w-4" />
               </Button>
-            )}
-            {(photo.isPurchased || isPurchasedView) && (
-              <>
-                <Button size="icon" variant="secondary">
-                  <Download className="h-4 w-4" />
+              {!photo.isPurchased && !isPurchasedView && (
+                <Button
+                  size="icon"
+                  variant={isSelected ? "default" : "secondary"}
+                  onClick={handleSelect}
+                >
+                  <ShoppingCart className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="secondary">
-                  <Share2 className="h-4 w-4" />
-                </Button>
-              </>
-            )}
-          </div>
-        )}
+              )}
+              {(photo.isPurchased || isPurchasedView) && (
+                <>
+                  <Button size="icon" variant="secondary" onClick={(e) => e.stopPropagation()}>
+                    <Download className="h-4 w-4" />
+                  </Button>
+                  <Button size="icon" variant="secondary" onClick={(e) => e.stopPropagation()}>
+                    <Share2 className="h-4 w-4" />
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
       </div>
 
       {/* Price tag */}

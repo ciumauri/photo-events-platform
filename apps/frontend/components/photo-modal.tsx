@@ -103,12 +103,7 @@ export function PhotoModal({
                     Download
                   </Button>
                 </>
-              ) : (
-                <Button size="sm" onClick={() => onAddToCart?.(photo)}>
-                  <ShoppingCart className="mr-2 h-4 w-4" />
-                  Adicionar ao Carrinho
-                </Button>
-              )}
+              ) : null}
             </div>
           </div>
         </div>

@@ -34,7 +34,6 @@ export default function EventPageClient({ id }: { id: string }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [cart, setCart] = useState<CartItem[]>([])
@@ -59,9 +58,9 @@ export default function EventPageClient({ id }: { id: string }) {
         }
         setEvent(eventData)
 
-        // Buscar fotos
+        // Buscar fotos (após ter o evento para usar o preço)
         try {
-          const photos = await fetchPhotosByEventId(id)
+          const photos = await fetchPhotosByEventId(id, eventData.pricePerPhoto)
           setEventPhotos(photos)
         } catch (photoError) {
           console.warn("Error loading photos:", photoError)
@@ -92,31 +91,11 @@ export default function EventPageClient({ id }: { id: string }) {
     }
   }, [event?.date])
 
-  const togglePhotoSelection = (photo: Photo) => {
-    const newSelection = new Set(selectedPhotos)
-    if (newSelection.has(photo.id)) {
-      newSelection.delete(photo.id)
-    } else {
-      newSelection.add(photo.id)
-    }
-    setSelectedPhotos(newSelection)
-  }
-
   const addToCart = (photo: Photo) => {
     if (!event) return
+    // Verificar se a foto já está no carrinho
     if (cart.find((item) => item.photo.id === photo.id)) return
     setCart([...cart, { photo, event }])
-    setSelectedPhotos(new Set())
-  }
-
-  const addSelectedToCart = () => {
-    if (!event) return
-    const newItems = eventPhotos
-      .filter((p) => selectedPhotos.has(p.id) && !p.isPurchased)
-      .filter((p) => !cart.find((item) => item.photo.id === p.id))
-      .map((photo) => ({ photo, event }))
-    setCart([...cart, ...newItems])
-    setSelectedPhotos(new Set())
   }
 
   const removeFromCart = (photoId: string) => {
@@ -284,12 +263,6 @@ export default function EventPageClient({ id }: { id: string }) {
             </Badge>
           </div>
           <div className="flex items-center gap-2">
-            {selectedPhotos.size > 0 && (
-              <Button onClick={addSelectedToCart}>
-                <ShoppingCart className="mr-2 h-4 w-4" />
-                Adicionar {selectedPhotos.size} ao carrinho
-              </Button>
-            )}
             <Button variant="outline" className="relative bg-transparent" onClick={() => setCartOpen(true)}>
               <ShoppingCart className="mr-2 h-4 w-4" />
               Carrinho
@@ -303,15 +276,18 @@ export default function EventPageClient({ id }: { id: string }) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {displayPhotos.map((photo) => (
-            <PhotoCard
-              key={photo.id}
-              photo={photo}
-              isSelected={selectedPhotos.has(photo.id)}
-              onSelect={togglePhotoSelection}
-              onView={setViewingPhoto}
-            />
-          ))}
+          {displayPhotos.map((photo) => {
+            const isInCart = cart.some((item) => item.photo.id === photo.id)
+            return (
+              <PhotoCard
+                key={photo.id}
+                photo={photo}
+                isSelected={isInCart}
+                onSelect={addToCart}
+                onView={setViewingPhoto}
+              />
+            )
+          })}
         </div>
 
         {displayPhotos.length === 0 && (

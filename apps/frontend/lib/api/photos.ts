@@ -25,12 +25,12 @@ export interface PhotoUploadResponse {
 /**
  * Converte foto da API para o tipo do frontend
  */
-function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string): Photo {
+function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pricePerPhoto: number = 0): Photo {
     return {
         id: apiPhoto.id,
         eventId: apiPhoto.event_id,
         thumbnailUrl: watermarkUrl || apiPhoto.watermark_path,
-        price: 0, // TODO: Buscar preço do evento
+        price: pricePerPhoto,
         isPurchased: false,
     }
 }
@@ -38,7 +38,7 @@ function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string): Photo {
 /**
  * Busca fotos de um evento
  */
-export async function fetchPhotosByEventId(eventId: string): Promise<Photo[]> {
+export async function fetchPhotosByEventId(eventId: string, pricePerPhoto: number = 0): Promise<Photo[]> {
     try {
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosByEvent(eventId)}`, {
             method: "GET",
@@ -55,8 +55,9 @@ export async function fetchPhotosByEventId(eventId: string): Promise<Photo[]> {
         const data: ApiPhoto[] = await response.json()
 
         // Usar watermark_url se disponível, senão usar placeholder
+        // Usar preço do evento para cada foto
         return data.map((photo) =>
-            mapApiPhotoToPhoto(photo, photo.watermark_url || undefined)
+            mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, pricePerPhoto)
         )
     } catch (error) {
         console.error("Error fetching photos:", error)
