@@ -45,7 +45,7 @@ import {
   Pencil,
 } from "lucide-react"
 import { fetchEvents, createEvent, updateEvent } from "@/lib/api"
-import type { Event, DashboardStats, RecentSale } from "@/lib/types"
+import type { Event, DashboardStats, RecentSale, Wallet, EventBalance } from "@/lib/types"
 import {
   Select,
   SelectContent,
@@ -85,12 +85,12 @@ export default function DashboardPage() {
     pendingWithdrawal: 0,
     recentSales: [] as RecentSale[],
   }
-  const wallet = {
+  const wallet: Wallet = {
     photographerId: "",
     totalBalance: 0,
     availableBalance: 0,
     pendingBalance: 0,
-    events: [],
+    events: [] as EventBalance[],
   }
 
   const loadEvents = async () => {
