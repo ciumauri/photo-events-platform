@@ -9,6 +9,7 @@ import { PhotoModal } from "@/components/photo-modal"
 import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { PhotoUpload } from "@/components/photo-upload"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -262,6 +263,32 @@ export default function EventPageClient({ id }: { id: string }) {
       </div>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Upload de fotos - apenas para fotógrafo dono */}
+        {isOwner && (
+          <div className="mb-6 rounded-lg border border-border bg-card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-lg font-semibold">Gerenciar Fotos</h3>
+              <Badge variant="secondary" className="text-sm">
+                {eventPhotos.length} foto{eventPhotos.length !== 1 ? "s" : ""} no evento
+              </Badge>
+            </div>
+            <PhotoUpload
+              eventId={id}
+              onUploadSuccess={async () => {
+                // Recarregar fotos após upload bem-sucedido
+                try {
+                  if (event) {
+                    const photos = await fetchPhotosByEventId(id, event.pricePerPhoto)
+                    setEventPhotos(photos)
+                  }
+                } catch (error) {
+                  console.error("Error reloading photos:", error)
+                }
+              }}
+            />
+          </div>
+        )}
+
         <Collapsible open={facialSearchOpen} onOpenChange={setFacialSearchOpen} className="mb-6">
           <CollapsibleTrigger asChild>
             <Button variant="outline" className="w-full justify-between bg-transparent">
