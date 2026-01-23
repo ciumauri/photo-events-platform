@@ -129,31 +129,35 @@ class StorageService:
             # Resetar posição do arquivo para o início
             file_content.seek(0)
             
-            # Obter tamanho do arquivo para incluir Content-Length
-            # Ler todo o conteúdo para obter o tamanho
-            file_content.seek(0, 2)  # Ir para o final
-            file_size = file_content.tell()  # Obter posição (tamanho)
-            file_content.seek(0)  # Voltar para o início
+            # Se for BytesIO, garantir que tenha o tamanho correto
+            # O boto3 precisa saber o tamanho do arquivo para calcular Content-Length
+            # Se o objeto não tiver um tamanho conhecido, usar put_object em vez de upload_fileobj
+            if hasattr(file_content, 'getvalue'):
+                # É BytesIO, podemos obter o valor completo
+                content_bytes = file_content.getvalue()
+                file_size = len(content_bytes)
+                
+                # Usar put_object que aceita bytes diretamente e calcula Content-Length automaticamente
+                self.s3_client.put_object(
+                    Bucket=self.bucket_name,
+                    Key=s3_key,
+                    Body=content_bytes,
+                    ContentType=f"image/{file_ext}",
+                )
+            else:
+                # É um file-like object, usar upload_fileobj
+                # Preparar argumentos extras
+                extra_args = {
+                    "ContentType": f"image/{file_ext}",
+                }
 
-            # Preparar argumentos extras
-            extra_args = {
-                "ContentType": f"image/{file_ext}",
-                "ContentLength": file_size,
-            }
-
-            # ACL pode não ser suportado por todos os serviços S3-compatible
-            # Remover ACL e usar políticas de bucket ou URLs pré-assinadas
-            # Se necessário, configurar ACL via políticas de bucket
-            # extra_args["ACL"] = "private" if not is_watermark else "public-read"
-
-            # Fazer upload
-            # A configuração (Config) já foi feita na criação do cliente
-            self.s3_client.upload_fileobj(
-                file_content,
-                self.bucket_name,
-                s3_key,
-                ExtraArgs=extra_args,
-            )
+                # Fazer upload
+                self.s3_client.upload_fileobj(
+                    file_content,
+                    self.bucket_name,
+                    s3_key,
+                    ExtraArgs=extra_args,
+                )
 
             # Retornar caminho S3
             return f"s3://{self.bucket_name}/{s3_key}"
