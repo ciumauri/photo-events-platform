@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { useCart } from "@/lib/contexts/cart-context"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -14,16 +15,24 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
-import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { CartSidebar } from "@/components/cart-sidebar"
+import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart } from "lucide-react"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const { user, logout, isLoading } = useAuth()
+  const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
   
   const isLoggedIn = !!user
   const isPhotographer = user?.role === "PHOTOGRAPHER"
   const userName = user?.email?.split("@")[0] || ""
+
+  const handleCheckout = () => {
+    setCartOpen(false)
+    window.location.href = "/pagamento"
+  }
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -52,6 +61,25 @@ export function Header() {
 
         {/* Desktop User Menu */}
         <div className="hidden items-center gap-4 md:flex">
+          {/* Carrinho */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="relative gap-2"
+            onClick={() => setCartOpen(true)}
+            aria-label="Carrinho"
+          >
+            <ShoppingCart className="h-5 w-5" />
+            <span className="hidden sm:inline">Carrinho</span>
+            {cartCount > 0 && (
+              <Badge
+                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-foreground p-0 text-xs"
+              >
+                {cartCount}
+              </Badge>
+            )}
+          </Button>
+
           {isLoggedIn ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -139,6 +167,24 @@ export function Header() {
       {mobileMenuOpen && (
         <div className="border-t border-border bg-background md:hidden">
           <div className="space-y-1 px-4 py-3">
+            {/* Carrinho no Mobile */}
+            <Button
+              variant="ghost"
+              className="w-full justify-start"
+              onClick={() => {
+                setCartOpen(true)
+                setMobileMenuOpen(false)
+              }}
+            >
+              <ShoppingCart className="mr-2 h-4 w-4" />
+              Carrinho
+              {cartCount > 0 && (
+                <Badge className="ml-2 bg-accent text-accent-foreground">
+                  {cartCount}
+                </Badge>
+              )}
+            </Button>
+
             <Link
               href="/"
               className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -187,6 +233,15 @@ export function Header() {
           </div>
         </div>
       )}
+
+      {/* Cart Sidebar */}
+      <CartSidebar
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        onRemoveItem={removeFromCart}
+        onCheckout={handleCheckout}
+      />
     </header>
   )
 }
