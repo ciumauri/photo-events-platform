@@ -10,6 +10,7 @@ from typing import BinaryIO, Optional
 from uuid import UUID
 import io
 import os
+import httpx
 
 from app.core.config import settings
 
@@ -20,6 +21,7 @@ class StorageService:
     def __init__(self):
         """Inicializa cliente S3 (Tebi ou AWS S3)"""
         self.bucket_name = settings.s3_bucket_name
+        self.s3_resource = None
 
         # Configurar cliente S3
         # Se endpoint_url estiver configurado, usa Tebi (S3-compatible)
@@ -53,12 +55,14 @@ class StorageService:
                 },
             )
             
-            # Criar cliente com sessão customizada
-            self.s3_client = session.client(
+            # Criar resource e client (conforme documentação Tebi)
+            # A documentação do Tebi recomenda usar boto3.resource
+            self.s3_resource = session.resource(
                 "s3",
                 endpoint_url=settings.s3_endpoint_url,
                 config=config,
             )
+            self.s3_client = self.s3_resource.meta.client
             
             # Remover TODOS os handlers de retry que podem causar loops
             try:
@@ -129,35 +133,38 @@ class StorageService:
             # Resetar posição do arquivo para o início
             file_content.seek(0)
             
-            # Se for BytesIO, garantir que tenha o tamanho correto
-            # O boto3 precisa saber o tamanho do arquivo para calcular Content-Length
-            # Se o objeto não tiver um tamanho conhecido, usar put_object em vez de upload_fileobj
-            if hasattr(file_content, 'getvalue'):
-                # É BytesIO, podemos obter o valor completo
+            # Obter bytes do arquivo
+            if isinstance(file_content, io.BytesIO):
                 content_bytes = file_content.getvalue()
-                file_size = len(content_bytes)
-                
-                # Usar put_object que aceita bytes diretamente e calcula Content-Length automaticamente
-                self.s3_client.put_object(
-                    Bucket=self.bucket_name,
-                    Key=s3_key,
-                    Body=content_bytes,
-                    ContentType=f"image/{file_ext}",
-                )
             else:
-                # É um file-like object, usar upload_fileobj
-                # Preparar argumentos extras
-                extra_args = {
-                    "ContentType": f"image/{file_ext}",
-                }
-
-                # Fazer upload
-                self.s3_client.upload_fileobj(
-                    file_content,
-                    self.bucket_name,
-                    s3_key,
-                    ExtraArgs=extra_args,
+                content_bytes = file_content.read()
+            
+            content_length = len(content_bytes)
+            
+            # Usar boto3 para gerar URL pré-assinada para PUT
+            # Isso garante que a assinatura esteja correta
+            presigned_url = self.s3_client.generate_presigned_url(
+                'put_object',
+                Params={
+                    'Bucket': self.bucket_name,
+                    'Key': s3_key,
+                    'ContentType': f"image/{file_ext}",
+                },
+                ExpiresIn=3600
+            )
+            
+            # Fazer upload com httpx usando URL pré-assinada
+            # Isso garante Content-Length correto
+            with httpx.Client() as client:
+                response = client.put(
+                    presigned_url,
+                    content=content_bytes,
+                    headers={
+                        'Content-Type': f"image/{file_ext}",
+                        'Content-Length': str(content_length),
+                    },
                 )
+                response.raise_for_status()
 
             # Retornar caminho S3
             return f"s3://{self.bucket_name}/{s3_key}"
