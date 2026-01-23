@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
+import type { Event } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -30,8 +31,41 @@ export function Header() {
   const userName = user?.email?.split("@")[0] || ""
 
   const handleCheckout = () => {
-    setCartOpen(false)
-    window.location.href = "/pagamento"
+    if (cart.length === 0) {
+      toast.error("Carrinho vazio", {
+        description: "Adicione fotos ao carrinho antes de finalizar a compra.",
+      })
+      return
+    }
+
+    // Agrupar fotos por evento
+    const eventsMap = new Map<string, { event: Event; photoIds: string[] }>()
+    
+    cart.forEach((item) => {
+      const eventId = item.event.id
+      if (!eventsMap.has(eventId)) {
+        eventsMap.set(eventId, { event: item.event, photoIds: [] })
+      }
+      eventsMap.get(eventId)!.photoIds.push(item.photo.id)
+    })
+
+    // Se houver apenas um evento, passar os parâmetros na URL
+    if (eventsMap.size === 1) {
+      const [eventId, { photoIds }] = Array.from(eventsMap.entries())[0]
+      const itemsParam = photoIds.join(",")
+      setCartOpen(false)
+      window.location.href = `/pagamento?event=${eventId}&items=${itemsParam}`
+    } else {
+      // Múltiplos eventos - passar via state ou criar uma página de resumo
+      // Por enquanto, vamos usar o primeiro evento
+      const [eventId, { photoIds }] = Array.from(eventsMap.entries())[0]
+      const itemsParam = photoIds.join(",")
+      setCartOpen(false)
+      window.location.href = `/pagamento?event=${eventId}&items=${itemsParam}`
+      toast.info("Múltiplos eventos", {
+        description: "Por enquanto, apenas o primeiro evento será processado.",
+      })
+    }
   }
 
   return (

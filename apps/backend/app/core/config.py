@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     mercado_pago_access_token: str = ""
     mercado_pago_public_key: str = ""
 
+    # Email (SendGrid)
+    sendgrid_api_key: str = ""
+    sendgrid_from_email: str = "noreply@registraae.com"
+    sendgrid_from_name: str = "Registraaê"
+
     # CORS
     cors_origins: str = "http://localhost:3000"
 
@@ -44,6 +49,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = False
+        extra = "ignore"  # Ignorar campos extras no .env
 
 
 settings = Settings()

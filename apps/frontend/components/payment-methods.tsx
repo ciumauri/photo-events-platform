@@ -12,12 +12,15 @@ import { CreditCard, QrCode, Copy, Check, Loader2 } from "lucide-react"
 interface PaymentMethodsProps {
   total: number
   onPaymentComplete: () => void
+  isProcessing?: boolean
 }
 
-export function PaymentMethods({ total, onPaymentComplete }: PaymentMethodsProps) {
+export function PaymentMethods({ total, onPaymentComplete, isProcessing: externalIsProcessing = false }: PaymentMethodsProps) {
   const [method, setMethod] = useState<"pix" | "card">("pix")
   const [isProcessing, setIsProcessing] = useState(false)
   const [pixCopied, setPixCopied] = useState(false)
+  
+  const isProcessingPayment = externalIsProcessing || isProcessing
 
   const mockPixCode = "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 
@@ -29,10 +32,24 @@ export function PaymentMethods({ total, onPaymentComplete }: PaymentMethodsProps
 
   const handleCardPayment = async () => {
     setIsProcessing(true)
-    // Simulate payment processing
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    setIsProcessing(false)
-    onPaymentComplete()
+    try {
+      // Simulate payment processing
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await onPaymentComplete()
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+  
+  const handlePixPayment = async () => {
+    setIsProcessing(true)
+    try {
+      // Simular confirmação de PIX (em produção, isso seria verificado via webhook)
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await onPaymentComplete()
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   return (
@@ -106,6 +123,21 @@ export function PaymentMethods({ total, onPaymentComplete }: PaymentMethodsProps
               </div>
             </div>
             <Separator />
+            <Button 
+              className="w-full" 
+              size="lg" 
+              onClick={handlePixPayment} 
+              disabled={isProcessingPayment}
+            >
+              {isProcessingPayment ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Processando...
+                </>
+              ) : (
+                `Confirmar Pagamento PIX - R$ ${total.toFixed(2)}`
+              )}
+            </Button>
             <div className="rounded-lg bg-secondary/50 p-4">
               <p className="text-sm text-muted-foreground">
                 Apos o pagamento, suas fotos serao liberadas automaticamente. O tempo de
@@ -142,8 +174,8 @@ export function PaymentMethods({ total, onPaymentComplete }: PaymentMethodsProps
               <Input id="name" placeholder="Como esta no cartao" className="bg-secondary" />
             </div>
             <Separator />
-            <Button className="w-full" size="lg" onClick={handleCardPayment} disabled={isProcessing}>
-              {isProcessing ? (
+            <Button className="w-full" size="lg" onClick={handleCardPayment} disabled={isProcessingPayment}>
+              {isProcessingPayment ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Processando...

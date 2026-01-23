@@ -11,15 +11,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2 } from "lucide-react"
-import { fetchEventById, fetchPhotosByEventId } from "@/lib/api"
+import { fetchEventById, fetchPhotosByEventId, createOrder, createGuestOrder } from "@/lib/api"
 import type { Photo, Event } from "@/lib/types"
+import { useAuth } from "@/lib/contexts/auth-context"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { user } = useAuth()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [cartItems, setCartItems] = useState<{ photo: Photo; event: Event }[]>([])
+  const [customerEmail, setCustomerEmail] = useState("")
+  const [customerName, setCustomerName] = useState("")
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false)
 
   useEffect(() => {
     async function loadCartItems() {
@@ -65,12 +72,65 @@ function PaymentContent() {
 
   const total = cartItems.reduce((sum, item) => sum + item.photo.price, 0)
 
-  const handlePaymentComplete = () => {
-    setPaymentComplete(true)
-    toast.success("Pagamento confirmado!", {
-      description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
-      duration: 5000,
-    })
+  const handlePaymentComplete = async () => {
+    if (cartItems.length === 0) {
+      toast.error("Nenhum item no carrinho")
+      return
+    }
+
+    const eventId = searchParams.get("event")
+    if (!eventId) {
+      toast.error("Evento não encontrado")
+      return
+    }
+
+    setIsProcessingPayment(true)
+
+    try {
+      const items = cartItems.map((item) => ({
+        photo_id: item.photo.id,
+        price: item.photo.price,
+      }))
+
+      if (user) {
+        // Usuário autenticado
+        await createOrder({
+          event_id: eventId,
+          items,
+        })
+      } else {
+        // Guest checkout
+        if (!customerEmail) {
+          toast.error("Por favor, informe seu email")
+          setIsProcessingPayment(false)
+          return
+        }
+
+        await createGuestOrder({
+          event_id: eventId,
+          customer_email: customerEmail,
+          customer_name: customerName || undefined,
+          items,
+        })
+
+        toast.success("Pedido criado com sucesso!", {
+          description: "Verifique seu email para mais informações sobre sua conta.",
+        })
+      }
+
+      setPaymentComplete(true)
+      toast.success("Pagamento confirmado!", {
+        description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
+        duration: 5000,
+      })
+    } catch (error) {
+      console.error("Error processing payment:", error)
+      toast.error("Erro ao processar pagamento", {
+        description: error instanceof Error ? error.message : "Tente novamente mais tarde.",
+      })
+    } finally {
+      setIsProcessingPayment(false)
+    }
   }
 
   if (isLoading) {
@@ -176,8 +236,50 @@ function PaymentContent() {
 
         <div className="grid gap-8 lg:grid-cols-5">
           {/* Payment Methods */}
-          <div className="lg:col-span-3">
-            <PaymentMethods total={total} onPaymentComplete={handlePaymentComplete} />
+          <div className="lg:col-span-3 space-y-6">
+            {/* Customer Info (apenas se não estiver logado) */}
+            {!user && (
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle>Informações de Contato</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email *</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="seu@email.com"
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      required
+                      className="bg-secondary"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Se você já tem uma conta, suas fotos serão vinculadas automaticamente.
+                      Caso contrário, uma conta será criada e você receberá um email com sua senha.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Nome (opcional)</Label>
+                    <Input
+                      id="name"
+                      type="text"
+                      placeholder="Seu nome"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="bg-secondary"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <PaymentMethods 
+              total={total} 
+              onPaymentComplete={handlePaymentComplete}
+              isProcessing={isProcessingPayment}
+            />
           </div>
 
           {/* Order Summary */}

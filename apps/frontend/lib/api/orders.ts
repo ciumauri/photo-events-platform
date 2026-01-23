@@ -1,0 +1,129 @@
+/**
+ * API functions para pedidos
+ */
+
+import { API_BASE_URL } from "./config"
+
+export interface OrderItemCreate {
+  photo_id: string
+  price: number
+}
+
+export interface OrderCreate {
+  event_id: string
+  items: OrderItemCreate[]
+  payment_provider?: "MERCADO_PAGO" | "PAGAR_ME"
+}
+
+export interface GuestOrderCreate {
+  event_id: string
+  customer_email: string
+  customer_name?: string
+  items: OrderItemCreate[]
+  payment_provider?: "MERCADO_PAGO" | "PAGAR_ME"
+}
+
+export interface OrderResponse {
+  id: string
+  user_id?: string
+  customer_email?: string
+  event_id: string
+  total_amount: number
+  status: "PENDING" | "PAID" | "CANCELED"
+  payment_provider?: string
+  created_at: string
+  items: Array<{
+    id: string
+    photo_id: string
+    price: number
+  }>
+}
+
+/**
+ * Cria um pedido (requer autenticação)
+ */
+export async function createOrder(data: OrderCreate): Promise<OrderResponse> {
+  const token = localStorage.getItem("access_token")
+  
+  if (!token) {
+    throw new Error("Usuário não autenticado")
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/orders/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.detail || "Erro ao criar pedido")
+    }
+
+    return await response.json()
+  } catch (error) {
+    console.error("Error creating order:", error)
+    throw error
+  }
+}
+
+/**
+ * Cria um pedido como convidado (não requer autenticação)
+ */
+export async function createGuestOrder(data: GuestOrderCreate): Promise<OrderResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/orders/guest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.detail || "Erro ao criar pedido")
+    }
+
+    return await response.json()
+  } catch (error) {
+    console.error("Error creating guest order:", error)
+    throw error
+  }
+}
+
+/**
+ * Busca um pedido por ID
+ */
+export async function getOrder(orderId: string): Promise<OrderResponse> {
+  const token = localStorage.getItem("access_token")
+  
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  }
+  
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/orders/${orderId}`, {
+      method: "GET",
+      headers,
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.detail || "Erro ao buscar pedido")
+    }
+
+    return await response.json()
+  } catch (error) {
+    console.error("Error fetching order:", error)
+    throw error
+  }
+}

@@ -6,13 +6,14 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from uuid import UUID
+from typing import Optional
 
 from app.core.database import get_db
 from app.core.auth import decode_token
 from app.services.auth_service import AuthService
 from app.models.user import User
 
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
@@ -58,6 +59,38 @@ async def get_current_user(
         )
     
     return user
+
+
+async def OptionalUser(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    db: Session = Depends(get_db)
+) -> Optional[User]:
+    """Dependency opcional para obter usuário autenticado (retorna None se não estiver autenticado)"""
+    if not credentials:
+        return None
+    
+    try:
+        token = credentials.credentials
+        payload = decode_token(token)
+        
+        if not payload:
+            return None
+        
+        user_id = payload.get("sub")
+        if not user_id:
+            return None
+        
+        try:
+            user_id_uuid = UUID(user_id)
+        except ValueError:
+            return None
+        
+        auth_service = AuthService(db)
+        user = auth_service.get_user_by_id(user_id_uuid)
+        
+        return user
+    except Exception:
+        return None
 
 
 def require_role(allowed_roles: list[str]):

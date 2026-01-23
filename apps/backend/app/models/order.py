@@ -23,7 +23,8 @@ class Order(Base):
     __tablename__ = "orders"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)  # Nullable para guest checkout
+    customer_email = Column(String, nullable=True)  # Email para guest checkout
     event_id = Column(UUID(as_uuid=True), ForeignKey("events.id"), nullable=False)
     total_amount = Column(Numeric(10, 2), nullable=False)
     status = Column(SQLEnum(OrderStatus), nullable=False, default=OrderStatus.PENDING)

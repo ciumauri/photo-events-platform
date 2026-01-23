@@ -1,0 +1,173 @@
+"""
+Serviço para gerenciamento de pedidos
+"""
+from sqlalchemy.orm import Session
+from uuid import UUID
+from decimal import Decimal
+from typing import Optional
+import secrets
+import string
+
+from app.models.order import Order, OrderItem, OrderStatus, PaymentProvider
+from app.models.user import User
+from app.models.photo import Photo
+from app.repositories.user_repository import UserRepository
+from app.services.email_service import email_service
+from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
+from passlib.context import CryptContext
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+class OrderService:
+    def __init__(self, db: Session):
+        self.db = db
+        self.user_repo = UserRepository(db)
+
+    def _generate_temp_password(self) -> str:
+        """Gera uma senha temporária aleatória"""
+        alphabet = string.ascii_letters + string.digits
+        return "".join(secrets.choice(alphabet) for i in range(12))
+
+    def _get_or_create_user_by_email(self, email: str, name: Optional[str] = None) -> tuple[User, bool]:
+        """
+        Busca usuário por email ou cria um novo
+        
+        Returns:
+            tuple: (User, is_new_user)
+        """
+        user = self.user_repo.get_by_email(email)
+        
+        if user:
+            return user, False
+        
+        # Criar novo usuário
+        temp_password = self._generate_temp_password()
+        hashed_password = pwd_context.hash(temp_password)
+        
+        new_user = User(
+            email=email,
+            password_hash=hashed_password,
+            role="CLIENT"
+        )
+        
+        self.db.add(new_user)
+        self.db.flush()  # Para obter o ID
+        
+        # Enviar email de boas-vindas
+        email_service.send_welcome_email(email, temp_password, is_new_user=True)
+        
+        return new_user, True
+
+    def create_order(
+        self,
+        order_data: OrderCreate,
+        user_id: UUID
+    ) -> Order:
+        """Cria um pedido para usuário autenticado"""
+        # Calcular total
+        total = sum(item.price for item in order_data.items)
+        
+        # Criar pedido
+        order = Order(
+            user_id=user_id,
+            event_id=order_data.event_id,
+            total_amount=total,
+            status=OrderStatus.PENDING,
+            payment_provider=order_data.payment_provider
+        )
+        
+        self.db.add(order)
+        self.db.flush()
+        
+        # Criar itens do pedido
+        for item_data in order_data.items:
+            order_item = OrderItem(
+                order_id=order.id,
+                photo_id=item_data.photo_id,
+                price=item_data.price
+            )
+            self.db.add(order_item)
+        
+        self.db.commit()
+        self.db.refresh(order)
+        
+        return order
+
+    def create_guest_order(
+        self,
+        order_data: GuestOrderCreate
+    ) -> tuple[Order, User, bool]:
+        """
+        Cria um pedido para convidado (guest checkout)
+        
+        Returns:
+            tuple: (Order, User, is_new_user)
+        """
+        # Buscar ou criar usuário
+        user, is_new_user = self._get_or_create_user_by_email(
+            order_data.customer_email,
+            order_data.customer_name
+        )
+        
+        # Calcular total
+        total = sum(item.price for item in order_data.items)
+        
+        # Criar pedido
+        order = Order(
+            user_id=user.id,
+            customer_email=order_data.customer_email,
+            event_id=order_data.event_id,
+            total_amount=total,
+            status=OrderStatus.PENDING,
+            payment_provider=order_data.payment_provider
+        )
+        
+        self.db.add(order)
+        self.db.flush()
+        
+        # Criar itens do pedido
+        for item_data in order_data.items:
+            # Verificar se a foto existe
+            photo = self.db.query(Photo).filter(Photo.id == item_data.photo_id).first()
+            if not photo:
+                raise ValueError(f"Foto {item_data.photo_id} não encontrada")
+            
+            order_item = OrderItem(
+                order_id=order.id,
+                photo_id=item_data.photo_id,
+                price=item_data.price
+            )
+            self.db.add(order_item)
+        
+        self.db.commit()
+        self.db.refresh(order)
+        
+        # Enviar email de confirmação
+        email_service.send_purchase_confirmation(
+            order_data.customer_email,
+            str(order.id),
+            len(order_data.items)
+        )
+        
+        return order, user, is_new_user
+
+    def get_order_by_id(self, order_id: UUID) -> Optional[Order]:
+        """Busca pedido por ID"""
+        return self.db.query(Order).filter(Order.id == order_id).first()
+
+    def update_order_status(
+        self,
+        order_id: UUID,
+        status: OrderStatus
+    ) -> Optional[Order]:
+        """Atualiza status do pedido"""
+        order = self.get_order_by_id(order_id)
+        if not order:
+            return None
+        
+        order.status = status
+        self.db.commit()
+        self.db.refresh(order)
+        
+        return order
