@@ -128,10 +128,17 @@ class StorageService:
         try:
             # Resetar posição do arquivo para o início
             file_content.seek(0)
+            
+            # Obter tamanho do arquivo para incluir Content-Length
+            # Ler todo o conteúdo para obter o tamanho
+            file_content.seek(0, 2)  # Ir para o final
+            file_size = file_content.tell()  # Obter posição (tamanho)
+            file_content.seek(0)  # Voltar para o início
 
             # Preparar argumentos extras
             extra_args = {
                 "ContentType": f"image/{file_ext}",
+                "ContentLength": file_size,
             }
 
             # ACL pode não ser suportado por todos os serviços S3-compatible
