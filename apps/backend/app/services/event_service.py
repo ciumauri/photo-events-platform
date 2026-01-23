@@ -1,18 +1,26 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import select, func
 from uuid import UUID
 
 from app.repositories.event_repository import EventRepository
 from app.schemas.event import EventCreate, EventUpdate, EventResponse
 from app.models.event import Event
+from app.models.photo import Photo
 
 
 class EventService:
     def __init__(self, db: Session):
         self.repository = EventRepository(db)
+        self.db = db  # Guardar referência ao db para uso em _get_photo_count
 
     def get_event(self, event_id: UUID) -> Event | None:
         """Obtém um evento por ID"""
         return self.repository.get_by_id(event_id)
+    
+    def _get_photo_count(self, event_id: UUID) -> int:
+        """Conta o número de fotos de um evento"""
+        stmt = select(func.count(Photo.id)).where(Photo.event_id == event_id)
+        return self.db.scalar(stmt) or 0
 
     def list_events(self, skip: int = 0, limit: int = 100) -> list[Event]:
         """Lista todos os eventos"""

@@ -35,6 +35,7 @@ class EventResponse(EventBase):
     id: UUID
     photographer_id: UUID
     created_at: datetime
+    total_photos: int = 0  # Contagem de fotos do evento
 
     class Config:
         from_attributes = True

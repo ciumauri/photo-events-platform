@@ -16,6 +16,7 @@ export interface ApiEvent {
     cover_image?: string | null
     category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro" | null
     price_per_photo?: string | null // Decimal como string
+    total_photos?: number // Contagem de fotos do evento
     created_at: string
 }
 
@@ -31,7 +32,7 @@ function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string): Even
         coverImage: apiEvent.cover_image || `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`,
         photographerId: apiEvent.photographer_id,
         photographerName: photographerName || "Fotógrafo",
-        totalPhotos: 0, // TODO: Buscar contagem de fotos do backend
+        totalPhotos: apiEvent.total_photos || 0,
         pricePerPhoto: apiEvent.price_per_photo ? parseFloat(apiEvent.price_per_photo) : 0,
         category: (apiEvent.category || "outro") as Event["category"],
     }

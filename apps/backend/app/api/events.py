@@ -16,7 +16,24 @@ def list_events(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """Lista todos os eventos"""
     service = EventService(db)
     events = service.list_events(skip=skip, limit=limit)
-    return events
+    # Converter para EventResponse com total_photos
+    result = []
+    for event in events:
+        event_dict = {
+            "id": event.id,
+            "photographer_id": event.photographer_id,
+            "name": event.name,
+            "date": event.date,
+            "status": event.status,
+            "location": event.location,
+            "cover_image": event.cover_image,
+            "category": event.category,
+            "price_per_photo": event.price_per_photo,
+            "created_at": event.created_at,
+            "total_photos": service._get_photo_count(event.id),
+        }
+        result.append(EventResponse(**event_dict))
+    return result
 
 
 @router.post("/", response_model=EventResponse, status_code=201)
@@ -46,7 +63,21 @@ def get_event(event_id: str, db: Session = Depends(get_db)):
     event = service.get_event(event_uuid)
     if not event:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
-    return event
+    # Converter para EventResponse com total_photos
+    event_dict = {
+        "id": event.id,
+        "photographer_id": event.photographer_id,
+        "name": event.name,
+        "date": event.date,
+        "status": event.status,
+        "location": event.location,
+        "cover_image": event.cover_image,
+        "category": event.category,
+        "price_per_photo": event.price_per_photo,
+        "created_at": event.created_at,
+        "total_photos": service._get_photo_count(event_uuid),
+    }
+    return EventResponse(**event_dict)
 
 
 @router.put("/{event_id}", response_model=EventResponse)
