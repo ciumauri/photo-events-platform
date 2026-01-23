@@ -8,6 +8,7 @@ import { PhotoCard } from "@/components/photo-card"
 import { PhotoModal } from "@/components/photo-modal"
 import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -24,9 +25,11 @@ import {
   ChevronDown,
   User,
 } from "lucide-react"
-import { fetchEventById, fetchPhotosByEventId } from "@/lib/api"
+import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
 import type { Photo, Event } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
+import { useAuth } from "@/lib/contexts/auth-context"
+import { toast } from "sonner"
 import { Loader2 } from "lucide-react"
 
 export default function EventPageClient({ id }: { id: string }) {
@@ -40,10 +43,17 @@ export default function EventPageClient({ id }: { id: string }) {
   
   // Usar contexto do carrinho
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
+  const { user } = useAuth()
   const [isSearching, setIsSearching] = useState(false)
   const [searchProgress, setSearchProgress] = useState(0)
   const [facialResults, setFacialResults] = useState<string[]>([])
   const [formattedDate, setFormattedDate] = useState<string>("")
+  const [isDeleting, setIsDeleting] = useState<string | null>(null) // ID da foto sendo deletada
+  const [photoToDelete, setPhotoToDelete] = useState<Photo | null>(null) // Foto a ser deletada
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+
+  // Verificar se o usuário é o fotógrafo dono do evento
+  const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
 
   useEffect(() => {
     async function loadEventData() {
@@ -100,6 +110,53 @@ export default function EventPageClient({ id }: { id: string }) {
 
   const handleRemoveFromCart = (photoId: string) => {
     removeFromCart(photoId)
+  }
+
+  const handleDeletePhoto = (photo: Photo) => {
+    if (!isOwner) {
+      toast.error("Sem permissão", {
+        description: "Apenas o fotógrafo dono do evento pode deletar fotos.",
+      })
+      return
+    }
+
+    // Abrir dialog de confirmação
+    setPhotoToDelete(photo)
+    setDeleteDialogOpen(true)
+  }
+
+  const confirmDeletePhoto = async () => {
+    if (!photoToDelete) return
+
+    setIsDeleting(photoToDelete.id)
+    try {
+      await deletePhoto(photoToDelete.id)
+      
+      // Remover da lista local
+      setEventPhotos((prev) => prev.filter((p) => p.id !== photoToDelete.id))
+      
+      // Remover do carrinho se estiver
+      if (isInCart(photoToDelete.id)) {
+        removeFromCart(photoToDelete.id)
+      }
+      
+      // Fechar modal se estiver visualizando a foto deletada
+      if (viewingPhoto?.id === photoToDelete.id) {
+        setViewingPhoto(null)
+      }
+
+      toast.success("Foto deletada com sucesso", {
+        description: "A foto foi removida do evento.",
+      })
+    } catch (error) {
+      console.error("Error deleting photo:", error)
+      toast.error("Erro ao deletar foto", {
+        description: error instanceof Error ? error.message : "Tente novamente mais tarde.",
+      })
+    } finally {
+      setIsDeleting(null)
+      setPhotoToDelete(null)
+    }
   }
 
   const currentPhotoIndex = useMemo(() => {
@@ -281,6 +338,8 @@ export default function EventPageClient({ id }: { id: string }) {
               isSelected={isInCart(photo.id)}
               onSelect={handleAddToCart}
               onView={setViewingPhoto}
+              onDelete={isOwner ? handleDeletePhoto : undefined}
+              isOwner={!!isOwner}
             />
           ))}
         </div>
@@ -301,10 +360,12 @@ export default function EventPageClient({ id }: { id: string }) {
         isOpen={!!viewingPhoto}
         onClose={() => setViewingPhoto(null)}
         onAddToCart={viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
+        onDelete={isOwner ? handleDeletePhoto : undefined}
         onPrevious={handlePreviousPhoto}
         onNext={handleNextPhoto}
         hasPrevious={currentPhotoIndex > 0}
         hasNext={currentPhotoIndex < eventPhotos.length - 1}
+        isOwner={!!isOwner}
       />
 
       <CartSidebar
@@ -326,6 +387,18 @@ export default function EventPageClient({ id }: { id: string }) {
           </Button>
         </div>
       )}
+
+      {/* Confirm Delete Dialog */}
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Deletar Foto"
+        description="Tem certeza que deseja deletar esta foto? Esta ação não pode ser desfeita."
+        confirmText="Deletar"
+        cancelText="Cancelar"
+        onConfirm={confirmDeletePhoto}
+        variant="destructive"
+      />
     </div>
   )
 }

@@ -4,7 +4,7 @@ import Image from "next/image"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight } from "lucide-react"
+import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import type { Photo } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 
@@ -13,11 +13,13 @@ interface PhotoModalProps {
   isOpen: boolean
   onClose: () => void
   onAddToCart?: (photo: Photo) => void
+  onDelete?: (photo: Photo) => void
   onPrevious?: () => void
   onNext?: () => void
   hasPrevious?: boolean
   hasNext?: boolean
   isPurchasedView?: boolean
+  isOwner?: boolean
 }
 
 export function PhotoModal({
@@ -25,11 +27,13 @@ export function PhotoModal({
   isOpen,
   onClose,
   onAddToCart,
+  onDelete,
   onPrevious,
   onNext,
   hasPrevious = false,
   hasNext = false,
   isPurchasedView = false,
+  isOwner = false,
 }: PhotoModalProps) {
   if (!photo) return null
 
@@ -94,6 +98,20 @@ export function PhotoModal({
               )}
             </div>
             <div className="flex items-center gap-2">
+              {isOwner && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    if (onDelete && photo) {
+                      onDelete(photo)
+                    }
+                  }}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Deletar Foto
+                </Button>
+              )}
               {photo.isPurchased || isPurchasedView ? (
                 <>
                   <Button variant="outline" size="sm">

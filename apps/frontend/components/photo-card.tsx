@@ -7,25 +7,29 @@ import Image from "next/image"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Check, ShoppingCart, Download, Share2, Eye } from "lucide-react"
+import { Check, ShoppingCart, Download, Share2, Eye, Trash2 } from "lucide-react"
 import type { Photo } from "@/lib/types"
 
 interface PhotoCardProps {
   photo: Photo
   onSelect?: (photo: Photo) => void
   onView?: (photo: Photo) => void
+  onDelete?: (photo: Photo) => void
   isSelected?: boolean
   showActions?: boolean
   isPurchasedView?: boolean
+  isOwner?: boolean // Se o usuário é o dono do evento
 }
 
 export function PhotoCard({
   photo,
   onSelect,
   onView,
+  onDelete,
   isSelected = false,
   showActions = true,
   isPurchasedView = false,
+  isOwner = false,
 }: PhotoCardProps) {
   const [isHovered, setIsHovered] = useState(false)
 
@@ -41,6 +45,13 @@ export function PhotoCard({
     // Adicionar ao carrinho ao clicar no botão de carrinho
     if (onSelect && !photo.isPurchased) {
       onSelect(photo)
+    }
+  }
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (onDelete) {
+      onDelete(photo)
     }
   }
 
@@ -101,6 +112,16 @@ export function PhotoCard({
                   onClick={handleSelect}
                 >
                   <ShoppingCart className="h-4 w-4" />
+                </Button>
+              )}
+              {isOwner && (
+                <Button
+                  size="icon"
+                  variant="destructive"
+                  onClick={handleDelete}
+                  className="bg-destructive/80 hover:bg-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
                 </Button>
               )}
               {(photo.isPurchased || isPurchasedView) && (
