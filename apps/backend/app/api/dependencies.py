@@ -21,6 +21,12 @@ async def get_current_user(
     db: Session = Depends(get_db)
 ) -> User:
     """Dependency para obter usuário autenticado"""
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token de autenticação necessário",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     token = credentials.credentials
     payload = decode_token(token)
     
