@@ -31,7 +31,7 @@ import { searchFacesInEvent } from "@/lib/api/facial-search"
 import type { Photo, Event } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
-import { toast } from "sonner"
+import { toast } from "@/lib/utils/toast"
 import { Loader2 } from "lucide-react"
 
 export default function EventPageClient({ id }: { id: string }) {
@@ -130,20 +130,25 @@ export default function EventPageClient({ id }: { id: string }) {
   const confirmDeletePhoto = async () => {
     if (!photoToDelete) return
 
-    setIsDeleting(photoToDelete.id)
+    // Fechar dialog imediatamente
+    setDeleteDialogOpen(false)
+    const photoId = photoToDelete.id
+    setPhotoToDelete(null)
+
+    setIsDeleting(photoId)
     try {
-      await deletePhoto(photoToDelete.id)
+      await deletePhoto(photoId)
       
       // Remover da lista local
-      setEventPhotos((prev) => prev.filter((p) => p.id !== photoToDelete.id))
+      setEventPhotos((prev) => prev.filter((p) => p.id !== photoId))
       
       // Remover do carrinho se estiver
-      if (isInCart(photoToDelete.id)) {
-        removeFromCart(photoToDelete.id)
+      if (isInCart(photoId)) {
+        removeFromCart(photoId)
       }
       
       // Fechar modal se estiver visualizando a foto deletada
-      if (viewingPhoto?.id === photoToDelete.id) {
+      if (viewingPhoto?.id === photoId) {
         setViewingPhoto(null)
       }
 
@@ -320,7 +325,7 @@ export default function EventPageClient({ id }: { id: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex flex-col min-h-screen bg-background">
       <Header />
 
       <div className="relative h-64 sm:h-80">

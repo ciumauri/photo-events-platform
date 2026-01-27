@@ -1,0 +1,89 @@
+"use client"
+
+import Link from "next/link"
+import { Camera, Mail } from "lucide-react"
+
+export function Footer() {
+  const currentYear = new Date().getFullYear()
+
+  return (
+    <footer className="border-t border-border bg-background">
+      <div className="container mx-auto px-4 py-8">
+        <div className="grid gap-8 md:grid-cols-4">
+          {/* Logo e Descrição */}
+          <div className="space-y-4">
+            <Link href="/" className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity">
+              <Camera className="h-6 w-6" />
+              <span className="text-xl font-semibold">Registraaê</span>
+            </Link>
+            <p className="text-sm text-muted-foreground">
+              Sua plataforma para encontrar e comprar fotos de eventos. 
+              Momentos especiais capturados para você.
+            </p>
+          </div>
+
+          {/* Links Rápidos */}
+          <div className="space-y-4">
+            <h3 className="font-semibold text-foreground">Links Rápidos</h3>
+            <nav className="flex flex-col space-y-2">
+              <Link href="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Eventos
+              </Link>
+              <Link href="/minhas-fotos" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Minhas Fotos
+              </Link>
+              <Link href="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Dashboard
+              </Link>
+            </nav>
+          </div>
+
+          {/* Suporte */}
+          <div className="space-y-4">
+            <h3 className="font-semibold text-foreground">Suporte</h3>
+            <nav className="flex flex-col space-y-2">
+              <Link href="/suporte" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Central de Ajuda
+              </Link>
+              <Link href="/suporte" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Contato
+              </Link>
+              <a 
+                href="mailto:suporte@registraae.com" 
+                className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2"
+              >
+                <Mail className="h-4 w-4" />
+                suporte@registraae.com
+              </a>
+            </nav>
+          </div>
+
+          {/* Legal */}
+          <div className="space-y-4">
+            <h3 className="font-semibold text-foreground">Legal</h3>
+            <nav className="flex flex-col space-y-2">
+              <Link href="/termos" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Termos de Uso
+              </Link>
+              <Link href="/privacidade" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Política de Privacidade
+              </Link>
+            </nav>
+          </div>
+        </div>
+
+        {/* Copyright */}
+        <div className="mt-8 pt-8 border-t border-border">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+            <p className="text-sm text-muted-foreground text-center md:text-left">
+              © {currentYear} Registraaê. Todos os direitos reservados.
+            </p>
+            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+              <span>Feito com ❤️ para capturar seus momentos</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  )
+}

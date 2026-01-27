@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
@@ -121,7 +121,7 @@ function PaymentContent() {
       setPaymentComplete(true)
       toast.success("Pagamento confirmado!", {
         description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
-        duration: 5000,
+        duration: 2000,
       })
     } catch (error) {
       console.error("Error processing payment:", error)
@@ -143,9 +143,9 @@ function PaymentContent() {
 
   if (paymentComplete) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="flex flex-col min-h-screen bg-background">
         <Header />
-        <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
+        <main className="flex-1 mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
               <CheckCircle2 className="h-10 w-10 text-success" />
@@ -220,7 +220,7 @@ function PaymentContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex flex-col min-h-screen bg-background">
       <Header />
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">

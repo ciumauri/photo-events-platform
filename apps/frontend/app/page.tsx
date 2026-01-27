@@ -52,7 +52,7 @@ export default function HomePage() {
   })
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex flex-col min-h-screen bg-background">
       <Header />
 
       {/* Hero Section */}
@@ -170,28 +170,6 @@ export default function HomePage() {
           </div>
         )}
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border bg-card/50">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-            <p className="text-sm text-muted-foreground">
-              2026 Registraaê. Todos os direitos reservados.
-            </p>
-            <div className="flex gap-6">
-              <a href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                Termos de Uso
-              </a>
-              <a href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                Privacidade
-              </a>
-              <a href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                Suporte
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }

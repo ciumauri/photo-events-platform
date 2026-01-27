@@ -1,7 +1,7 @@
 "use client"
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react"
-import { toast } from "sonner"
+import { toast } from "@/lib/utils/toast"
 import type { CartItem, Photo, Event } from "@/lib/types"
 
 interface CartContextType {

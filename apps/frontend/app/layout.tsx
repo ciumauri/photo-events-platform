@@ -2,11 +2,12 @@ import React from "react"
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
-import { Toaster } from 'sonner'
+import { Toaster } from '@/components/toaster'
 import { ThemeProvider } from '@/components/theme-provider'
 import { AuthProvider } from '@/lib/contexts/auth-context'
 import { CartProvider } from '@/lib/contexts/cart-context'
 import { DisableRightClick } from '@/components/disable-right-click'
+import { Footer } from '@/components/footer'
 import './globals.css'
 
 const inter = Inter({
@@ -58,10 +59,11 @@ export default function RootLayout({
           <AuthProvider>
             <CartProvider>
               {children}
+              <Footer />
             </CartProvider>
           </AuthProvider>
         </ThemeProvider>
-        <Toaster position="top-right" richColors />
+        <Toaster />
         <Analytics />
       </body>
     </html>
