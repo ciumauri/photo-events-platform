@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   photo-events-db:
     image: postgres:15-alpine
@@ -9,8 +7,9 @@ services:
       POSTGRES_USER: ${PHOTO_EVENTS_POSTGRES_USER:-photo_events_user}
       POSTGRES_PASSWORD: ${PHOTO_EVENTS_POSTGRES_PASSWORD:-photo_events_password}
       POSTGRES_DB: ${PHOTO_EVENTS_POSTGRES_DB:-photo_events}
-    ports:
-      - "${PHOTO_EVENTS_POSTGRES_PORT:-5433}:5432"
+    # SEGURANÇA: NÃO EXPOR PORTAS - apenas acesso interno via rede Docker
+    expose:
+      - "5432"
     volumes:
       - photo_events_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -50,15 +49,13 @@ services:
       - CORS_ORIGINS=${PHOTO_EVENTS_CORS_ORIGINS:-http://localhost:3000}
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
-    ports:
-      - "${PHOTO_EVENTS_BACKEND_PORT:-8001}:8000"
+    # SEGURANÇA: NÃO EXPOR PORTAS - apenas acesso interno via Nginx
+    expose:
+      - "8000"
     depends_on:
       photo-events-db:
         condition: service_healthy
-    volumes:
-      - ./apps/backend:/app
-    command: >
-      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 300"
+    command: ["/app/start.sh"]
     networks:
       - photo-events-network
     healthcheck:
@@ -73,6 +70,34 @@ services:
           memory: 1.5G
         reservations:
           memory: 512M
+
+  photo-events-nginx:
+    image: nginx:alpine
+    container_name: photo-events-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certbot/conf:/etc/letsencrypt:ro
+      - ./nginx/certbot/www:/var/www/certbot:ro
+    depends_on:
+      - photo-events-backend
+    networks:
+      - photo-events-network
+    healthcheck:
+      test: ["CMD-SHELL", "nginx -t || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 64M
 
 volumes:
   photo_events_postgres_data:
