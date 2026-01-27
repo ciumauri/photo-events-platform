@@ -5,8 +5,9 @@
 // URL base da API
 // Em produção: https://api.registraae.com
 // Em desenvolvimento: http://localhost:8000
-const getApiBaseUrl = () => {
-  const envUrl = process.env.NEXT_PUBLIC_API_URL
+export const getApiBaseUrl = () => {
+  // Prioridade 1: Variável de ambiente NEXT_PUBLIC_SERVER_URL (ou NEXT_PUBLIC_API_URL para compatibilidade)
+  const envUrl = process.env.NEXT_PUBLIC_SERVER_URL || process.env.NEXT_PUBLIC_API_URL
 
   // Se a URL do ambiente for do Docker (backend:8000), usar localhost
   if (envUrl && envUrl.includes("backend:8000")) {
@@ -14,24 +15,37 @@ const getApiBaseUrl = () => {
   }
 
   // Usar variável de ambiente se definida
-  // Em produção, usar https://api.registraae.com (via Vercel)
-  // Em desenvolvimento, usar http://localhost:8000
   if (envUrl) {
     return envUrl
   }
 
-  // Detectar ambiente: se não for localhost, usar produção
+  // No cliente, verificar hostname
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      // SSL configurado diretamente no servidor
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1' && !hostname.includes('localhost')) {
       return 'https://api.registraae.com'
     }
+    return 'http://localhost:8000'
   }
 
+  // No servidor (SSR): verificar se está em produção
+  // No Vercel, sempre usar produção
+  if (process.env.VERCEL || process.env.NEXT_PUBLIC_VERCEL_URL) {
+    return 'https://api.registraae.com'
+  }
+
+  // Se NODE_ENV for production, usar produção
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://api.registraae.com'
+  }
+
+  // Desenvolvimento local (servidor)
   return 'http://localhost:8000'
 }
 
+// Exportar como constante
+// IMPORTANTE: No Vercel, configure NEXT_PUBLIC_SERVER_URL=https://api.registraae.com
+// Isso garante que funciona tanto no SSR quanto no cliente
 export const API_BASE_URL = getApiBaseUrl()
 
 export const API_ENDPOINTS = {

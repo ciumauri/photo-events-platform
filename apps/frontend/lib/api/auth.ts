@@ -51,13 +51,24 @@ export async function register(data: RegisterData): Promise<User> {
     })
 
     if (!response.ok) {
-      const error = await response.json()
-      throw new Error(error.detail || "Erro ao registrar usuário")
+      let errorMessage = "Erro ao registrar usuário"
+      try {
+        const error = await response.json()
+        errorMessage = error.detail || error.message || errorMessage
+      } catch {
+        // Se não conseguir ler JSON, usar mensagem padrão
+        errorMessage = `Erro ${response.status}: ${response.statusText}`
+      }
+      throw new Error(errorMessage)
     }
 
     return await response.json()
   } catch (error) {
     console.error("Error registering user:", error)
+    // Melhorar mensagem de erro para erros de rede/CORS
+    if (error instanceof TypeError && error.message.includes("fetch")) {
+      throw new Error("Erro de conexão. Verifique sua internet e tente novamente.")
+    }
     throw error
   }
 }
@@ -76,8 +87,15 @@ export async function login(data: LoginData): Promise<AuthResponse> {
     })
 
     if (!response.ok) {
-      const error = await response.json()
-      throw new Error(error.detail || "Email ou senha incorretos")
+      let errorMessage = "Email ou senha incorretos"
+      try {
+        const error = await response.json()
+        errorMessage = error.detail || error.message || errorMessage
+      } catch {
+        // Se não conseguir ler JSON, usar mensagem padrão
+        errorMessage = `Erro ${response.status}: ${response.statusText}`
+      }
+      throw new Error(errorMessage)
     }
 
     const authData = await response.json()
@@ -92,6 +110,10 @@ export async function login(data: LoginData): Promise<AuthResponse> {
     return authData
   } catch (error) {
     console.error("Error logging in:", error)
+    // Melhorar mensagem de erro para erros de rede/CORS
+    if (error instanceof TypeError && error.message.includes("fetch")) {
+      throw new Error("Erro de conexão. Verifique sua internet e tente novamente.")
+    }
     throw error
   }
 }

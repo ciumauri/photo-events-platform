@@ -46,7 +46,7 @@ services:
       - S3_REGION=${PHOTO_EVENTS_S3_REGION:-us-east-1}
       - MERCADO_PAGO_ACCESS_TOKEN=${PHOTO_EVENTS_MERCADO_PAGO_ACCESS_TOKEN:-}
       - MERCADO_PAGO_PUBLIC_KEY=${PHOTO_EVENTS_MERCADO_PAGO_PUBLIC_KEY:-}
-      - CORS_ORIGINS=${PHOTO_EVENTS_CORS_ORIGINS:-http://localhost:3000}
+      - CORS_ORIGINS=${PHOTO_EVENTS_CORS_ORIGINS:-http://localhost:3000,https://registraae.com}
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
     # SEGURANÇA: NÃO EXPOR PORTAS - apenas acesso interno via Nginx
