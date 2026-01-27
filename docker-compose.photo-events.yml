@@ -76,8 +76,8 @@ services:
     container_name: photo-events-nginx
     restart: always
     ports:
-      - "80:80"
-      - "443:443"
+      - "8001:80"
+      - "8443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
