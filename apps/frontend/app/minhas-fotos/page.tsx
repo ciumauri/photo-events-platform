@@ -152,7 +152,7 @@ export default function MyPhotosPage() {
               className="bg-secondary pl-10"
             />
           </div>
-          <Select value={selectedEvent} onValueChange={setSelectedEvent}>
+          <Select value={selectedEvent} onValueChange={(value) => setSelectedEvent(value as string)}>
             <SelectTrigger className="w-full bg-secondary sm:w-64">
               <Filter className="mr-2 h-4 w-4" />
               <SelectValue placeholder="Filtrar por evento" />

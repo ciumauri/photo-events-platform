@@ -26,7 +26,7 @@ export function DialogTrigger({ className, ...props }: ComponentProps<typeof Dia
 	return (
 		<DialogPrimitive.Trigger
 			data-slot="dialog-trigger"
-			className={twMerge("", className)}
+			className={typeof className === "function" ? className : twMerge("", className)}
 			{...props}
 		/>
 	)
@@ -36,7 +36,7 @@ export function DialogClose({ className, ...props }: ComponentProps<typeof Dialo
 	return (
 		<DialogPrimitive.Close
 			data-slot="dialog-close"
-			className={twMerge("", className)}
+			className={typeof className === "function" ? className : twMerge("", className)}
 			{...props}
 		/>
 	)
@@ -46,10 +46,14 @@ export function DialogBackdrop({ className, ...props }: ComponentProps<typeof Di
 	return (
 		<DialogPrimitive.Backdrop
 			data-slot="dialog-backdrop"
-			className={twMerge(
-				"fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-				className
-			)}
+			className={
+				typeof className === "function"
+					? className
+					: twMerge(
+							"fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+							className
+						)
+			}
 			{...props}
 		/>
 	)

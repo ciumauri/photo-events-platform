@@ -37,15 +37,16 @@ export interface ButtonProps
 }
 
 export function Button({ className, variant, size, disabled, asChild, children, ...props }: ButtonProps) {
-	if (asChild && typeof children === 'object' && 'props' in children) {
+	if (asChild && children && typeof children === 'object' && 'props' in children) {
 		// Para compatibilidade com Slot do Radix
 		const Child = children as React.ReactElement
+		const childProps = Child.props as { className?: string }
 		return React.cloneElement(Child, {
 			...props,
-			className: twMerge(buttonVariants({ variant, size }), className, Child.props.className),
+			className: twMerge(buttonVariants({ variant, size }), className, childProps?.className),
 			'data-slot': 'button',
 			'data-disabled': disabled ? '' : undefined,
-		})
+		} as any)
 	}
 
 	return (
