@@ -2,7 +2,6 @@
 
 import { RadioGroup as RadioGroupBase } from "@base-ui/react/radio-group"
 import { Radio } from "@base-ui/react/radio"
-import { Circle } from "lucide-react"
 import { twMerge } from "tailwind-merge"
 import type { ComponentProps } from "react"
 import { useRef, useEffect } from "react"
@@ -13,7 +12,7 @@ export function RadioGroup({ className, ...props }: RadioGroupProps) {
 	return (
 		<RadioGroupBase
 			data-slot="radio-group"
-			className={twMerge("grid gap-2", className)}
+			className={typeof className === "function" ? className : twMerge(className)}
 			{...props}
 		/>
 	)
@@ -33,23 +32,26 @@ export function RadioGroupItem({ className, value, id, ...props }: RadioGroupIte
 		}
 	}, [id])
 
+	const baseClasses = "flex size-5 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[checked]:bg-primary data-[unchecked]:border data-[unchecked]:border-input"
+	
+	const resolvedClassName = typeof className === "function" 
+		? className({} as any) 
+		: className
+
 	return (
 		<Radio.Root
 			data-slot="radio-group-item"
 			value={value}
 			inputRef={inputRef}
-			className={twMerge(
-				"aspect-square h-4 w-4 rounded-full border border-primary text-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-				className
-			)}
+			className={typeof className === "function" 
+				? className 
+				: twMerge(baseClasses, resolvedClassName)}
 			{...props}
 		>
 			<Radio.Indicator
 				data-slot="radio-group-indicator"
-				className="flex items-center justify-center"
-			>
-				<Circle className="size-2.5 fill-current text-current" />
-			</Radio.Indicator>
+				className="flex before:size-2 before:rounded-full before:bg-primary-foreground data-unchecked:hidden"
+			/>
 		</Radio.Root>
 	)
 }

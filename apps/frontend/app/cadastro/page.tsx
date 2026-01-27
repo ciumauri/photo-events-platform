@@ -122,14 +122,14 @@ export default function RegisterPage() {
               </div>
               <div className="space-y-2">
                 <Label>Tipo de conta</Label>
-                <RadioGroup value={role} onValueChange={(value) => setRole(value as "CLIENT" | "PHOTOGRAPHER")}>
-                  <label className="flex items-center space-x-2 cursor-pointer">
+                <RadioGroup value={role} onValueChange={(value) => setRole(value as "CLIENT" | "PHOTOGRAPHER")} className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
                     <RadioGroupItem value="CLIENT" id="client" />
-                    <span className="font-normal">Cliente</span>
+                    Cliente
                   </label>
-                  <label className="flex items-center space-x-2 cursor-pointer">
+                  <label className="flex items-center gap-2 cursor-pointer">
                     <RadioGroupItem value="PHOTOGRAPHER" id="photographer" />
-                    <span className="font-normal">Fotógrafo</span>
+                    Fotógrafo
                   </label>
                 </RadioGroup>
               </div>
