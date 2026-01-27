@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react"
 import { Header } from "@/components/header"
+import { ProtectedRoute } from "@/components/protected-route"
 import { PhotoCard } from "@/components/photo-card"
 import { PhotoModal } from "@/components/photo-modal"
 import { Input } from "@/components/ui/input"
@@ -91,8 +92,9 @@ export default function MyPhotosPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
+    <ProtectedRoute>
+      <div className="flex flex-col min-h-screen bg-background">
+        <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}
@@ -251,6 +253,7 @@ export default function MyPhotosPage() {
           isPurchasedView
         />
       </Suspense>
-    </div>
+      </div>
+    </ProtectedRoute>
   )
 }

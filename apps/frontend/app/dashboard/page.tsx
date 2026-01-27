@@ -5,6 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { toast } from "@/lib/utils/toast"
 import { Header } from "@/components/header"
+import { ProtectedRoute } from "@/components/protected-route"
 import { StatsCard } from "@/components/stats-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -227,8 +228,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
+    <ProtectedRoute allowedRoles={["PHOTOGRAPHER"]}>
+      <div className="flex flex-col min-h-screen bg-background">
+        <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}
@@ -826,6 +828,7 @@ export default function DashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </ProtectedRoute>
   )
 }
