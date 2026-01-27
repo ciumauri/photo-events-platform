@@ -5,11 +5,19 @@ WORKDIR /app
 # Instalar dependências do sistema
 RUN apt-get update && apt-get install -y \
     gcc \
+    g++ \
+    cmake \
+    build-essential \
     postgresql-client \
     libfreetype6-dev \
     libjpeg-dev \
     zlib1g-dev \
     fonts-dejavu-core \
+    libopenblas-dev \
+    liblapack-dev \
+    libx11-dev \
+    libgtk-3-dev \
+    python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Copiar requirements

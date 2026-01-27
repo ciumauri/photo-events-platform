@@ -27,6 +27,7 @@ import {
   User,
 } from "lucide-react"
 import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
+import { searchFacesInEvent } from "@/lib/api/facial-search"
 import type { Photo, Event } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
@@ -150,13 +151,46 @@ export default function EventPageClient({ id }: { id: string }) {
         description: "A foto foi removida do evento.",
       })
     } catch (error) {
-      console.error("Error deleting photo:", error)
-      toast.error("Erro ao deletar foto", {
-        description: error instanceof Error ? error.message : "Tente novamente mais tarde.",
+      // Não logar erros esperados (como token expirado)
+      const isExpectedError = error instanceof Error && 
+        (error.message.toLowerCase().includes("sessão expirou") ||
+         error.message.toLowerCase().includes("não tem permissão") ||
+         error.message.toLowerCase().includes("não encontrada"))
+      
+      if (!isExpectedError) {
+        console.error("Error deleting photo:", error)
+      }
+      
+      // Mensagem de erro amigável
+      let errorMessage = "Erro ao deletar foto. Tente novamente mais tarde."
+      let errorDescription = "Ocorreu um erro inesperado."
+      
+      if (error instanceof Error) {
+        errorMessage = error.message
+        
+        // Descrições específicas baseadas no tipo de erro
+        if (error.message.includes("sessão expirou") || 
+            error.message.includes("não autenticado")) {
+          errorDescription = "Por favor, faça login novamente para continuar."
+        } else if (error.message.includes("não tem permissão")) {
+          errorDescription = "Apenas o fotógrafo dono do evento pode deletar fotos."
+        } else if (error.message.includes("não encontrada")) {
+          errorDescription = "A foto pode já ter sido deletada."
+        } else if (error.message.includes("conexão") || 
+                   error.message.includes("internet")) {
+          errorDescription = "Verifique sua conexão com a internet."
+        } else {
+          errorDescription = error.message
+        }
+      }
+      
+      toast.error(errorMessage, {
+        description: errorDescription,
       })
     } finally {
       setIsDeleting(null)
       setPhotoToDelete(null)
+      setDeleteDialogOpen(false)
     }
   }
 
@@ -180,17 +214,81 @@ export default function EventPageClient({ id }: { id: string }) {
   const handleFacialSearch = async (file: File) => {
     setIsSearching(true)
     setSearchProgress(0)
+    let progressInterval: NodeJS.Timeout | null = null
 
-    for (let i = 0; i <= 100; i += 10) {
-      await new Promise((resolve) => setTimeout(resolve, 200))
-      setSearchProgress(i)
+    try {
+      // Simular progresso durante a busca
+      progressInterval = setInterval(() => {
+        setSearchProgress((prev) => {
+          if (prev >= 90) {
+            if (progressInterval) clearInterval(progressInterval)
+            return prev
+          }
+          return prev + 10
+        })
+      }, 300)
+
+      // Fazer busca facial real
+      const matchingPhotos = await searchFacesInEvent(id, file, 0.6)
+      
+      if (progressInterval) clearInterval(progressInterval)
+      setSearchProgress(100)
+
+      // Converter resultados para IDs
+      const resultIds = matchingPhotos.map((p) => p.id)
+      setFacialResults(resultIds)
+
+      if (resultIds.length === 0) {
+        toast.info("Nenhuma foto encontrada com reconhecimento facial")
+      } else {
+        toast.success(`${resultIds.length} foto(s) encontrada(s) com reconhecimento facial`)
+      }
+    } catch (error) {
+      // Limpar intervalo de progresso em caso de erro
+      if (progressInterval) clearInterval(progressInterval)
+      
+      // Não logar erros esperados (como "nenhuma face detectada")
+      const isExpectedError = error instanceof Error && 
+        (error.message.toLowerCase().includes("nenhuma face detectada") ||
+         error.message.toLowerCase().includes("no face detected"))
+      
+      if (!isExpectedError) {
+        console.error("Erro na busca facial:", error)
+      }
+      
+      // Mensagens de erro mais amigáveis
+      let errorMessage = "Erro ao buscar fotos. Tente novamente."
+      
+      // Verificar se é um FacialSearchError (importado do módulo)
+      if (error instanceof Error && 'userFriendlyMessage' in error) {
+        errorMessage = (error as any).userFriendlyMessage || error.message
+      } else if (error instanceof Error) {
+        const errorMessageLower = error.message.toLowerCase()
+        
+        if (errorMessageLower.includes("nenhuma face detectada") || 
+            errorMessageLower.includes("no face detected")) {
+          errorMessage = "Nenhuma face detectada na imagem. Por favor, envie uma foto com seu rosto visível e bem iluminado."
+        } else if (errorMessageLower.includes("permissão") || 
+                   errorMessageLower.includes("permission")) {
+          errorMessage = "Erro de permissão. Verifique suas configurações."
+        } else if (errorMessageLower.includes("rede") || 
+                   errorMessageLower.includes("network") ||
+                   errorMessageLower.includes("fetch")) {
+          errorMessage = "Erro de conexão. Verifique sua internet e tente novamente."
+        } else if (errorMessageLower.includes("timeout")) {
+          errorMessage = "A busca demorou muito. Tente novamente com uma foto mais clara."
+        } else {
+          // Usar a mensagem original se não for um dos casos acima
+          errorMessage = error.message.replace(/^Falha na busca facial: /, "")
+        }
+      }
+      
+      toast.error(errorMessage)
+      setFacialResults([])
+    } finally {
+      setIsSearching(false)
+      setSearchProgress(0)
     }
-
-    const results = eventPhotos
-      .filter(() => Math.random() > 0.6)
-      .map((p) => p.id)
-    setFacialResults(results)
-    setIsSearching(false)
   }
 
   const displayPhotos = useMemo(() => {

@@ -25,7 +25,7 @@ export interface PhotoUploadResponse {
 /**
  * Converte foto da API para o tipo do frontend
  */
-function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pricePerPhoto: number = 0): Photo {
+export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pricePerPhoto: number = 0): Photo {
     return {
         id: apiPhoto.id,
         eventId: apiPhoto.event_id,
@@ -110,7 +110,7 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
 export async function deletePhoto(photoId: string): Promise<void> {
     const token = getAccessToken()
     if (!token) {
-        throw new Error("Usuário não autenticado")
+        throw new Error("Usuário não autenticado. Por favor, faça login novamente.")
     }
 
     try {
@@ -123,16 +123,58 @@ export async function deletePhoto(photoId: string): Promise<void> {
 
         if (!response.ok) {
             let errorMessage = response.statusText
+            let userFriendlyMessage = "Erro ao deletar foto. Tente novamente."
+            const statusCode = response.status
+
             try {
                 const errorData = await response.json()
                 errorMessage = errorData.detail || errorData.message || errorMessage
+
+                // Mensagens amigáveis baseadas no tipo de erro
+                const errorMessageLower = errorMessage.toLowerCase()
+                if (errorMessageLower.includes("token") &&
+                    (errorMessageLower.includes("inválido") ||
+                        errorMessageLower.includes("expirado") ||
+                        errorMessageLower.includes("invalid") ||
+                        errorMessageLower.includes("expired"))) {
+                    userFriendlyMessage = "Sua sessão expirou. Por favor, faça login novamente."
+                } else if (statusCode === 401 || statusCode === 403) {
+                    userFriendlyMessage = "Você não tem permissão para deletar esta foto."
+                } else if (statusCode === 404) {
+                    userFriendlyMessage = "Foto não encontrada. Ela pode já ter sido deletada."
+                } else if (statusCode === 500) {
+                    userFriendlyMessage = "Erro interno do servidor. Tente novamente mais tarde."
+                } else {
+                    userFriendlyMessage = errorMessage
+                }
             } catch {
-                // Se não conseguir parsear JSON, usar statusText
+                // Se não conseguir parsear JSON, usar mensagens baseadas no status code
+                if (statusCode === 401 || statusCode === 403) {
+                    userFriendlyMessage = "Você não tem permissão para deletar esta foto."
+                } else if (statusCode === 404) {
+                    userFriendlyMessage = "Foto não encontrada."
+                } else if (statusCode === 500) {
+                    userFriendlyMessage = "Erro interno do servidor. Tente novamente mais tarde."
+                }
             }
-            throw new Error(`Failed to delete photo: ${errorMessage}`)
+
+            // Criar erro com mensagem amigável
+            const error = new Error(userFriendlyMessage) as Error & {
+                originalMessage?: string
+                statusCode?: number
+            }
+            error.originalMessage = errorMessage
+            error.statusCode = statusCode
+
+            throw error
         }
     } catch (error) {
-        console.error("Error deleting photo:", error)
-        throw error
+        // Se já for um Error com mensagem amigável, apenas relançar
+        if (error instanceof Error) {
+            throw error
+        }
+
+        // Para outros tipos de erro, criar um erro genérico
+        throw new Error("Erro de conexão. Verifique sua internet e tente novamente.")
     }
 }

@@ -7,6 +7,7 @@ from app.repositories.photo_repository import PhotoRepository
 from app.repositories.event_repository import EventRepository
 from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
+from app.services.face_recognition_service import FaceRecognitionService
 from app.models.photo import Photo
 
 
@@ -16,6 +17,7 @@ class PhotoService:
         self.event_repository = EventRepository(db)
         self.storage = StorageService()
         self.watermark_service = WatermarkService()
+        self.face_recognition_service = FaceRecognitionService()
 
     def upload_photo(
         self,
@@ -70,12 +72,22 @@ class PhotoService:
             is_watermark=True,
         )
 
+        # Extrair embedding facial da foto original
+        # Isso permite busca por reconhecimento facial depois
+        face_embedding = None
+        try:
+            face_embedding = self.face_recognition_service.extract_face_embedding(file_content)
+        except Exception as e:
+            # Se falhar, continuar sem embedding (foto pode não ter faces)
+            print(f"AVISO: Não foi possível extrair embedding facial: {str(e)}")
+
         # Criar registro da foto no banco
         photo = Photo(
             id=photo_id,
             event_id=event_id,
             original_path=original_path,
             watermark_path=watermark_path,
+            face_embedding=face_embedding,
         )
 
         created_photo = self.repository.create(photo)

@@ -2,7 +2,7 @@
 
 import React from "react"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,7 +18,13 @@ interface FacialSearchProps {
 export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0 }: FacialSearchProps) {
   const [preview, setPreview] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [isCameraOpen, setIsCameraOpen] = useState(false)
+  const [isCameraReady, setIsCameraReady] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
 
   const handleFileSelect = (file: File) => {
     if (file && file.type.startsWith("image/")) {
@@ -29,6 +35,155 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
       reader.readAsDataURL(file)
     }
   }
+
+  const startCamera = async () => {
+    try {
+      setCameraError(null)
+      setIsCameraReady(false)
+      setIsCameraOpen(true) // Definir antes para mostrar a UI da câmera
+      
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { 
+          facingMode: "user", // Câmera frontal
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false,
+      })
+      
+      streamRef.current = stream
+      
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        // Aguardar o vídeo estar pronto antes de continuar
+        await new Promise<void>((resolve) => {
+          if (videoRef.current) {
+            const video = videoRef.current
+            const onLoadedMetadata = () => {
+              video.play()
+                .then(() => {
+                  setIsCameraReady(true)
+                  resolve()
+                })
+                .catch((err) => {
+                  console.error("Erro ao reproduzir vídeo:", err)
+                  setCameraError("Erro ao iniciar a câmera. Tente novamente.")
+                  setIsCameraOpen(false)
+                  resolve()
+                })
+            }
+            video.onloadedmetadata = onLoadedMetadata
+            // Se o metadata já estiver carregado, chamar imediatamente
+            if (video.readyState >= 2) {
+              onLoadedMetadata()
+            }
+          } else {
+            resolve()
+          }
+        })
+      }
+    } catch (error) {
+      console.error("Erro ao acessar câmera:", error)
+      setIsCameraOpen(false) // Fechar se houver erro
+      setIsCameraReady(false)
+      setCameraError(
+        error instanceof Error && error.name === "NotAllowedError"
+          ? "Permissão de câmera negada. Por favor, permita o acesso à câmera nas configurações do navegador."
+          : error instanceof Error && error.name === "NotFoundError"
+          ? "Nenhuma câmera encontrada. Verifique se seu dispositivo tem câmera conectada."
+          : "Não foi possível acessar a câmera. Verifique se seu dispositivo tem câmera e se você concedeu as permissões necessárias."
+      )
+    }
+  }
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+    setIsCameraOpen(false)
+    setIsCameraReady(false)
+    setCameraError(null)
+  }
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current
+      const canvas = canvasRef.current
+      const context = canvas.getContext("2d")
+
+      if (context && video.videoWidth > 0 && video.videoHeight > 0) {
+        canvas.width = video.videoWidth
+        canvas.height = video.videoHeight
+        
+        // Espelhar a imagem para corresponder ao preview do vídeo
+        context.translate(canvas.width, 0)
+        context.scale(-1, 1)
+        context.drawImage(video, 0, 0)
+
+        // Converter canvas para blob e depois para File
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              const file = new File([blob], "selfie.jpg", { type: "image/jpeg" })
+              handleFileSelect(file)
+              stopCamera()
+            }
+          },
+          "image/jpeg",
+          0.95
+        )
+      } else {
+        setCameraError("Aguardando câmera estar pronta...")
+        setTimeout(() => {
+          if (videoRef.current && videoRef.current.videoWidth > 0) {
+            capturePhoto()
+          }
+        }, 500)
+      }
+    }
+  }
+
+  // Garantir que o vídeo seja reproduzido quando o stream estiver disponível
+  useEffect(() => {
+    if (isCameraOpen && videoRef.current && streamRef.current) {
+      const video = videoRef.current
+      if (video.srcObject !== streamRef.current) {
+        video.srcObject = streamRef.current
+      }
+      
+      // Se o vídeo já tem metadata carregado, reproduzir imediatamente
+      if (video.readyState >= 2 && !isCameraReady) {
+        video.play()
+          .then(() => setIsCameraReady(true))
+          .catch((error) => {
+            console.error("Erro ao reproduzir vídeo:", error)
+            setCameraError("Erro ao iniciar a câmera. Tente novamente.")
+          })
+      } else if (!isCameraReady) {
+        // Aguardar metadata se ainda não estiver pronto
+        const onLoadedMetadata = () => {
+          video.play()
+            .then(() => setIsCameraReady(true))
+            .catch((error) => {
+              console.error("Erro ao reproduzir vídeo:", error)
+              setCameraError("Erro ao iniciar a câmera. Tente novamente.")
+            })
+        }
+        video.onloadedmetadata = onLoadedMetadata
+      }
+    }
+  }, [isCameraOpen, isCameraReady])
+
+  // Limpar stream quando componente desmontar
+  useEffect(() => {
+    return () => {
+      stopCamera()
+    }
+  }, [])
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
@@ -44,8 +199,27 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
     }
   }
 
+  const handleFileButtonClick = () => {
+    fileInputRef.current?.click()
+  }
+
   const handleSearch = () => {
-    if (fileInputRef.current?.files?.[0]) {
+    if (preview) {
+      // Converter preview (data URL) para File
+      fetch(preview)
+        .then((res) => res.blob())
+        .then((blob) => {
+          const file = new File([blob], "selfie.jpg", { type: "image/jpeg" })
+          onSearch(file)
+        })
+        .catch((error) => {
+          console.error("Erro ao converter preview para arquivo:", error)
+          // Fallback: tentar usar o arquivo do input
+          if (fileInputRef.current?.files?.[0]) {
+            onSearch(fileInputRef.current.files[0])
+          }
+        })
+    } else if (fileInputRef.current?.files?.[0]) {
       onSearch(fileInputRef.current.files[0])
     }
   }
@@ -55,6 +229,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
+    stopCamera()
   }
 
   return (
@@ -69,7 +244,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {!preview ? (
+        {!preview && !isCameraOpen ? (
           <div
             className={`relative rounded-lg border-2 border-dashed transition-colors ${
               dragOver ? "border-accent bg-accent/10" : "border-border"
@@ -86,7 +261,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
               type="file"
               accept="image/*"
               capture="user"
-              className="absolute inset-0 cursor-pointer opacity-0"
+              className="hidden"
               onChange={handleInputChange}
             />
             <div className="flex flex-col items-center gap-4 p-8 text-center">
@@ -96,20 +271,58 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
               <div>
                 <p className="font-medium">Arraste uma foto ou clique para selecionar</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Suporta JPG, PNG ate 10MB
+                  Suporta JPG, PNG até 10MB
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" size="sm" type="button">
+                <Button variant="outline" size="sm" type="button" onClick={handleFileButtonClick}>
                   <Upload className="mr-2 h-4 w-4" />
                   Escolher Arquivo
                 </Button>
-                <Button variant="outline" size="sm" type="button">
+                <Button variant="outline" size="sm" type="button" onClick={startCamera}>
                   <Camera className="mr-2 h-4 w-4" />
                   Tirar Selfie
                 </Button>
               </div>
+              {cameraError && (
+                <p className="mt-2 text-sm text-destructive">{cameraError}</p>
+              )}
             </div>
+          </div>
+        ) : isCameraOpen ? (
+          <div className="space-y-4">
+            <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-lg bg-black">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="h-full w-full object-cover"
+                style={{ transform: "scaleX(-1)" }} // Espelhar para parecer selfie
+              />
+              <canvas ref={canvasRef} className="hidden" />
+              {!isCameraReady && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                  <div className="text-center text-white">
+                    <Loader2 className="mx-auto h-8 w-8 animate-spin mb-2" />
+                    <p>Abrindo câmera...</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-center gap-2">
+              <Button variant="outline" onClick={stopCamera}>
+                <X className="mr-2 h-4 w-4" />
+                Cancelar
+              </Button>
+              <Button onClick={capturePhoto} disabled={!isCameraReady}>
+                <Camera className="mr-2 h-4 w-4" />
+                Capturar Foto
+              </Button>
+            </div>
+            {cameraError && (
+              <p className="text-center text-sm text-destructive">{cameraError}</p>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
