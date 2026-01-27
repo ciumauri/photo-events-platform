@@ -78,12 +78,15 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
         const formData = new FormData()
         formData.append("file", file)
 
+        // O timeout do servidor está configurado para 5 minutos
+        // Não precisamos de AbortController aqui, o servidor gerencia o timeout
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(eventId)}`, {
             method: "POST",
             headers: {
                 Authorization: `Bearer ${token}`,
             },
             body: formData,
+            // Não definir signal aqui - deixar o servidor gerenciar o timeout
         })
 
         if (!response.ok) {
@@ -99,7 +102,14 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
 
         return await response.json()
     } catch (error) {
-        console.error("Error uploading photo:", error)
+        // Não logar erros esperados (como timeout)
+        const isExpectedError = error instanceof Error &&
+            (error.message.includes("demorou muito tempo") ||
+                error.message.includes("cancelado"))
+
+        if (!isExpectedError) {
+            console.error("Error uploading photo:", error)
+        }
         throw error
     }
 }

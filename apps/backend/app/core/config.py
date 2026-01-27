@@ -12,8 +12,8 @@ class Settings(BaseSettings):
     # JWT
     secret_key: str = "your-secret-key-change-in-production"
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
-    refresh_token_expire_days: int = 7
+    access_token_expire_minutes: int = 1440  # 24 horas (era 30 minutos)
+    refresh_token_expire_days: int = 30  # 30 dias (era 7 dias)
 
     # S3 Storage (Tebi ou AWS S3)
     # Para Tebi: configure s3_endpoint_url com https://s3.tebi.io

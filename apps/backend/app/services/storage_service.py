@@ -30,11 +30,11 @@ class StorageService:
         if settings.s3_endpoint_url:
             # Tebi ou outro serviço S3-compatible
             # Seguindo a documentação do Tebi: https://docs.tebi.io/guides/python-boto3
-            
+
             # Definir variáveis de ambiente
             os.environ["AWS_DEFAULT_REGION"] = settings.s3_region
             os.environ["AWS_REGION"] = settings.s3_region
-            
+
             # Desabilitar completamente o sistema de retry que causa loops
             # Criar sessão customizada sem handlers de retry
             session = boto3.Session(
@@ -42,7 +42,7 @@ class StorageService:
                 aws_secret_access_key=settings.s3_secret_access_key,
                 region_name=settings.s3_region,
             )
-            
+
             # Configuração que desabilita retry e detecção de região
             config = Config(
                 signature_version="s3v4",
@@ -54,7 +54,7 @@ class StorageService:
                     "mode": "standard",
                 },
             )
-            
+
             # Criar resource e client (conforme documentação Tebi)
             # A documentação do Tebi recomenda usar boto3.resource
             self.s3_resource = session.resource(
@@ -63,21 +63,21 @@ class StorageService:
                 config=config,
             )
             self.s3_client = self.s3_resource.meta.client
-            
+
             # Remover TODOS os handlers de retry que podem causar loops
             try:
                 # Remover handler de redirect_from_error
                 event_emitter = self.s3_client.meta.events
                 # Listar e remover todos os handlers de needs-retry.s3
                 handlers_to_remove = []
-                if hasattr(event_emitter, '_emitter'):
-                    handlers = event_emitter._emitter._handlers.get('needs-retry.s3', [])
+                if hasattr(event_emitter, "_emitter"):
+                    handlers = event_emitter._emitter._handlers.get("needs-retry.s3", [])
                     for handler in handlers:
-                        if 'redirect_from_error' in str(handler):
+                        if "redirect_from_error" in str(handler):
                             handlers_to_remove.append(handler)
                     for handler in handlers_to_remove:
                         try:
-                            event_emitter.unregister('needs-retry.s3', handler)
+                            event_emitter.unregister("needs-retry.s3", handler)
                         except:
                             pass
             except Exception:
@@ -132,36 +132,38 @@ class StorageService:
         try:
             # Resetar posição do arquivo para o início
             file_content.seek(0)
-            
+
             # Obter bytes do arquivo
             if isinstance(file_content, io.BytesIO):
                 content_bytes = file_content.getvalue()
             else:
                 content_bytes = file_content.read()
-            
+
             content_length = len(content_bytes)
-            
+
             # Usar boto3 para gerar URL pré-assinada para PUT
             # Isso garante que a assinatura esteja correta
             presigned_url = self.s3_client.generate_presigned_url(
-                'put_object',
+                "put_object",
                 Params={
-                    'Bucket': self.bucket_name,
-                    'Key': s3_key,
-                    'ContentType': f"image/{file_ext}",
+                    "Bucket": self.bucket_name,
+                    "Key": s3_key,
+                    "ContentType": f"image/{file_ext}",
                 },
-                ExpiresIn=3600
+                ExpiresIn=3600,
             )
-            
+
             # Fazer upload com httpx usando URL pré-assinada
             # Isso garante Content-Length correto
-            with httpx.Client() as client:
+            # Timeout aumentado para uploads grandes (5 minutos)
+            timeout = httpx.Timeout(300.0, connect=30.0)  # 5 minutos total, 30s para conectar
+            with httpx.Client(timeout=timeout) as client:
                 response = client.put(
                     presigned_url,
                     content=content_bytes,
                     headers={
-                        'Content-Type': f"image/{file_ext}",
-                        'Content-Length': str(content_length),
+                        "Content-Type": f"image/{file_ext}",
+                        "Content-Length": str(content_length),
                     },
                 )
                 response.raise_for_status()
