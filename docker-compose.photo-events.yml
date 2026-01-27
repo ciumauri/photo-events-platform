@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  photo-events-db:
+    image: postgres:15-alpine
+    container_name: photo-events-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${PHOTO_EVENTS_POSTGRES_USER:-photo_events_user}
+      POSTGRES_PASSWORD: ${PHOTO_EVENTS_POSTGRES_PASSWORD:-photo_events_password}
+      POSTGRES_DB: ${PHOTO_EVENTS_POSTGRES_DB:-photo_events}
+    ports:
+      - "${PHOTO_EVENTS_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - photo_events_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PHOTO_EVENTS_POSTGRES_USER:-photo_events_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - photo-events-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  photo-events-backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: photo-events-backend
+    restart: always
+    working_dir: /app
+    environment:
+      - DATABASE_URL=postgresql://${PHOTO_EVENTS_POSTGRES_USER:-photo_events_user}:${PHOTO_EVENTS_POSTGRES_PASSWORD:-photo_events_password}@photo-events-db:5432/${PHOTO_EVENTS_POSTGRES_DB:-photo_events}
+      - SECRET_KEY=${PHOTO_EVENTS_SECRET_KEY:-your-secret-key-change-in-production}
+      - DEBUG=${PHOTO_EVENTS_DEBUG:-false}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${PHOTO_EVENTS_ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
+      - REFRESH_TOKEN_EXPIRE_DAYS=${PHOTO_EVENTS_REFRESH_TOKEN_EXPIRE_DAYS:-30}
+      - S3_ENDPOINT_URL=${PHOTO_EVENTS_S3_ENDPOINT_URL:-}
+      - S3_ACCESS_KEY_ID=${PHOTO_EVENTS_S3_ACCESS_KEY_ID:-}
+      - S3_SECRET_ACCESS_KEY=${PHOTO_EVENTS_S3_SECRET_ACCESS_KEY:-}
+      - S3_BUCKET_NAME=${PHOTO_EVENTS_S3_BUCKET_NAME:-}
+      - S3_REGION=${PHOTO_EVENTS_S3_REGION:-us-east-1}
+      - MERCADO_PAGO_ACCESS_TOKEN=${PHOTO_EVENTS_MERCADO_PAGO_ACCESS_TOKEN:-}
+      - MERCADO_PAGO_PUBLIC_KEY=${PHOTO_EVENTS_MERCADO_PAGO_PUBLIC_KEY:-}
+      - CORS_ORIGINS=${PHOTO_EVENTS_CORS_ORIGINS:-http://localhost:3000}
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app
+    ports:
+      - "${PHOTO_EVENTS_BACKEND_PORT:-8001}:8000"
+    depends_on:
+      photo-events-db:
+        condition: service_healthy
+    volumes:
+      - ./apps/backend:/app
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 300"
+    networks:
+      - photo-events-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
+        reservations:
+          memory: 512M
+
+volumes:
+  photo_events_postgres_data:
+    driver: local
+
+networks:
+  photo-events-network:
+    driver: bridge
