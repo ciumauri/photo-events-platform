@@ -65,6 +65,13 @@ original_bytea = sqlalchemy.dialects.postgresql.BYTEA
 sqlalchemy.dialects.postgresql.UUID = GUID
 sqlalchemy.dialects.postgresql.BYTEA = CompatibleBYTEA
 
+# Mock face_recognition antes de importar qualquer módulo que o use
+import sys
+from unittest.mock import MagicMock
+
+if 'face_recognition' not in sys.modules:
+    sys.modules['face_recognition'] = MagicMock()
+
 # AGORA podemos importar os modelos
 import pytest
 from sqlalchemy import create_engine, event
