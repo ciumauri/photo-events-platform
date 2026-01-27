@@ -479,15 +479,18 @@ export default function DashboardPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <Dialog>
-                            <DialogTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={eventBalance.availableAmount === 0}
-                              >
-                                Sacar
-                              </Button>
-                            </DialogTrigger>
+                            <DialogTrigger
+                              render={(props) => (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={eventBalance.availableAmount === 0}
+                                  {...props}
+                                >
+                                  Sacar
+                                </Button>
+                              )}
+                            />
                             <DialogContent className="border-border bg-card">
                               <DialogHeader>
                                 <DialogTitle>Solicitar Saque</DialogTitle>
