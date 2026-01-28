@@ -12,11 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotoUpload } from "@/components/photo-upload"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   ChevronLeft,
   Calendar,
@@ -28,6 +24,7 @@ import {
   Share2,
   QrCode,
   Copy,
+  ScanFace,
 } from "lucide-react"
 import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
 import { searchFacesInEvent } from "@/lib/api/facial-search"
@@ -45,6 +42,7 @@ export default function EventPageClient({ id }: { id: string }) {
 
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
   const [facialSearchOpen, setFacialSearchOpen] = useState(false)
+  const [facialSearchModalOpen, setFacialSearchModalOpen] = useState(false)
   
   // Usar contexto do carrinho
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
@@ -129,6 +127,46 @@ export default function EventPageClient({ id }: { id: string }) {
     // Abrir dialog de confirmação
     setPhotoToDelete(photo)
     setDeleteDialogOpen(true)
+  }
+
+  const handleDeleteMultiplePhotos = async (photoIds: string[]) => {
+    if (!isOwner) {
+      toast.error("Sem permissão", {
+        description: "Apenas o fotógrafo dono do evento pode deletar fotos.",
+      })
+      return
+    }
+
+    if (photoIds.length === 0) return
+
+    try {
+      // Deletar todas as fotos selecionadas
+      await Promise.all(photoIds.map((photoId) => deletePhoto(photoId)))
+
+      // Remover da lista local
+      setEventPhotos((prev) => prev.filter((p) => !photoIds.includes(p.id)))
+
+      // Remover do carrinho se estiver
+      photoIds.forEach((photoId) => {
+        if (isInCart(photoId)) {
+          removeFromCart(photoId)
+        }
+      })
+
+      // Fechar modal se estiver visualizando uma foto deletada
+      if (viewingPhoto && photoIds.includes(viewingPhoto.id)) {
+        setViewingPhoto(null)
+      }
+
+      toast.success(`${photoIds.length} foto${photoIds.length !== 1 ? "s" : ""} deletada${photoIds.length !== 1 ? "s" : ""} com sucesso`, {
+        description: "As fotos foram removidas do evento.",
+      })
+    } catch (error) {
+      console.error("Error deleting photos:", error)
+      toast.error("Erro ao deletar fotos", {
+        description: "Algumas fotos podem não ter sido deletadas. Tente novamente.",
+      })
+    }
   }
 
   const confirmDeletePhoto = async () => {
@@ -221,6 +259,9 @@ export default function EventPageClient({ id }: { id: string }) {
   }
 
   const handleFacialSearch = async (file: File) => {
+    // Fechar modal ao iniciar busca
+    setFacialSearchModalOpen(false)
+    
     setIsSearching(true)
     setSearchProgress(0)
     let progressInterval: NodeJS.Timeout | null = null
@@ -376,7 +417,7 @@ export default function EventPageClient({ id }: { id: string }) {
     <div className="flex flex-col min-h-screen bg-background">
       <Header />
 
-      <div className="relative h-64 sm:h-80">
+      <div className="relative h-48 sm:h-64 md:h-80">
         <Image
           src={event.coverImage || "/placeholder.svg"}
           alt={event.name}
@@ -385,35 +426,36 @@ export default function EventPageClient({ id }: { id: string }) {
           priority
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 lg:p-8">
+        <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
             <Link
               href="/"
-              className="mb-4 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+              className="mb-2 sm:mb-4 inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
             >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              Voltar para eventos
+              <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Voltar para eventos</span>
+              <span className="sm:hidden">Voltar</span>
             </Link>
-            <h1 className="text-2xl font-bold sm:text-3xl lg:text-4xl">{event.name}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+            <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{event.name}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
-                <Calendar className="h-4 w-4" />
-                {formattedDate}
+                <Calendar className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+                <span className="truncate">{formattedDate}</span>
               </span>
               <span className="flex items-center gap-1">
-                <MapPin className="h-4 w-4" />
-                {event.location}
+                <MapPin className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+                <span className="truncate">{event.location}</span>
               </span>
               <span className="flex items-center gap-1">
-                <User className="h-4 w-4" />
-                {event.photographerName}
+                <User className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+                <span className="truncate">{event.photographerName}</span>
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8">
         {/* Upload de fotos - apenas para fotógrafo dono */}
         {isOwner && (
           <div className="mb-6 rounded-lg border border-border bg-card p-4">
@@ -440,41 +482,62 @@ export default function EventPageClient({ id }: { id: string }) {
           </div>
         )}
 
-        <Collapsible open={facialSearchOpen} onOpenChange={setFacialSearchOpen} className="mb-6">
-          <CollapsibleTrigger asChild>
-            <Button variant="outline" className="w-full justify-between bg-transparent">
-              <span className="flex items-center gap-2">
-                <ImageIcon className="h-4 w-4" />
-                Encontre-se nas fotos com reconhecimento facial
-              </span>
-              <ChevronDown
-                className={`h-4 w-4 transition-transform ${facialSearchOpen ? "rotate-180" : ""}`}
-              />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="mt-4">
-            <FacialSearch
-              onSearch={handleFacialSearch}
-              isSearching={isSearching}
-              searchProgress={searchProgress}
-            />
-          </CollapsibleContent>
-        </Collapsible>
+        {/* Card de reconhecimento facial - estilo concorrente */}
+        <div className="mb-4 sm:mb-6">
+          <Card className="border-0 bg-white dark:bg-card shadow-md">
+            <CardContent className="p-4 sm:p-5 md:p-6">
+              <div className="flex items-start gap-4">
+                {/* Ícone circular azul/claro */}
+                <div className="shrink-0 flex h-12 w-12 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
+                  <ScanFace className="h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-accent" />
+                </div>
+                
+                {/* Texto e botão */}
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-base sm:text-lg md:text-xl font-bold text-gray-900 dark:text-foreground mb-1 sm:mb-2">
+                    Encontre suas fotos com reconhecimento facial!
+                  </h3>
+                  <p className="text-sm sm:text-base text-gray-600 dark:text-muted-foreground mb-3 sm:mb-4">
+                    Envie uma selfie ou uma foto sua!
+                  </p>
+                  <Button
+                    variant="default"
+                    size="lg"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 dark:bg-accent dark:hover:bg-accent/90 text-white dark:text-accent-foreground text-sm sm:text-base h-11 sm:h-12"
+                    onClick={() => setFacialSearchModalOpen(true)}
+                  >
+                    Encontrar
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Modal de reconhecimento facial */}
+        <FacialSearch
+          isOpen={facialSearchModalOpen}
+          onOpenChange={setFacialSearchModalOpen}
+          onSearch={handleFacialSearch}
+          isSearching={isSearching}
+          searchProgress={searchProgress}
+        />
 
         {facialResults.length > 0 && (
-          <div className="mb-4 flex items-center justify-between rounded-lg bg-accent/10 p-4">
-            <div>
-              <p className="font-medium text-accent">
+          <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg bg-accent/10 p-3 sm:p-4">
+            <div className="flex-1">
+              <p className="font-medium text-accent text-sm sm:text-base">
                 {displayPhotos.length} foto{displayPhotos.length !== 1 ? "s" : ""} encontrada
                 {displayPhotos.length !== 1 ? "s" : ""} com seu rosto
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 Baseado no reconhecimento facial da sua selfie
               </p>
             </div>
             <Button
               variant="outline"
               size="sm"
+              className="text-xs sm:text-sm shrink-0"
               onClick={() => {
                 setFacialResults([])
                 setFacialSearchOpen(false)
@@ -485,55 +548,59 @@ export default function EventPageClient({ id }: { id: string }) {
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="text-sm">
-              <ImageIcon className="mr-1 h-3 w-3" />
+        <div className="mb-3 sm:mb-4 md:mb-6 space-y-2 sm:space-y-3">
+          {/* Badges de informações */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
+              <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
               {displayPhotos.length} fotos
             </Badge>
-            <Badge variant="secondary" className="text-sm">
+            <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
               R$ {event.pricePerPhoto.toFixed(2)}/foto
             </Badge>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          
+          {/* Botões de compartilhamento e carrinho - Grid 2x2 em mobile */}
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 sm:flex sm:flex-wrap sm:items-center">
             {/* Compartilhamento do evento */}
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent"
+              className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
               onClick={handleShareWhatsapp}
             >
-              <Share2 className="mr-2 h-4 w-4" />
-              WhatsApp
+              <Share2 className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">WhatsApp</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent"
+              className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
               onClick={handleCopyLink}
             >
-              <Copy className="mr-2 h-4 w-4" />
-              Copiar link
+              <Copy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">Copiar</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className={showShareQr ? "bg-accent text-accent-foreground hover:bg-accent/90" : "bg-transparent"}
+              className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-accent text-accent-foreground hover:bg-accent/90" : "bg-transparent"}`}
               onClick={() => setShowShareQr((prev) => !prev)}
             >
-              <QrCode className="mr-2 h-4 w-4" />
-              QR Code
+              <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">QR Code</span>
             </Button>
             {/* Carrinho */}
             <Button
               variant="outline"
-              className="relative bg-transparent"
+              size="sm"
+              className="relative bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
               onClick={() => setCartOpen(true)}
             >
-              <ShoppingCart className="mr-2 h-4 w-4" />
-              Carrinho
+              <ShoppingCart className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">Carrinho</span>
               {cartCount > 0 && (
-                <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-medium text-accent-foreground">
+                <span className="absolute -right-0.5 -top-0.5 sm:-right-1 sm:-top-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5 items-center justify-center rounded-full bg-accent text-[8px] sm:text-[10px] md:text-xs font-medium text-accent-foreground">
                   {cartCount}
                 </span>
               )}
@@ -542,11 +609,11 @@ export default function EventPageClient({ id }: { id: string }) {
         </div>
 
         {showShareQr && (
-          <div className="mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-4 sm:p-6">
-            <p className="mb-3 text-sm text-muted-foreground text-center">
+          <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
+            <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
               Escaneie o QR Code para abrir o evento em outro dispositivo ou compartilhe a imagem.
             </p>
-            <div className="rounded-lg bg-background p-3 shadow-sm">
+            <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
               {/* QR Code gerado via serviço externo, sem dependência extra */}
               <Image
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
@@ -555,21 +622,23 @@ export default function EventPageClient({ id }: { id: string }) {
                 alt="QR Code do evento"
                 width={320}
                 height={320}
+                className="w-full h-auto"
               />
             </div>
-            <p className="mt-3 break-all text-xs text-muted-foreground text-center">
+            <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
               {eventShareUrl}
             </p>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {displayPhotos.map((photo) => (
             <PhotoCard
               key={photo.id}
               photo={photo}
               isSelected={isInCart(photo.id)}
               onSelect={handleAddToCart}
+              onDeselect={handleRemoveFromCart}
               onView={setViewingPhoto}
               onDelete={isOwner ? handleDeletePhoto : undefined}
               isOwner={!!isOwner}
@@ -593,12 +662,16 @@ export default function EventPageClient({ id }: { id: string }) {
         isOpen={!!viewingPhoto}
         onClose={() => setViewingPhoto(null)}
         onAddToCart={viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
+        onRemoveFromCart={viewingPhoto ? handleRemoveFromCart : undefined}
         onDelete={isOwner ? handleDeletePhoto : undefined}
+        onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
         onPrevious={handlePreviousPhoto}
         onNext={handleNextPhoto}
         hasPrevious={currentPhotoIndex > 0}
         hasNext={currentPhotoIndex < eventPhotos.length - 1}
         isOwner={!!isOwner}
+        isInCart={viewingPhoto ? isInCart(viewingPhoto.id) : false}
+        allPhotos={eventPhotos}
       />
 
       <CartSidebar

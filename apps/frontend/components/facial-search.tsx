@@ -7,15 +7,19 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { Camera, Upload, X, ScanFace, Loader2 } from "lucide-react"
 
 interface FacialSearchProps {
   onSearch: (file: File) => void
   isSearching?: boolean
   searchProgress?: number
+  isOpen?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
-export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0 }: FacialSearchProps) {
+export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0, isOpen = false, onOpenChange }: FacialSearchProps) {
   const [preview, setPreview] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
@@ -233,135 +237,139 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
   }
 
   return (
-    <Card className="border-border bg-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ScanFace className="h-5 w-5 text-accent" />
-          Busca por Reconhecimento Facial
-        </CardTitle>
-        <CardDescription>
-          Envie uma selfie para encontrar automaticamente suas fotos neste evento
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!preview && !isCameraOpen ? (
-          <div
-            className={`relative rounded-lg border-2 border-dashed transition-colors ${
-              dragOver ? "border-accent bg-accent/10" : "border-border"
-            }`}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDragOver(true)
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="user"
-              className="hidden"
-              onChange={handleInputChange}
-            />
-            <div className="flex flex-col items-center gap-4 p-8 text-center">
-              <div className="rounded-full bg-secondary p-4">
-                <Camera className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="font-medium">Arraste uma foto ou clique para selecionar</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Suporta JPG, PNG até 10MB
-                </p>
-              </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" size="sm" type="button" onClick={handleFileButtonClick}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  Escolher Arquivo
-                </Button>
-                <Button variant="outline" size="sm" type="button" onClick={startCamera}>
-                  <Camera className="mr-2 h-4 w-4" />
-                  Tirar Selfie
-                </Button>
-              </div>
-              {cameraError && (
-                <p className="mt-2 text-sm text-destructive">{cameraError}</p>
-              )}
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md w-[calc(100vw-2rem)] sm:w-full border-border bg-white dark:bg-card p-4 sm:p-5 md:p-6 max-h-[90vh] overflow-y-auto">
+        <VisuallyHidden>
+          <DialogTitle>Reconhecimento Facial</DialogTitle>
+        </VisuallyHidden>
+        
+        <div className="space-y-4 sm:space-y-5 md:space-y-6">
+          {/* Header */}
+          <div className="text-center">
+            <div className="mx-auto mb-3 sm:mb-4 flex h-12 w-12 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/10">
+              <ScanFace className="h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-accent" />
             </div>
+            <h2 className="text-lg sm:text-xl md:text-2xl font-semibold">Reconhecimento Facial</h2>
+            <p className="mt-2 text-sm sm:text-base text-muted-foreground">
+              Tire uma selfie ou envie uma foto do seu rosto.
+            </p>
+            <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
+              Sua foto não será salva! Ela será usada apenas para encontrar suas fotos.
+            </p>
           </div>
-        ) : isCameraOpen ? (
-          <div className="space-y-4">
-            <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-lg bg-black">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="h-full w-full object-cover"
-                style={{ transform: "scaleX(-1)" }} // Espelhar para parecer selfie
-              />
-              <canvas ref={canvasRef} className="hidden" />
-              {!isCameraReady && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                  <div className="text-center text-white">
-                    <Loader2 className="mx-auto h-8 w-8 animate-spin mb-2" />
-                    <p>Abrindo câmera...</p>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="flex justify-center gap-2">
-              <Button variant="outline" onClick={stopCamera}>
-                <X className="mr-2 h-4 w-4" />
-                Cancelar
-              </Button>
-              <Button onClick={capturePhoto} disabled={!isCameraReady}>
-                <Camera className="mr-2 h-4 w-4" />
-                Capturar Foto
-              </Button>
-            </div>
-            {cameraError && (
-              <p className="text-center text-sm text-destructive">{cameraError}</p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="relative mx-auto aspect-square w-48 overflow-hidden rounded-lg">
-              <Image src={preview || "/placeholder.svg"} alt="Preview" fill className="object-cover" sizes="192px" />
-              {!isSearching && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-1 top-1 h-6 w-6 bg-background/80 hover:bg-background"
-                  onClick={clearPreview}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
 
-            {isSearching ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Buscando suas fotos...</span>
-                  <span className="font-medium">{searchProgress}%</span>
+          {/* Content */}
+          <div className="space-y-4">
+            {!preview && !isCameraOpen ? (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  className="hidden"
+                  onChange={handleInputChange}
+                />
+                <div className="flex flex-col sm:flex-row gap-3 w-full">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full sm:flex-1 bg-muted/50 hover:bg-muted text-sm sm:text-base h-12"
+                    onClick={handleFileButtonClick}
+                  >
+                    Escolher da galeria
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="lg"
+                    className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 dark:bg-accent dark:hover:bg-accent/90 text-white dark:text-accent-foreground text-sm sm:text-base h-12"
+                    onClick={startCamera}
+                  >
+                    Tirar foto
+                  </Button>
                 </div>
-                <Progress value={searchProgress} className="h-2" />
+                {cameraError && (
+                  <p className="text-center text-sm text-destructive">{cameraError}</p>
+                )}
+                <p className="text-center text-xs sm:text-sm text-muted-foreground">
+                  Você pode tirar uma foto agora ou escolher uma da sua galeria. Dica: evite óculos escuros e mantenha o ambiente iluminado.
+                </p>
+              </>
+            ) : isCameraOpen ? (
+              <div className="space-y-4">
+                <div className="relative mx-auto aspect-square w-full overflow-hidden rounded-lg bg-black">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="h-full w-full object-cover"
+                    style={{ transform: "scaleX(-1)" }}
+                  />
+                  <canvas ref={canvasRef} className="hidden" />
+                  {!isCameraReady && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                      <div className="text-center text-white">
+                        <Loader2 className="mx-auto mb-2 h-8 w-8 animate-spin" />
+                        <p>Abrindo câmera...</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="flex justify-center gap-2">
+                  <Button variant="outline" onClick={stopCamera}>
+                    <X className="mr-2 h-4 w-4" />
+                    Cancelar
+                  </Button>
+                  <Button onClick={capturePhoto} disabled={!isCameraReady}>
+                    <Camera className="mr-2 h-4 w-4" />
+                    Capturar Foto
+                  </Button>
+                </div>
+                {cameraError && (
+                  <p className="text-center text-sm text-destructive">{cameraError}</p>
+                )}
               </div>
             ) : (
-              <div className="flex justify-center gap-2">
-                <Button variant="outline" onClick={clearPreview}>
-                  Trocar Foto
-                </Button>
-                <Button onClick={handleSearch}>
-                  <ScanFace className="mr-2 h-4 w-4" />
-                  Buscar Minhas Fotos
-                </Button>
+              <div className="space-y-4">
+                <div className="relative mx-auto aspect-square w-48 overflow-hidden rounded-lg">
+                  <Image src={preview || "/placeholder.svg"} alt="Preview" fill className="object-cover" sizes="192px" />
+                  {!isSearching && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1 h-6 w-6 bg-background/80 hover:bg-background"
+                      onClick={clearPreview}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+
+                {isSearching ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Buscando suas fotos...</span>
+                      <span className="font-medium">{searchProgress}%</span>
+                    </div>
+                    <Progress value={searchProgress} className="h-2" />
+                  </div>
+                ) : (
+                  <div className="flex justify-center gap-2">
+                    <Button variant="outline" onClick={clearPreview}>
+                      Trocar Foto
+                    </Button>
+                    <Button onClick={handleSearch} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                      <ScanFace className="mr-2 h-4 w-4" />
+                      Encontrar
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -4,15 +4,16 @@ import React from "react"
 
 import { useState } from "react"
 import Image from "next/image"
-import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Check, ShoppingCart, Download, Share2, Eye, Trash2 } from "lucide-react"
+import { cn } from "@/lib/utils"
 import type { Photo } from "@/lib/types"
 
 interface PhotoCardProps {
   photo: Photo
   onSelect?: (photo: Photo) => void
+  onDeselect?: (photoId: string) => void
   onView?: (photo: Photo) => void
   onDelete?: (photo: Photo) => void
   isSelected?: boolean
@@ -24,6 +25,7 @@ interface PhotoCardProps {
 export function PhotoCard({
   photo,
   onSelect,
+  onDeselect,
   onView,
   onDelete,
   isSelected = false,
@@ -42,8 +44,10 @@ export function PhotoCard({
 
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation()
-    // Adicionar ao carrinho ao clicar no botão de carrinho
-    if (onSelect && !photo.isPurchased) {
+    // Se já está selecionada, remover. Senão, adicionar
+    if (isSelected && onDeselect) {
+      onDeselect(photo.id)
+    } else if (onSelect && !photo.isPurchased) {
       onSelect(photo)
     }
   }
@@ -56,31 +60,45 @@ export function PhotoCard({
   }
 
   return (
-    <Card
-      className={`group relative min-h-[200px] cursor-pointer overflow-hidden border-border bg-card transition-all ${
-        isSelected ? "ring-2 ring-accent" : "hover:border-accent/50"
-      }`}
+    <div
+      className={`group relative cursor-pointer overflow-hidden transition-all ${
+        isSelected ? "ring-2 ring-accent" : ""
+      } sm:border sm:border-border sm:bg-card sm:rounded-lg sm:min-h-[200px]`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="relative aspect-square min-h-[180px] overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
+      <div 
+        className="relative aspect-square min-h-[120px] sm:min-h-[180px] overflow-hidden" 
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={handleClick}
+      >
         <Image
           src={photo.thumbnailUrl || "/placeholder.svg"}
           alt="Foto do evento"
           fill
-          className="object-cover transition-transform duration-300 group-hover:scale-105"
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer"
+          sizes="(max-width: 640px) 33vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
           priority={false}
+          onClick={handleClick}
         />
 
-        {/* Selection indicator */}
-        {isSelected && (
-          <div className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent">
-            <Check className="h-4 w-4 text-accent-foreground" />
+        {/* Checkbox para seleção - sempre visível quando não comprada */}
+        {!photo.isPurchased && !isPurchasedView && (
+          <div
+            className={cn(
+              "absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded border-2 transition-all cursor-pointer z-10 shadow-sm",
+              isSelected
+                ? "bg-accent border-accent"
+                : "bg-background/95 border-border hover:border-accent/50"
+            )}
+            onClick={handleSelect}
+            onContextMenu={(e) => e.stopPropagation()}
+          >
+            {isSelected && <Check className="h-4 w-4 text-accent-foreground font-bold" />}
           </div>
         )}
 
@@ -91,51 +109,30 @@ export function PhotoCard({
           </Badge>
         )}
 
-          {/* Hover overlay */}
-          {(isHovered || showActions) && (
+          {/* Hover overlay - apenas para ações do dono */}
+          {isOwner && (isHovered || showActions) && (
             <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
               <Button size="icon" variant="secondary" onClick={(e) => { e.stopPropagation(); if (onView) onView(photo); }}>
                 <Eye className="h-4 w-4" />
               </Button>
-              {!photo.isPurchased && !isPurchasedView && (
-                <Button
-                  size="icon"
-                  variant={isSelected ? "default" : "secondary"}
-                  onClick={handleSelect}
-                >
-                  <ShoppingCart className="h-4 w-4" />
-                </Button>
-              )}
-              {isOwner && (
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  onClick={handleDelete}
-                  className="bg-destructive/80 hover:bg-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
-              {(photo.isPurchased || isPurchasedView) && (
-                <>
-                  <Button size="icon" variant="secondary" onClick={(e) => e.stopPropagation()}>
-                    <Download className="h-4 w-4" />
-                  </Button>
-                  <Button size="icon" variant="secondary" onClick={(e) => e.stopPropagation()}>
-                    <Share2 className="h-4 w-4" />
-                  </Button>
-                </>
-              )}
+              <Button
+                size="icon"
+                variant="destructive"
+                onClick={handleDelete}
+                className="bg-destructive/80 hover:bg-destructive"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             </div>
           )}
       </div>
 
       {/* Price tag */}
       {!photo.isPurchased && !isPurchasedView && (
-        <div className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-1 text-sm font-medium">
+        <div className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-1 text-sm font-medium z-10">
           R$ {photo.price.toFixed(2)}
         </div>
       )}
-    </Card>
+    </div>
   )
 }

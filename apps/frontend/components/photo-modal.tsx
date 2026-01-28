@@ -1,10 +1,12 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import Image from "next/image"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
+import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2, Check } from "lucide-react"
+import { cn } from "@/lib/utils"
 import type { Photo } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 
@@ -13,13 +15,17 @@ interface PhotoModalProps {
   isOpen: boolean
   onClose: () => void
   onAddToCart?: (photo: Photo) => void
+  onRemoveFromCart?: (photoId: string) => void
   onDelete?: (photo: Photo) => void
+  onDeleteMultiple?: (photoIds: string[]) => void
   onPrevious?: () => void
   onNext?: () => void
   hasPrevious?: boolean
   hasNext?: boolean
   isPurchasedView?: boolean
   isOwner?: boolean
+  isInCart?: boolean // Se a foto está no carrinho
+  allPhotos?: Photo[] // Todas as fotos do evento para seleção múltipla
 }
 
 export function PhotoModal({
@@ -27,14 +33,49 @@ export function PhotoModal({
   isOpen,
   onClose,
   onAddToCart,
+  onRemoveFromCart,
   onDelete,
+  onDeleteMultiple,
   onPrevious,
   onNext,
   hasPrevious = false,
   hasNext = false,
   isPurchasedView = false,
   isOwner = false,
+  isInCart = false,
+  allPhotos = [],
 }: PhotoModalProps) {
+  const [multiSelectMode, setMultiSelectMode] = useState(false)
+  const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
+
+  // Reset seleção quando modal fecha
+  useEffect(() => {
+    if (!isOpen) {
+      setMultiSelectMode(false)
+      setSelectedPhotos(new Set())
+    }
+  }, [isOpen])
+
+  const togglePhotoSelection = (photoId: string) => {
+    setSelectedPhotos((prev) => {
+      const newSet = new Set(prev)
+      if (newSet.has(photoId)) {
+        newSet.delete(photoId)
+      } else {
+        newSet.add(photoId)
+      }
+      return newSet
+    })
+  }
+
+  const handleDeleteSelected = () => {
+    if (onDeleteMultiple && selectedPhotos.size > 0) {
+      onDeleteMultiple(Array.from(selectedPhotos))
+      setSelectedPhotos(new Set())
+      setMultiSelectMode(false)
+    }
+  }
+
   if (!photo) return null
 
   return (
@@ -55,6 +96,24 @@ export function PhotoModal({
               onContextMenu={(e) => e.preventDefault()}
               draggable={false}
             />
+
+            {/* Checkbox de seleção múltipla (apenas para dono) */}
+            {isOwner && multiSelectMode && (
+              <div
+                className={cn(
+                  "absolute top-4 left-4 flex h-8 w-8 items-center justify-center rounded border-2 transition-all cursor-pointer z-20 shadow-lg",
+                  selectedPhotos.has(photo.id)
+                    ? "bg-accent border-accent"
+                    : "bg-background/95 border-border hover:border-accent/50"
+                )}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  togglePhotoSelection(photo.id)
+                }}
+              >
+                {selectedPhotos.has(photo.id) && <Check className="h-5 w-5 text-accent-foreground font-bold" />}
+              </div>
+            )}
 
             {/* Watermark for unpurchased - mais visível no modal */}
             {!photo.isPurchased && !isPurchasedView && (
@@ -92,26 +151,69 @@ export function PhotoModal({
           {/* Actions bar */}
           <div className="flex items-center justify-between border-t border-border px-4 py-3 shrink-0">
             <div className="flex items-center gap-2">
-              {photo.isPurchased || isPurchasedView ? (
-                <Badge className="bg-success text-success-foreground">Comprada</Badge>
+              {multiSelectMode && selectedPhotos.size > 0 ? (
+                <span className="text-sm font-medium text-muted-foreground">
+                  {selectedPhotos.size} foto{selectedPhotos.size !== 1 ? "s" : ""} selecionada{selectedPhotos.size !== 1 ? "s" : ""}
+                </span>
               ) : (
-                <span className="text-lg font-semibold">R$ {photo.price.toFixed(2)}</span>
+                <>
+                  {photo.isPurchased || isPurchasedView ? (
+                    <Badge className="bg-success text-success-foreground">Comprada</Badge>
+                  ) : (
+                    <span className="text-lg font-semibold">R$ {photo.price.toFixed(2)}</span>
+                  )}
+                </>
               )}
             </div>
             <div className="flex items-center gap-2">
               {isOwner && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    if (onDelete && photo) {
-                      onDelete(photo)
-                    }
-                  }}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Deletar Foto
-                </Button>
+                <>
+                  {multiSelectMode ? (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setMultiSelectMode(false)
+                          setSelectedPhotos(new Set())
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={handleDeleteSelected}
+                        disabled={selectedPhotos.size === 0}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Excluir Selecionadas ({selectedPhotos.size})
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setMultiSelectMode(true)}
+                      >
+                        Selecionar Fotos
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          if (onDelete && photo) {
+                            onDelete(photo)
+                          }
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Deletar Foto
+                      </Button>
+                    </>
+                  )}
+                </>
               )}
               {photo.isPurchased || isPurchasedView ? (
                 <>
@@ -124,6 +226,19 @@ export function PhotoModal({
                     Download
                   </Button>
                 </>
+              ) : isInCart ? (
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => {
+                    if (onRemoveFromCart && photo) {
+                      onRemoveFromCart(photo.id)
+                    }
+                  }}
+                >
+                  <ShoppingCart className="mr-2 h-4 w-4" />
+                  Remover do Carrinho
+                </Button>
               ) : (
                 <Button size="sm" onClick={() => onAddToCart?.(photo)}>
                   <ShoppingCart className="mr-2 h-4 w-4" />
