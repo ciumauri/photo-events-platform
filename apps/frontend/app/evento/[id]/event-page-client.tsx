@@ -425,7 +425,7 @@ export default function EventPageClient({ id }: { id: string }) {
           className="object-cover"
           priority
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
             <Link
@@ -483,27 +483,34 @@ export default function EventPageClient({ id }: { id: string }) {
         )}
 
         {/* Card de reconhecimento facial - estilo concorrente */}
-        <div className="mb-4 sm:mb-6">
-          <Card className="border-0 bg-white dark:bg-card shadow-md">
-            <CardContent className="p-4 sm:p-5 md:p-6">
-              <div className="flex items-start gap-4">
-                {/* Ícone circular azul/claro */}
-                <div className="shrink-0 flex h-12 w-12 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
-                  <ScanFace className="h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-accent" />
+        <div className="mb-4 sm:mb-6 flex justify-center">
+          <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
+            <CardContent className="p-3 sm:p-4 md:p-4">
+              {/* Mobile igual concorrente: ícone ao lado do texto + botão embaixo */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="flex items-center gap-3">
+                  {/* Ícone circular azul/claro */}
+                  <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
+                    <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-accent" />
+                  </div>
+
+                  {/* Texto */}
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-sm sm:text-base md:text-lg font-bold text-gray-900 dark:text-foreground">
+                      Encontre suas fotos com reconhecimento facial!
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-muted-foreground">
+                      Envie uma selfie ou uma foto sua!
+                    </p>
+                  </div>
                 </div>
-                
-                {/* Texto e botão */}
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-base sm:text-lg md:text-xl font-bold text-gray-900 dark:text-foreground mb-1 sm:mb-2">
-                    Encontre suas fotos com reconhecimento facial!
-                  </h3>
-                  <p className="text-sm sm:text-base text-gray-600 dark:text-muted-foreground mb-3 sm:mb-4">
-                    Envie uma selfie ou uma foto sua!
-                  </p>
+
+                {/* Botão: embaixo no mobile, à direita no desktop */}
+                <div className="flex sm:block">
                   <Button
                     variant="default"
-                    size="lg"
-                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 dark:bg-accent dark:hover:bg-accent/90 text-white dark:text-accent-foreground text-sm sm:text-base h-11 sm:h-12"
+                    size="sm"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm h-10 px-5"
                     onClick={() => setFacialSearchModalOpen(true)}
                   >
                     Encontrar

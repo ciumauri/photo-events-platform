@@ -282,7 +282,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                   <Button
                     variant="default"
                     size="lg"
-                    className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 dark:bg-accent dark:hover:bg-accent/90 text-white dark:text-accent-foreground text-sm sm:text-base h-12"
+                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm sm:text-base h-12"
                     onClick={startCamera}
                   >
                     Tirar foto
