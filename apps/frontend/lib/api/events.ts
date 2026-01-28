@@ -110,7 +110,7 @@ export interface CreateEventData {
     date: string // ISO date string
     location?: string
     cover_image?: string
-    category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro"
+    category?: string
     price_per_photo?: number
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }
@@ -120,7 +120,7 @@ export interface UpdateEventData {
     date?: string // ISO date string
     location?: string
     cover_image?: string
-    category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro"
+    category?: string
     price_per_photo?: number
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }

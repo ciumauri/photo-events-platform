@@ -82,7 +82,7 @@ export function EventCard({ event }: EventCardProps) {
           </div>
         </div>
 
-        <CardContent className="p-0 pt-0 -mt-6">
+        <CardContent className="p-0 pt-1 -mt-3">
           {/* Informações em badges/chips */}
           <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
             <Badge
