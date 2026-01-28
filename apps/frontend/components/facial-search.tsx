@@ -238,24 +238,33 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-[calc(100vw-2rem)] sm:w-full border-border bg-white dark:bg-card p-4 sm:p-5 md:p-6 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-sm sm:max-w-md w-[calc(100vw-1.5rem)] sm:w-full border-border bg-white dark:bg-card p-3 sm:p-5 md:p-6 max-h-[80vh] overflow-y-auto">
         <VisuallyHidden>
           <DialogTitle>Reconhecimento Facial</DialogTitle>
         </VisuallyHidden>
         
-        <div className="space-y-4 sm:space-y-5 md:space-y-6">
+        <div className="space-y-3 sm:space-y-5 md:space-y-6">
           {/* Header */}
           <div className="text-center">
-            <div className="mx-auto mb-3 sm:mb-4 flex h-12 w-12 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/10">
-              <ScanFace className="h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-accent" />
+            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/10">
+              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-accent" />
             </div>
-            <h2 className="text-lg sm:text-xl md:text-2xl font-semibold">Reconhecimento Facial</h2>
-            <p className="mt-2 text-sm sm:text-base text-muted-foreground">
-              Tire uma selfie ou envie uma foto do seu rosto.
-            </p>
-            <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
-              Sua foto não será salva! Ela será usada apenas para encontrar suas fotos.
-            </p>
+            <h2 className="text-base sm:text-xl md:text-2xl font-semibold">Reconhecimento Facial</h2>
+            {/* No modo câmera, encurtar texto para caber em telas menores */}
+            {isCameraOpen ? (
+              <p className="mt-1 text-[11px] sm:text-sm text-muted-foreground">
+                Centralize o rosto e toque em “Capturar Foto”.
+              </p>
+            ) : (
+              <>
+                <p className="mt-1 text-xs sm:text-base text-muted-foreground">
+                  Tire uma selfie ou envie uma foto do seu rosto.
+                </p>
+                <p className="mt-1 text-[11px] sm:text-sm text-muted-foreground">
+                  Sua foto não será salva! Ela será usada apenas para encontrar suas fotos.
+                </p>
+              </>
+            )}
           </div>
 
           {/* Content */}
@@ -270,11 +279,11 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                   className="hidden"
                   onChange={handleInputChange}
                 />
-                <div className="flex flex-col sm:flex-row gap-3 w-full">
+                <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full">
                   <Button
                     variant="outline"
                     size="lg"
-                    className="w-full sm:flex-1 bg-muted/50 hover:bg-muted text-sm sm:text-base h-12"
+                    className="w-full sm:flex-1 bg-muted/50 hover:bg-muted text-sm sm:text-base h-11 sm:h-12"
                     onClick={handleFileButtonClick}
                   >
                     Carregar foto
@@ -282,7 +291,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                   <Button
                     variant="default"
                     size="lg"
-                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm sm:text-base h-12"
+                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm sm:text-base h-11 sm:h-12"
                     onClick={startCamera}
                   >
                     Tirar foto
@@ -296,8 +305,9 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                 </p>
               </>
             ) : isCameraOpen ? (
-              <div className="space-y-4">
-                <div className="relative mx-auto aspect-square w-full overflow-hidden rounded-lg bg-black">
+              <div className="space-y-2">
+                {/* Usa altura por viewport para não cortar em notebooks/zoom 100% */}
+                <div className="relative mx-auto h-[32vh] w-full max-w-[300px] overflow-hidden rounded-lg bg-black">
                   <video
                     ref={videoRef}
                     autoPlay
