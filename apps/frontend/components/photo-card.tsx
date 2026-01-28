@@ -57,7 +57,7 @@ export function PhotoCard({
 
   return (
     <Card
-      className={`group relative cursor-pointer overflow-hidden border-border bg-card transition-all ${
+      className={`group relative min-h-[200px] cursor-pointer overflow-hidden border-border bg-card transition-all ${
         isSelected ? "ring-2 ring-accent" : "hover:border-accent/50"
       }`}
       onMouseEnter={() => setIsHovered(true)}
@@ -65,13 +65,13 @@ export function PhotoCard({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="relative aspect-square overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
+      <div className="relative aspect-square min-h-[200px] overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
         <Image
           src={photo.thumbnailUrl || "/placeholder.svg"}
           alt="Foto do evento"
           fill
           className="object-cover transition-transform duration-300 group-hover:scale-105"
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 30vw, 25vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
         />
