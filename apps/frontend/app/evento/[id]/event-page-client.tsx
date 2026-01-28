@@ -25,6 +25,9 @@ import {
   ShoppingCart,
   ChevronDown,
   User,
+  Share2,
+  QrCode,
+  Copy,
 } from "lucide-react"
 import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
 import { searchFacesInEvent } from "@/lib/api/facial-search"
@@ -53,6 +56,7 @@ export default function EventPageClient({ id }: { id: string }) {
   const [isDeleting, setIsDeleting] = useState<string | null>(null) // ID da foto sendo deletada
   const [photoToDelete, setPhotoToDelete] = useState<Photo | null>(null) // Foto a ser deletada
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [showShareQr, setShowShareQr] = useState(false)
 
   // Verificar se o usuário é o fotógrafo dono do evento
   const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
@@ -303,6 +307,50 @@ export default function EventPageClient({ id }: { id: string }) {
     return eventPhotos
   }, [eventPhotos, facialResults])
 
+  // URL pública do evento para compartilhamento
+  const eventShareUrl = useMemo(() => {
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}/evento/${id}`
+    }
+    // Fallback para SSR / ambientes sem window
+    return `https://registraae.com/evento/${id}`
+  }, [id])
+
+  const handleShareWhatsapp = () => {
+    const text = `Veja suas fotos do evento ${event?.name || ""}: ${eventShareUrl}`
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`
+    if (typeof window !== "undefined") {
+      window.open(url, "_blank", "noopener,noreferrer")
+    }
+  }
+
+  const handleCopyLink = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(eventShareUrl)
+        toast.success("Link copiado!", {
+          description: "Você já pode colar e compartilhar onde quiser.",
+        })
+      } else {
+        // Fallback simples
+        const dummy = document.createElement("input")
+        dummy.value = eventShareUrl
+        document.body.appendChild(dummy)
+        dummy.select()
+        document.execCommand("copy")
+        document.body.removeChild(dummy)
+        toast.success("Link copiado!", {
+          description: "Você já pode colar e compartilhar onde quiser.",
+        })
+      }
+    } catch (error) {
+      console.error("Error copying link:", error)
+      toast.error("Não foi possível copiar o link.", {
+        description: "Tente novamente ou copie manualmente da barra do navegador.",
+      })
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
@@ -447,8 +495,41 @@ export default function EventPageClient({ id }: { id: string }) {
               R$ {event.pricePerPhoto.toFixed(2)}/foto
             </Badge>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" className="relative bg-transparent" onClick={() => setCartOpen(true)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compartilhamento do evento */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent"
+              onClick={handleShareWhatsapp}
+            >
+              <Share2 className="mr-2 h-4 w-4" />
+              WhatsApp
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent"
+              onClick={handleCopyLink}
+            >
+              <Copy className="mr-2 h-4 w-4" />
+              Copiar link
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={showShareQr ? "bg-accent text-accent-foreground hover:bg-accent/90" : "bg-transparent"}
+              onClick={() => setShowShareQr((prev) => !prev)}
+            >
+              <QrCode className="mr-2 h-4 w-4" />
+              QR Code
+            </Button>
+            {/* Carrinho */}
+            <Button
+              variant="outline"
+              className="relative bg-transparent"
+              onClick={() => setCartOpen(true)}
+            >
               <ShoppingCart className="mr-2 h-4 w-4" />
               Carrinho
               {cartCount > 0 && (
@@ -459,6 +540,28 @@ export default function EventPageClient({ id }: { id: string }) {
             </Button>
           </div>
         </div>
+
+        {showShareQr && (
+          <div className="mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-4 sm:p-6">
+            <p className="mb-3 text-sm text-muted-foreground text-center">
+              Escaneie o QR Code para abrir o evento em outro dispositivo ou compartilhe a imagem.
+            </p>
+            <div className="rounded-lg bg-background p-3 shadow-sm">
+              {/* QR Code gerado via serviço externo, sem dependência extra */}
+              <Image
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
+                  eventShareUrl,
+                )}`}
+                alt="QR Code do evento"
+                width={320}
+                height={320}
+              />
+            </div>
+            <p className="mt-3 break-all text-xs text-muted-foreground text-center">
+              {eventShareUrl}
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {displayPhotos.map((photo) => (
