@@ -5,7 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Calendar, MapPin, ImageIcon } from "lucide-react"
+import { Calendar, MapPin, ImageIcon, User } from "lucide-react"
 import type { Event } from "@/lib/types"
 
 interface EventCardProps {
@@ -36,7 +36,7 @@ export function EventCard({ event }: EventCardProps) {
   return (
     <Link href={`/evento/${event.id}`}>
       <Card className="group overflow-hidden border-border bg-card transition-all hover:border-accent/50 hover:shadow-lg">
-        <div className="relative aspect-[4/3] overflow-hidden">
+        <div className="relative aspect-[16/10] overflow-hidden">
           <Image
             src={event.coverImage || "/placeholder.svg"}
             alt={event.name}
@@ -44,31 +44,37 @@ export function EventCard({ event }: EventCardProps) {
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
-          <Badge className="absolute left-3 top-3 bg-accent text-accent-foreground">
+          <Badge className="absolute left-3 top-3 bg-background/90 text-foreground border border-border shadow-sm">
             {categoryLabels[event.category]}
           </Badge>
         </div>
         <CardContent className="p-4">
-          <h3 className="mb-2 line-clamp-1 text-lg font-semibold text-foreground">{event.name}</h3>
-          <div className="mb-3 space-y-1.5">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Calendar className="h-4 w-4" />
-              <span>{formattedDate}</span>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="line-clamp-1 text-base font-semibold text-foreground">{event.name}</h3>
+              <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                <User className="h-3.5 w-3.5 shrink-0" />
+                <span className="line-clamp-1">{event.photographerName}</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <MapPin className="h-4 w-4" />
-              <span className="line-clamp-1">{event.location}</span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-border pt-3">
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <ImageIcon className="h-4 w-4" />
-              <span>{event.totalPhotos} fotos</span>
-            </div>
-            <div className="text-sm font-medium text-accent">
+            <Badge className="shrink-0 bg-accent/15 text-accent border border-accent/30">
               R$ {event.pricePerPhoto.toFixed(2)}/foto
-            </div>
+            </Badge>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1">
+              <Calendar className="h-3.5 w-3.5" />
+              {formattedDate}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1 max-w-full">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <span className="line-clamp-1">{event.location}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1">
+              <ImageIcon className="h-3.5 w-3.5" />
+              {event.totalPhotos} fotos
+            </span>
           </div>
         </CardContent>
       </Card>

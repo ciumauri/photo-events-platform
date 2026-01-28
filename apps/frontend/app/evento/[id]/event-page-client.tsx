@@ -555,9 +555,9 @@ export default function EventPageClient({ id }: { id: string }) {
           </div>
         )}
 
-        <div className="mb-3 sm:mb-4 md:mb-6 space-y-2 sm:space-y-3">
-          {/* Badges de informações */}
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+          {/* Badges de informações - à esquerda no desktop, acima no mobile */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
               <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
               {displayPhotos.length} fotos
@@ -567,9 +567,8 @@ export default function EventPageClient({ id }: { id: string }) {
             </Badge>
           </div>
           
-          {/* Botões de compartilhamento - Grid 2x2 em mobile */}
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 sm:flex sm:flex-wrap sm:items-center">
-            {/* Compartilhamento do evento */}
+          {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
             <Button
               variant="outline"
               size="sm"

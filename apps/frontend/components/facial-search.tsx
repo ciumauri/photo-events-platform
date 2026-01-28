@@ -277,7 +277,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                     className="w-full sm:flex-1 bg-muted/50 hover:bg-muted text-sm sm:text-base h-12"
                     onClick={handleFileButtonClick}
                   >
-                    Escolher da galeria
+                    Carregar foto
                   </Button>
                   <Button
                     variant="default"
