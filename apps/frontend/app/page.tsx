@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
+import { useSearchParams } from "next/navigation"
 import { Header } from "@/components/header"
 import { EventCard } from "@/components/event-card"
 import { Input } from "@/components/ui/input"
@@ -24,6 +25,8 @@ export default function HomePage() {
   const [events, setEvents] = useState<Event[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const searchParams = useSearchParams()
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     async function loadEvents() {
@@ -42,6 +45,16 @@ export default function HomePage() {
 
     loadEvents()
   }, [])
+
+  useEffect(() => {
+    const shouldFocus = searchParams?.get("focus") === "search"
+    if (shouldFocus) {
+      // Aguardar um tick para garantir render do input
+      setTimeout(() => {
+        searchInputRef.current?.focus()
+      }, 50)
+    }
+  }, [searchParams])
 
   const filteredEvents = events.filter((event) => {
     const matchesSearch =
@@ -74,6 +87,7 @@ export default function HomePage() {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  ref={searchInputRef}
                   placeholder="Buscar eventos por nome ou local..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

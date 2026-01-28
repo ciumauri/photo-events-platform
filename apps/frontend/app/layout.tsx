@@ -8,6 +8,7 @@ import { AuthProvider } from '@/lib/contexts/auth-context'
 import { CartProvider } from '@/lib/contexts/cart-context'
 import { DisableRightClick } from '@/components/disable-right-click'
 import { Footer } from '@/components/footer'
+import { BottomNav } from '@/components/bottom-nav'
 import './globals.css'
 
 const inter = Inter({
@@ -58,7 +59,8 @@ export default function RootLayout({
         >
           <AuthProvider>
             <CartProvider>
-              {children}
+              <div className="pb-16 sm:pb-0">{children}</div>
+              <BottomNav />
               <Footer />
             </CartProvider>
           </AuthProvider>

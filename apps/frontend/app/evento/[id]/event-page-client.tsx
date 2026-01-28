@@ -567,7 +567,7 @@ export default function EventPageClient({ id }: { id: string }) {
             </Badge>
           </div>
           
-          {/* Botões de compartilhamento e carrinho - Grid 2x2 em mobile */}
+          {/* Botões de compartilhamento - Grid 2x2 em mobile */}
           <div className="grid grid-cols-2 gap-1.5 sm:gap-2 sm:flex sm:flex-wrap sm:items-center">
             {/* Compartilhamento do evento */}
             <Button
@@ -596,21 +596,6 @@ export default function EventPageClient({ id }: { id: string }) {
             >
               <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span className="truncate">QR Code</span>
-            </Button>
-            {/* Carrinho */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="relative bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-              onClick={() => setCartOpen(true)}
-            >
-              <ShoppingCart className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span className="truncate">Carrinho</span>
-              {cartCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 sm:-right-1 sm:-top-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5 items-center justify-center rounded-full bg-accent text-[8px] sm:text-[10px] md:text-xs font-medium text-accent-foreground">
-                  {cartCount}
-                </span>
-              )}
             </Button>
           </div>
         </div>
@@ -692,11 +677,16 @@ export default function EventPageClient({ id }: { id: string }) {
         }}
       />
 
+      {/* Botão flutuante do carrinho (desktop) */}
       {cartCount > 0 && (
-        <div className="fixed bottom-4 left-4 right-4 z-40 sm:hidden">
-          <Button className="w-full shadow-lg" size="lg" onClick={() => setCartOpen(true)}>
+        <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
+          <Button
+            size="lg"
+            className="shadow-lg bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground px-5"
+            onClick={() => setCartOpen(true)}
+          >
             <ShoppingCart className="mr-2 h-4 w-4" />
-            Ver Carrinho ({cartCount}) - R$ {cartTotal.toFixed(2)}
+            Ver carrinho ({cartCount})
           </Button>
         </div>
       )}
