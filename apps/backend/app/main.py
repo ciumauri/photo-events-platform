@@ -7,6 +7,7 @@ app = FastAPI(
     title="Photo Events Platform API",
     description="API para plataforma de venda de fotos de eventos",
     version="1.0.0",
+    redirect_slashes=False,  # Desabilitar redirecionamento automático de trailing slash
 )
 
 # CORS
