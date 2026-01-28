@@ -11,7 +11,8 @@ class PhotoResponse(BaseModel):
     event_id: UUID
     original_path: str
     watermark_path: str
-    watermark_url: Optional[str] = None  # URL pública para preview
+    watermark_url: Optional[str] = None  # URL pública para preview (com marca d'água)
+    thumbnail_url: Optional[str] = None  # URL para miniatura (sem marca d'água - apenas original)
     created_at: datetime
 
 

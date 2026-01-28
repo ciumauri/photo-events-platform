@@ -49,12 +49,12 @@ export const getApiBaseUrl = () => {
 export const API_BASE_URL = getApiBaseUrl()
 
 export const API_ENDPOINTS = {
-  events: "/api/events",
+  events: "/api/events/",  // Com trailing slash para evitar redirect
   event: (id: string) => `/api/events/${id}`,
-  photos: "/api/photos",
+  photos: "/api/photos/",
   photo: (id: string) => `/api/photos/${id}`,
   uploadPhoto: (eventId: string) => `/api/photos/upload/${eventId}`,
   photosByEvent: (eventId: string) => `/api/photos/event/${eventId}`,
-  orders: "/api/orders",
+  orders: "/api/orders/",
   health: "/health",
 } as const

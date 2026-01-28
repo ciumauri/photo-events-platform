@@ -81,18 +81,23 @@ def list_photos_by_event(
     storage = StorageService()
     photos = service.list_photos_by_event(event_id)
     
-    # Gerar URLs pré-assinadas para as fotos com watermark (válidas por 7 dias)
+    # Gerar URLs pré-assinadas para as fotos
     # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
     result = []
     for photo in photos:
-        # Sempre usar URL pré-assinada (válida por 7 dias) para garantir acesso
-        # Funciona para qualquer serviço S3-compatible (Tebi, AWS S3, etc)
+        # URL com marca d'água (para visualização ampliada)
         watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=604800)  # 7 dias
         
+        # URL sem marca d'água (para miniaturas - usar original)
+        thumbnail_url = storage.get_presigned_url(photo.original_path, expiration=604800)  # 7 dias
+        
         if not watermark_url:
-            # Se falhar, tentar novamente ou logar erro
-            print(f"AVISO: Falha ao gerar URL pré-assinada para foto {photo.id}")
-            watermark_url = None  # Frontend deve tratar None
+            print(f"AVISO: Falha ao gerar URL pré-assinada (watermark) para foto {photo.id}")
+            watermark_url = None
+        
+        if not thumbnail_url:
+            print(f"AVISO: Falha ao gerar URL pré-assinada (thumbnail) para foto {photo.id}")
+            thumbnail_url = None
         
         result.append(
             PhotoResponse(
@@ -101,6 +106,7 @@ def list_photos_by_event(
                 original_path=photo.original_path,
                 watermark_path=photo.watermark_path,
                 watermark_url=watermark_url,
+                thumbnail_url=thumbnail_url,
                 created_at=photo.created_at,
             )
         )
@@ -119,8 +125,9 @@ def get_photo(
     if not photo:
         raise HTTPException(status_code=404, detail="Foto não encontrada")
     
-    # Gerar URL pré-assinada para watermark
+    # Gerar URLs pré-assinadas
     watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=604800)  # 7 dias
+    thumbnail_url = storage.get_presigned_url(photo.original_path, expiration=604800)  # 7 dias
     
     return PhotoResponse(
         id=photo.id,
@@ -128,6 +135,7 @@ def get_photo(
         original_path=photo.original_path,
         watermark_path=photo.watermark_path,
         watermark_url=watermark_url,
+        thumbnail_url=thumbnail_url,
         created_at=photo.created_at,
     )
 

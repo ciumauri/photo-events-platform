@@ -65,15 +65,16 @@ export function PhotoCard({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="relative aspect-square overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
+      <div className="relative aspect-square min-h-[180px] overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
         <Image
           src={photo.thumbnailUrl || "/placeholder.svg"}
           alt="Foto do evento"
           fill
           className="object-cover transition-transform duration-300 group-hover:scale-105"
-          sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 20vw, 16vw"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
+          priority={false}
         />
 
         {/* Selection indicator */}

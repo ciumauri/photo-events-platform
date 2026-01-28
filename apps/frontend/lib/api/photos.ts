@@ -12,6 +12,7 @@ export interface ApiPhoto {
     original_path: string
     watermark_path: string
     watermark_url: string | null
+    thumbnail_url: string | null  // URL sem marca d'água para miniaturas
     created_at: string
 }
 
@@ -29,7 +30,9 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
     return {
         id: apiPhoto.id,
         eventId: apiPhoto.event_id,
-        thumbnailUrl: watermarkUrl || apiPhoto.watermark_path,
+        // Usar thumbnail_url (sem marca d'água) para miniaturas, watermark_url para visualização ampliada
+        thumbnailUrl: apiPhoto.thumbnail_url || watermarkUrl || apiPhoto.watermark_path,
+        originalUrl: watermarkUrl || apiPhoto.watermark_url || undefined,
         price: pricePerPhoto,
         isPurchased: false,
     }
@@ -54,7 +57,7 @@ export async function fetchPhotosByEventId(eventId: string, pricePerPhoto: numbe
 
         const data: ApiPhoto[] = await response.json()
 
-        // Usar watermark_url se disponível, senão usar placeholder
+        // Usar thumbnail_url (sem marca d'água) para miniaturas, watermark_url para modal
         // Usar preço do evento para cada foto
         return data.map((photo) =>
             mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, pricePerPhoto)

@@ -47,7 +47,7 @@ export function PhotoModal({
           {/* Image */}
           <div className="relative aspect-4/3 w-full shrink-0 bg-secondary" onContextMenu={(e) => e.preventDefault()}>
             <Image
-              src={photo.thumbnailUrl || "/placeholder.svg"}
+              src={photo.originalUrl || photo.thumbnailUrl || "/placeholder.svg"}
               alt="Foto do evento"
               fill
               className="object-contain"
