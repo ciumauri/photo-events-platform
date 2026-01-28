@@ -211,8 +211,8 @@ export default function HomePage() {
       </section>
 
       {/* Events Grid */}
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-center justify-between">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+        <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
             {isLoading ? (
               "Carregando eventos..."
@@ -247,7 +247,7 @@ export default function HomePage() {
             </Button>
           </div>
         ) : filteredEvents.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {filteredEvents.map((event) => (
               <EventCard key={event.id} event={event} />
             ))}

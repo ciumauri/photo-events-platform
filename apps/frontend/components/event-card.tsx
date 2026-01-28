@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,6 +15,7 @@ interface EventCardProps {
 }
 
 export function EventCard({ event }: EventCardProps) {
+  const router = useRouter()
   const [formattedDate, setFormattedDate] = useState<string>("")
 
   useEffect(() => {
@@ -26,51 +28,86 @@ export function EventCard({ event }: EventCardProps) {
     setFormattedDate(formatted)
   }, [event.date])
 
+  const handleCardClick = () => {
+    router.push(`/evento/${event.id}`)
+  }
+
   return (
-    <Link href={`/evento/${event.id}`}>
-      <Card className="group overflow-hidden border-border bg-card transition-all hover:border-accent/50 hover:shadow-lg">
-        <div className="relative aspect-16/10 overflow-hidden">
+    <Card
+      className="group overflow-hidden border-border bg-card transition-all hover:border-accent/50 hover:shadow-lg cursor-pointer"
+      onClick={handleCardClick}
+      role="link"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") handleCardClick()
+      }}
+    >
+        <div className="relative aspect-16/10 overflow-hidden bg-secondary">
           <Image
             src={event.coverImage || "/placeholder.svg"}
             alt={event.name}
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           />
-          <Badge className="absolute left-3 top-3 bg-background/90 text-foreground border border-border shadow-sm">
+          
+          {/* Overlay escuro gradiente na parte inferior para legibilidade */}
+          <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/60 to-transparent" />
+          
+          {/* Badge de categoria no canto superior esquerdo */}
+          <Badge className="absolute left-1.5 top-1.5 bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 z-10">
             {getCategoryLabel(event.category)}
           </Badge>
-        </div>
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="line-clamp-1 text-base font-semibold text-foreground">{event.name}</h3>
-              <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                <User className="h-3.5 w-3.5 shrink-0" />
-                <span className="line-clamp-1">{event.photographerName}</span>
-              </div>
-            </div>
-            <Badge className="shrink-0 bg-accent/15 text-accent border border-accent/30">
+          
+          {/* Nome do fotógrafo no canto superior direito */}
+          <Link
+            href={`/fotografo/${event.photographerId}`}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute right-1.5 top-1.5 z-10"
+          >
+            <Badge className="bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 hover:bg-background transition-colors">
+              <User className="h-2.5 w-2.5 shrink-0 mr-0.5" />
+              <span className="line-clamp-1">{event.photographerName}</span>
+            </Badge>
+          </Link>
+          
+          {/* Título e badge de preço sobre a imagem */}
+          <div className="absolute inset-0 flex flex-col justify-end p-2.5">
+            <h3 className="line-clamp-2 text-sm font-semibold text-white leading-tight mb-1.5">
+              {event.name}
+            </h3>
+            <Badge className="bg-accent text-accent-foreground border-0 shadow-sm text-[11px] px-2.5 py-0.5 rounded-full w-fit">
               R$ {event.pricePerPhoto.toFixed(2)}/foto
             </Badge>
           </div>
+        </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1">
-              <Calendar className="h-3.5 w-3.5" />
-              {formattedDate}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1 max-w-full">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
+        <CardContent className="p-0 pt-0 -mt-6">
+          {/* Informações em badges/chips */}
+          <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
+            <Badge
+              variant="secondary"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] border border-border bg-secondary/50"
+            >
+              <Calendar className="h-2.5 w-2.5 shrink-0" />
+              <span>{formattedDate}</span>
+            </Badge>
+            <Badge
+              variant="secondary"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] border border-border bg-secondary/50 max-w-full"
+            >
+              <MapPin className="h-2.5 w-2.5 shrink-0" />
               <span className="line-clamp-1">{event.location}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1">
-              <ImageIcon className="h-3.5 w-3.5" />
-              {event.totalPhotos} fotos
-            </span>
+            </Badge>
+            <Badge
+              variant="secondary"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] border border-border bg-secondary/50"
+            >
+              <ImageIcon className="h-2.5 w-2.5 shrink-0" />
+              <span>{event.totalPhotos} fotos</span>
+            </Badge>
           </div>
         </CardContent>
       </Card>
-    </Link>
   )
 }
