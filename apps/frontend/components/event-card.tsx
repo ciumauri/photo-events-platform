@@ -7,17 +7,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Calendar, MapPin, ImageIcon, User } from "lucide-react"
 import type { Event } from "@/lib/types"
+import { getCategoryLabel } from "@/lib/event-categories"
 
 interface EventCardProps {
   event: Event
-}
-
-const categoryLabels: Record<Event["category"], string> = {
-  casamento: "Casamento",
-  formatura: "Formatura",
-  festa: "Festa",
-  corporativo: "Corporativo",
-  outro: "Outro",
 }
 
 export function EventCard({ event }: EventCardProps) {
@@ -36,7 +29,7 @@ export function EventCard({ event }: EventCardProps) {
   return (
     <Link href={`/evento/${event.id}`}>
       <Card className="group overflow-hidden border-border bg-card transition-all hover:border-accent/50 hover:shadow-lg">
-        <div className="relative aspect-[16/10] overflow-hidden">
+        <div className="relative aspect-16/10 overflow-hidden">
           <Image
             src={event.coverImage || "/placeholder.svg"}
             alt={event.name}
@@ -45,7 +38,7 @@ export function EventCard({ event }: EventCardProps) {
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
           <Badge className="absolute left-3 top-3 bg-background/90 text-foreground border border-border shadow-sm">
-            {categoryLabels[event.category]}
+            {getCategoryLabel(event.category)}
           </Badge>
         </div>
         <CardContent className="p-4">

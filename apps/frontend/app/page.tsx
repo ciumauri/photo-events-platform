@@ -10,23 +10,21 @@ import { Badge } from "@/components/ui/badge"
 import { Search, SlidersHorizontal, Loader2 } from "lucide-react"
 import { fetchEvents } from "@/lib/api"
 import type { Event } from "@/lib/types"
-
-const categories = [
-  { value: "all", label: "Todos" },
-  { value: "casamento", label: "Casamentos" },
-  { value: "formatura", label: "Formaturas" },
-  { value: "festa", label: "Festas" },
-  { value: "corporativo", label: "Corporativo" },
-]
+import { EVENT_CATEGORIES, MAIN_HOME_CATEGORIES } from "@/lib/event-categories"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Checkbox } from "@/components/ui/checkbox"
 
 export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedCategory, setSelectedCategory] = useState("all")
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [events, setEvents] = useState<Event[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const searchParams = useSearchParams()
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const [filterDialogOpen, setFilterDialogOpen] = useState(false)
+  const [categorySearch, setCategorySearch] = useState("")
 
   useEffect(() => {
     async function loadEvents() {
@@ -56,13 +54,39 @@ export default function HomePage() {
     }
   }, [searchParams])
 
+  const hasCategoryFilter = selectedCategories.length > 0
+
+  const filteredCategoryOptions = EVENT_CATEGORIES.filter((c) =>
+    c.label.toLowerCase().includes(categorySearch.toLowerCase()),
+  )
+
   const filteredEvents = events.filter((event) => {
     const matchesSearch =
       event.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       event.location.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesCategory = selectedCategory === "all" || event.category === selectedCategory
+    const matchesCategory =
+      !hasCategoryFilter || selectedCategories.includes(event.category)
     return matchesSearch && matchesCategory
   })
+
+  const handleChipClick = (value: string) => {
+    if (value === "all") {
+      setSelectedCategories([])
+    } else {
+      setSelectedCategories([value])
+    }
+  }
+
+  const toggleCategoryFilter = (value: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value],
+    )
+  }
+
+  const isChipActive = (value: string) => {
+    if (value === "all") return !hasCategoryFilter
+    return hasCategoryFilter && selectedCategories.length === 1 && selectedCategories[0] === value
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
@@ -94,27 +118,93 @@ export default function HomePage() {
                   className="bg-secondary pl-10"
                 />
               </div>
-              <Button variant="outline" size="icon">
-                <SlidersHorizontal className="h-4 w-4" />
-              </Button>
+              <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Filtros"
+                  onClick={() => setFilterDialogOpen(true)}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </Button>
+
+                <DialogContent className="max-w-sm w-[calc(100vw-2rem)] border-border bg-card p-4 sm:p-5">
+                  <DialogTitle className="text-base sm:text-lg font-semibold">
+                    Filtrar por categoria
+                  </DialogTitle>
+                  <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                    Selecione uma ou mais categorias para filtrar os eventos.
+                  </p>
+
+                  {/* Campo de busca dentro do modal de filtros */}
+                  <div className="mt-3">
+                    <Input
+                      placeholder="Buscar categorias..."
+                      value={categorySearch}
+                      onChange={(e) => setCategorySearch(e.target.value)}
+                      className="h-8 text-xs sm:h-9 sm:text-sm"
+                    />
+                  </div>
+
+                  <ScrollArea className="mt-3 max-h-64 pr-2">
+                    <div className="space-y-1.5">
+                      {filteredCategoryOptions.map((c) => {
+                        const checked = selectedCategories.includes(c.value)
+                        return (
+                          <button
+                            key={c.value}
+                            type="button"
+                            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm text-left hover:bg-secondary"
+                            onClick={() => toggleCategoryFilter(c.value)}
+                          >
+                            <span>{c.label}</span>
+                            <Checkbox checked={checked} />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </ScrollArea>
+
+                  <div className="mt-4 flex justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs sm:text-sm"
+                      onClick={() => setSelectedCategories([])}
+                    >
+                      Limpar
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="text-xs sm:text-sm"
+                      onClick={() => setFilterDialogOpen(false)}
+                    >
+                      Aplicar
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
 
             {/* Category filters */}
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {categories.map((category) => (
+            <div className="mt-4 flex flex-col gap-3">
+              {/* Badges principais */}
+              <div className="flex flex-wrap justify-center gap-2">
+                {MAIN_HOME_CATEGORIES.map((category) => (
                 <Badge
                   key={category.value}
-                  variant={selectedCategory === category.value ? "default" : "outline"}
+                  variant={isChipActive(category.value) ? "default" : "outline"}
                   className={`cursor-pointer transition-colors ${
-                    selectedCategory === category.value
+                    isChipActive(category.value)
                       ? "bg-accent text-accent-foreground hover:bg-accent/90"
                       : "hover:bg-secondary"
                   }`}
-                  onClick={() => setSelectedCategory(category.value)}
+                  onClick={() => handleChipClick(category.value)}
                 >
                   {category.label}
                 </Badge>
               ))}
+              </div>
             </div>
           </div>
         </div>
@@ -176,7 +266,7 @@ export default function HomePage() {
               className="mt-4 bg-transparent"
               onClick={() => {
                 setSearchQuery("")
-                setSelectedCategory("all")
+                setSelectedCategories([])
               }}
             >
               Limpar filtros

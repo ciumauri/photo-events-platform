@@ -18,7 +18,7 @@ export interface Event {
   photographerName: string
   totalPhotos: number
   pricePerPhoto: number
-  category: 'casamento' | 'formatura' | 'festa' | 'corporativo' | 'outro'
+  category: string
 }
 
 export interface Photo {

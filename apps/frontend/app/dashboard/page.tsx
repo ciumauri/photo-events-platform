@@ -47,6 +47,7 @@ import {
 } from "lucide-react"
 import { fetchEvents, createEvent, updateEvent } from "@/lib/api"
 import type { Event, DashboardStats, RecentSale, Wallet, EventBalance } from "@/lib/types"
+import { EVENT_CATEGORIES } from "@/lib/event-categories"
 import {
   Select,
   SelectContent,
@@ -74,7 +75,7 @@ export default function DashboardPage() {
   const [eventDate, setEventDate] = useState("")
   const [eventLocation, setEventLocation] = useState("")
   const [eventCoverImage, setEventCoverImage] = useState("")
-  const [eventCategory, setEventCategory] = useState<"casamento" | "formatura" | "festa" | "corporativo" | "outro">("outro")
+  const [eventCategory, setEventCategory] = useState<string>("outros")
   const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
   
   // TODO: Implementar endpoints para stats e wallet
@@ -141,7 +142,7 @@ export default function DashboardPage() {
       setEventDate("")
       setEventLocation("")
       setEventCoverImage("")
-      setEventCategory("outro")
+      setEventCategory("outros")
       setEventPricePerPhoto("")
       setIsCreateEventOpen(false)
     } catch (error) {
@@ -197,7 +198,7 @@ export default function DashboardPage() {
       setEventDate("")
       setEventLocation("")
       setEventCoverImage("")
-      setEventCategory("outro")
+      setEventCategory("outros")
       setEventPricePerPhoto("")
     } catch (error) {
       console.error("Error updating event:", error)
@@ -373,7 +374,7 @@ export default function DashboardPage() {
                         className="object-cover"
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
+                      <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
                       <Badge className="absolute right-2 top-2 bg-accent text-accent-foreground">
                         {event.totalPhotos} fotos
                       </Badge>
@@ -619,11 +620,11 @@ export default function DashboardPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="casamento">Casamento</SelectItem>
-                    <SelectItem value="formatura">Formatura</SelectItem>
-                    <SelectItem value="festa">Festa</SelectItem>
-                    <SelectItem value="corporativo">Corporativo</SelectItem>
-                    <SelectItem value="outro">Outro</SelectItem>
+                    {EVENT_CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -755,11 +756,11 @@ export default function DashboardPage() {
                   <SelectValue placeholder="Selecione uma categoria" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="casamento">Casamento</SelectItem>
-                  <SelectItem value="formatura">Formatura</SelectItem>
-                  <SelectItem value="festa">Festa</SelectItem>
-                  <SelectItem value="corporativo">Corporativo</SelectItem>
-                  <SelectItem value="outro">Outro</SelectItem>
+                  {EVENT_CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
