@@ -56,12 +56,13 @@ export function PhotoModal({
               draggable={false}
             />
 
-            {/* Watermark for unpurchased */}
+            {/* Watermark for unpurchased - mais visível no modal */}
             {!photo.isPurchased && !isPurchasedView && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="rotate-[-30deg] select-none text-6xl font-bold uppercase tracking-widest text-foreground/15">
+                <div className="rotate-[-30deg] select-none text-7xl font-bold uppercase tracking-widest text-foreground/25">
                   Registraaê
                 </div>
+                <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(0,0,0,0.03)_10px,rgba(0,0,0,0.03)_20px)]"></div>
               </div>
             )}
 

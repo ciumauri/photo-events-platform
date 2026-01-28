@@ -65,25 +65,16 @@ export function PhotoCard({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="relative aspect-square min-h-[200px] overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
+      <div className="relative aspect-square overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
         <Image
           src={photo.thumbnailUrl || "/placeholder.svg"}
           alt="Foto do evento"
           fill
           className="object-cover transition-transform duration-300 group-hover:scale-105"
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 30vw, 25vw"
+          sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 20vw, 16vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
         />
-
-        {/* Watermark overlay for unpurchased photos */}
-        {!photo.isPurchased && !isPurchasedView && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="rotate-[-30deg] select-none text-4xl font-bold uppercase tracking-widest text-foreground/20">
-              Registraaê
-            </div>
-          </div>
-        )}
 
         {/* Selection indicator */}
         {isSelected && (
