@@ -216,3 +216,31 @@ export async function getCurrentUser(): Promise<User | null> {
     return null
   }
 }
+
+/**
+ * Atualiza o nick (slug) do usuário para a página pública: registraae.com/seu-nick
+ */
+export async function updateMySlug(slug: string): Promise<User> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/me/slug`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ slug: slug.trim().toLowerCase() }),
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.detail || "Erro ao atualizar nick")
+  }
+
+  const user = await response.json()
+  if (typeof window !== "undefined") {
+    localStorage.setItem("user", JSON.stringify(user))
+  }
+  return user
+}

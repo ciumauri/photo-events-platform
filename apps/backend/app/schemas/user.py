@@ -26,10 +26,29 @@ class UserCreate(UserBase):
 
 class UserResponse(UserBase):
     id: UUID
+    slug: str | None = None  # nick para página: registraae.com/nick
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+
+class UserUpdateSlug(BaseModel):
+    """Atualização do slug (nick) do usuário para a página pública."""
+    slug: str
+
+    @field_validator("slug")
+    @classmethod
+    def validate_slug(cls, v: str) -> str:
+        v = v.strip().lower()
+        if len(v) < 2:
+            raise ValueError("O nick deve ter pelo menos 2 caracteres")
+        if len(v) > 30:
+            raise ValueError("O nick deve ter no máximo 30 caracteres")
+        import re
+        if not re.match(r"^[a-z0-9][a-z0-9_-]*$", v):
+            raise ValueError("Use apenas letras minúsculas, números e hífen (ex: meu-nick)")
+        return v
 
 
 class UserLogin(BaseModel):

@@ -45,9 +45,11 @@ import {
   Upload,
   Settings,
   Pencil,
+  Globe,
 } from "lucide-react"
-import { fetchEvents, createEvent, updateEvent } from "@/lib/api"
+import { fetchEvents, createEvent, updateEvent, getCurrentUser, updateMySlug } from "@/lib/api"
 import type { Event, DashboardStats, RecentSale, Wallet, EventBalance } from "@/lib/types"
+import { useAuth } from "@/lib/contexts/auth-context"
 import { EVENT_CATEGORIES } from "@/lib/event-categories"
 import {
   Select,
@@ -60,9 +62,13 @@ import { Loader2 } from "lucide-react"
 import { PhotoUpload } from "@/components/photo-upload"
 
 export default function DashboardPage() {
+  const { user, refreshUser } = useAuth()
   const [selectedEventForWithdraw, setSelectedEventForWithdraw] = useState<string | null>(null)
   const [photographerEvents, setPhotographerEvents] = useState<Event[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [slugInput, setSlugInput] = useState("")
+  const [isSavingSlug, setIsSavingSlug] = useState(false)
+  const [slugError, setSlugError] = useState<string | null>(null)
   const [isCreateEventOpen, setIsCreateEventOpen] = useState(false)
   const [isCreatingEvent, setIsCreatingEvent] = useState(false)
   const [createEventError, setCreateEventError] = useState<string | null>(null)
@@ -116,6 +122,36 @@ export default function DashboardPage() {
   useEffect(() => {
     loadEvents()
   }, [])
+
+  useEffect(() => {
+    if (user?.slug != null && user.slug !== "") setSlugInput(user.slug)
+    else if (user?.email) setSlugInput(user.email.split("@")[0].toLowerCase().replace(/[^a-z0-9-]/g, "-"))
+  }, [user?.slug, user?.email])
+
+  const handleSaveSlug = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const slug = slugInput.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "")
+    if (!slug) {
+      setSlugError("Digite um nick válido (letras, números e hífens).")
+      return
+    }
+    setIsSavingSlug(true)
+    setSlugError(null)
+    try {
+      await updateMySlug(slug)
+      await refreshUser()
+      setSlugInput(slug)
+      toast.success("Link atualizado!", {
+        description: `Sua página pública é: ${typeof window !== "undefined" ? window.location.origin : ""}/${slug}`,
+      })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro ao atualizar nick. Tente outro."
+      setSlugError(msg)
+      toast.error("Erro ao atualizar link", { description: msg })
+    } finally {
+      setIsSavingSlug(false)
+    }
+  }
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -303,6 +339,52 @@ export default function DashboardPage() {
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            {/* Seu link na plataforma (slug) */}
+            <Card className="border-border bg-card">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Globe className="h-5 w-5" />
+                  Seu link na plataforma
+                </CardTitle>
+                <CardDescription>
+                  Escolha o nick da sua página pública. Ex.: registraae.com/meu-nick — só letras minúsculas, números e hífens.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSaveSlug} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
+                  <div className="flex-1 space-y-2">
+                    <Label htmlFor="slug">Seu nick (slug)</Label>
+                    <Input
+                      id="slug"
+                      value={slugInput}
+                      onChange={(e) => {
+                        setSlugInput(e.target.value.replace(/\s+/g, "-").replace(/[^a-z0-9-]/gi, "").toLowerCase())
+                        setSlugError(null)
+                      }}
+                      placeholder="meu-nick"
+                      className="font-mono"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Prévia: {typeof window !== "undefined" ? window.location.origin : ""}/{slugInput || "meu-nick"}
+                    </p>
+                    {slugError && (
+                      <p className="text-sm text-destructive">{slugError}</p>
+                    )}
+                  </div>
+                  <Button type="submit" disabled={isSavingSlug}>
+                    {isSavingSlug ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Salvando...
+                      </>
+                    ) : (
+                      "Salvar link"
+                    )}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Recent Sales */}
               <Card className="border-border bg-card">

@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 from app.repositories.user_repository import UserRepository
 from app.models.user import User, UserRole
 from app.core.auth import verify_password, get_password_hash, create_access_token, create_refresh_token
-from app.schemas.user import UserCreate, UserLogin
+from app.schemas.user import UserCreate, UserLogin, UserUpdateSlug
 
 
 class AuthService:
@@ -83,3 +83,21 @@ class AuthService:
     def get_user_by_id(self, user_id: UUID) -> User | None:
         """Obtém usuário por ID"""
         return self.repository.get_by_id(user_id)
+
+    def update_user_slug(self, user_id: UUID, slug: str) -> User:
+        """Atualiza o slug (nick) do usuário para a página pública. Slug deve ser único."""
+        user = self.repository.get_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Usuário não encontrado",
+            )
+        slug_lower = slug.strip().lower()
+        existing = self.repository.get_by_slug(slug_lower)
+        if existing and existing.id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Este nick já está em uso. Escolha outro.",
+            )
+        user.slug = slug_lower
+        return self.repository.update(user)

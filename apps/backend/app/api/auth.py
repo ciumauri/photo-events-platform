@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.services.auth_service import AuthService
-from app.schemas.user import UserCreate, UserLogin, UserResponse
+from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdateSlug
 from app.api.dependencies import get_current_user
 from app.models.user import User
 
@@ -56,8 +56,24 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 def get_current_user_info(current_user: User = Depends(get_current_user)):
     """
-    Retorna informações do usuário autenticado
+    Retorna informações do usuário autenticado (inclui slug para página pública).
     
     Requer autenticação via Bearer token
     """
     return current_user
+
+
+@router.patch("/me/slug", response_model=UserResponse)
+def update_my_slug(
+    data: UserUpdateSlug,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Atualiza o nick (slug) do usuário para a página pública: registraae.com/seu-nick
+    
+    Requer autenticação. Slug deve ser único (2-30 caracteres, letras minúsculas, números e hífen).
+    """
+    service = AuthService(db)
+    updated = service.update_user_slug(current_user.id, data.slug)
+    return updated

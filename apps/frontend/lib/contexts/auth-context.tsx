@@ -67,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: authResponse.user.id,
       email: authResponse.user.email,
       role: authResponse.user.role as User['role'],
+      slug: authResponse.user.slug ?? undefined,
     }
     setUser(user)
     // Extrair nome do email (parte antes do @)
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: currentUser.email,
         role: currentUser.role as User['role'],
         created_at: currentUser.created_at,
+        slug: currentUser.slug ?? undefined,
       }
       setUser(mappedUser)
     } else {

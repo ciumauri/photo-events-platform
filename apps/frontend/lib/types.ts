@@ -4,6 +4,7 @@ export interface User {
   email: string
   avatar?: string
   role: 'customer' | 'photographer' | 'CLIENT' | 'PHOTOGRAPHER' | 'ADMIN'
+  slug?: string | null
   createdAt?: Date
   created_at?: string
 }
