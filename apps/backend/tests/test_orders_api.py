@@ -215,3 +215,89 @@ class TestOrdersAPI:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    # ========== Testes de Desconto Progressivo (API) ==========
+
+    def test_create_order_with_progressive_discount(self, client, db_session, sample_user, sample_event):
+        """API: pedido com evento que permite desconto progressivo (2 fotos = 5%)"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photo1 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p1.jpg",
+            watermark_path="s3://bucket/w1.jpg",
+        )
+        photo2 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p2.jpg",
+            watermark_path="s3://bucket/w2.jpg",
+        )
+        db_session.add_all([photo1, photo2])
+        db_session.commit()
+
+        token = create_access_token({
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        })
+
+        response = client.post(
+            "/api/orders/",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "event_id": str(sample_event.id),
+                "items": [
+                    {"photo_id": str(photo1.id), "price": "50.00"},
+                    {"photo_id": str(photo2.id), "price": "50.00"},
+                ],
+                "payment_provider": "PAGAR_ME",
+            },
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        data = response.json()
+        assert data["total_amount"] == "95.00"  # 100 - 5%
+
+    @patch('app.services.order_service.email_service')
+    def test_create_guest_order_with_progressive_discount(self, mock_email, client, db_session, sample_event):
+        """API: guest order com desconto progressivo (2 fotos = 5%)"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photo1 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p1.jpg",
+            watermark_path="s3://bucket/w1.jpg",
+        )
+        photo2 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p2.jpg",
+            watermark_path="s3://bucket/w2.jpg",
+        )
+        db_session.add_all([photo1, photo2])
+        db_session.commit()
+
+        mock_email.send_welcome_email.return_value = True
+        mock_email.send_purchase_confirmation.return_value = True
+
+        response = client.post(
+            "/api/orders/guest",
+            json={
+                "event_id": str(sample_event.id),
+                "customer_email": "guest@example.com",
+                "items": [
+                    {"photo_id": str(photo1.id), "price": "30.00"},
+                    {"photo_id": str(photo2.id), "price": "30.00"},
+                ],
+                "payment_provider": "PAGAR_ME",
+            },
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        data = response.json()
+        assert data["total_amount"] == "57.00"  # 60 - 5%

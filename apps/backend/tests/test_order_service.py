@@ -193,3 +193,183 @@ class TestOrderService:
         result = service.update_order_status(uuid4(), OrderStatus.PAID)
 
         assert result is None
+
+    # ========== Testes de Desconto Progressivo ==========
+
+    def test_create_order_with_progressive_discount_5_percent(self, db_session, sample_user, sample_event):
+        """Desconto progressivo: 2 fotos = 5%"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photo1 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p1.jpg",
+            watermark_path="s3://bucket/w1.jpg",
+        )
+        photo2 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p2.jpg",
+            watermark_path="s3://bucket/w2.jpg",
+        )
+        db_session.add_all([photo1, photo2])
+        db_session.commit()
+
+        service = OrderService(db_session)
+        order_data = OrderCreate(
+            event_id=sample_event.id,
+            items=[
+                OrderItemCreate(photo_id=photo1.id, price=Decimal("50.00")),
+                OrderItemCreate(photo_id=photo2.id, price=Decimal("50.00")),
+            ],
+        )
+        order = service.create_order(order_data, sample_user.id)
+        # Subtotal 100, 5% = 95
+        assert order.total_amount == Decimal("95.00")
+
+    def test_create_order_with_progressive_discount_10_percent(self, db_session, sample_user, sample_event):
+        """Desconto progressivo: 5 fotos = 10%"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photos = [
+            Photo(
+                id=uuid4(),
+                event_id=sample_event.id,
+                original_path=f"s3://bucket/p{i}.jpg",
+                watermark_path=f"s3://bucket/w{i}.jpg",
+            )
+            for i in range(5)
+        ]
+        db_session.add_all(photos)
+        db_session.commit()
+
+        service = OrderService(db_session)
+        order_data = OrderCreate(
+            event_id=sample_event.id,
+            items=[
+                OrderItemCreate(photo_id=p.id, price=Decimal("100.00")) for p in photos
+            ],
+        )
+        order = service.create_order(order_data, sample_user.id)
+        # Subtotal 500, 10% = 450
+        assert order.total_amount == Decimal("450.00")
+
+    def test_create_order_with_progressive_discount_20_percent(self, db_session, sample_user, sample_event):
+        """Desconto progressivo: 10 fotos = 20%"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photos = [
+            Photo(
+                id=uuid4(),
+                event_id=sample_event.id,
+                original_path=f"s3://bucket/p{i}.jpg",
+                watermark_path=f"s3://bucket/w{i}.jpg",
+            )
+            for i in range(10)
+        ]
+        db_session.add_all(photos)
+        db_session.commit()
+
+        service = OrderService(db_session)
+        order_data = OrderCreate(
+            event_id=sample_event.id,
+            items=[
+                OrderItemCreate(photo_id=p.id, price=Decimal("100.00")) for p in photos
+            ],
+        )
+        order = service.create_order(order_data, sample_user.id)
+        # Subtotal 1000, 20% = 800
+        assert order.total_amount == Decimal("800.00")
+
+    def test_create_order_without_progressive_discount(self, db_session, sample_user, sample_event):
+        """Sem desconto quando evento não permite (2 fotos, total integral)"""
+        sample_event.allow_progressive_discount = False
+        db_session.commit()
+
+        photo1 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p1.jpg",
+            watermark_path="s3://bucket/w1.jpg",
+        )
+        photo2 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p2.jpg",
+            watermark_path="s3://bucket/w2.jpg",
+        )
+        db_session.add_all([photo1, photo2])
+        db_session.commit()
+
+        service = OrderService(db_session)
+        order_data = OrderCreate(
+            event_id=sample_event.id,
+            items=[
+                OrderItemCreate(photo_id=photo1.id, price=Decimal("50.00")),
+                OrderItemCreate(photo_id=photo2.id, price=Decimal("50.00")),
+            ],
+        )
+        order = service.create_order(order_data, sample_user.id)
+        assert order.total_amount == Decimal("100.00")
+
+    def test_create_order_single_item_no_discount(self, db_session, sample_user, sample_event):
+        """1 foto: sem desconto mesmo com allow_progressive_discount"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photo = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p.jpg",
+            watermark_path="s3://bucket/w.jpg",
+        )
+        db_session.add(photo)
+        db_session.commit()
+
+        service = OrderService(db_session)
+        order_data = OrderCreate(
+            event_id=sample_event.id,
+            items=[OrderItemCreate(photo_id=photo.id, price=Decimal("50.00"))],
+        )
+        order = service.create_order(order_data, sample_user.id)
+        assert order.total_amount == Decimal("50.00")
+
+    @patch('app.services.order_service.email_service')
+    def test_create_guest_order_with_progressive_discount(self, mock_email, db_session, sample_event):
+        """Guest order com desconto progressivo (2 fotos, 5%)"""
+        sample_event.allow_progressive_discount = True
+        db_session.commit()
+
+        photo1 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p1.jpg",
+            watermark_path="s3://bucket/w1.jpg",
+        )
+        photo2 = Photo(
+            id=uuid4(),
+            event_id=sample_event.id,
+            original_path="s3://bucket/p2.jpg",
+            watermark_path="s3://bucket/w2.jpg",
+        )
+        db_session.add_all([photo1, photo2])
+        db_session.commit()
+
+        mock_email.send_welcome_email.return_value = True
+        mock_email.send_purchase_confirmation.return_value = True
+
+        service = OrderService(db_session)
+        order_data = GuestOrderCreate(
+            event_id=sample_event.id,
+            customer_email="guest@example.com",
+            items=[
+                OrderItemCreate(photo_id=photo1.id, price=Decimal("20.00")),
+                OrderItemCreate(photo_id=photo2.id, price=Decimal("20.00")),
+            ],
+        )
+        order, _, _ = service.create_guest_order(order_data)
+        # Subtotal 40, 5% = 38
+        assert order.total_amount == Decimal("38.00")
