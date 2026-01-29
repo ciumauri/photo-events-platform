@@ -67,7 +67,7 @@ export function EventCard({ event }: EventCardProps) {
           >
             <Badge className="bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 hover:bg-background transition-colors">
               <User className="h-2.5 w-2.5 shrink-0 mr-0.5" />
-              <span className="line-clamp-1">{event.photographerName}</span>
+              <span className="line-clamp-1">{event.photographerSlug}</span>
             </Badge>
           </Link>
           

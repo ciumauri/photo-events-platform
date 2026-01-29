@@ -34,7 +34,7 @@ export function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string
         location: apiEvent.location || "Local não informado",
         coverImage: apiEvent.cover_image || `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`,
         photographerId: apiEvent.photographer_id,
-        photographerName: photographerName || "Fotógrafo",
+        photographerName: photographerName || apiEvent.photographer_slug || "Fotógrafo",
         photographerSlug: apiEvent.photographer_slug ?? "fotografo",
         totalPhotos: apiEvent.total_photos || 0,
         pricePerPhoto: apiEvent.price_per_photo ? parseFloat(apiEvent.price_per_photo) : 0,

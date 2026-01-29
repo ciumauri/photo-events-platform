@@ -15,7 +15,7 @@ interface PhotographerSlugPageProps {
 
 /** Conteúdo da página do fotógrafo por nick (slug). Usado em /[slug] e /fotografo. */
 export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
-  const [photographerName, setPhotographerName] = useState<string>("")
+  const [displayName, setDisplayName] = useState<string>(slug)
   const [events, setEvents] = useState<Event[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
@@ -33,8 +33,8 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
           setNotFound(true)
           return
         }
-        setPhotographerName(photographer.email)
-        const eventList = await getPhotographerEventsBySlug(slug, photographer.email)
+        setDisplayName(photographer.slug || slug)
+        const eventList = await getPhotographerEventsBySlug(slug, photographer.slug)
         setEvents(eventList)
       } catch (err) {
         console.error("Error loading photographer page:", err)
@@ -103,7 +103,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
     )
   }
 
-  const displayName = photographerName || "Fotógrafo"
+  const title = displayName || slug || "Fotógrafo"
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
@@ -120,7 +120,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                {displayName}
+                {title}
               </h1>
               <p className="mt-1 text-muted-foreground">
                 Eventos e álbuns deste fotógrafo
