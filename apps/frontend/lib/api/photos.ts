@@ -165,10 +165,27 @@ export async function downloadPhoto(photoId: string): Promise<void> {
 
         const data = await response.json() as { download_url: string }
         const downloadUrl = data?.download_url
-        if (downloadUrl) {
-            window.open(downloadUrl, "_blank")
-        } else {
+        if (!downloadUrl) {
             throw new Error("URL de download não retornada pelo servidor")
+        }
+
+        // Tentar forçar download (fetch + blob + <a download>) — funciona melhor em mobile
+        try {
+            const imageResponse = await fetch(downloadUrl, { mode: "cors" })
+            if (!imageResponse.ok) throw new Error("Falha ao baixar imagem")
+            const blob = await imageResponse.blob()
+            const blobUrl = window.URL.createObjectURL(blob)
+            const a = document.createElement("a")
+            a.href = blobUrl
+            a.download = `foto-${photoId}.jpg`
+            a.style.display = "none"
+            document.body.appendChild(a)
+            a.click()
+            document.body.removeChild(a)
+            window.URL.revokeObjectURL(blobUrl)
+        } catch {
+            // Fallback: abrir em nova aba (ex.: CORS bloqueia fetch em alguns storages)
+            window.open(downloadUrl, "_blank")
         }
     } catch (error) {
         console.error("Error downloading photo:", error)
