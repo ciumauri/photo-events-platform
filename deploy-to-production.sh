@@ -15,8 +15,11 @@ echo "📁 Caminho: $REPO_PATH"
 echo ""
 
 # Conectar no servidor e executar setup
-ssh $PROD_SERVER << EOF
+ssh $PROD_SERVER << 'EOF'
 set -e
+
+# Reaplicar variáveis dentro do shell remoto (heredoc quoted não expande localmente)
+REPO_PATH="/opt/repositories/photo-events-platform"
 
 echo "📋 Criando diretório..."
 mkdir -p /opt/repositories
