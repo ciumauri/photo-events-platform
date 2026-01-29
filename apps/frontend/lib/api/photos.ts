@@ -171,7 +171,8 @@ export async function deletePhoto(photoId: string): Promise<void> {
                 } else if (statusCode === 401 || statusCode === 403) {
                     userFriendlyMessage = "Você não tem permissão para deletar esta foto."
                 } else if (statusCode === 404) {
-                    userFriendlyMessage = "Foto não encontrada. Ela pode já ter sido deletada."
+                    // Foto já deletada - não é um erro crítico, apenas retornar silenciosamente
+                    return
                 } else if (statusCode === 500) {
                     userFriendlyMessage = "Erro interno do servidor. Tente novamente mais tarde."
                 } else {
@@ -182,12 +183,14 @@ export async function deletePhoto(photoId: string): Promise<void> {
                 if (statusCode === 401 || statusCode === 403) {
                     userFriendlyMessage = "Você não tem permissão para deletar esta foto."
                 } else if (statusCode === 404) {
-                    userFriendlyMessage = "Foto não encontrada."
+                    // Foto já deletada - não é um erro crítico, apenas retornar silenciosamente
+                    return
                 } else if (statusCode === 500) {
                     userFriendlyMessage = "Erro interno do servidor. Tente novamente mais tarde."
                 }
             }
 
+            // Se chegou aqui e não retornou, é um erro real
             // Criar erro com mensagem amigável
             const error = new Error(userFriendlyMessage) as Error & {
                 originalMessage?: string

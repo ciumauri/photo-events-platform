@@ -14,6 +14,7 @@ interface PhotoCardProps {
   onDeselect?: (photoId: string) => void
   onView?: (photo: Photo) => void
   onDelete?: (photo: Photo) => void
+  onToggleSelection?: (photoId: string) => void // Para seleção múltipla (dono)
   isSelected?: boolean
   showActions?: boolean
   isPurchasedView?: boolean
@@ -26,6 +27,7 @@ export function PhotoCard({
   onDeselect,
   onView,
   onDelete,
+  onToggleSelection,
   isSelected = false,
   showActions = true,
   isPurchasedView = false,
@@ -66,6 +68,11 @@ export function PhotoCard({
 
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation()
+    // Se for dono, usar toggleSelection para seleção múltipla
+    if (isOwner && onToggleSelection) {
+      onToggleSelection(photo.id)
+      return
+    }
     // Se já está selecionada, remover. Senão, adicionar
     if (isSelected && onDeselect) {
       onDeselect(photo.id)
@@ -152,8 +159,8 @@ export function PhotoCard({
           )}
       </div>
 
-      {/* Price tag */}
-      {!photo.isPurchased && !isPurchasedView && (
+      {/* Price tag - não mostrar para o dono */}
+      {!photo.isPurchased && !isPurchasedView && !isOwner && (
         <div className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-1 text-sm font-medium z-10">
           R$ {photo.price.toFixed(2)}
         </div>

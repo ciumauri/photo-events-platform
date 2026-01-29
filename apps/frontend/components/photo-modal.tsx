@@ -167,21 +167,23 @@ export function PhotoModal({
 
           {/* Actions bar */}
           <div className="flex items-center justify-between border-t border-border px-4 py-3 shrink-0">
-            <div className="flex items-center gap-2">
-              {multiSelectMode && selectedPhotos.size > 0 ? (
-                <span className="text-sm font-medium text-muted-foreground">
-                  {selectedPhotos.size} foto{selectedPhotos.size !== 1 ? "s" : ""} selecionada{selectedPhotos.size !== 1 ? "s" : ""}
-                </span>
-              ) : (
-                <>
-                  {photo.isPurchased || isPurchasedView ? (
-                    <Badge className="bg-success text-success-foreground">Comprada</Badge>
+                <div className="flex items-center gap-2">
+                  {multiSelectMode && selectedPhotos.size > 0 ? (
+                    <span className="text-sm font-medium text-muted-foreground">
+                      {selectedPhotos.size} foto{selectedPhotos.size !== 1 ? "s" : ""} selecionada{selectedPhotos.size !== 1 ? "s" : ""}
+                    </span>
                   ) : (
-                    <span className="text-lg font-semibold">R$ {photo.price.toFixed(2)}</span>
+                    <>
+                      {photo.isPurchased || isPurchasedView ? (
+                        <Badge className="bg-success text-success-foreground">Comprada</Badge>
+                      ) : !isOwner ? (
+                        <span className="text-lg font-semibold">R$ {photo.price.toFixed(2)}</span>
+                      ) : (
+                        <Badge variant="secondary">Sua foto</Badge>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </div>
+                </div>
             <div className="flex items-center gap-2">
               {isOwner && (
                 <>
@@ -232,35 +234,40 @@ export function PhotoModal({
                   )}
                 </>
               )}
-              {photo.isPurchased || isPurchasedView ? (
+              {/* Opções de compra - não mostrar para o dono */}
+              {!isOwner && (
                 <>
-                  <Button variant="outline" size="sm">
-                    <Share2 className="mr-2 h-4 w-4" />
-                    Compartilhar
-                  </Button>
-                  <Button size="sm">
-                    <Download className="mr-2 h-4 w-4" />
-                    Download
-                  </Button>
+                  {photo.isPurchased || isPurchasedView ? (
+                    <>
+                      <Button variant="outline" size="sm">
+                        <Share2 className="mr-2 h-4 w-4" />
+                        Compartilhar
+                      </Button>
+                      <Button size="sm">
+                        <Download className="mr-2 h-4 w-4" />
+                        Download
+                      </Button>
+                    </>
+                  ) : isInCart ? (
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => {
+                        if (onRemoveFromCart && photo) {
+                          onRemoveFromCart(photo.id)
+                        }
+                      }}
+                    >
+                      <ShoppingCart className="mr-2 h-4 w-4" />
+                      Remover do Carrinho
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => onAddToCart?.(photo)}>
+                      <ShoppingCart className="mr-2 h-4 w-4" />
+                      Adicionar ao Carrinho
+                    </Button>
+                  )}
                 </>
-              ) : isInCart ? (
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={() => {
-                    if (onRemoveFromCart && photo) {
-                      onRemoveFromCart(photo.id)
-                    }
-                  }}
-                >
-                  <ShoppingCart className="mr-2 h-4 w-4" />
-                  Remover do Carrinho
-                </Button>
-              ) : (
-                <Button size="sm" onClick={() => onAddToCart?.(photo)}>
-                  <ShoppingCart className="mr-2 h-4 w-4" />
-                  Adicionar ao Carrinho
-                </Button>
               )}
             </div>
           </div>

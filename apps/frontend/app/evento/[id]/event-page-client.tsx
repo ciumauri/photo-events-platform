@@ -25,6 +25,7 @@ import {
   QrCode,
   Copy,
   ScanFace,
+  Trash2,
 } from "lucide-react"
 import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
 import { searchFacesInEvent } from "@/lib/api/facial-search"
@@ -55,6 +56,7 @@ export default function EventPageClient({ id }: { id: string }) {
   const [photoToDelete, setPhotoToDelete] = useState<Photo | null>(null) // Foto a ser deletada
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [showShareQr, setShowShareQr] = useState(false)
+  const [selectedPhotosForDelete, setSelectedPhotosForDelete] = useState<Set<string>>(new Set()) // Fotos selecionadas para deletar
 
   // Verificar se o usuário é o fotógrafo dono do evento
   const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
@@ -129,6 +131,36 @@ export default function EventPageClient({ id }: { id: string }) {
     setDeleteDialogOpen(true)
   }
 
+  const handleSelectAllPhotos = () => {
+    if (!isOwner) return
+    const allPhotoIds = new Set(eventPhotos.map(p => p.id))
+    setSelectedPhotosForDelete(allPhotoIds)
+  }
+
+  const handleDeselectAllPhotos = () => {
+    setSelectedPhotosForDelete(new Set())
+  }
+
+  const handleTogglePhotoSelection = (photoId: string) => {
+    setSelectedPhotosForDelete(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(photoId)) {
+        newSet.delete(photoId)
+      } else {
+        newSet.add(photoId)
+      }
+      return newSet
+    })
+  }
+
+  const handleDeleteAllSelected = async () => {
+    if (!isOwner || selectedPhotosForDelete.size === 0) return
+    
+    const photoIds = Array.from(selectedPhotosForDelete)
+    await handleDeleteMultiplePhotos(photoIds)
+    setSelectedPhotosForDelete(new Set())
+  }
+
   const handleDeleteMultiplePhotos = async (photoIds: string[]) => {
     if (!isOwner) {
       toast.error("Sem permissão", {
@@ -139,33 +171,58 @@ export default function EventPageClient({ id }: { id: string }) {
 
     if (photoIds.length === 0) return
 
+    setIsDeleting("multiple")
     try {
-      // Deletar todas as fotos selecionadas
-      await Promise.all(photoIds.map((photoId) => deletePhoto(photoId)))
+      // Deletar todas as fotos selecionadas, tratando erros individualmente
+      const results = await Promise.allSettled(
+        photoIds.map((photoId) => deletePhoto(photoId))
+      )
+
+      // Contar sucessos e falhas
+      const successful = results.filter(r => r.status === "fulfilled").length
+      const failed = results.filter(r => r.status === "rejected").length
+
+      // Remover da lista local apenas as que foram deletadas com sucesso
+      const successfulIds = photoIds.filter((_, index) => 
+        results[index].status === "fulfilled"
+      )
 
       // Remover da lista local
-      setEventPhotos((prev) => prev.filter((p) => !photoIds.includes(p.id)))
+      setEventPhotos((prev) => prev.filter((p) => !successfulIds.includes(p.id)))
 
       // Remover do carrinho se estiver
-      photoIds.forEach((photoId) => {
+      successfulIds.forEach((photoId) => {
         if (isInCart(photoId)) {
           removeFromCart(photoId)
         }
       })
 
       // Fechar modal se estiver visualizando uma foto deletada
-      if (viewingPhoto && photoIds.includes(viewingPhoto.id)) {
+      if (viewingPhoto && successfulIds.includes(viewingPhoto.id)) {
         setViewingPhoto(null)
       }
 
-      toast.success(`${photoIds.length} foto${photoIds.length !== 1 ? "s" : ""} deletada${photoIds.length !== 1 ? "s" : ""} com sucesso`, {
-        description: "As fotos foram removidas do evento.",
-      })
+      // Mostrar mensagem apropriada
+      if (successful > 0 && failed === 0) {
+        toast.success(`${successful} foto${successful !== 1 ? "s" : ""} deletada${successful !== 1 ? "s" : ""} com sucesso`, {
+          description: "As fotos foram removidas do evento.",
+        })
+      } else if (successful > 0 && failed > 0) {
+        toast.warning(`${successful} foto${successful !== 1 ? "s" : ""} deletada${successful !== 1 ? "s" : ""}`, {
+          description: `${failed} foto${failed !== 1 ? "s" : ""} não puderam ser deletadas.`,
+        })
+      } else if (failed > 0) {
+        toast.error("Erro ao deletar fotos", {
+          description: "Não foi possível deletar as fotos. Tente novamente.",
+        })
+      }
     } catch (error) {
       console.error("Error deleting photos:", error)
       toast.error("Erro ao deletar fotos", {
-        description: "Algumas fotos podem não ter sido deletadas. Tente novamente.",
+        description: "Ocorreu um erro inesperado. Tente novamente.",
       })
+    } finally {
+      setIsDeleting(null)
     }
   }
 
@@ -479,6 +536,54 @@ export default function EventPageClient({ id }: { id: string }) {
                 }
               }}
             />
+            {/* Botões de seleção em massa */}
+            {eventPhotos.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSelectAllPhotos}
+                    disabled={selectedPhotosForDelete.size === eventPhotos.length}
+                  >
+                    Selecionar Todas
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDeselectAllPhotos}
+                    disabled={selectedPhotosForDelete.size === 0}
+                  >
+                    Desmarcar Todas
+                  </Button>
+                  {selectedPhotosForDelete.size > 0 && (
+                    <Badge variant="secondary" className="text-sm">
+                      {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
+                    </Badge>
+                  )}
+                </div>
+                {selectedPhotosForDelete.size > 0 && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleDeleteAllSelected}
+                    disabled={isDeleting !== null}
+                  >
+                    {isDeleting !== null ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Deletando...
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Apagar Selecionadas ({selectedPhotosForDelete.size})
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -562,9 +667,11 @@ export default function EventPageClient({ id }: { id: string }) {
               <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
               {displayPhotos.length} fotos
             </Badge>
-            <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-              R$ {event.pricePerPhoto.toFixed(2)}/foto
-            </Badge>
+            {!isOwner && (
+              <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
+                R$ {event.pricePerPhoto.toFixed(2)}/foto
+              </Badge>
+            )}
           </div>
           
           {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
@@ -627,12 +734,13 @@ export default function EventPageClient({ id }: { id: string }) {
             <PhotoCard
               key={photo.id}
               photo={photo}
-              isSelected={isInCart(photo.id)}
-              onSelect={handleAddToCart}
-              onDeselect={handleRemoveFromCart}
+              isSelected={isOwner ? selectedPhotosForDelete.has(photo.id) : isInCart(photo.id)}
+              onSelect={isOwner ? undefined : handleAddToCart}
+              onDeselect={isOwner ? undefined : handleRemoveFromCart}
               onView={setViewingPhoto}
               onDelete={isOwner ? handleDeletePhoto : undefined}
               isOwner={!!isOwner}
+              onToggleSelection={isOwner ? handleTogglePhotoSelection : undefined}
             />
           ))}
         </div>
@@ -652,8 +760,8 @@ export default function EventPageClient({ id }: { id: string }) {
         photo={viewingPhoto}
         isOpen={!!viewingPhoto}
         onClose={() => setViewingPhoto(null)}
-        onAddToCart={viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
-        onRemoveFromCart={viewingPhoto ? handleRemoveFromCart : undefined}
+        onAddToCart={!isOwner && viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
+        onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
         onDelete={isOwner ? handleDeletePhoto : undefined}
         onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
         onPrevious={handlePreviousPhoto}
@@ -661,7 +769,7 @@ export default function EventPageClient({ id }: { id: string }) {
         hasPrevious={currentPhotoIndex > 0}
         hasNext={currentPhotoIndex < eventPhotos.length - 1}
         isOwner={!!isOwner}
-        isInCart={viewingPhoto ? isInCart(viewingPhoto.id) : false}
+        isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
         allPhotos={eventPhotos}
       />
 
@@ -676,8 +784,8 @@ export default function EventPageClient({ id }: { id: string }) {
         }}
       />
 
-      {/* Botão flutuante do carrinho (desktop) */}
-      {cartCount > 0 && (
+      {/* Botão flutuante do carrinho (desktop) - não mostrar para o dono */}
+      {!isOwner && cartCount > 0 && (
         <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
           <Button
             size="lg"
