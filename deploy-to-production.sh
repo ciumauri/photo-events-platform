@@ -51,7 +51,8 @@ if [ ! -d "photo-events-platform" ]; then
 else
     echo "🔄 Repositório já existe, atualizando..."
     cd photo-events-platform
-    git pull origin main || git pull origin master || true
+    # Alguns repositórios usam master; outros main
+    git pull origin master || git pull origin main || git pull || true
 fi
 
 cd $REPO_PATH
@@ -104,18 +105,25 @@ ENVEOF
 fi
 
 echo "🔨 Fazendo build e iniciando containers..."
-docker-compose -f docker-compose.photo-events.yml down 2>/dev/null || true
-docker-compose -f docker-compose.photo-events.yml up -d --build
+# Usar docker compose (plugin) quando disponível; fallback para docker-compose antigo
+if command -v docker-compose >/dev/null 2>&1; then
+  DC="docker-compose"
+else
+  DC="docker compose"
+fi
+
+$DC -f docker-compose.photo-events.yml down 2>/dev/null || true
+$DC -f docker-compose.photo-events.yml up -d --build
 
 echo "⏳ Aguardando containers iniciarem..."
 sleep 15
 
 echo "📊 Status dos containers:"
-docker-compose -f docker-compose.photo-events.yml ps
+$DC -f docker-compose.photo-events.yml ps
 
 echo ""
 echo "✅ Deploy concluído!"
-echo "📝 Para ver logs: cd $REPO_PATH && docker-compose -f docker-compose.photo-events.yml logs -f"
+echo "📝 Para ver logs: cd $REPO_PATH && $DC -f docker-compose.photo-events.yml logs -f"
 echo "🏥 Health check: curl http://localhost:8001/health"
 
 EOF
