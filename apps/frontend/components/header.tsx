@@ -82,11 +82,12 @@ export function Header() {
           <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Eventos
           </Link>
-          {isLoggedIn && !isPhotographer && (
-            <Link href="/minhas-fotos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Minhas Fotos
-            </Link>
-          )}
+          <Link href="/minhas-fotos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Minhas fotos
+          </Link>
+          <Link href="/suporte" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Contato
+          </Link>
           {isPhotographer && (
             <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               Dashboard
@@ -227,15 +228,20 @@ export function Header() {
             >
               Eventos
             </Link>
-            {isLoggedIn && !isPhotographer && (
-              <Link
-                href="/minhas-fotos"
-                className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Minhas Fotos
-              </Link>
-            )}
+            <Link
+              href="/minhas-fotos"
+              className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Minhas fotos
+            </Link>
+            <Link
+              href="/suporte"
+              className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Contato
+            </Link>
             {isPhotographer && (
               <Link
                 href="/dashboard"
