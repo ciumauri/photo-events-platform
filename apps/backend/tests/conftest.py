@@ -164,12 +164,13 @@ def sample_user(db_session: Session) -> User:
 
 @pytest.fixture
 def sample_photographer(db_session: Session) -> User:
-    """Cria um fotógrafo de exemplo"""
+    """Cria um fotógrafo de exemplo (slug = nick para página registraae.com/nick)"""
     photographer = User(
         id=uuid4(),
         email="photographer@example.com",
         password_hash="hashed_password",
         role=UserRole.PHOTOGRAPHER,
+        slug="photographer",
     )
     db_session.add(photographer)
     db_session.commit()

@@ -27,6 +27,7 @@ class TestAuthService:
         assert user.id is not None
         assert user.email == "newuser@example.com"
         assert user.role == UserRole.CLIENT
+        assert user.slug == "newuser"  # nick da URL: parte do email antes do @
         # Verificar que senha foi hasheada
         assert user.password_hash != "password123"
         assert len(user.password_hash) > 0

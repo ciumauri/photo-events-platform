@@ -46,13 +46,14 @@ class TestEventsEndpoint:
         assert isinstance(data, list)
         assert len(data) >= 1
 
-        # Verificar estrutura do evento
+        # Verificar estrutura do evento (inclui photographer_slug para link registraae.com/nick)
         event = data[0]
         assert "id" in event
         assert "name" in event
         assert "date" in event
         assert "status" in event
         assert "photographer_id" in event
+        assert "photographer_slug" in event
         assert "created_at" in event
 
     def test_list_events_with_pagination(self, client, db_session, sample_photographer):

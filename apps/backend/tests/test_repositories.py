@@ -44,6 +44,22 @@ class TestUserRepository:
 
         assert user is None
 
+    def test_get_by_slug(self, db_session, sample_photographer):
+        """Testa obtenção de usuário por slug (nick para página registraae.com/nick)"""
+        repo = UserRepository(db_session)
+        user = repo.get_by_slug("photographer")
+
+        assert user is not None
+        assert user.slug == sample_photographer.slug
+        assert user.email == sample_photographer.email
+
+    def test_get_by_slug_not_found(self, db_session):
+        """Testa obtenção de usuário por slug inexistente"""
+        repo = UserRepository(db_session)
+        user = repo.get_by_slug("nickinexistente")
+
+        assert user is None
+
     def test_create_user(self, db_session):
         """Testa criação de usuário via repositório"""
         repo = UserRepository(db_session)
@@ -156,6 +172,33 @@ class TestEventRepository:
 
         assert len(events) >= 1
         assert any(e.name == "Photographer Event" for e in events)
+
+    def test_get_published_by_photographer(self, db_session, sample_photographer):
+        """Testa listagem apenas de eventos publicados do fotógrafo"""
+        repo = EventRepository(db_session)
+
+        event_pub = Event(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Published Event",
+            date=datetime.now(),
+            status=EventStatus.PUBLISHED,
+        )
+        event_draft = Event(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Draft Event",
+            date=datetime.now(),
+            status=EventStatus.DRAFT,
+        )
+        db_session.add_all([event_pub, event_draft])
+        db_session.commit()
+
+        events = repo.get_published_by_photographer(sample_photographer.id)
+
+        assert len(events) >= 1
+        assert any(e.name == "Published Event" for e in events)
+        assert not any(e.name == "Draft Event" for e in events)
 
     def test_create_event(self, db_session, sample_photographer):
         """Testa criação de evento via repositório"""
