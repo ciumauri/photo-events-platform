@@ -12,6 +12,7 @@ export interface ApiEvent {
     date: string
     status: "DRAFT" | "PUBLISHED" | "ARCHIVED"
     photographer_id: string // UUID como string
+    photographer_slug?: string | null // nick na URL: registraae.com/fotografo
     location?: string | null
     cover_image?: string | null
     category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro" | null
@@ -23,9 +24,9 @@ export interface ApiEvent {
 }
 
 /**
- * Converte evento da API para o tipo do frontend
+ * Converte evento da API para o tipo do frontend (exportado para uso na página do fotógrafo)
  */
-function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string): Event {
+export function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string): Event {
     return {
         id: apiEvent.id,
         name: apiEvent.name,
@@ -34,6 +35,7 @@ function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string): Even
         coverImage: apiEvent.cover_image || `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`,
         photographerId: apiEvent.photographer_id,
         photographerName: photographerName || "Fotógrafo",
+        photographerSlug: apiEvent.photographer_slug ?? "fotografo",
         totalPhotos: apiEvent.total_photos || 0,
         pricePerPhoto: apiEvent.price_per_photo ? parseFloat(apiEvent.price_per_photo) : 0,
         category: (apiEvent.category || "outro") as Event["category"],

@@ -26,6 +26,10 @@ class EventService:
         """Lista todos os eventos"""
         return self.repository.get_all(skip=skip, limit=limit)
 
+    def list_events_by_photographer(self, photographer_id: UUID) -> list[Event]:
+        """Lista apenas eventos publicados de um fotógrafo (para página pública)."""
+        return self.repository.get_published_by_photographer(photographer_id)
+
     def create_event(self, event_data: EventCreate, photographer_id: UUID) -> Event:
         """Cria um novo evento"""
         event = Event(

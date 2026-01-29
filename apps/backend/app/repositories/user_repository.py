@@ -16,6 +16,10 @@ class UserRepository:
         stmt = select(User).where(User.email == email)
         return self.db.scalar(stmt)
 
+    def get_by_slug(self, slug: str) -> User | None:
+        stmt = select(User).where(User.slug == slug.lower())
+        return self.db.scalar(stmt)
+
     def create(self, user: User) -> User:
         self.db.add(user)
         self.db.commit()

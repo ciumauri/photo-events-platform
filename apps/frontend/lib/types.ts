@@ -16,6 +16,7 @@ export interface Event {
   coverImage: string
   photographerId: string
   photographerName: string
+  photographerSlug: string // nick na URL: registraae.com/fotografo
   totalPhotos: number
   pricePerPhoto: number
   category: string

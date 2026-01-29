@@ -20,4 +20,5 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     role = Column(SQLEnum(UserRole), nullable=False, default=UserRole.CLIENT)
+    slug = Column(String, unique=True, index=True, nullable=True)  # nick na URL: registraae.com/fotografo
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

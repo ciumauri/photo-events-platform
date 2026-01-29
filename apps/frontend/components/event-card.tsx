@@ -61,7 +61,7 @@ export function EventCard({ event }: EventCardProps) {
           
           {/* Nome do fotógrafo no canto superior direito */}
           <Link
-            href={`/fotografo/${event.photographerId}`}
+            href={`/${event.photographerSlug}`}
             onClick={(e) => e.stopPropagation()}
             className="absolute right-1.5 top-1.5 z-10"
           >

@@ -26,13 +26,20 @@ class AuthService:
                 detail="Email já cadastrado"
             )
 
-        # Criar usuário
+        # Criar usuário (slug = nick do email para URL: registraae.com/fotografo)
+        nick = user_data.email.split("@")[0].lower()
+        slug = nick
+        for attempt in range(100):
+            if self.repository.get_by_slug(slug) is None:
+                break
+            import uuid
+            slug = f"{nick}-{str(uuid.uuid4())[:8]}"
         user = User(
             email=user_data.email,
             password_hash=get_password_hash(user_data.password),
             role=user_data.role,
+            slug=slug,
         )
-        
         return self.repository.create(user)
 
     def authenticate_user(self, login_data: UserLogin) -> dict:

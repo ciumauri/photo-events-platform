@@ -38,6 +38,7 @@ class EventUpdate(BaseModel):
 class EventResponse(EventBase):
     id: UUID
     photographer_id: UUID
+    photographer_slug: Optional[str] = None  # nick para URL: registraae.com/fotografo
     created_at: datetime
     total_photos: int = 0  # Contagem de fotos do evento
 

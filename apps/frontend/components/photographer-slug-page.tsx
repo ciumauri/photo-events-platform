@@ -1,0 +1,152 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import Link from "next/link"
+import { Header } from "@/components/header"
+import { EventCard } from "@/components/event-card"
+import { Button } from "@/components/ui/button"
+import { Camera, ArrowLeft, Loader2 } from "lucide-react"
+import { getPhotographerBySlug, getPhotographerEventsBySlug } from "@/lib/api"
+import type { Event } from "@/lib/types"
+
+interface PhotographerSlugPageProps {
+  slug: string
+}
+
+/** Conteúdo da página do fotógrafo por nick (slug). Usado em /[slug] e /fotografo. */
+export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
+  const [photographerName, setPhotographerName] = useState<string>("")
+  const [events, setEvents] = useState<Event[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!slug) return
+    async function load() {
+      try {
+        setIsLoading(true)
+        setError(null)
+        setNotFound(false)
+        const photographer = await getPhotographerBySlug(slug)
+        if (!photographer) {
+          setNotFound(true)
+          return
+        }
+        setPhotographerName(photographer.email)
+        const eventList = await getPhotographerEventsBySlug(slug, photographer.email)
+        setEvents(eventList)
+      } catch (err) {
+        console.error("Error loading photographer page:", err)
+        setError("Erro ao carregar a página do fotógrafo. Tente novamente mais tarde.")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    load()
+  }, [slug])
+
+  if (!slug) {
+    return (
+      <div className="flex flex-col min-h-screen bg-background">
+        <Header />
+        <div className="flex-1 flex items-center justify-center px-4">
+          <p className="text-muted-foreground">Página não encontrada.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col min-h-screen bg-background">
+        <Header />
+        <div className="flex-1 flex items-center justify-center px-4">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      </div>
+    )
+  }
+
+  if (notFound) {
+    return (
+      <div className="flex flex-col min-h-screen bg-background">
+        <Header />
+        <div className="flex-1 flex flex-col items-center justify-center px-4 gap-4">
+          <Camera className="h-12 w-12 text-muted-foreground" />
+          <h1 className="text-xl font-semibold">Fotógrafo não encontrado</h1>
+          <p className="text-muted-foreground text-center max-w-sm">
+            O perfil que você procura não existe ou não está disponível.
+          </p>
+          <Button asChild variant="outline">
+            <Link href="/">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Voltar ao início
+            </Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col min-h-screen bg-background">
+        <Header />
+        <div className="flex-1 flex flex-col items-center justify-center px-4 gap-4">
+          <p className="text-destructive">{error}</p>
+          <Button asChild variant="outline">
+            <Link href="/">Voltar ao início</Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const displayName = photographerName || "Fotógrafo"
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background">
+      <Header />
+
+      <section className="border-b border-border bg-card/50">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <Button asChild variant="ghost" size="sm" className="mb-4 -ml-1">
+            <Link href="/">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Voltar aos eventos
+            </Link>
+          </Button>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {displayName}
+              </h1>
+              <p className="mt-1 text-muted-foreground">
+                Eventos e álbuns deste fotógrafo
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {events.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <Camera className="h-12 w-12 text-muted-foreground mb-4" />
+            <h2 className="text-lg font-semibold">Nenhum evento publicado</h2>
+            <p className="text-muted-foreground mt-1 max-w-sm">
+              Este fotógrafo ainda não tem eventos ou álbuns públicos.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {events.map((event) => (
+              <EventCard key={event.id} event={event} />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
