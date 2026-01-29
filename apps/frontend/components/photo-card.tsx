@@ -1,8 +1,6 @@
 "use client"
 
-import React from "react"
-
-import { useState } from "react"
+import React, { useState, useEffect } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -34,11 +32,35 @@ export function PhotoCard({
   isOwner = false,
 }: PhotoCardProps) {
   const [isHovered, setIsHovered] = useState(false)
+  const [imageError, setImageError] = useState(false)
+  const [imageSrc, setImageSrc] = useState<string>(photo.thumbnailUrl || "/placeholder.svg")
+
+  // Reset imageSrc quando photo muda
+  useEffect(() => {
+    if (photo.thumbnailUrl && !photo.thumbnailUrl.startsWith("s3://")) {
+      setImageSrc(photo.thumbnailUrl)
+      setImageError(false)
+    } else {
+      setImageSrc("/placeholder.svg")
+    }
+  }, [photo.thumbnailUrl])
 
   const handleClick = () => {
     // Ao clicar na foto, apenas visualizar
     if (onView) {
       onView(photo)
+    }
+  }
+
+  const handleImageError = () => {
+    // Se a imagem falhar ao carregar, tentar usar watermark_url como fallback
+    if (!imageError && photo.originalUrl && photo.originalUrl !== imageSrc) {
+      setImageSrc(photo.originalUrl)
+      setImageError(true) // Marcar como erro para não tentar novamente
+    } else {
+      // Se já tentou fallback ou não tem, usar placeholder
+      setImageSrc("/placeholder.svg")
+      setImageError(true)
     }
   }
 
@@ -75,15 +97,18 @@ export function PhotoCard({
         onClick={handleClick}
       >
         <Image
-          src={photo.thumbnailUrl || "/placeholder.svg"}
+          src={imageSrc}
           alt="Foto do evento"
           fill
-          className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer"
+          className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none"
           sizes="(max-width: 640px) 33vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
           priority={false}
           onClick={handleClick}
+          onDragStart={(e) => e.preventDefault()}
+          onError={handleImageError}
+          unoptimized={imageSrc.startsWith("http") && !imageSrc.includes("localhost")}
         />
 
         {/* Checkbox para seleção - sempre visível quando não comprada */}

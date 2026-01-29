@@ -27,12 +27,29 @@ export interface PhotoUploadResponse {
  * Converte foto da API para o tipo do frontend
  */
 export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pricePerPhoto: number = 0): Photo {
+    // Garantir que sempre temos uma URL válida para thumbnail
+    // Se thumbnail_url for null/undefined, usar watermark_url como fallback
+    let thumbnailUrl = apiPhoto.thumbnail_url ?? watermarkUrl ?? apiPhoto.watermark_url ?? "/placeholder.svg"
+
+    // Validar se a URL é válida (não pode ser um caminho S3)
+    if (thumbnailUrl && (thumbnailUrl.startsWith("s3://") || !thumbnailUrl.startsWith("http"))) {
+        // Se for caminho S3 ou não for URL válida, usar watermark_url ou placeholder
+        thumbnailUrl = watermarkUrl ?? apiPhoto.watermark_url ?? "/placeholder.svg"
+    }
+
+    // Para visualização ampliada, usar watermark_url
+    let originalUrl = watermarkUrl ?? apiPhoto.watermark_url ?? undefined
+
+    // Validar originalUrl também
+    if (originalUrl && (originalUrl.startsWith("s3://") || !originalUrl.startsWith("http"))) {
+        originalUrl = undefined
+    }
+
     return {
         id: apiPhoto.id,
         eventId: apiPhoto.event_id,
-        // Usar thumbnail_url (sem marca d'água) para miniaturas, watermark_url para visualização ampliada
-        thumbnailUrl: apiPhoto.thumbnail_url || watermarkUrl || apiPhoto.watermark_path,
-        originalUrl: watermarkUrl || apiPhoto.watermark_url || undefined,
+        thumbnailUrl,
+        originalUrl,
         price: pricePerPhoto,
         isPurchased: false,
     }

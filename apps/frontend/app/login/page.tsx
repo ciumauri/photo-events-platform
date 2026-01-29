@@ -45,11 +45,14 @@ export default function LoginPage() {
       // Toast será exibido pelo AuthContext
       router.push("/")
     } catch (err) {
+      // Tratar erro silenciosamente - não propagar para evitar overlay do Next.js
       const errorMessage = err instanceof Error ? err.message : "Erro ao fazer login. Tente novamente."
       setError(errorMessage)
       toast.error("Erro ao fazer login", {
         description: errorMessage,
       })
+      // Prevenir que o erro seja propagado - retornar false para parar a propagação
+      return false
     } finally {
       setIsLoading(false)
     }

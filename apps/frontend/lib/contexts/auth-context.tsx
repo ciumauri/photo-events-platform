@@ -61,24 +61,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = async (data: LoginData) => {
-    try {
-      const authResponse = await apiLogin(data)
-      // Mapear resposta da API para tipo User
-      const user: User = {
-        id: authResponse.user.id,
-        email: authResponse.user.email,
-        role: authResponse.user.role as User['role'],
-      }
-      setUser(user)
-      // Extrair nome do email (parte antes do @)
-      const userName = authResponse.user.email.split("@")[0]
-      toast.success("Login realizado com sucesso!", {
-        description: `Bem-vindo, ${userName}!`,
-      })
-      router.push("/")
-    } catch (error) {
-      throw error
+    const authResponse = await apiLogin(data)
+    // Mapear resposta da API para tipo User
+    const user: User = {
+      id: authResponse.user.id,
+      email: authResponse.user.email,
+      role: authResponse.user.role as User['role'],
     }
+    setUser(user)
+    // Extrair nome do email (parte antes do @)
+    const userName = authResponse.user.email.split("@")[0]
+    toast.success("Login realizado com sucesso!", {
+      description: `Bem-vindo, ${userName}!`,
+    })
+    router.push("/")
   }
 
   const logout = () => {

@@ -7,6 +7,7 @@ from app.repositories.photo_repository import PhotoRepository
 from app.repositories.event_repository import EventRepository
 from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
+from app.services.thumbnail_service import ThumbnailService
 from app.services.face_recognition_service import FaceRecognitionService
 from app.models.photo import Photo
 
@@ -17,6 +18,7 @@ class PhotoService:
         self.event_repository = EventRepository(db)
         self.storage = StorageService()
         self.watermark_service = WatermarkService()
+        self.thumbnail_service = ThumbnailService()
         self.face_recognition_service = FaceRecognitionService()
 
     def upload_photo(
@@ -60,7 +62,7 @@ class PhotoService:
             is_watermark=False,
         )
 
-        # Aplicar marca d'água na imagem
+        # Aplicar marca d'água pesada na imagem (para preview)
         watermarked_content = self.watermark_service.apply_watermark(file_content)
         watermark_file = BytesIO(watermarked_content)
         watermark_path = self.storage.upload_photo(
@@ -70,6 +72,21 @@ class PhotoService:
             file_content=watermark_file,
             filename=filename,
             is_watermark=True,
+        )
+
+        # Gerar miniatura degradada com watermark leve (para grid)
+        thumbnail_content = self.thumbnail_service.generate_thumbnail(
+            file_content, max_size=800, quality=60
+        )
+        thumbnail_file = BytesIO(thumbnail_content)
+        thumbnail_path = self.storage.upload_photo(
+            event_id=event_id,
+            event_name=event.name,
+            photo_id=photo_id,
+            file_content=thumbnail_file,
+            filename=filename,
+            is_watermark=False,
+            is_thumbnail=True,
         )
 
         # Extrair embedding facial da foto original
@@ -87,6 +104,7 @@ class PhotoService:
             event_id=event_id,
             original_path=original_path,
             watermark_path=watermark_path,
+            thumbnail_path=thumbnail_path,
             face_embedding=face_embedding,
         )
 
@@ -127,6 +145,8 @@ class PhotoService:
         # Deletar do storage
         self.storage.delete_photo(photo.original_path)
         self.storage.delete_photo(photo.watermark_path)
+        if photo.thumbnail_path:
+            self.storage.delete_photo(photo.thumbnail_path)
 
         # Deletar do banco
         self.repository.delete(photo)

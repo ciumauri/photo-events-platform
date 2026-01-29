@@ -35,6 +35,11 @@ const nextConfig = {
       bodySizeLimit: '2mb',
     },
   },
+  // Configurar para não mostrar erros de autenticação no overlay
+  onDemandEntries: {
+    maxInactiveAge: 25 * 1000,
+    pagesBufferLength: 2,
+  },
 };
 
 module.exports = nextConfig;

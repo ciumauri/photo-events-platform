@@ -149,4 +149,26 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Proteção adicional contra captura de tela (tentativa básica) */
+  body.image-protected img {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    -webkit-user-drag: none;
+    -khtml-user-drag: none;
+    -moz-user-drag: none;
+    -o-user-drag: none;
+    user-drag: none;
+  }
+
+  /* Bloquear seleção de imagens */
+  body.image-protected img::selection {
+    background: transparent;
+  }
+
+  body.image-protected img::-moz-selection {
+    background: transparent;
+  }
 }

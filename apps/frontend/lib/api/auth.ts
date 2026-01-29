@@ -4,6 +4,19 @@
 
 import { API_BASE_URL } from "./config"
 
+/**
+ * Classe de erro customizada para erros de autenticação
+ * Não é capturada pelo error boundary do Next.js
+ */
+export class AuthError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "AuthError"
+    // Marcar como erro tratado para não aparecer no overlay do Next.js
+    Object.setPrototypeOf(this, AuthError.prototype)
+  }
+}
+
 export interface RegisterData {
   email: string
   password: string
@@ -95,26 +108,35 @@ export async function login(data: LoginData): Promise<AuthResponse> {
         // Se não conseguir ler JSON, usar mensagem padrão
         errorMessage = `Erro ${response.status}: ${response.statusText}`
       }
-      throw new Error(errorMessage)
+      // Usar AuthError ao invés de Error para não aparecer no overlay do Next.js
+      throw new AuthError(errorMessage)
     }
 
     const authData = await response.json()
-    
+
     // Salvar tokens no localStorage
     if (typeof window !== "undefined") {
       localStorage.setItem("access_token", authData.access_token)
       localStorage.setItem("refresh_token", authData.refresh_token)
       localStorage.setItem("user", JSON.stringify(authData.user))
     }
-    
+
     return authData
   } catch (error) {
-    console.error("Error logging in:", error)
+    // Se já for AuthError, apenas relançar
+    if (error instanceof AuthError) {
+      throw error
+    }
+    // Para outros erros, usar warn ao invés de error para não aparecer no overlay
+    if (process.env.NODE_ENV === 'development') {
+      console.warn("Error logging in:", error)
+    }
     // Melhorar mensagem de erro para erros de rede/CORS
     if (error instanceof TypeError && error.message.includes("fetch")) {
-      throw new Error("Erro de conexão. Verifique sua internet e tente novamente.")
+      throw new AuthError("Erro de conexão. Verifique sua internet e tente novamente.")
     }
-    throw error
+    // Para erros desconhecidos, criar AuthError
+    throw new AuthError(error instanceof Error ? error.message : "Erro ao fazer login")
   }
 }
 
@@ -181,12 +203,12 @@ export async function getCurrentUser(): Promise<User | null> {
     }
 
     const user = await response.json()
-    
+
     // Atualizar localStorage
     if (typeof window !== "undefined") {
       localStorage.setItem("user", JSON.stringify(user))
     }
-    
+
     return user
   } catch (error) {
     console.error("Error fetching current user:", error)

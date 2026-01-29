@@ -99,6 +99,7 @@ class StorageService:
         file_content: BinaryIO,
         filename: str,
         is_watermark: bool = False,
+        is_thumbnail: bool = False,
     ) -> str:
         """
         Faz upload de uma foto
@@ -109,7 +110,8 @@ class StorageService:
             photo_id: ID da foto
             file_content: Conteúdo do arquivo (BinaryIO)
             filename: Nome do arquivo
-            is_watermark: Se True, é a versão com watermark (pública)
+            is_watermark: Se True, é a versão com watermark pesado (preview)
+            is_thumbnail: Se True, é a miniatura degradada (grid)
 
         Returns:
             Caminho S3 do arquivo (ex: s3://bucket/photos/{event_name}/{photo_id}/original.jpg)
@@ -118,7 +120,12 @@ class StorageService:
             raise ValueError("S3 bucket não configurado")
 
         # Determinar tipo de arquivo
-        file_type = "watermark" if is_watermark else "original"
+        if is_thumbnail:
+            file_type = "thumbnail"
+        elif is_watermark:
+            file_type = "watermark"
+        else:
+            file_type = "original"
 
         # Normalizar nome do evento para usar como nome de pasta (remover caracteres especiais)
         import re

@@ -47,14 +47,31 @@ export function PhotoModal({
 }: PhotoModalProps) {
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
+  const [imageError, setImageError] = useState(false)
+  const [imageSrc, setImageSrc] = useState<string>("/placeholder.svg")
 
-  // Reset seleção quando modal fecha
-  useEffect(() => {
-    if (!isOpen) {
-      setMultiSelectMode(false)
-      setSelectedPhotos(new Set())
-    }
-  }, [isOpen])
+      // Reset seleção quando modal fecha
+      useEffect(() => {
+        if (!isOpen) {
+          setMultiSelectMode(false)
+          setSelectedPhotos(new Set())
+          setImageError(false)
+          setImageSrc("/placeholder.svg")
+        }
+      }, [isOpen])
+
+      // Reset erro de imagem e atualizar src quando foto muda
+      useEffect(() => {
+        if (photo) {
+          const url = photo.originalUrl || photo.thumbnailUrl || "/placeholder.svg"
+          if (url && !url.startsWith("s3://") && url.startsWith("http")) {
+            setImageSrc(url)
+            setImageError(false)
+          } else {
+            setImageSrc("/placeholder.svg")
+          }
+        }
+      }, [photo?.id, photo?.originalUrl, photo?.thumbnailUrl])
 
   const togglePhotoSelection = (photoId: string) => {
     setSelectedPhotos((prev) => {
@@ -88,13 +105,23 @@ export function PhotoModal({
           {/* Image */}
           <div className="relative aspect-4/3 w-full shrink-0 bg-secondary" onContextMenu={(e) => e.preventDefault()}>
             <Image
-              src={photo.originalUrl || photo.thumbnailUrl || "/placeholder.svg"}
+              src={imageSrc}
               alt="Foto do evento"
               fill
               className="object-contain"
               sizes="(max-width: 1024px) 100vw, 896px"
               onContextMenu={(e) => e.preventDefault()}
               draggable={false}
+              onError={() => {
+                if (!imageError && photo?.thumbnailUrl && photo.thumbnailUrl !== imageSrc) {
+                  setImageSrc(photo.thumbnailUrl)
+                  setImageError(true)
+                } else {
+                  setImageSrc("/placeholder.svg")
+                  setImageError(true)
+                }
+              }}
+              unoptimized={imageSrc.startsWith("http") && !imageSrc.includes("localhost")}
             />
 
             {/* Checkbox de seleção múltipla (apenas para dono) */}
@@ -112,16 +139,6 @@ export function PhotoModal({
                 }}
               >
                 {selectedPhotos.has(photo.id) && <Check className="h-5 w-5 text-accent-foreground font-bold" />}
-              </div>
-            )}
-
-            {/* Watermark for unpurchased - mais visível no modal */}
-            {!photo.isPurchased && !isPurchasedView && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="rotate-[-30deg] select-none text-7xl font-bold uppercase tracking-widest text-foreground/25">
-                  Registraaê
-                </div>
-                <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(0,0,0,0.03)_10px,rgba(0,0,0,0.03)_20px)]"></div>
               </div>
             )}
 
