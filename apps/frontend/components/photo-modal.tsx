@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
-import type { Photo } from "@/lib/types"
+import type { Photo, Event } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
+import { downloadPhoto } from "@/lib/api/photos"
+import { toast } from "@/lib/utils/toast"
 
 interface PhotoModalProps {
   photo: Photo | null
@@ -26,6 +28,7 @@ interface PhotoModalProps {
   isOwner?: boolean
   isInCart?: boolean // Se a foto está no carrinho
   allPhotos?: Photo[] // Todas as fotos do evento para seleção múltipla
+  event?: Event | null // Evento para verificar allowFreeDownload e pricePerPhoto
 }
 
 export function PhotoModal({
@@ -44,6 +47,7 @@ export function PhotoModal({
   isOwner = false,
   isInCart = false,
   allPhotos = [],
+  event = null,
 }: PhotoModalProps) {
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
@@ -90,6 +94,38 @@ export function PhotoModal({
       onDeleteMultiple(Array.from(selectedPhotos))
       setSelectedPhotos(new Set())
       setMultiSelectMode(false)
+    }
+  }
+
+  // Verificar se a foto pode ser baixada
+  const canDownload = () => {
+    if (!photo || !event) return false
+    // Pode baixar se:
+    // 1. Foi comprada, OU
+    // 2. O evento permite download gratuito, OU
+    // 3. O preço por foto é 0.00
+    return (
+      photo.isPurchased ||
+      isPurchasedView ||
+      event.allowFreeDownload === true ||
+      event.pricePerPhoto === 0
+    )
+  }
+
+  const handleDownload = async () => {
+    if (!photo) return
+    
+    try {
+      await downloadPhoto(photo.id)
+      toast.success("Download iniciado", {
+        description: "A foto está sendo baixada.",
+      })
+    } catch (error) {
+      console.error("Error downloading photo:", error)
+      const errorMessage = error instanceof Error ? error.message : "Erro ao fazer download"
+      toast.error("Erro ao fazer download", {
+        description: errorMessage,
+      })
     }
   }
 
@@ -237,13 +273,13 @@ export function PhotoModal({
               {/* Opções de compra - não mostrar para o dono */}
               {!isOwner && (
                 <>
-                  {photo.isPurchased || isPurchasedView ? (
+                  {photo.isPurchased || isPurchasedView || canDownload() ? (
                     <>
                       <Button variant="outline" size="sm">
                         <Share2 className="mr-2 h-4 w-4" />
                         Compartilhar
                       </Button>
-                      <Button size="sm">
+                      <Button size="sm" onClick={handleDownload}>
                         <Download className="mr-2 h-4 w-4" />
                         Download
                       </Button>

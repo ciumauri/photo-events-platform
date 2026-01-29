@@ -101,3 +101,107 @@ class TestEventService:
         found = service.get_event(created.id)
         assert found is not None
         assert found.name == created.name
+
+    def test_update_event_success(self, db_session, sample_photographer):
+        """Testa atualização de evento com sucesso"""
+        service = EventService(db_session)
+        
+        # Criar evento
+        event = Event(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Original Event",
+            date=datetime.now(),
+            status=EventStatus.PUBLISHED,
+            location="Original Location",
+        )
+        db_session.add(event)
+        db_session.commit()
+        
+        # Atualizar evento
+        from app.schemas.event import EventUpdate
+        update_data = EventUpdate(
+            name="Updated Event",
+            location="Updated Location",
+        )
+        
+        updated = service.update_event(event.id, update_data, sample_photographer.id)
+        
+        assert updated.name == "Updated Event"
+        assert updated.location == "Updated Location"
+        assert updated.id == event.id
+        
+        # Verificar que foi salvo
+        found = service.get_event(event.id)
+        assert found.name == "Updated Event"
+        assert found.location == "Updated Location"
+
+    def test_update_event_not_found(self, db_session, sample_photographer):
+        """Testa atualização de evento inexistente"""
+        service = EventService(db_session)
+        
+        from app.schemas.event import EventUpdate
+        update_data = EventUpdate(name="Updated Event")
+        
+        with pytest.raises(ValueError, match="Evento não encontrado"):
+            service.update_event(uuid4(), update_data, sample_photographer.id)
+
+    def test_update_event_not_owner(self, db_session, sample_photographer):
+        """Testa atualização de evento por fotógrafo que não é dono"""
+        service = EventService(db_session)
+        
+        # Criar outro fotógrafo
+        from app.models.user import User, UserRole
+        other_photographer = User(
+            id=uuid4(),
+            email="other@example.com",
+            password_hash="hashed",
+            role=UserRole.PHOTOGRAPHER,
+        )
+        db_session.add(other_photographer)
+        db_session.commit()
+        
+        # Criar evento com sample_photographer
+        event = Event(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Original Event",
+            date=datetime.now(),
+            status=EventStatus.PUBLISHED,
+        )
+        db_session.add(event)
+        db_session.commit()
+        
+        # Tentar atualizar com outro fotógrafo
+        from app.schemas.event import EventUpdate
+        update_data = EventUpdate(name="Updated Event")
+        
+        with pytest.raises(ValueError, match="Evento não pertence ao fotógrafo"):
+            service.update_event(event.id, update_data, other_photographer.id)
+
+    def test_update_event_partial_update(self, db_session, sample_photographer):
+        """Testa atualização parcial de evento (apenas alguns campos)"""
+        service = EventService(db_session)
+        
+        # Criar evento
+        event = Event(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Original Event",
+            date=datetime.now(),
+            status=EventStatus.PUBLISHED,
+            location="Original Location",
+            cover_image="original.jpg",
+        )
+        db_session.add(event)
+        db_session.commit()
+        
+        # Atualizar apenas o nome
+        from app.schemas.event import EventUpdate
+        update_data = EventUpdate(name="Updated Name")
+        
+        updated = service.update_event(event.id, update_data, sample_photographer.id)
+        
+        assert updated.name == "Updated Name"
+        assert updated.location == "Original Location"  # Não alterado
+        assert updated.cover_image == "original.jpg"  # Não alterado

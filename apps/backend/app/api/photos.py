@@ -1,13 +1,20 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
+from sqlalchemy import and_
 from uuid import UUID
+from decimal import Decimal
+from typing import Optional
 
 from app.core.database import get_db
 from app.services.photo_service import PhotoService
 from app.services.storage_service import StorageService
 from app.schemas.photo import PhotoResponse, PhotoUploadResponse
-from app.api.dependencies import get_current_user, require_role
+from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User
+from app.models.photo import Photo
+from app.models.event import Event
+from app.models.order import OrderItem, Order, OrderStatus
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
@@ -168,6 +175,86 @@ def get_photo(
         thumbnail_url=thumbnail_url,
         created_at=photo.created_at,
     )
+
+
+@router.get("/{photo_id}/download")
+def download_photo(
+    photo_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(OptionalUser),
+):
+    """
+    Faz download de uma foto (original sem watermark)
+
+    Permite download se:
+    - O evento permite download gratuito (allow_free_download = True), OU
+    - O preço por foto do evento é 0.00, OU
+    - O usuário comprou a foto (OrderItem com status PAID)
+    """
+    service = PhotoService(db)
+    storage = StorageService()
+
+    # Buscar foto
+    photo = service.get_photo(photo_id)
+    if not photo:
+        raise HTTPException(status_code=404, detail="Foto não encontrada")
+
+    # Buscar evento
+    from app.repositories.event_repository import EventRepository
+
+    event_repo = EventRepository(db)
+    event = event_repo.get_by_id(photo.event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Evento não encontrado")
+
+    # Verificar se permite download gratuito
+    can_download = False
+
+    # 1. Verificar se evento permite download gratuito
+    if event.allow_free_download:
+        can_download = True
+
+    # 2. Verificar se preço por foto é 0.00
+    elif event.price_per_photo is not None and Decimal(str(event.price_per_photo)) == Decimal(
+        "0.00"
+    ):
+        can_download = True
+
+    # 3. Verificar se usuário comprou a foto (se estiver autenticado)
+    elif current_user:
+        # Verificar se existe OrderItem com status PAID para esta foto e usuário
+        purchased = (
+            db.query(OrderItem)
+            .join(Order)
+            .filter(
+                and_(
+                    OrderItem.photo_id == photo_id,
+                    Order.user_id == current_user.id,
+                    Order.status == OrderStatus.PAID,
+                )
+            )
+            .first()
+        )
+
+        if purchased:
+            can_download = True
+
+    # Se não pode fazer download, retornar erro
+    if not can_download:
+        raise HTTPException(
+            status_code=403,
+            detail="Você não tem permissão para fazer download desta foto. Compre a foto ou verifique se o evento permite download gratuito.",
+        )
+
+    # Gerar URL pré-assinada para a foto original (sem watermark)
+    # Expiração de 1 hora para download
+    download_url = storage.get_presigned_url(photo.original_path, expiration=3600)
+
+    if not download_url:
+        raise HTTPException(status_code=500, detail="Erro ao gerar URL de download")
+
+    # Redirecionar para a URL pré-assinada
+    return RedirectResponse(url=download_url, status_code=302)
 
 
 @router.delete("/{photo_id}", status_code=204)

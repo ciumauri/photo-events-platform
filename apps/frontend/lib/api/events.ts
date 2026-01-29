@@ -16,6 +16,7 @@ export interface ApiEvent {
     cover_image?: string | null
     category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro" | null
     price_per_photo?: string | null // Decimal como string
+    allow_free_download?: boolean | null
     total_photos?: number // Contagem de fotos do evento
     created_at: string
 }
@@ -35,6 +36,7 @@ function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string): Even
         totalPhotos: apiEvent.total_photos || 0,
         pricePerPhoto: apiEvent.price_per_photo ? parseFloat(apiEvent.price_per_photo) : 0,
         category: (apiEvent.category || "outro") as Event["category"],
+        allowFreeDownload: apiEvent.allow_free_download ?? false,
     }
 }
 
@@ -112,6 +114,7 @@ export interface CreateEventData {
     cover_image?: string
     category?: string
     price_per_photo?: number
+    allow_free_download?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }
 
@@ -122,6 +125,7 @@ export interface UpdateEventData {
     cover_image?: string
     category?: string
     price_per_photo?: number
+    allow_free_download?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }
 

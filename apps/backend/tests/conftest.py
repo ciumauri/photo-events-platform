@@ -5,9 +5,11 @@ import sqlalchemy.dialects.postgresql
 from sqlalchemy import String, TypeDecorator
 from uuid import UUID
 
+
 # Tipo UUID compatível com SQLite
 class GUID(TypeDecorator):
     """UUID compatível com SQLite e PostgreSQL"""
+
     impl = String
     cache_ok = True
 
@@ -16,8 +18,9 @@ class GUID(TypeDecorator):
         super().__init__()
 
     def load_dialect_impl(self, dialect):
-        if dialect.name == 'postgresql':
+        if dialect.name == "postgresql":
             from sqlalchemy.dialects.postgresql import UUID as PostgresUUID
+
             return dialect.type_descriptor(PostgresUUID())
         else:
             return dialect.type_descriptor(String(36))
@@ -25,7 +28,7 @@ class GUID(TypeDecorator):
     def process_bind_param(self, value, dialect):
         if value is None:
             return value
-        elif dialect.name == 'postgresql':
+        elif dialect.name == "postgresql":
             return str(value)
         else:
             if not isinstance(value, UUID):
@@ -44,16 +47,20 @@ class GUID(TypeDecorator):
 # Tipo BYTEA compatível com SQLite
 class CompatibleBYTEA(TypeDecorator):
     """BYTEA compatível com SQLite e PostgreSQL"""
+
     from sqlalchemy import LargeBinary
+
     impl = LargeBinary
     cache_ok = True
 
     def load_dialect_impl(self, dialect):
-        if dialect.name == 'postgresql':
+        if dialect.name == "postgresql":
             from sqlalchemy.dialects.postgresql import BYTEA as PostgresBYTEA
+
             return dialect.type_descriptor(PostgresBYTEA())
         else:
             from sqlalchemy import LargeBinary
+
             return dialect.type_descriptor(LargeBinary())
 
 
@@ -69,8 +76,8 @@ sqlalchemy.dialects.postgresql.BYTEA = CompatibleBYTEA
 import sys
 from unittest.mock import MagicMock
 
-if 'face_recognition' not in sys.modules:
-    sys.modules['face_recognition'] = MagicMock()
+if "face_recognition" not in sys.modules:
+    sys.modules["face_recognition"] = MagicMock()
 
 # AGORA podemos importar os modelos
 import pytest
@@ -97,6 +104,7 @@ engine = create_engine(
     poolclass=StaticPool,
 )
 
+
 # Converter UUID para String no SQLite
 @event.listens_for(engine, "connect")
 def set_sqlite_pragma(dbapi_conn, connection_record):
@@ -104,6 +112,7 @@ def set_sqlite_pragma(dbapi_conn, connection_record):
     cursor = dbapi_conn.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -126,6 +135,7 @@ def db_session():
 @pytest.fixture(scope="function")
 def client(db_session: Session):
     """Cria um cliente de teste do FastAPI"""
+
     def override_get_db():
         try:
             yield db_session
@@ -196,3 +206,11 @@ def sample_photo(db_session: Session, sample_event: Event) -> Photo:
     db_session.commit()
     db_session.refresh(photo)
     return photo
+
+
+@pytest.fixture
+def sample_photographer_token(sample_photographer: User) -> str:
+    """Cria um token de acesso para o fotógrafo de exemplo"""
+    from app.core.auth import create_access_token
+
+    return create_access_token({"sub": str(sample_photographer.id)})

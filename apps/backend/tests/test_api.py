@@ -105,3 +105,112 @@ class TestEventsEndpoint:
         """Testa obtenção com UUID inválido"""
         response = client.get("/api/events/invalid-uuid")
         assert response.status_code == 422  # Validation error
+        assert "ID de evento inválido" in response.json()["detail"]
+
+    def test_create_event_unauthorized(self, client):
+        """Testa criação de evento sem autenticação"""
+        event_data = {
+            "name": "New Event",
+            "date": (datetime.now() + timedelta(days=30)).isoformat(),
+            "status": "PUBLISHED",
+        }
+        response = client.post("/api/events/", json=event_data)
+        assert response.status_code == 401  # Unauthorized
+
+    def test_create_event_success(self, client, sample_photographer_token):
+        """Testa criação de evento com sucesso"""
+        event_data = {
+            "name": "New Event",
+            "date": (datetime.now() + timedelta(days=30)).isoformat(),
+            "status": "PUBLISHED",
+            "location": "Test Location",
+        }
+        response = client.post(
+            "/api/events/",
+            json=event_data,
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 201
+        data = response.json()
+        assert data["name"] == "New Event"
+        assert data["location"] == "Test Location"
+
+    def test_update_event_invalid_uuid(self, client, sample_photographer_token):
+        """Testa atualização com UUID inválido"""
+        update_data = {"name": "Updated Event"}
+        response = client.put(
+            "/api/events/invalid-uuid",
+            json=update_data,
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 422
+        assert "ID de evento inválido" in response.json()["detail"]
+
+    def test_update_event_not_found(self, client, sample_photographer_token):
+        """Testa atualização de evento inexistente"""
+        fake_id = uuid4()
+        update_data = {"name": "Updated Event"}
+        response = client.put(
+            f"/api/events/{fake_id}",
+            json=update_data,
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 404
+        assert "não encontrado" in response.json()["detail"].lower()
+
+    def test_update_event_not_owner(self, client, db_session, sample_photographer):
+        """Testa atualização de evento por fotógrafo que não é dono"""
+        # Criar outro fotógrafo
+        from app.models.user import User, UserRole
+        from app.core.auth import create_access_token
+
+        other_photographer = User(
+            id=uuid4(),
+            email="other@example.com",
+            password_hash="hashed",
+            role=UserRole.PHOTOGRAPHER,
+        )
+        db_session.add(other_photographer)
+        db_session.commit()
+
+        other_token = create_access_token({"sub": str(other_photographer.id)})
+
+        # Criar evento pertencente ao sample_photographer (não ao other_photographer)
+        event = Event(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Original Event",
+            date=datetime.now(),
+            status=EventStatus.PUBLISHED,
+        )
+        db_session.add(event)
+        db_session.commit()
+
+        # Tentar atualizar com outro fotógrafo
+        update_data = {"name": "Updated Event"}
+        response = client.put(
+            f"/api/events/{event.id}",
+            json=update_data,
+            headers={"Authorization": f"Bearer {other_token}"},
+        )
+        assert response.status_code == 404
+        assert (
+            "não encontrado" in response.json()["detail"].lower()
+            or "não pertence" in response.json()["detail"].lower()
+        )
+
+    def test_update_event_success(self, client, sample_event, sample_photographer_token):
+        """Testa atualização de evento com sucesso"""
+        update_data = {
+            "name": "Updated Event Name",
+            "location": "Updated Location",
+        }
+        response = client.put(
+            f"/api/events/{sample_event.id}",
+            json=update_data,
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "Updated Event Name"
+        assert data["location"] == "Updated Location"

@@ -135,6 +135,62 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
 }
 
 /**
+ * Faz download de uma foto (original sem watermark)
+ * Permite download se:
+ * - O evento permite download gratuito, OU
+ * - O preço por foto é 0.00, OU
+ * - O usuário comprou a foto
+ */
+export async function downloadPhoto(photoId: string): Promise<void> {
+    const token = getAccessToken()
+
+    try {
+        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photoDownload(photoId)}`, {
+            method: "GET",
+            headers: token ? {
+                Authorization: `Bearer ${token}`,
+            } : {},
+            redirect: "manual", // Não seguir redirect automaticamente
+        })
+
+        // Se for redirect (302), pegar a URL do Location header
+        if (response.status === 302 || response.status === 0) {
+            const location = response.headers.get("Location")
+            if (location) {
+                // Abrir a URL de download em nova aba
+                window.open(location, "_blank")
+                return
+            }
+        }
+
+        if (!response.ok) {
+            let errorMessage = response.statusText
+            try {
+                const errorData = await response.json()
+                errorMessage = errorData.detail || errorData.message || errorMessage
+            } catch {
+                // Se não conseguir parsear JSON, usar statusText
+            }
+            throw new Error(errorMessage)
+        }
+
+        // Se não for redirect, tentar baixar o arquivo
+        const blob = await response.blob()
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `photo-${photoId}.jpg`
+        document.body.appendChild(a)
+        a.click()
+        window.URL.revokeObjectURL(url)
+        document.body.removeChild(a)
+    } catch (error) {
+        console.error("Error downloading photo:", error)
+        throw error
+    }
+}
+
+/**
  * Deleta uma foto
  */
 export async function deletePhoto(photoId: string): Promise<void> {

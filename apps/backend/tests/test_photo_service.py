@@ -14,9 +14,10 @@ from datetime import datetime, timedelta
 class TestPhotoService:
     """Testes para PhotoService"""
 
+    @patch('app.services.photo_service.ThumbnailService')
     @patch('app.services.photo_service.StorageService')
     @patch('app.services.photo_service.WatermarkService')
-    def test_upload_photo_success(self, mock_watermark, mock_storage, db_session, sample_photographer):
+    def test_upload_photo_success(self, mock_watermark, mock_storage, mock_thumbnail, db_session, sample_photographer):
         """Testa upload de foto com sucesso"""
         # Criar evento
         event = Event(
@@ -34,12 +35,17 @@ class TestPhotoService:
         mock_storage_instance.upload_photo.side_effect = [
             "s3://bucket/original.jpg",
             "s3://bucket/watermark.jpg",
+            "s3://bucket/thumbnail.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
 
         mock_watermark_instance = Mock()
         mock_watermark_instance.apply_watermark.return_value = b"watermarked_image"
         mock_watermark.return_value = mock_watermark_instance
+
+        mock_thumbnail_instance = Mock()
+        mock_thumbnail_instance.generate_thumbnail.return_value = b"thumbnail_content"
+        mock_thumbnail.return_value = mock_thumbnail_instance
 
         service = PhotoService(db_session)
         file_content = b"fake_image_content"

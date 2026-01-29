@@ -53,6 +53,7 @@ export const API_ENDPOINTS = {
   event: (id: string) => `/api/events/${id}`,
   photos: "/api/photos/",
   photo: (id: string) => `/api/photos/${id}`,
+  photoDownload: (id: string) => `/api/photos/${id}/download`,
   uploadPhoto: (eventId: string) => `/api/photos/upload/${eventId}`,
   photosByEvent: (eventId: string) => `/api/photos/event/${eventId}`,
   orders: "/api/orders/",

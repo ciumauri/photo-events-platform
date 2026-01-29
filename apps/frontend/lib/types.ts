@@ -19,6 +19,7 @@ export interface Event {
   totalPhotos: number
   pricePerPhoto: number
   category: string
+  allowFreeDownload?: boolean
 }
 
 export interface Photo {

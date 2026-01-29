@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Enum as SQLEnum, Numeric
+from sqlalchemy import Column, String, DateTime, ForeignKey, Enum as SQLEnum, Numeric, Boolean
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -34,6 +34,7 @@ class Event(Base):
     cover_image = Column(String, nullable=True)  # URL da imagem de capa
     category = Column(SQLEnum(EventCategory), nullable=True)
     price_per_photo = Column(Numeric(10, 2), nullable=True)  # Preço por foto em reais
+    allow_free_download = Column(Boolean, nullable=False, default=False)  # Permite download gratuito das fotos
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

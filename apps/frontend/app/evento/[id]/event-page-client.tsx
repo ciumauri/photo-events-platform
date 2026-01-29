@@ -851,22 +851,23 @@ export default function EventPageClient({ id }: { id: string }) {
         )}
       </main>
 
-      <PhotoModal
-        photo={viewingPhoto}
-        isOpen={!!viewingPhoto}
-        onClose={() => setViewingPhoto(null)}
-        onAddToCart={!isOwner && viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
-        onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
-        onDelete={isOwner ? handleDeletePhoto : undefined}
-        onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
-        onPrevious={handlePreviousPhoto}
-        onNext={handleNextPhoto}
-        hasPrevious={currentPhotoIndex > 0}
-        hasNext={currentPhotoIndex < eventPhotos.length - 1}
-        isOwner={!!isOwner}
-        isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
-        allPhotos={eventPhotos}
-      />
+          <PhotoModal
+            photo={viewingPhoto}
+            isOpen={!!viewingPhoto}
+            onClose={() => setViewingPhoto(null)}
+            onAddToCart={!isOwner && viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
+            onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
+            onDelete={isOwner ? handleDeletePhoto : undefined}
+            onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
+            onPrevious={handlePreviousPhoto}
+            onNext={handleNextPhoto}
+            hasPrevious={currentPhotoIndex > 0}
+            hasNext={currentPhotoIndex < eventPhotos.length - 1}
+            isOwner={!!isOwner}
+            isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
+            allPhotos={eventPhotos}
+            event={event}
+          />
 
       <CartSidebar
         isOpen={cartOpen}

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Calendar,
   ImageIcon,
@@ -77,6 +78,7 @@ export default function DashboardPage() {
   const [eventCoverImage, setEventCoverImage] = useState("")
   const [eventCategory, setEventCategory] = useState<string>("outros")
   const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
+  const [eventAllowFreeDownload, setEventAllowFreeDownload] = useState(false)
   
   // TODO: Implementar endpoints para stats e wallet
   const recentSales: RecentSale[] = []
@@ -127,6 +129,7 @@ export default function DashboardPage() {
         cover_image: eventCoverImage || undefined,
         category: eventCategory,
         price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
+        allow_free_download: eventAllowFreeDownload,
         status: "PUBLISHED",
       })
 
@@ -144,6 +147,7 @@ export default function DashboardPage() {
       setEventCoverImage("")
       setEventCategory("outros")
       setEventPricePerPhoto("")
+      setEventAllowFreeDownload(false)
       setIsCreateEventOpen(false)
     } catch (error) {
       console.error("Error creating event:", error)
@@ -163,8 +167,9 @@ export default function DashboardPage() {
     setEventDate(new Date(event.date).toISOString().split('T')[0])
     setEventLocation(event.location || "")
     setEventCoverImage(event.coverImage || "")
-    setEventCategory(event.category)
+      setEventCategory(event.category)
     setEventPricePerPhoto(event.pricePerPhoto.toString())
+    setEventAllowFreeDownload(event.allowFreeDownload ?? false)
     setUpdateEventError(null)
   }
 
@@ -183,6 +188,7 @@ export default function DashboardPage() {
         cover_image: eventCoverImage || undefined,
         category: eventCategory,
         price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
+        allow_free_download: eventAllowFreeDownload,
       })
 
       // Atualizar o evento na lista
@@ -200,6 +206,7 @@ export default function DashboardPage() {
       setEventCoverImage("")
       setEventCategory("outros")
       setEventPricePerPhoto("")
+      setEventAllowFreeDownload(false)
     } catch (error) {
       console.error("Error updating event:", error)
       const errorMessage = error instanceof Error ? error.message : "Erro ao atualizar evento"
@@ -643,6 +650,20 @@ export default function DashboardPage() {
               </div>
             </div>
 
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="eventAllowFreeDownload"
+                checked={eventAllowFreeDownload}
+                onCheckedChange={(checked) => setEventAllowFreeDownload(checked === true)}
+              />
+              <Label
+                htmlFor="eventAllowFreeDownload"
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
+                Permitir download gratuito das fotos
+              </Label>
+            </div>
+
             {createEventError && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 {createEventError}
@@ -778,6 +799,24 @@ export default function DashboardPage() {
                 className="col-span-3"
                 required
               />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-allow_free_download" className="text-right">
+                Download Grátis
+              </Label>
+              <div className="col-span-3 flex items-center space-x-2">
+                <Checkbox
+                  id="edit-allow_free_download"
+                  checked={eventAllowFreeDownload}
+                  onCheckedChange={(checked) => setEventAllowFreeDownload(checked === true)}
+                />
+                <Label
+                  htmlFor="edit-allow_free_download"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                  Permitir download gratuito das fotos
+                </Label>
+              </div>
             </div>
             <DialogFooter>
               <Button
