@@ -14,6 +14,7 @@ import { ChevronLeft, CheckCircle2, Download, Share2, Loader2 } from "lucide-rea
 import { fetchEventById, fetchPhotosByEventId, createOrder, createGuestOrder } from "@/lib/api"
 import type { Photo, Event } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { computeCartTotals } from "@/lib/contexts/cart-context"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -70,7 +71,7 @@ function PaymentContent() {
     loadCartItems()
   }, [searchParams, router])
 
-  const total = cartItems.reduce((sum, item) => sum + item.photo.price, 0)
+  const { subtotal, discount, total } = computeCartTotals(cartItems)
 
   const handlePaymentComplete = async () => {
     if (cartItems.length === 0) {
@@ -317,8 +318,14 @@ function PaymentContent() {
                     <span className="text-muted-foreground">
                       Subtotal ({cartItems.length} foto{cartItems.length !== 1 ? "s" : ""})
                     </span>
-                    <span>R$ {total.toFixed(2)}</span>
+                    <span>R$ {subtotal.toFixed(2)}</span>
                   </div>
+                  {discount > 0 && (
+                    <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+                      <span>Desconto progressivo</span>
+                      <span>- R$ {discount.toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="font-medium">Total</span>
                     <span className="text-xl font-bold text-accent">R$ {total.toFixed(2)}</span>

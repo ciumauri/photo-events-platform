@@ -17,6 +17,7 @@ export interface ApiEvent {
     category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro" | null
     price_per_photo?: string | null // Decimal como string
     allow_free_download?: boolean | null
+    allow_progressive_discount?: boolean | null
     total_photos?: number // Contagem de fotos do evento
     created_at: string
 }
@@ -37,6 +38,7 @@ function mapApiEventToEvent(apiEvent: ApiEvent, photographerName?: string): Even
         pricePerPhoto: apiEvent.price_per_photo ? parseFloat(apiEvent.price_per_photo) : 0,
         category: (apiEvent.category || "outro") as Event["category"],
         allowFreeDownload: apiEvent.allow_free_download ?? false,
+        allowProgressiveDiscount: apiEvent.allow_progressive_discount ?? false,
     }
 }
 
@@ -115,6 +117,7 @@ export interface CreateEventData {
     category?: string
     price_per_photo?: number
     allow_free_download?: boolean
+    allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }
 
@@ -126,6 +129,7 @@ export interface UpdateEventData {
     category?: string
     price_per_photo?: number
     allow_free_download?: boolean
+    allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
 }
 
@@ -185,8 +189,9 @@ export async function updateEvent(eventId: string, eventData: UpdateEventData): 
             },
             body: JSON.stringify({
                 ...eventData,
-                price_per_photo: eventData.price_per_photo?.toFixed(2), // Enviar como string com 2 casas decimais
-                allow_free_download: eventData.allow_free_download ?? false, // Garantir envio explícito
+                price_per_photo: eventData.price_per_photo?.toFixed(2),
+                allow_free_download: eventData.allow_free_download ?? false,
+                allow_progressive_discount: eventData.allow_progressive_discount ?? false,
             }),
         })
 

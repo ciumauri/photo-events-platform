@@ -4,6 +4,38 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useRe
 import { toast } from "@/lib/utils/toast"
 import type { CartItem, Photo, Event } from "@/lib/types"
 
+/** Desconto progressivo: >=2 fotos 5%, >=5 10%, >=10 20% */
+export function getProgressiveDiscountPercent(count: number): number {
+  if (count >= 10) return 20
+  if (count >= 5) return 10
+  if (count >= 2) return 5
+  return 0
+}
+
+export function computeCartTotals(cart: CartItem[]): { subtotal: number; discount: number; total: number } {
+  const subtotal = cart.reduce((sum, item) => sum + item.photo.price, 0)
+  if (cart.length === 0) return { subtotal: 0, discount: 0, total: 0 }
+  const byEvent = new Map<string, CartItem[]>()
+  for (const item of cart) {
+    const list = byEvent.get(item.event.id) ?? []
+    list.push(item)
+    byEvent.set(item.event.id, list)
+  }
+  let total = 0
+  for (const items of byEvent.values()) {
+    const groupSubtotal = items.reduce((s, i) => s + i.photo.price, 0)
+    const event = items[0].event
+    const pct = event?.allowProgressiveDiscount ? getProgressiveDiscountPercent(items.length) : 0
+    if (pct > 0) {
+      total += groupSubtotal * (1 - pct / 100)
+    } else {
+      total += groupSubtotal
+    }
+  }
+  const discount = Math.round((subtotal - total) * 100) / 100
+  return { subtotal, discount, total: Math.round(total * 100) / 100 }
+}
+
 interface CartContextType {
   cart: CartItem[]
   cartOpen: boolean
@@ -13,6 +45,8 @@ interface CartContextType {
   clearCart: () => void
   isInCart: (photoId: string) => boolean
   cartTotal: number
+  cartSubtotal: number
+  cartDiscount: number
   cartCount: number
 }
 
@@ -175,7 +209,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return cart.some((item) => item.photo.id === photoId)
   }
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.photo.price, 0)
+  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = computeCartTotals(cart)
   const cartCount = cart.length
 
   return (
@@ -189,6 +223,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clearCart,
         isInCart,
         cartTotal,
+        cartSubtotal,
+        cartDiscount,
         cartCount,
       }}
     >

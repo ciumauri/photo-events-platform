@@ -35,6 +35,7 @@ class Event(Base):
     category = Column(SQLEnum(EventCategory), nullable=True)
     price_per_photo = Column(Numeric(10, 2), nullable=True)  # Preço por foto em reais
     allow_free_download = Column(Boolean, nullable=False, default=False)  # Permite download gratuito das fotos
+    allow_progressive_discount = Column(Boolean, nullable=False, default=False)  # >=2 5%, >=5 10%, >=10 20%
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

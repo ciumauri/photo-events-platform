@@ -11,6 +11,7 @@ import string
 from app.models.order import Order, OrderItem, OrderStatus, PaymentProvider
 from app.models.user import User
 from app.models.photo import Photo
+from app.models.event import Event
 from app.repositories.user_repository import UserRepository
 from app.services.email_service import email_service
 from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
@@ -59,14 +60,29 @@ class OrderService:
         
         return new_user, True
 
+    def _apply_progressive_discount(self, subtotal: Decimal, item_count: int, allow_discount: bool) -> Decimal:
+        """Aplica desconto progressivo: >=2 fotos 5%, >=5 10%, >=10 20%."""
+        if not allow_discount or item_count < 2:
+            return subtotal
+        if item_count >= 10:
+            pct = Decimal("20")
+        elif item_count >= 5:
+            pct = Decimal("10")
+        else:
+            pct = Decimal("5")
+        discount = subtotal * pct / Decimal("100")
+        return (subtotal - discount).quantize(Decimal("0.01"))
+
     def create_order(
         self,
         order_data: OrderCreate,
         user_id: UUID
     ) -> Order:
         """Cria um pedido para usuário autenticado"""
-        # Calcular total
-        total = sum(item.price for item in order_data.items)
+        subtotal = sum(item.price for item in order_data.items)
+        event = self.db.query(Event).filter(Event.id == order_data.event_id).first()
+        allow_discount = event and getattr(event, "allow_progressive_discount", False)
+        total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
         
         # Criar pedido
         order = Order(
@@ -110,8 +126,10 @@ class OrderService:
             order_data.customer_name
         )
         
-        # Calcular total
-        total = sum(item.price for item in order_data.items)
+        subtotal = sum(item.price for item in order_data.items)
+        event = self.db.query(Event).filter(Event.id == order_data.event_id).first()
+        allow_discount = event and getattr(event, "allow_progressive_discount", False)
+        total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
         
         # Criar pedido
         order = Order(

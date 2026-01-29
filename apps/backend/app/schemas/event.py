@@ -16,6 +16,7 @@ class EventBase(BaseModel):
     category: Optional[EventCategory] = None
     price_per_photo: Optional[Decimal] = None
     allow_free_download: Optional[bool] = False
+    allow_progressive_discount: Optional[bool] = False
 
 
 class EventCreate(EventBase):
@@ -31,6 +32,7 @@ class EventUpdate(BaseModel):
     category: Optional[EventCategory] = None
     price_per_photo: Optional[Decimal] = None
     allow_free_download: Optional[bool] = None
+    allow_progressive_discount: Optional[bool] = None
 
 
 class EventResponse(EventBase):

@@ -20,6 +20,7 @@ export interface Event {
   pricePerPhoto: number
   category: string
   allowFreeDownload?: boolean
+  allowProgressiveDiscount?: boolean
 }
 
 export interface Photo {

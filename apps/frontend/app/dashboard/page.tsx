@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import {
   Calendar,
   ImageIcon,
@@ -79,6 +79,7 @@ export default function DashboardPage() {
   const [eventCategory, setEventCategory] = useState<string>("outros")
   const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
   const [eventAllowFreeDownload, setEventAllowFreeDownload] = useState(false)
+  const [eventAllowProgressiveDiscount, setEventAllowProgressiveDiscount] = useState(false)
   
   // TODO: Implementar endpoints para stats e wallet
   const recentSales: RecentSale[] = []
@@ -130,6 +131,7 @@ export default function DashboardPage() {
         category: eventCategory,
         price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
         allow_free_download: eventAllowFreeDownload,
+        allow_progressive_discount: eventAllowProgressiveDiscount,
         status: "PUBLISHED",
       })
 
@@ -148,6 +150,7 @@ export default function DashboardPage() {
       setEventCategory("outros")
       setEventPricePerPhoto("")
       setEventAllowFreeDownload(false)
+      setEventAllowProgressiveDiscount(false)
       setIsCreateEventOpen(false)
     } catch (error) {
       console.error("Error creating event:", error)
@@ -170,6 +173,7 @@ export default function DashboardPage() {
       setEventCategory(event.category)
     setEventPricePerPhoto(event.pricePerPhoto.toString())
     setEventAllowFreeDownload(event.allowFreeDownload ?? false)
+    setEventAllowProgressiveDiscount(event.allowProgressiveDiscount ?? false)
     setUpdateEventError(null)
   }
 
@@ -189,6 +193,7 @@ export default function DashboardPage() {
         category: eventCategory,
         price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
         allow_free_download: eventAllowFreeDownload,
+        allow_progressive_discount: eventAllowProgressiveDiscount,
       })
 
       // Atualizar o evento na lista
@@ -207,6 +212,7 @@ export default function DashboardPage() {
       setEventCategory("outros")
       setEventPricePerPhoto("")
       setEventAllowFreeDownload(false)
+      setEventAllowProgressiveDiscount(false)
     } catch (error) {
       console.error("Error updating event:", error)
       const errorMessage = error instanceof Error ? error.message : "Erro ao atualizar evento"
@@ -650,18 +656,25 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="eventAllowFreeDownload"
-                checked={eventAllowFreeDownload}
-                onCheckedChange={(checked) => setEventAllowFreeDownload(checked === true)}
-              />
-              <Label
-                htmlFor="eventAllowFreeDownload"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                Permitir download gratuito das fotos
-              </Label>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Download Grátis</Label>
+              <div className="col-span-3 flex items-center justify-between">
+                <Label className="text-sm text-muted-foreground">Permitir download gratuito das fotos</Label>
+                <Switch
+                  checked={eventAllowFreeDownload}
+                  onCheckedChange={setEventAllowFreeDownload}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Desconto progressivo</Label>
+              <div className="col-span-3 flex items-center justify-between">
+                <Label className="text-sm text-muted-foreground">≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
+                <Switch
+                  checked={eventAllowProgressiveDiscount}
+                  onCheckedChange={setEventAllowProgressiveDiscount}
+                />
+              </div>
             </div>
 
             {createEventError && (
@@ -801,21 +814,23 @@ export default function DashboardPage() {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-allow_free_download" className="text-right">
-                Download Grátis
-              </Label>
-              <div className="col-span-3 flex items-center space-x-2">
-                <Checkbox
-                  id="edit-allow_free_download"
+              <Label className="text-right">Download Grátis</Label>
+              <div className="col-span-3 flex items-center justify-between">
+                <Label className="text-sm text-muted-foreground">Permitir download gratuito das fotos</Label>
+                <Switch
                   checked={eventAllowFreeDownload}
-                  onCheckedChange={(checked) => setEventAllowFreeDownload(checked === true)}
+                  onCheckedChange={setEventAllowFreeDownload}
                 />
-                <Label
-                  htmlFor="edit-allow_free_download"
-                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                >
-                  Permitir download gratuito das fotos
-                </Label>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Desconto progressivo</Label>
+              <div className="col-span-3 flex items-center justify-between">
+                <Label className="text-sm text-muted-foreground">≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
+                <Switch
+                  checked={eventAllowProgressiveDiscount}
+                  onCheckedChange={setEventAllowProgressiveDiscount}
+                />
               </div>
             </div>
             <DialogFooter>

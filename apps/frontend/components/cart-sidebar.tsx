@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ShoppingCart, Trash2, CreditCard } from "lucide-react"
 import type { CartItem } from "@/lib/types"
+import { computeCartTotals } from "@/lib/contexts/cart-context"
 
 interface CartSidebarProps {
   isOpen: boolean
@@ -17,7 +18,7 @@ interface CartSidebarProps {
 }
 
 export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }: CartSidebarProps) {
-  const total = items.reduce((sum, item) => sum + item.photo.price, 0)
+  const { subtotal, discount, total } = computeCartTotals(items)
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
@@ -84,8 +85,14 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>R$ {total.toFixed(2)}</span>
+                  <span>R$ {subtotal.toFixed(2)}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+                    <span>Desconto progressivo</span>
+                    <span>- R$ {discount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Total</span>
                   <span className="text-lg font-semibold text-accent">R$ {total.toFixed(2)}</span>

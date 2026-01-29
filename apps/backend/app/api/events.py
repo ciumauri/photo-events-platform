@@ -30,6 +30,7 @@ def list_events(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
             "category": event.category,
             "price_per_photo": event.price_per_photo,
             "allow_free_download": event.allow_free_download,
+            "allow_progressive_discount": event.allow_progressive_discount,
             "created_at": event.created_at,
             "total_photos": service._get_photo_count(event.id),
         }
@@ -76,6 +77,7 @@ def get_event(event_id: str, db: Session = Depends(get_db)):
         "category": event.category,
         "price_per_photo": event.price_per_photo,
         "allow_free_download": event.allow_free_download,
+        "allow_progressive_discount": event.allow_progressive_discount,
         "created_at": event.created_at,
         "total_photos": service._get_photo_count(event_uuid),
     }
@@ -113,6 +115,7 @@ def update_event(
             "category": event.category,
             "price_per_photo": event.price_per_photo,
             "allow_free_download": event.allow_free_download,
+            "allow_progressive_discount": event.allow_progressive_discount,
             "created_at": event.created_at,
             "total_photos": service._get_photo_count(event_uuid),
         }
