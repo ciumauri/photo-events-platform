@@ -186,6 +186,7 @@ export async function updateEvent(eventId: string, eventData: UpdateEventData): 
             body: JSON.stringify({
                 ...eventData,
                 price_per_photo: eventData.price_per_photo?.toFixed(2), // Enviar como string com 2 casas decimais
+                allow_free_download: eventData.allow_free_download ?? false, // Garantir envio explícito
             }),
         })
 

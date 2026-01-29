@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from uuid import UUID
@@ -253,8 +252,8 @@ def download_photo(
     if not download_url:
         raise HTTPException(status_code=500, detail="Erro ao gerar URL de download")
 
-    # Redirecionar para a URL pré-assinada
-    return RedirectResponse(url=download_url, status_code=302)
+    # Retornar URL em JSON (evita CORS bloquear header Location em redirect)
+    return {"download_url": download_url}
 
 
 @router.delete("/{photo_id}", status_code=204)

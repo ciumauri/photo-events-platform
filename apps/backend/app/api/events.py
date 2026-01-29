@@ -101,6 +101,21 @@ def update_event(
     service = EventService(db)
     try:
         event = service.update_event(event_uuid, event_data, current_user.id)
-        return event
+        # Resposta explícita para garantir allow_free_download e total_photos na resposta
+        event_dict = {
+            "id": event.id,
+            "photographer_id": event.photographer_id,
+            "name": event.name,
+            "date": event.date,
+            "status": event.status,
+            "location": event.location,
+            "cover_image": event.cover_image,
+            "category": event.category,
+            "price_per_photo": event.price_per_photo,
+            "allow_free_download": event.allow_free_download,
+            "created_at": event.created_at,
+            "total_photos": service._get_photo_count(event_uuid),
+        }
+        return EventResponse(**event_dict)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))

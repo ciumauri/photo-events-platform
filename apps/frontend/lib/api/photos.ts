@@ -150,18 +150,7 @@ export async function downloadPhoto(photoId: string): Promise<void> {
             headers: token ? {
                 Authorization: `Bearer ${token}`,
             } : {},
-            redirect: "manual", // Não seguir redirect automaticamente
         })
-
-        // Se for redirect (302), pegar a URL do Location header
-        if (response.status === 302 || response.status === 0) {
-            const location = response.headers.get("Location")
-            if (location) {
-                // Abrir a URL de download em nova aba
-                window.open(location, "_blank")
-                return
-            }
-        }
 
         if (!response.ok) {
             let errorMessage = response.statusText
@@ -174,16 +163,13 @@ export async function downloadPhoto(photoId: string): Promise<void> {
             throw new Error(errorMessage)
         }
 
-        // Se não for redirect, tentar baixar o arquivo
-        const blob = await response.blob()
-        const url = window.URL.createObjectURL(blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = `photo-${photoId}.jpg`
-        document.body.appendChild(a)
-        a.click()
-        window.URL.revokeObjectURL(url)
-        document.body.removeChild(a)
+        const data = await response.json() as { download_url: string }
+        const downloadUrl = data?.download_url
+        if (downloadUrl) {
+            window.open(downloadUrl, "_blank")
+        } else {
+            throw new Error("URL de download não retornada pelo servidor")
+        }
     } catch (error) {
         console.error("Error downloading photo:", error)
         throw error

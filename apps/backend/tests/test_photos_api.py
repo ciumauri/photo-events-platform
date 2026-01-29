@@ -283,11 +283,12 @@ class TestPhotosAPI:
         mock_storage.return_value = mock_storage_instance
 
         # Fazer download sem autenticação (deve funcionar)
-        response = client.get(f"/api/photos/{sample_photo.id}/download", follow_redirects=False)
+        response = client.get(f"/api/photos/{sample_photo.id}/download")
 
-        assert response.status_code == status.HTTP_302_FOUND
-        assert "Location" in response.headers
-        assert "presigned-url.com" in response.headers["Location"]
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert "download_url" in data
+        assert "presigned-url.com" in data["download_url"]
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_with_zero_price(
@@ -308,10 +309,11 @@ class TestPhotosAPI:
         mock_storage.return_value = mock_storage_instance
 
         # Fazer download sem autenticação (deve funcionar)
-        response = client.get(f"/api/photos/{sample_photo.id}/download", follow_redirects=False)
+        response = client.get(f"/api/photos/{sample_photo.id}/download")
 
-        assert response.status_code == status.HTTP_302_FOUND
-        assert "Location" in response.headers
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert "download_url" in data
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_purchased(
@@ -359,11 +361,11 @@ class TestPhotosAPI:
         response = client.get(
             f"/api/photos/{sample_photo.id}/download",
             headers={"Authorization": f"Bearer {token}"},
-            follow_redirects=False,
         )
 
-        assert response.status_code == status.HTTP_302_FOUND
-        assert "Location" in response.headers
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert "download_url" in data
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_denied_no_permission(
@@ -393,7 +395,6 @@ class TestPhotosAPI:
         response = client.get(
             f"/api/photos/{sample_photo.id}/download",
             headers={"Authorization": f"Bearer {token}"},
-            follow_redirects=False,
         )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
@@ -408,7 +409,7 @@ class TestPhotosAPI:
     def test_download_photo_not_found(self, mock_storage, client):
         """Testa download de foto inexistente"""
         fake_id = uuid4()
-        response = client.get(f"/api/photos/{fake_id}/download", follow_redirects=False)
+        response = client.get(f"/api/photos/{fake_id}/download")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -427,7 +428,7 @@ class TestPhotosAPI:
         mock_storage.return_value = mock_storage_instance
 
         # Tentar fazer download
-        response = client.get(f"/api/photos/{sample_photo.id}/download", follow_redirects=False)
+        response = client.get(f"/api/photos/{sample_photo.id}/download")
 
         assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
         assert (

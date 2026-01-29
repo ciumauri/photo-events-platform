@@ -37,6 +37,7 @@ class EventService:
             cover_image=event_data.cover_image,
             category=event_data.category,
             price_per_photo=event_data.price_per_photo,
+            allow_free_download=event_data.allow_free_download or False,
         )
         return self.repository.create(event)
 
