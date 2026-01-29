@@ -57,6 +57,8 @@ export default function EventPageClient({ id }: { id: string }) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [showShareQr, setShowShareQr] = useState(false)
   const [selectedPhotosForDelete, setSelectedPhotosForDelete] = useState<Set<string>>(new Set()) // Fotos selecionadas para deletar
+  const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
+  const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
 
   // Verificar se o usuário é o fotógrafo dono do evento
   const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
@@ -109,13 +111,90 @@ export default function EventPageClient({ id }: { id: string }) {
     }
   }, [event?.date])
 
+  // Limpar seleção de fotos que foram adicionadas ao carrinho
+  useEffect(() => {
+    setSelectedPhotosForCart(prev => {
+      const newSet = new Set(prev)
+      let changed = false
+      prev.forEach(photoId => {
+        if (isInCart(photoId)) {
+          newSet.delete(photoId)
+          changed = true
+        }
+      })
+      return changed ? newSet : prev
+    })
+  }, [cart, isInCart])
+
   const handleAddToCart = (photo: Photo) => {
     if (!event) return
     addToCart(photo, event)
+    // Remover da seleção após adicionar ao carrinho
+    setSelectedPhotosForCart(prev => {
+      const newSet = new Set(prev)
+      newSet.delete(photo.id)
+      return newSet
+    })
   }
 
   const handleRemoveFromCart = (photoId: string) => {
     removeFromCart(photoId)
+  }
+
+  const handleTogglePhotoSelectionForCart = (photoId: string) => {
+    // Se a foto está no carrinho, selecionar para remoção
+    if (isInCart(photoId)) {
+      setSelectedPhotosForRemoveFromCart(prev => {
+        const newSet = new Set(prev)
+        if (newSet.has(photoId)) {
+          newSet.delete(photoId)
+        } else {
+          newSet.add(photoId)
+        }
+        return newSet
+      })
+      return
+    }
+    // Caso contrário, adicionar/remover da seleção (para adicionar depois via barra fixa)
+    setSelectedPhotosForCart(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(photoId)) {
+        newSet.delete(photoId)
+      } else {
+        newSet.add(photoId)
+      }
+      return newSet
+    })
+  }
+
+  const handleAddSelectedToCart = () => {
+    if (!event) return
+    // Adicionar todas as fotos selecionadas ao carrinho
+    const photosToAdd = Array.from(selectedPhotosForCart)
+    photosToAdd.forEach(photoId => {
+      const photo = eventPhotos.find(p => p.id === photoId)
+      if (photo && !isInCart(photoId)) {
+        addToCart(photo, event)
+      }
+    })
+    // Limpar seleção imediatamente após adicionar
+    setSelectedPhotosForCart(new Set())
+  }
+
+  const handleDeselectAllForCart = () => {
+    setSelectedPhotosForCart(new Set())
+    setSelectedPhotosForRemoveFromCart(new Set())
+  }
+
+  const handleRemoveSelectedFromCart = () => {
+    // Remover todas as fotos selecionadas do carrinho
+    selectedPhotosForRemoveFromCart.forEach(photoId => {
+      if (isInCart(photoId)) {
+        removeFromCart(photoId)
+      }
+    })
+    // Limpar seleção
+    setSelectedPhotosForRemoveFromCart(new Set())
   }
 
   const handleDeletePhoto = (photo: Photo) => {
@@ -730,19 +809,35 @@ export default function EventPageClient({ id }: { id: string }) {
         )}
 
         <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {displayPhotos.map((photo) => (
-            <PhotoCard
-              key={photo.id}
-              photo={photo}
-              isSelected={isOwner ? selectedPhotosForDelete.has(photo.id) : isInCart(photo.id)}
-              onSelect={isOwner ? undefined : handleAddToCart}
-              onDeselect={isOwner ? undefined : handleRemoveFromCart}
-              onView={setViewingPhoto}
-              onDelete={isOwner ? handleDeletePhoto : undefined}
-              isOwner={!!isOwner}
-              onToggleSelection={isOwner ? handleTogglePhotoSelection : undefined}
-            />
-          ))}
+          {displayPhotos.map((photo) => {
+            // Para dono: seleção é para deletar
+            // Para usuário comum: seleção é para adicionar ao carrinho (se não estiver no carrinho) ou remover (se estiver no carrinho)
+            const photoIsInCart = isInCart(photo.id)
+            // Se está no carrinho, verificar selectedPhotosForRemoveFromCart, senão selectedPhotosForCart
+            const isSelected = isOwner 
+              ? selectedPhotosForDelete.has(photo.id)
+              : photoIsInCart 
+                ? selectedPhotosForRemoveFromCart.has(photo.id)
+                : selectedPhotosForCart.has(photo.id)
+            
+            return (
+              <PhotoCard
+                key={photo.id}
+                photo={photo}
+                isSelected={isSelected}
+                isInCart={photoIsInCart}
+                onSelect={undefined} // Não adicionar diretamente ao carrinho pelo checkbox
+                onDeselect={undefined} // Não remover diretamente do carrinho pelo checkbox
+                onView={setViewingPhoto}
+                onDelete={isOwner ? handleDeletePhoto : undefined}
+                isOwner={!!isOwner}
+                // Sempre passar onToggleSelection para permitir seleção (adicionar ou remover)
+                onToggleSelection={isOwner 
+                  ? handleTogglePhotoSelection 
+                  : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
+              />
+            )
+          })}
         </div>
 
         {displayPhotos.length === 0 && (
@@ -783,6 +878,73 @@ export default function EventPageClient({ id }: { id: string }) {
           window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&event=${event?.id || ""}`
         }}
       />
+
+      {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
+      {!isOwner && selectedPhotosForCart.size > 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
+              {/* Contador e deselecionar - à esquerda */}
+              <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
+                  {selectedPhotosForCart.size} foto{selectedPhotosForCart.size !== 1 ? "s" : ""} selecionada{selectedPhotosForCart.size !== 1 ? "s" : ""}
+                </span>
+                <button
+                  onClick={handleDeselectAllForCart}
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-accent dark:hover:text-accent/80 underline-offset-4 hover:underline shrink-0"
+                >
+                  Deselecionar
+                </button>
+              </div>
+
+              {/* Botão adicionar ao carrinho - à direita */}
+              <Button
+                size="sm"
+                className="bg-blue-600 hover:bg-blue-700 text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                onClick={handleAddSelectedToCart}
+              >
+                <ShoppingCart className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Adicionar ao carrinho</span>
+                <span className="sm:hidden">Adicionar</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para remover do carrinho, não mostrar para o dono */}
+      {!isOwner && selectedPhotosForRemoveFromCart.size > 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
+              {/* Contador e deselecionar - à esquerda */}
+              <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
+                  {selectedPhotosForRemoveFromCart.size} foto{selectedPhotosForRemoveFromCart.size !== 1 ? "s" : ""} selecionada{selectedPhotosForRemoveFromCart.size !== 1 ? "s" : ""}
+                </span>
+                <button
+                  onClick={handleDeselectAllForCart}
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-accent dark:hover:text-accent/80 underline-offset-4 hover:underline shrink-0"
+                >
+                  Deselecionar
+                </button>
+              </div>
+
+              {/* Botão remover do carrinho - à direita */}
+              <Button
+                size="sm"
+                variant="destructive"
+                className="px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                onClick={handleRemoveSelectedFromCart}
+              >
+                <Trash2 className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Remover do carrinho</span>
+                <span className="sm:hidden">Remover</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Botão flutuante do carrinho (desktop) - não mostrar para o dono */}
       {!isOwner && cartCount > 0 && (

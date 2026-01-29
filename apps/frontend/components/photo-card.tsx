@@ -19,6 +19,7 @@ interface PhotoCardProps {
   showActions?: boolean
   isPurchasedView?: boolean
   isOwner?: boolean // Se o usuário é o dono do evento
+  isInCart?: boolean // Se a foto está no carrinho
 }
 
 export function PhotoCard({
@@ -32,6 +33,7 @@ export function PhotoCard({
   showActions = true,
   isPurchasedView = false,
   isOwner = false,
+  isInCart = false,
 }: PhotoCardProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [imageError, setImageError] = useState(false)
@@ -68,8 +70,9 @@ export function PhotoCard({
 
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation()
-    // Se for dono, usar toggleSelection para seleção múltipla
-    if (isOwner && onToggleSelection) {
+    // Se tiver onToggleSelection (dono ou seleção para carrinho/remoção), usar
+    // Isso permite selecionar tanto para adicionar quanto para remover do carrinho
+    if (onToggleSelection) {
       onToggleSelection(photo.id)
       return
     }
@@ -91,8 +94,8 @@ export function PhotoCard({
   return (
     <div
       className={`group relative cursor-pointer overflow-hidden transition-all ${
-        isSelected ? "ring-2 ring-accent" : ""
-      } sm:border sm:border-border sm:bg-card sm:rounded-lg sm:min-h-[200px]`}
+        isSelected && !isInCart ? "ring-2 ring-accent" : ""
+      } ${isInCart ? "ring-2 ring-orange-500/50" : ""} sm:border sm:border-border sm:bg-card sm:rounded-lg sm:min-h-[200px]`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleClick}
@@ -107,7 +110,9 @@ export function PhotoCard({
           src={imageSrc}
           alt="Foto do evento"
           fill
-          className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none"
+          className={`object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none ${
+            isInCart ? "opacity-75" : ""
+          }`}
           sizes="(max-width: 640px) 33vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
@@ -117,20 +122,35 @@ export function PhotoCard({
           onError={handleImageError}
           unoptimized={imageSrc.startsWith("http") && !imageSrc.includes("localhost")}
         />
+        
+        {/* Overlay alaranjado quando está no carrinho */}
+        {isInCart && (
+          <div className="absolute inset-0 bg-orange-500/20 pointer-events-none" />
+        )}
 
-        {/* Checkbox para seleção - sempre visível quando não comprada */}
+        {/* Checkbox para seleção - sempre visível e clicável */}
         {!photo.isPurchased && !isPurchasedView && (
           <div
             className={cn(
-              "absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded border-2 transition-all cursor-pointer z-10 shadow-sm",
-              isSelected
+              "absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded border-2 transition-all z-10 shadow-sm cursor-pointer",
+              isInCart
+                ? isSelected
+                  ? "bg-orange-500 border-orange-500"
+                  : "bg-background/95 border-border hover:border-orange-500/50"
+                : isSelected
                 ? "bg-accent border-accent"
                 : "bg-background/95 border-border hover:border-accent/50"
             )}
             onClick={handleSelect}
             onContextMenu={(e) => e.stopPropagation()}
           >
-            {isSelected && <Check className="h-4 w-4 text-accent-foreground font-bold" />}
+            {/* Mostrar check se estiver selecionada */}
+            {isSelected && (
+              <Check className={cn(
+                "h-4 w-4 font-bold",
+                isInCart ? "text-white" : "text-accent-foreground"
+              )} />
+            )}
           </div>
         )}
 
