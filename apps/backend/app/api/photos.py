@@ -12,21 +12,20 @@ from app.schemas.photo import PhotoResponse, PhotoUploadResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User
 from app.models.photo import Photo
-from app.models.event import Event
 from app.models.order import OrderItem, Order, OrderStatus
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
 
-@router.post("/upload/{event_id}", response_model=PhotoUploadResponse, status_code=201)
+@router.post("/upload/{album_id}", response_model=PhotoUploadResponse, status_code=201)
 async def upload_photo(
-    event_id: UUID,
+    album_id: UUID,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     """
-    Faz upload de uma foto para um evento
+    Faz upload de uma foto para um álbum
     Apenas fotógrafos podem fazer upload
     """
     # Validar tipo de arquivo
@@ -40,7 +39,7 @@ async def upload_photo(
         # Criar serviço e fazer upload
         service = PhotoService(db)
         photo = service.upload_photo(
-            event_id=event_id,
+            album_id=album_id,
             file_content=file_content,
             filename=file.filename or "photo.jpg",
             photographer_id=current_user.id,
@@ -48,7 +47,7 @@ async def upload_photo(
 
         # Extrair atributos diretamente para evitar problemas de serialização
         photo_id = photo.id
-        photo_event_id = photo.event_id
+        photo_album_id = photo.album_id
         photo_created_at = photo.created_at
         watermark_path = photo.watermark_path
 
@@ -64,7 +63,7 @@ async def upload_photo(
         # carregar relacionamentos que podem causar recursão infinita
         response_data = PhotoUploadResponse(
             id=photo_id,
-            event_id=photo_event_id,
+            album_id=photo_album_id,
             watermark_url=watermark_url,
             created_at=photo_created_at,
         )
@@ -80,15 +79,15 @@ async def upload_photo(
         raise HTTPException(status_code=500, detail=f"Erro ao fazer upload: {error_detail}")
 
 
-@router.get("/event/{event_id}", response_model=list[PhotoResponse])
-def list_photos_by_event(
-    event_id: UUID,
+@router.get("/album/{album_id}", response_model=list[PhotoResponse])
+def list_photos_by_album(
+    album_id: UUID,
     db: Session = Depends(get_db),
 ):
-    """Lista todas as fotos de um evento"""
+    """Lista todas as fotos de um álbum"""
     service = PhotoService(db)
     storage = StorageService()
-    photos = service.list_photos_by_event(event_id)
+    photos = service.list_photos_by_album(album_id)
 
     # Gerar URLs pré-assinadas para as fotos
     # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
@@ -135,7 +134,7 @@ def list_photos_by_event(
         result.append(
             PhotoResponse(
                 id=photo.id,
-                event_id=photo.event_id,
+                album_id=photo.album_id,
                 original_path=photo.original_path,
                 watermark_path=photo.watermark_path,
                 thumbnail_path=photo.thumbnail_path,
@@ -166,7 +165,7 @@ def get_photo(
 
     return PhotoResponse(
         id=photo.id,
-        event_id=photo.event_id,
+        album_id=photo.album_id,
         original_path=photo.original_path,
         watermark_path=photo.watermark_path,
         thumbnail_path=photo.thumbnail_path,
@@ -186,8 +185,8 @@ def download_photo(
     Faz download de uma foto (original sem watermark)
 
     Permite download se:
-    - O evento permite download gratuito (allow_free_download = True), OU
-    - O preço por foto do evento é 0.00, OU
+    - O álbum permite download gratuito (allow_free_download = True), OU
+    - O preço por foto do álbum é 0.00, OU
     - O usuário comprou a foto (OrderItem com status PAID)
     """
     service = PhotoService(db)
@@ -198,23 +197,23 @@ def download_photo(
     if not photo:
         raise HTTPException(status_code=404, detail="Foto não encontrada")
 
-    # Buscar evento
-    from app.repositories.event_repository import EventRepository
+    # Buscar álbum
+    from app.repositories.album_repository import AlbumRepository
 
-    event_repo = EventRepository(db)
-    event = event_repo.get_by_id(photo.event_id)
-    if not event:
-        raise HTTPException(status_code=404, detail="Evento não encontrado")
+    album_repo = AlbumRepository(db)
+    album = album_repo.get_by_id(photo.album_id)
+    if not album:
+        raise HTTPException(status_code=404, detail="Álbum não encontrado")
 
     # Verificar se permite download gratuito
     can_download = False
 
-    # 1. Verificar se evento permite download gratuito
-    if event.allow_free_download:
+    # 1. Verificar se álbum permite download gratuito
+    if album.allow_free_download:
         can_download = True
 
     # 2. Verificar se preço por foto é 0.00
-    elif event.price_per_photo is not None and Decimal(str(event.price_per_photo)) == Decimal(
+    elif album.price_per_photo is not None and Decimal(str(album.price_per_photo)) == Decimal(
         "0.00"
     ):
         can_download = True
@@ -242,7 +241,7 @@ def download_photo(
     if not can_download:
         raise HTTPException(
             status_code=403,
-            detail="Você não tem permissão para fazer download desta foto. Compre a foto ou verifique se o evento permite download gratuito.",
+            detail="Você não tem permissão para fazer download desta foto. Compre a foto ou verifique se o álbum permite download gratuito.",
         )
 
     # Gerar URL pré-assinada para a foto original (sem watermark)

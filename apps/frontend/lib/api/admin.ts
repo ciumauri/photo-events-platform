@@ -33,13 +33,13 @@ export interface StorageByPhotographer {
   user_id: string
   email: string
   slug: string | null
-  events_count: number
+  albums_count: number
   photos_count: number
 }
 
 export interface AdminStorageStats {
   total_users: number
-  total_events: number
+  total_albums: number
   total_photos: number
   by_photographer: StorageByPhotographer[]
 }

@@ -9,7 +9,7 @@ export interface User {
   created_at?: string
 }
 
-export interface Event {
+export interface Album {
   id: string
   name: string
   date: Date
@@ -27,7 +27,7 @@ export interface Event {
 
 export interface Photo {
   id: string
-  eventId: string
+  albumId: string
   thumbnailUrl: string // URL com marca d'agua
   originalUrl?: string // URL original (so apos compra)
   price: number
@@ -37,14 +37,14 @@ export interface Photo {
 
 export interface CartItem {
   photo: Photo
-  event: Event
+  album: Album
 }
 
 export interface Purchase {
   id: string
   userId: string
   photoId: string
-  eventId: string
+  albumId: string
   amount: number
   paymentMethod: 'pix' | 'card'
   status: 'pending' | 'confirmed' | 'failed'
@@ -57,12 +57,12 @@ export interface Wallet {
   totalBalance: number
   availableBalance: number
   pendingBalance: number
-  events: EventBalance[]
+  albums: AlbumBalance[]
 }
 
-export interface EventBalance {
-  eventId: string
-  eventName: string
+export interface AlbumBalance {
+  albumId: string
+  albumName: string
   totalSales: number
   pendingAmount: number
   availableAmount: number
@@ -76,7 +76,7 @@ export interface FacialSearchResult {
 }
 
 export interface DashboardStats {
-  totalEvents: number
+  totalAlbums: number
   totalPhotos: number
   totalSales: number
   totalRevenue: number
@@ -87,7 +87,7 @@ export interface DashboardStats {
 export interface RecentSale {
   id: string
   photoId: string
-  eventName: string
+  albumName: string
   amount: number
   date: Date
   customerName?: string

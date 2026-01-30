@@ -21,21 +21,21 @@ class Wallet(Base):
 
     # Relationships
     owner = relationship("User", backref="wallet", uselist=False)
-    event_balances = relationship("WalletEventBalance", back_populates="wallet", cascade="all, delete-orphan")
+    album_balances = relationship("WalletAlbumBalance", back_populates="wallet", cascade="all, delete-orphan")
     transactions = relationship("WalletTransaction", back_populates="wallet", cascade="all, delete-orphan")
 
 
-class WalletEventBalance(Base):
-    __tablename__ = "wallet_event_balances"
+class WalletAlbumBalance(Base):
+    __tablename__ = "wallet_album_balances"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     wallet_id = Column(UUID(as_uuid=True), ForeignKey("wallets.id"), nullable=False)
-    event_id = Column(UUID(as_uuid=True), ForeignKey("events.id"), nullable=False)
+    album_id = Column(UUID(as_uuid=True), ForeignKey("albums.id"), nullable=False)
     balance = Column(Numeric(10, 2), nullable=False, default=0)
 
     # Relationships
-    wallet = relationship("Wallet", back_populates="event_balances")
-    event = relationship("Event", backref="wallet_balances")
+    wallet = relationship("Wallet", back_populates="album_balances")
+    album = relationship("Album", backref="wallet_balances")
 
 
 class WalletTransaction(Base):
@@ -44,7 +44,7 @@ class WalletTransaction(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     wallet_id = Column(UUID(as_uuid=True), ForeignKey("wallets.id"), nullable=False)
-    event_id = Column(UUID(as_uuid=True), ForeignKey("events.id"), nullable=False)
+    album_id = Column(UUID(as_uuid=True), ForeignKey("albums.id"), nullable=False)
     amount = Column(Numeric(10, 2), nullable=False)
     type = Column(SQLEnum(TransactionType), nullable=False)
     reference_id = Column(UUID(as_uuid=True), nullable=True)  # ID da order ou saque
@@ -52,4 +52,4 @@ class WalletTransaction(Base):
 
     # Relationships
     wallet = relationship("Wallet", back_populates="transactions")
-    event = relationship("Event", backref="wallet_transactions")
+    album = relationship("Album", backref="wallet_transactions")

@@ -93,8 +93,8 @@ class StorageService:
 
     def upload_photo(
         self,
-        event_id: UUID,
-        event_name: str,
+        album_id: UUID,
+        album_name: str,
         photo_id: UUID,
         file_content: BinaryIO,
         filename: str,
@@ -105,8 +105,8 @@ class StorageService:
         Faz upload de uma foto
 
         Args:
-            event_id: ID do evento
-            event_name: Nome do evento (usado para criar pasta)
+            album_id: ID do álbum
+            album_name: Nome do álbum (usado para criar pasta)
             photo_id: ID da foto
             file_content: Conteúdo do arquivo (BinaryIO)
             filename: Nome do arquivo
@@ -114,7 +114,7 @@ class StorageService:
             is_thumbnail: Se True, é a miniatura degradada (grid)
 
         Returns:
-            Caminho S3 do arquivo (ex: s3://bucket/photos/{event_name}/{photo_id}/original.jpg)
+            Caminho S3 do arquivo (ex: s3://bucket/photos/{album_name}/{photo_id}/original.jpg)
         """
         if not self.bucket_name:
             raise ValueError("S3 bucket não configurado")
@@ -127,14 +127,14 @@ class StorageService:
         else:
             file_type = "original"
 
-        # Normalizar nome do evento para usar como nome de pasta (remover caracteres especiais)
+        # Normalizar nome do álbum para usar como nome de pasta (remover caracteres especiais)
         import re
 
-        safe_event_name = re.sub(r"[^a-zA-Z0-9_-]", "_", event_name).strip("_")
+        safe_album_name = re.sub(r"[^a-zA-Z0-9_-]", "_", album_name).strip("_")
 
-        # Construir caminho: photos/{event_name}/{photo_id}/{tipo}.{ext}
+        # Construir caminho: photos/{album_name}/{photo_id}/{tipo}.{ext}
         file_ext = filename.split(".")[-1] if "." in filename else "jpg"
-        s3_key = f"photos/{safe_event_name}/{photo_id}/{file_type}.{file_ext}"
+        s3_key = f"photos/{safe_album_name}/{photo_id}/{file_type}.{file_ext}"
 
         try:
             # Resetar posição do arquivo para o início

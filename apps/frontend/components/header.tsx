@@ -6,7 +6,7 @@ import { useTheme } from "next-themes"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
-import type { Event } from "@/lib/types"
+import type { Album } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -41,29 +41,29 @@ export function Header() {
     }
 
     // Agrupar fotos por álbum
-    const eventsMap = new Map<string, { event: Event; photoIds: string[] }>()
+    const albumsMap = new Map<string, { album: Album; photoIds: string[] }>()
     
     cart.forEach((item) => {
-      const eventId = item.event.id
-      if (!eventsMap.has(eventId)) {
-        eventsMap.set(eventId, { event: item.event, photoIds: [] })
+      const albumId = item.album.id
+      if (!albumsMap.has(albumId)) {
+        albumsMap.set(albumId, { album: item.album, photoIds: [] })
       }
-      eventsMap.get(eventId)!.photoIds.push(item.photo.id)
+      albumsMap.get(albumId)!.photoIds.push(item.photo.id)
     })
 
     // Se houver apenas um álbum, passar os parâmetros na URL
-    if (eventsMap.size === 1) {
-      const [eventId, { photoIds }] = Array.from(eventsMap.entries())[0]
+    if (albumsMap.size === 1) {
+      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
-      window.location.href = `/pagamento?event=${eventId}&items=${itemsParam}`
+      window.location.href = `/pagamento?album=${albumId}&items=${itemsParam}`
     } else {
       // Múltiplos álbuns - passar via state ou criar uma página de resumo
       // Por enquanto, vamos usar o primeiro álbum
-      const [eventId, { photoIds }] = Array.from(eventsMap.entries())[0]
+      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
-      window.location.href = `/pagamento?event=${eventId}&items=${itemsParam}`
+      window.location.href = `/pagamento?album=${albumId}&items=${itemsParam}`
       toast.info("Múltiplos álbuns", {
         description: "Por enquanto, apenas o primeiro álbum será processado.",
       })

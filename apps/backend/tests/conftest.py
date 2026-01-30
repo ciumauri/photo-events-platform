@@ -91,7 +91,7 @@ from datetime import datetime, timedelta
 from app.core.database import Base, get_db
 from app.main import app
 from app.models.user import User, UserRole
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
 
 
@@ -179,27 +179,27 @@ def sample_photographer(db_session: Session) -> User:
 
 
 @pytest.fixture
-def sample_event(db_session: Session, sample_photographer: User) -> Event:
-    """Cria um evento de exemplo"""
-    event = Event(
+def sample_album(db_session: Session, sample_photographer: User) -> Album:
+    """Cria um álbum de exemplo"""
+    album = Album(
         id=uuid4(),
         photographer_id=sample_photographer.id,
-        name="Test Event",
+        name="Test Album",
         date=datetime.now() + timedelta(days=30),
-        status=EventStatus.PUBLISHED,
+        status=AlbumStatus.PUBLISHED,
     )
-    db_session.add(event)
+    db_session.add(album)
     db_session.commit()
-    db_session.refresh(event)
-    return event
+    db_session.refresh(album)
+    return album
 
 
 @pytest.fixture
-def sample_photo(db_session: Session, sample_event: Event) -> Photo:
+def sample_photo(db_session: Session, sample_album: Album) -> Photo:
     """Cria uma foto de exemplo"""
     photo = Photo(
         id=uuid4(),
-        event_id=sample_event.id,
+        album_id=sample_album.id,
         original_path="s3://bucket/original.jpg",
         watermark_path="s3://bucket/watermark.jpg",
     )

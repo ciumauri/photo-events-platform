@@ -7,29 +7,29 @@ import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Calendar, MapPin, ImageIcon, User } from "lucide-react"
-import type { Event } from "@/lib/types"
-import { getCategoryLabel } from "@/lib/event-categories"
+import type { Album } from "@/lib/types"
+import { getCategoryLabel } from "@/lib/album-categories"
 
-interface EventCardProps {
-  event: Event
+interface AlbumCardProps {
+  album: Album
 }
 
-export function EventCard({ event }: EventCardProps) {
+export function AlbumCard({ album }: AlbumCardProps) {
   const router = useRouter()
   const [formattedDate, setFormattedDate] = useState<string>("")
 
   useEffect(() => {
-    const date = new Date(event.date)
+    const date = new Date(album.date)
     const formatted = new Intl.DateTimeFormat("pt-BR", {
       day: "2-digit",
       month: "short",
       year: "numeric",
     }).format(date)
     setFormattedDate(formatted)
-  }, [event.date])
+  }, [album.date])
 
   const handleCardClick = () => {
-    router.push(`/album/${event.id}`)
+    router.push(`/album/${album.id}`)
   }
 
   return (
@@ -44,8 +44,8 @@ export function EventCard({ event }: EventCardProps) {
     >
         <div className="relative aspect-16/10 overflow-hidden bg-secondary">
           <Image
-            src={event.coverImage || "/placeholder.svg"}
-            alt={event.name}
+            src={album.coverImage || "/placeholder.svg"}
+            alt={album.name}
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
@@ -56,28 +56,28 @@ export function EventCard({ event }: EventCardProps) {
           
           {/* Badge de categoria no canto superior esquerdo */}
           <Badge className="absolute left-1.5 top-1.5 bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 z-10">
-            {getCategoryLabel(event.category)}
+            {getCategoryLabel(album.category)}
           </Badge>
           
           {/* Nome do fotógrafo no canto superior direito */}
           <Link
-            href={`/${event.photographerSlug}`}
+            href={`/${album.photographerSlug}`}
             onClick={(e) => e.stopPropagation()}
             className="absolute right-1.5 top-1.5 z-10"
           >
             <Badge className="bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 hover:bg-background transition-colors">
               <User className="h-2.5 w-2.5 shrink-0 mr-0.5" />
-              <span className="line-clamp-1">{event.photographerSlug}</span>
+              <span className="line-clamp-1">{album.photographerSlug}</span>
             </Badge>
           </Link>
           
           {/* Título e badge de preço sobre a imagem */}
           <div className="absolute inset-0 flex flex-col justify-end p-2.5">
             <h3 className="line-clamp-2 text-sm font-semibold text-white leading-tight mb-1.5">
-              {event.name}
+              {album.name}
             </h3>
             <Badge className="bg-accent text-accent-foreground border-0 shadow-sm text-[11px] px-2.5 py-0.5 rounded-full w-fit">
-              R$ {event.pricePerPhoto.toFixed(2)}/foto
+              R$ {album.pricePerPhoto.toFixed(2)}/foto
             </Badge>
           </div>
         </div>
@@ -97,14 +97,14 @@ export function EventCard({ event }: EventCardProps) {
               className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] border border-border bg-secondary/50 max-w-full"
             >
               <MapPin className="h-2.5 w-2.5 shrink-0" />
-              <span className="line-clamp-1">{event.location}</span>
+              <span className="line-clamp-1">{album.location}</span>
             </Badge>
             <Badge
               variant="secondary"
               className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] border border-border bg-secondary/50"
             >
               <ImageIcon className="h-2.5 w-2.5 shrink-0" />
-              <span>{event.totalPhotos} fotos</span>
+              <span>{album.totalPhotos} fotos</span>
             </Badge>
           </div>
         </CardContent>

@@ -1,5 +1,5 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Enum as SQLEnum, Numeric, Boolean
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, String, DateTime, ForeignKey, Numeric, Boolean
+from sqlalchemy.dialects.postgresql import UUID, ENUM
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import uuid
@@ -8,36 +8,37 @@ import enum
 from app.core.database import Base
 
 
-class EventStatus(str, enum.Enum):
+class AlbumStatus(str, enum.Enum):
     DRAFT = "DRAFT"
     PUBLISHED = "PUBLISHED"
     ARCHIVED = "ARCHIVED"
 
 
-class EventCategory(str, enum.Enum):
-    CASAMENTO = "casamento"
-    FORMATURA = "formatura"
-    FESTA = "festa"
-    CORPORATIVO = "corporativo"
-    OUTRO = "outro"
+class AlbumCategory(str, enum.Enum):
+    CASAMENTO = "CASAMENTO"
+    FORMATURA = "FORMATURA"
+    FESTA = "FESTA"
+    CORPORATIVO = "CORPORATIVO"
+    OUTRO = "OUTRO"
 
 
-class Event(Base):
-    __tablename__ = "events"
+# Usar enums existentes no banco (eventstatus, eventcategory) após rename events -> albums
+class Album(Base):
+    __tablename__ = "albums"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     photographer_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     date = Column(DateTime(timezone=True), nullable=False)
-    status = Column(SQLEnum(EventStatus), nullable=False, default=EventStatus.DRAFT)
+    status = Column(ENUM("DRAFT", "PUBLISHED", "ARCHIVED", name="eventstatus", create_type=False), nullable=False, default=AlbumStatus.DRAFT)
     location = Column(String, nullable=True)
     cover_image = Column(String, nullable=True)  # URL da imagem de capa
-    category = Column(SQLEnum(EventCategory), nullable=True)
+    category = Column(ENUM("CASAMENTO", "FORMATURA", "FESTA", "CORPORATIVO", "OUTRO", name="eventcategory", create_type=False), nullable=True)
     price_per_photo = Column(Numeric(10, 2), nullable=True)  # Preço por foto em reais
     allow_free_download = Column(Boolean, nullable=False, default=False)  # Permite download gratuito das fotos
     allow_progressive_discount = Column(Boolean, nullable=False, default=False)  # >=2 5%, >=5 10%, >=10 20%
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships
-    photographer = relationship("User", backref="events")
-    photos = relationship("Photo", back_populates="event", cascade="all, delete-orphan")
+    photographer = relationship("User", backref="albums")
+    photos = relationship("Photo", back_populates="album", cascade="all, delete-orphan")

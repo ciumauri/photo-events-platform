@@ -3,7 +3,7 @@
  */
 
 export * from "./config"
-export * from "./events"
+export * from "./albums"
 export * from "./photos"
 export * from "./auth"
 export * from "./orders"

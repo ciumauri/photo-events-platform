@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react"
 import { toast } from "@/lib/utils/toast"
-import type { CartItem, Photo, Event } from "@/lib/types"
+import type { CartItem, Photo, Album } from "@/lib/types"
 
 /** Desconto progressivo: >=2 fotos 5%, >=5 10%, >=10 20% */
 export function getProgressiveDiscountPercent(count: number): number {
@@ -15,17 +15,17 @@ export function getProgressiveDiscountPercent(count: number): number {
 export function computeCartTotals(cart: CartItem[]): { subtotal: number; discount: number; total: number } {
   const subtotal = cart.reduce((sum, item) => sum + item.photo.price, 0)
   if (cart.length === 0) return { subtotal: 0, discount: 0, total: 0 }
-  const byEvent = new Map<string, CartItem[]>()
+  const byAlbum = new Map<string, CartItem[]>()
   for (const item of cart) {
-    const list = byEvent.get(item.event.id) ?? []
+    const list = byAlbum.get(item.album.id) ?? []
     list.push(item)
-    byEvent.set(item.event.id, list)
+    byAlbum.set(item.album.id, list)
   }
   let total = 0
-  for (const items of byEvent.values()) {
+  for (const items of byAlbum.values()) {
     const groupSubtotal = items.reduce((s, i) => s + i.photo.price, 0)
-    const event = items[0].event
-    const pct = event?.allowProgressiveDiscount ? getProgressiveDiscountPercent(items.length) : 0
+    const album = items[0].album
+    const pct = album?.allowProgressiveDiscount ? getProgressiveDiscountPercent(items.length) : 0
     if (pct > 0) {
       total += groupSubtotal * (1 - pct / 100)
     } else {
@@ -40,7 +40,7 @@ interface CartContextType {
   cart: CartItem[]
   cartOpen: boolean
   setCartOpen: (open: boolean) => void
-  addToCart: (photo: Photo, event: Event) => void
+  addToCart: (photo: Photo, album: Album) => void
   removeFromCart: (photoId: string) => void
   clearCart: () => void
   isInCart: (photoId: string) => boolean
@@ -52,7 +52,7 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
-const CART_STORAGE_KEY = "photo-events-cart"
+const CART_STORAGE_KEY = "photo-albums-cart"
 
 // Função para salvar carrinho no localStorage
 function saveCartToStorage(cart: CartItem[]) {
@@ -63,9 +63,9 @@ function saveCartToStorage(cart: CartItem[]) {
         ...item.photo,
         purchasedAt: item.photo.purchasedAt?.toISOString(),
       },
-      event: {
-        ...item.event,
-        date: item.event.date.toISOString(),
+      album: {
+        ...item.album,
+        date: item.album.date.toISOString(),
       },
     }))
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(serializableCart))
@@ -87,9 +87,9 @@ function loadCartFromStorage(): CartItem[] {
         ...item.photo,
         purchasedAt: item.photo.purchasedAt ? new Date(item.photo.purchasedAt) : undefined,
       },
-      event: {
-        ...item.event,
-        date: new Date(item.event.date),
+      album: {
+        ...item.album,
+        date: new Date(item.album.date),
       },
     }))
   } catch (error) {
@@ -102,7 +102,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([])
   const [cartOpen, setCartOpen] = useState(false)
   const previousCartLengthRef = useRef<number>(0)
-  const lastAddedPhotoRef = useRef<{ photoId: string; price: number; eventName: string } | null>(null)
+  const lastAddedPhotoRef = useRef<{ photoId: string; price: number; albumName: string } | null>(null)
   const lastRemovedPhotoRef = useRef<boolean>(false)
   const isInitialMountRef = useRef(true)
 
@@ -138,12 +138,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     // Se o carrinho aumentou, uma foto foi adicionada
     if (currentLength > previousLength && lastAddedPhotoRef.current) {
-      const { photoId, price, eventName } = lastAddedPhotoRef.current
+      const { photoId, price, albumName } = lastAddedPhotoRef.current
       
       // Verificar se a foto realmente está no carrinho
       if (cart.some((item) => item.photo.id === photoId)) {
         toast.success("Foto adicionada ao carrinho!", {
-          description: `R$ ${price.toFixed(2)} - ${eventName}`,
+          description: `R$ ${price.toFixed(2)} - ${albumName}`,
         })
       }
       
@@ -165,7 +165,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     previousCartLengthRef.current = cart.length
   }, [cart])
 
-  const addToCart = (photo: Photo, event: Event) => {
+  const addToCart = (photo: Photo, album: Album) => {
     setCart((currentCart) => {
       // Verificar se a foto já está no carrinho
       if (currentCart.some((item) => item.photo.id === photo.id)) {
@@ -179,10 +179,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       lastAddedPhotoRef.current = {
         photoId: photo.id,
         price: photo.price,
-        eventName: event.name,
+        albumName: album.name,
       }
       
-      return [...currentCart, { photo, event }]
+      return [...currentCart, { photo, album }]
     })
   }
 

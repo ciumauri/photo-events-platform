@@ -1,5 +1,5 @@
 from app.schemas.user import UserBase, UserCreate, UserResponse, UserLogin
-from app.schemas.event import EventBase, EventCreate, EventUpdate, EventResponse
+from app.schemas.album import AlbumBase, AlbumCreate, AlbumUpdate, AlbumResponse
 from app.schemas.photo import PhotoResponse, PhotoUploadResponse
 from app.schemas.order import (
     OrderCreate,
@@ -14,10 +14,10 @@ __all__ = [
     "UserCreate",
     "UserResponse",
     "UserLogin",
-    "EventBase",
-    "EventCreate",
-    "EventUpdate",
-    "EventResponse",
+    "AlbumBase",
+    "AlbumCreate",
+    "AlbumUpdate",
+    "AlbumResponse",
     "PhotoResponse",
     "PhotoUploadResponse",
     "OrderCreate",

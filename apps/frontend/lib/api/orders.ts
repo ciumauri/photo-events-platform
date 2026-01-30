@@ -10,13 +10,13 @@ export interface OrderItemCreate {
 }
 
 export interface OrderCreate {
-  event_id: string
+  album_id: string
   items: OrderItemCreate[]
   payment_provider?: "MERCADO_PAGO" | "PAGAR_ME"
 }
 
 export interface GuestOrderCreate {
-  event_id: string
+  album_id: string
   customer_email: string
   customer_name?: string
   items: OrderItemCreate[]
@@ -27,7 +27,7 @@ export interface OrderResponse {
   id: string
   user_id?: string
   customer_email?: string
-  event_id: string
+  album_id: string
   total_amount: number
   status: "PENDING" | "PAID" | "CANCELED"
   payment_provider?: string

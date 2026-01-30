@@ -17,8 +17,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Search, Download, ImageIcon, Calendar, Filter } from "lucide-react"
-import { fetchEvents, fetchPhotosByEventId } from "@/lib/api"
-import type { Photo, Event } from "@/lib/types"
+import { fetchAlbums, fetchPhotosByAlbumId } from "@/lib/api"
+import type { Photo, Album } from "@/lib/types"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import Loading from "./loading"
@@ -26,10 +26,10 @@ import Loading from "./loading"
 export default function MyPhotosPage() {
   const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedEvent, setSelectedEvent] = useState<string>("all")
+  const [selectedAlbum, setSelectedAlbum] = useState<string>("all")
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
-  const [purchasedPhotos, setPurchasedPhotos] = useState<{ photo: Photo; event: Event }[]>([])
-  const [events, setEvents] = useState<Event[]>([])
+  const [purchasedPhotos, setPurchasedPhotos] = useState<{ photo: Photo; album: Album }[]>([])
+  const [albums, setAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
   // Carregar fotos compradas (TODO: Implementar endpoint no backend)
@@ -40,7 +40,7 @@ export default function MyPhotosPage() {
         // Por enquanto, não há endpoint para fotos compradas
         // TODO: Implementar endpoint /api/photos/purchased
         setPurchasedPhotos([])
-        setEvents([])
+        setAlbums([])
       } catch (error) {
         console.error("Error loading purchased photos:", error)
       } finally {
@@ -53,20 +53,20 @@ export default function MyPhotosPage() {
   // Filter photos
   const filteredPhotos = useMemo(() => {
     return purchasedPhotos.filter((item) => {
-      const matchesSearch = item.event.name.toLowerCase().includes(searchQuery.toLowerCase())
-      const matchesEvent = selectedEvent === "all" || item.event.id === selectedEvent
-      return matchesSearch && matchesEvent
+      const matchesSearch = item.album.name.toLowerCase().includes(searchQuery.toLowerCase())
+      const matchesAlbum = selectedAlbum === "all" || item.album.id === selectedAlbum
+      return matchesSearch && matchesAlbum
     })
-  }, [purchasedPhotos, searchQuery, selectedEvent])
+  }, [purchasedPhotos, searchQuery, selectedAlbum])
 
-  // Group photos by event
-  const photosByEvent = useMemo(() => {
-    const grouped: Record<string, { event: Event; photos: Photo[] }> = {}
+  // Group photos by album
+  const photosByAlbum = useMemo(() => {
+    const grouped: Record<string, { album: Album; photos: Photo[] }> = {}
     filteredPhotos.forEach((item) => {
-      if (!grouped[item.event.id]) {
-        grouped[item.event.id] = { event: item.event, photos: [] }
+      if (!grouped[item.album.id]) {
+        grouped[item.album.id] = { album: item.album, photos: [] }
       }
-      grouped[item.event.id].photos.push(item.photo)
+      grouped[item.album.id].photos.push(item.photo)
     })
     return Object.values(grouped)
   }, [filteredPhotos])
@@ -124,7 +124,7 @@ export default function MyPhotosPage() {
                 <Calendar className="h-5 w-5 text-accent" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{events.length}</p>
+                <p className="text-2xl font-bold">{albums.length}</p>
                 <p className="text-sm text-muted-foreground">Álbuns</p>
               </div>
             </CardContent>
@@ -154,23 +154,23 @@ export default function MyPhotosPage() {
               className="bg-secondary pl-10"
             />
           </div>
-          <Select value={selectedEvent} onValueChange={(value) => setSelectedEvent(value as string)}>
+          <Select value={selectedAlbum} onValueChange={(value) => setSelectedAlbum(value as string)}>
             <SelectTrigger className="w-full bg-secondary sm:w-64">
               <Filter className="mr-2 h-4 w-4" />
               <SelectValue placeholder="Filtrar por álbum" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os álbuns</SelectItem>
-              {events.map((event) => (
-                <SelectItem key={event.id} value={event.id}>
-                  {event.name}
+              {albums.map((album) => (
+                <SelectItem key={album.id} value={album.id}>
+                  {album.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Photos by Event */}
+        {/* Photos by Album */}
         {purchasedPhotos.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="rounded-full bg-secondary p-4">
@@ -198,7 +198,7 @@ export default function MyPhotosPage() {
               className="mt-4 bg-transparent"
               onClick={() => {
                 setSearchQuery("")
-                setSelectedEvent("all")
+                setSelectedAlbum("all")
               }}
             >
               Limpar filtros
@@ -206,18 +206,18 @@ export default function MyPhotosPage() {
           </div>
         ) : (
           <div className="space-y-8">
-            {photosByEvent.map(({ event, photos }) => (
-              <div key={event.id}>
+            {photosByAlbum.map(({ album, photos }) => (
+              <div key={album.id}>
                 <div className="mb-4 flex items-center justify-between">
                   <div>
-                    <h2 className="text-lg font-semibold">{event.name}</h2>
+                    <h2 className="text-lg font-semibold">{album.name}</h2>
                     <p className="text-sm text-muted-foreground">
-                      {new Date(event.date).toLocaleDateString("pt-BR", {
+                      {new Date(album.date).toLocaleDateString("pt-BR", {
                         day: "2-digit",
                         month: "long",
                         year: "numeric",
                       })}{" "}
-                      - {event.location}
+                      - {album.location}
                     </p>
                   </div>
                   <Badge variant="secondary">

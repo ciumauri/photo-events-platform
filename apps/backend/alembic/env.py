@@ -11,12 +11,12 @@ from app.core.database import Base
 # Importar todos os modelos para que o Alembic os detecte
 from app.models import (
     User,
-    Event,
+    Album,
     Photo,
     Order,
     OrderItem,
     Wallet,
-    WalletEventBalance,
+    WalletAlbumBalance,
     WalletTransaction,
 )
 

@@ -5,10 +5,10 @@ from uuid import uuid4
 from datetime import datetime, timedelta
 
 from app.models.user import User, UserRole
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
 from app.models.order import Order, OrderStatus, PaymentProvider, OrderItem
-from app.models.wallet import Wallet, WalletEventBalance, WalletTransaction, TransactionType
+from app.models.wallet import Wallet, WalletAlbumBalance, WalletTransaction, TransactionType
 
 
 class TestUser:
@@ -67,66 +67,66 @@ class TestUser:
         assert user.role == UserRole.CLIENT
 
 
-class TestEvent:
-    """Testes para o modelo Event"""
+class TestAlbum:
+    """Testes para o modelo Album"""
 
-    def test_create_event(self, db_session, sample_photographer):
-        """Testa criação de evento"""
-        event = Event(
+    def test_create_album(self, db_session, sample_photographer):
+        """Testa criação de álbum"""
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Test Event",
+            name="Test Album",
             date=datetime.now() + timedelta(days=30),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
-        db_session.refresh(event)
+        db_session.refresh(album)
 
-        assert event.id is not None
-        assert event.name == "Test Event"
-        assert event.photographer_id == sample_photographer.id
-        assert event.status == EventStatus.PUBLISHED
-        assert event.created_at is not None
+        assert album.id is not None
+        assert album.name == "Test Album"
+        assert album.photographer_id == sample_photographer.id
+        assert album.status == AlbumStatus.PUBLISHED
+        assert album.created_at is not None
 
-    def test_event_default_status(self, db_session, sample_photographer):
+    def test_album_default_status(self, db_session, sample_photographer):
         """Testa que status padrão é DRAFT"""
-        event = Event(
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Draft Event",
+            name="Draft Album",
             date=datetime.now(),
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
-        db_session.refresh(event)
+        db_session.refresh(album)
 
-        assert event.status == EventStatus.DRAFT
+        assert album.status == AlbumStatus.DRAFT
 
-    def test_event_relationship_photographer(self, db_session, sample_photographer):
+    def test_album_relationship_photographer(self, db_session, sample_photographer):
         """Testa relacionamento com photographer"""
-        event = Event(
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Test Event",
+            name="Test Album",
             date=datetime.now(),
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
-        db_session.refresh(event)
+        db_session.refresh(album)
 
-        assert event.photographer.id == sample_photographer.id
-        assert event.photographer.email == sample_photographer.email
+        assert album.photographer.id == sample_photographer.id
+        assert album.photographer.email == sample_photographer.email
 
 
 class TestPhoto:
     """Testes para o modelo Photo"""
 
-    def test_create_photo(self, db_session, sample_event):
+    def test_create_photo(self, db_session, sample_album):
         """Testa criação de foto"""
         photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -135,16 +135,16 @@ class TestPhoto:
         db_session.refresh(photo)
 
         assert photo.id is not None
-        assert photo.event_id == sample_event.id
+        assert photo.album_id == sample_album.id
         assert photo.original_path == "s3://bucket/original.jpg"
         assert photo.watermark_path == "s3://bucket/watermark.jpg"
         assert photo.created_at is not None
 
-    def test_photo_relationship_event(self, db_session, sample_event):
-        """Testa relacionamento com event"""
+    def test_photo_relationship_album(self, db_session, sample_album):
+        """Testa relacionamento com album"""
         photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -152,19 +152,19 @@ class TestPhoto:
         db_session.commit()
         db_session.refresh(photo)
 
-        assert photo.event.id == sample_event.id
-        assert photo.event.name == sample_event.name
+        assert photo.album.id == sample_album.id
+        assert photo.album.name == sample_album.name
 
 
 class TestOrder:
     """Testes para o modelo Order"""
 
-    def test_create_order(self, db_session, sample_user, sample_event):
+    def test_create_order(self, db_session, sample_user, sample_album):
         """Testa criação de pedido"""
         order = Order(
             id=uuid4(),
             user_id=sample_user.id,
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             total_amount=100.50,
             status=OrderStatus.PENDING,
         )
@@ -174,17 +174,17 @@ class TestOrder:
 
         assert order.id is not None
         assert order.user_id == sample_user.id
-        assert order.event_id == sample_event.id
+        assert order.album_id == sample_album.id
         assert order.total_amount == 100.50
         assert order.status == OrderStatus.PENDING
         assert order.created_at is not None
 
-    def test_order_default_status(self, db_session, sample_user, sample_event):
+    def test_order_default_status(self, db_session, sample_user, sample_album):
         """Testa que status padrão é PENDING"""
         order = Order(
             id=uuid4(),
             user_id=sample_user.id,
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             total_amount=50.00,
         )
         db_session.add(order)
@@ -193,12 +193,12 @@ class TestOrder:
 
         assert order.status == OrderStatus.PENDING
 
-    def test_order_with_items(self, db_session, sample_user, sample_event, sample_photo):
+    def test_order_with_items(self, db_session, sample_user, sample_album, sample_photo):
         """Testa pedido com itens"""
         order = Order(
             id=uuid4(),
             user_id=sample_user.id,
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             total_amount=50.00,
         )
         db_session.add(order)

@@ -3,9 +3,9 @@
  */
 
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
-import { mapApiEventToEvent } from "./events"
-import type { Event } from "../types"
-import type { ApiEvent } from "./events"
+import { mapApiAlbumToAlbum } from "./albums"
+import type { Album } from "../types"
+import type { ApiAlbum } from "./albums"
 
 export interface PhotographerProfile {
   id: string
@@ -36,15 +36,15 @@ export async function getPhotographer(id: string): Promise<PhotographerProfile |
 }
 
 /**
- * Busca os eventos publicados do fotógrafo (álbuns da página personalizada)
+ * Busca os álbuns publicados do fotógrafo (página personalizada)
  */
-export async function getPhotographerEvents(
+export async function getPhotographerAlbums(
   photographerId: string,
   photographerName?: string
-): Promise<Event[]> {
+): Promise<Album[]> {
   try {
     const response = await fetch(
-      `${API_BASE_URL}${API_ENDPOINTS.photographerEvents(photographerId)}`,
+      `${API_BASE_URL}${API_ENDPOINTS.photographerAlbums(photographerId)}`,
       {
         method: "GET",
         headers: { "Content-Type": "application/json" },
@@ -55,10 +55,10 @@ export async function getPhotographerEvents(
       if (response.status === 404) return []
       throw new Error(`Falha ao buscar álbuns: ${response.statusText}`)
     }
-    const data: ApiEvent[] = await response.json()
-    return data.map((event) => mapApiEventToEvent(event, photographerName))
+    const data: ApiAlbum[] = await response.json()
+    return data.map((album) => mapApiAlbumToAlbum(album, photographerName))
   } catch (error) {
-    console.error("Error fetching photographer events:", error)
+    console.error("Error fetching photographer albums:", error)
     throw error
   }
 }
@@ -89,15 +89,15 @@ export async function getPhotographerBySlug(slug: string): Promise<PhotographerP
 }
 
 /**
- * Busca os eventos publicados do fotógrafo pelo nick (slug): registraae.com/fotografo
+ * Busca os álbuns publicados do fotógrafo pelo nick (slug): registraae.com/fotografo
  */
-export async function getPhotographerEventsBySlug(
+export async function getPhotographerAlbumsBySlug(
   slug: string,
   photographerName?: string
-): Promise<Event[]> {
+): Promise<Album[]> {
   try {
     const response = await fetch(
-      `${API_BASE_URL}${API_ENDPOINTS.photographerEventsBySlug(slug)}`,
+      `${API_BASE_URL}${API_ENDPOINTS.photographerAlbumsBySlug(slug)}`,
       {
         method: "GET",
         headers: { "Content-Type": "application/json" },
@@ -108,10 +108,16 @@ export async function getPhotographerEventsBySlug(
       if (response.status === 404) return []
       throw new Error(`Falha ao buscar álbuns: ${response.statusText}`)
     }
-    const data: ApiEvent[] = await response.json()
-    return data.map((event) => mapApiEventToEvent(event, photographerName))
+    const data: ApiAlbum[] = await response.json()
+    return data.map((album) => mapApiAlbumToAlbum(album, photographerName))
   } catch (error) {
-    console.error("Error fetching photographer events by slug:", error)
+    console.error("Error fetching photographer albums by slug:", error)
     throw error
   }
 }
+
+// Aliases para compatibilidade (deprecated)
+/** @deprecated Use getPhotographerAlbums instead */
+export const getPhotographerEvents = getPhotographerAlbums
+/** @deprecated Use getPhotographerAlbumsBySlug instead */
+export const getPhotographerEventsBySlug = getPhotographerAlbumsBySlug

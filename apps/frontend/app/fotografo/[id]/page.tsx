@@ -4,11 +4,11 @@ import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Header } from "@/components/header"
-import { EventCard } from "@/components/event-card"
+import { AlbumCard } from "@/components/album-card"
 import { Button } from "@/components/ui/button"
 import { Camera, ArrowLeft, Loader2 } from "lucide-react"
-import { getPhotographer, getPhotographerEvents } from "@/lib/api"
-import type { Event } from "@/lib/types"
+import { getPhotographer, getPhotographerAlbums } from "@/lib/api"
+import type { Album } from "@/lib/types"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -17,7 +17,7 @@ export default function FotografoPage() {
   const router = useRouter()
   const id = typeof params?.id === "string" ? params.id : ""
   const [photographerName, setPhotographerName] = useState<string>("")
-  const [events, setEvents] = useState<Event[]>([])
+  const [albums, setAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -144,7 +144,7 @@ export default function FotografoPage() {
 
       {/* Lista de álbuns */}
       <section className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {events.length === 0 ? (
+        {albums.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Camera className="h-12 w-12 text-muted-foreground mb-4" />
             <h2 className="text-lg font-semibold">Nenhum álbum publicado</h2>
@@ -154,8 +154,8 @@ export default function FotografoPage() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((event) => (
-              <EventCard key={event.id} event={event} />
+            {albums.map((album) => (
+              <AlbumCard key={album.id} album={album} />
             ))}
           </div>
         )}

@@ -47,10 +47,10 @@ import {
   Pencil,
   Globe,
 } from "lucide-react"
-import { fetchEvents, createEvent, updateEvent, getCurrentUser, updateMySlug } from "@/lib/api"
-import type { Event, DashboardStats, RecentSale, Wallet, EventBalance } from "@/lib/types"
+import { fetchAlbums, createAlbum, updateAlbum, getCurrentUser, updateMySlug } from "@/lib/api"
+import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
-import { EVENT_CATEGORIES } from "@/lib/event-categories"
+import { ALBUM_CATEGORIES } from "@/lib/album-categories"
 import {
   Select,
   SelectContent,
@@ -63,64 +63,64 @@ import { PhotoUpload } from "@/components/photo-upload"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
-  const [selectedEventForWithdraw, setSelectedEventForWithdraw] = useState<string | null>(null)
-  const [photographerEvents, setPhotographerEvents] = useState<Event[]>([])
+  const [selectedAlbumForWithdraw, setSelectedAlbumForWithdraw] = useState<string | null>(null)
+  const [photographerAlbums, setPhotographerAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [slugInput, setSlugInput] = useState("")
   const [isSavingSlug, setIsSavingSlug] = useState(false)
   const [slugError, setSlugError] = useState<string | null>(null)
-  const [isCreateEventOpen, setIsCreateEventOpen] = useState(false)
-  const [isCreatingEvent, setIsCreatingEvent] = useState(false)
-  const [createEventError, setCreateEventError] = useState<string | null>(null)
-  const [uploadEventId, setUploadEventId] = useState<string | null>(null)
-  const [editingEvent, setEditingEvent] = useState<Event | null>(null)
-  const [isUpdatingEvent, setIsUpdatingEvent] = useState(false)
-  const [updateEventError, setUpdateEventError] = useState<string | null>(null)
+  const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false)
+  const [isCreatingAlbum, setIsCreatingAlbum] = useState(false)
+  const [createAlbumError, setCreateAlbumError] = useState<string | null>(null)
+  const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null)
+  const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
+  const [isUpdatingAlbum, setIsUpdatingAlbum] = useState(false)
+  const [updateAlbumError, setUpdateAlbumError] = useState<string | null>(null)
   
   // Form state
-  const [eventName, setEventName] = useState("")
-  const [eventDate, setEventDate] = useState("")
-  const [eventLocation, setEventLocation] = useState("")
-  const [eventCoverImage, setEventCoverImage] = useState("")
-  const [eventCategory, setEventCategory] = useState<string>("outros")
-  const [eventPricePerPhoto, setEventPricePerPhoto] = useState("")
-  const [eventAllowFreeDownload, setEventAllowFreeDownload] = useState(false)
-  const [eventAllowProgressiveDiscount, setEventAllowProgressiveDiscount] = useState(false)
+  const [albumName, setAlbumName] = useState("")
+  const [albumDate, setAlbumDate] = useState("")
+  const [albumLocation, setAlbumLocation] = useState("")
+  const [albumCoverImage, setAlbumCoverImage] = useState("")
+  const [albumCategory, setAlbumCategory] = useState<string>("outros")
+  const [albumPricePerPhoto, setAlbumPricePerPhoto] = useState("")
+  const [albumAllowFreeDownload, setAlbumAllowFreeDownload] = useState(false)
+  const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false)
   
   // TODO: Implementar endpoints para stats e wallet
   const recentSales: RecentSale[] = []
   const stats: DashboardStats = {
-    totalEvents: photographerEvents.length,
+    totalAlbums: photographerAlbums.length,
     totalPhotos: 0,
     totalSales: 0,
     totalRevenue: 0,
     pendingWithdrawal: 0,
     recentSales,
   }
-  const walletEvents: EventBalance[] = []
+  const walletAlbums: AlbumBalance[] = []
   const wallet: Wallet = {
     photographerId: "",
     totalBalance: 0,
     availableBalance: 0,
     pendingBalance: 0,
-    events: walletEvents,
+    albums: walletAlbums,
   }
 
-  const loadEvents = async () => {
+  const loadAlbums = async () => {
     try {
       setIsLoading(true)
-      const events = await fetchEvents()
+      const albums = await fetchAlbums()
       // TODO: Filtrar apenas álbuns do fotógrafo logado
-      setPhotographerEvents(events)
+      setPhotographerAlbums(albums)
     } catch (error) {
-      console.error("Error loading events:", error)
+      console.error("Error loading albums:", error)
     } finally {
       setIsLoading(false)
     }
   }
 
   useEffect(() => {
-    loadEvents()
+    loadAlbums()
   }, [])
 
   useEffect(() => {
@@ -153,111 +153,111 @@ export default function DashboardPage() {
     }
   }
 
-  const handleCreateEvent = async (e: React.FormEvent) => {
+  const handleCreateAlbum = async (e: React.FormEvent) => {
     e.preventDefault()
-    setIsCreatingEvent(true)
-    setCreateEventError(null)
+    setIsCreatingAlbum(true)
+    setCreateAlbumError(null)
 
     try {
-      const newEvent = await createEvent({
-        name: eventName,
-        date: new Date(eventDate).toISOString(),
-        location: eventLocation || undefined,
-        cover_image: eventCoverImage || undefined,
-        category: eventCategory,
-        price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
-        allow_free_download: eventAllowFreeDownload,
-        allow_progressive_discount: eventAllowProgressiveDiscount,
+      const newAlbum = await createAlbum({
+        name: albumName,
+        date: new Date(albumDate).toISOString(),
+        location: albumLocation || undefined,
+        cover_image: albumCoverImage || undefined,
+        category: albumCategory,
+        price_per_photo: albumPricePerPhoto ? parseFloat(albumPricePerPhoto) : undefined,
+        allow_free_download: albumAllowFreeDownload,
+        allow_progressive_discount: albumAllowProgressiveDiscount,
         status: "PUBLISHED",
       })
 
       // Adicionar o novo álbum à lista
-      setPhotographerEvents([...photographerEvents, newEvent])
+      setPhotographerAlbums([...photographerAlbums, newAlbum])
       
       toast.success("Álbum criado com sucesso!", {
-        description: `${newEvent.name} foi adicionado à sua lista de álbuns.`,
+        description: `${newAlbum.name} foi adicionado à sua lista de álbuns.`,
       })
       
       // Limpar formulário e fechar modal
-      setEventName("")
-      setEventDate("")
-      setEventLocation("")
-      setEventCoverImage("")
-      setEventCategory("outros")
-      setEventPricePerPhoto("")
-      setEventAllowFreeDownload(false)
-      setEventAllowProgressiveDiscount(false)
-      setIsCreateEventOpen(false)
+      setAlbumName("")
+      setAlbumDate("")
+      setAlbumLocation("")
+      setAlbumCoverImage("")
+      setAlbumCategory("outros")
+      setAlbumPricePerPhoto("")
+      setAlbumAllowFreeDownload(false)
+      setAlbumAllowProgressiveDiscount(false)
+      setIsCreateAlbumOpen(false)
     } catch (error) {
-      console.error("Error creating event:", error)
+      console.error("Error creating album:", error)
       const errorMessage = error instanceof Error ? error.message : "Erro ao criar álbum"
-      setCreateEventError(errorMessage)
+      setCreateAlbumError(errorMessage)
       toast.error("Erro ao criar álbum", {
         description: errorMessage,
       })
     } finally {
-      setIsCreatingEvent(false)
+      setIsCreatingAlbum(false)
     }
   }
 
-  const handleEditEvent = (event: Event) => {
-    setEditingEvent(event)
-    setEventName(event.name)
-    setEventDate(new Date(event.date).toISOString().split('T')[0])
-    setEventLocation(event.location || "")
-    setEventCoverImage(event.coverImage || "")
-      setEventCategory(event.category)
-    setEventPricePerPhoto(event.pricePerPhoto.toString())
-    setEventAllowFreeDownload(event.allowFreeDownload ?? false)
-    setEventAllowProgressiveDiscount(event.allowProgressiveDiscount ?? false)
-    setUpdateEventError(null)
+  const handleEditAlbum = (album: Album) => {
+    setEditingAlbum(album)
+    setAlbumName(album.name)
+    setAlbumDate(new Date(album.date).toISOString().split('T')[0])
+    setAlbumLocation(album.location || "")
+    setAlbumCoverImage(album.coverImage || "")
+    setAlbumCategory(album.category)
+    setAlbumPricePerPhoto(album.pricePerPhoto.toString())
+    setAlbumAllowFreeDownload(album.allowFreeDownload ?? false)
+    setAlbumAllowProgressiveDiscount(album.allowProgressiveDiscount ?? false)
+    setUpdateAlbumError(null)
   }
 
-  const handleUpdateEvent = async (e: React.FormEvent) => {
+  const handleUpdateAlbum = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!editingEvent) return
+    if (!editingAlbum) return
 
-    setIsUpdatingEvent(true)
-    setUpdateEventError(null)
+    setIsUpdatingAlbum(true)
+    setUpdateAlbumError(null)
 
     try {
-      const updatedEvent = await updateEvent(editingEvent.id, {
-        name: eventName,
-        date: new Date(eventDate).toISOString(),
-        location: eventLocation || undefined,
-        cover_image: eventCoverImage || undefined,
-        category: eventCategory,
-        price_per_photo: eventPricePerPhoto ? parseFloat(eventPricePerPhoto) : undefined,
-        allow_free_download: eventAllowFreeDownload,
-        allow_progressive_discount: eventAllowProgressiveDiscount,
+      const updatedAlbum = await updateAlbum(editingAlbum.id, {
+        name: albumName,
+        date: new Date(albumDate).toISOString(),
+        location: albumLocation || undefined,
+        cover_image: albumCoverImage || undefined,
+        category: albumCategory,
+        price_per_photo: albumPricePerPhoto ? parseFloat(albumPricePerPhoto) : undefined,
+        allow_free_download: albumAllowFreeDownload,
+        allow_progressive_discount: albumAllowProgressiveDiscount,
       })
 
-      // Atualizar o evento na lista
-      setPhotographerEvents(photographerEvents.map(e => e.id === updatedEvent.id ? updatedEvent : e))
+      // Atualizar o álbum na lista
+      setPhotographerAlbums(photographerAlbums.map(a => a.id === updatedAlbum.id ? updatedAlbum : a))
       
       toast.success("Álbum atualizado com sucesso!", {
-        description: `As alterações em ${updatedEvent.name} foram salvas.`,
+        description: `As alterações em ${updatedAlbum.name} foram salvas.`,
       })
       
       // Limpar formulário e fechar modal
-      setEditingEvent(null)
-      setEventName("")
-      setEventDate("")
-      setEventLocation("")
-      setEventCoverImage("")
-      setEventCategory("outros")
-      setEventPricePerPhoto("")
-      setEventAllowFreeDownload(false)
-      setEventAllowProgressiveDiscount(false)
+      setEditingAlbum(null)
+      setAlbumName("")
+      setAlbumDate("")
+      setAlbumLocation("")
+      setAlbumCoverImage("")
+      setAlbumCategory("outros")
+      setAlbumPricePerPhoto("")
+      setAlbumAllowFreeDownload(false)
+      setAlbumAllowProgressiveDiscount(false)
     } catch (error) {
-      console.error("Error updating event:", error)
+      console.error("Error updating album:", error)
       const errorMessage = error instanceof Error ? error.message : "Erro ao atualizar álbum"
-      setUpdateEventError(errorMessage)
+      setUpdateAlbumError(errorMessage)
       toast.error("Erro ao atualizar álbum", {
         description: errorMessage,
       })
     } finally {
-      setIsUpdatingEvent(false)
+      setIsUpdatingAlbum(false)
     }
   }
 
@@ -296,7 +296,7 @@ export default function DashboardPage() {
               <Settings className="mr-2 h-4 w-4" />
               Configuracoes
             </Button>
-            <Button size="sm" onClick={() => setIsCreateEventOpen(true)}>
+            <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Novo álbum
             </Button>
@@ -307,7 +307,7 @@ export default function DashboardPage() {
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatsCard
             title="Total de Álbuns"
-            value={stats.totalEvents}
+            value={stats.totalAlbums}
             icon={Calendar}
             trend={{ value: 12, isPositive: true }}
           />
@@ -333,7 +333,7 @@ export default function DashboardPage() {
         <Tabs defaultValue="overview" className="space-y-6">
           <TabsList className="bg-secondary">
             <TabsTrigger value="overview">Visao Geral</TabsTrigger>
-            <TabsTrigger value="events">Meus álbuns</TabsTrigger>
+            <TabsTrigger value="albums">Meus álbuns</TabsTrigger>
             <TabsTrigger value="wallet">Carteira</TabsTrigger>
           </TabsList>
 
@@ -401,7 +401,7 @@ export default function DashboardPage() {
                             <ImageIcon className="h-5 w-5 text-accent" />
                           </div>
                           <div>
-                            <p className="text-sm font-medium line-clamp-1">{sale.eventName}</p>
+                            <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
                             <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
                           </div>
                         </div>
@@ -454,37 +454,37 @@ export default function DashboardPage() {
             </div>
           </TabsContent>
 
-          {/* Events Tab */}
-          <TabsContent value="events" className="space-y-6">
+          {/* Albums Tab */}
+          <TabsContent value="albums" className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {photographerEvents.map((event) => {
-                const eventWallet = wallet.events.find((e) => e.eventId === event.id)
+              {photographerAlbums.map((album) => {
+                const albumWallet = wallet.albums.find((a) => a.albumId === album.id)
                 return (
-                  <Card key={event.id} className="border-border bg-card">
+                  <Card key={album.id} className="border-border bg-card">
                     <div className="relative aspect-video overflow-hidden rounded-t-lg">
                       <Image
-                        src={event.coverImage || "/placeholder.svg"}
-                        alt={event.name}
+                        src={album.coverImage || "/placeholder.svg"}
+                        alt={album.name}
                         fill
                         className="object-cover"
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />
                       <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
                       <Badge className="absolute right-2 top-2 bg-accent text-accent-foreground">
-                        {event.totalPhotos} fotos
+                        {album.totalPhotos} fotos
                       </Badge>
                     </div>
                     <CardContent className="p-4">
-                      <h3 className="font-semibold line-clamp-1">{event.name}</h3>
+                      <h3 className="font-semibold line-clamp-1">{album.name}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {new Date(event.date).toLocaleDateString("pt-BR")} - {event.location}
+                        {new Date(album.date).toLocaleDateString("pt-BR")} - {album.location}
                       </p>
-                      {eventWallet && (
+                      {albumWallet && (
                         <div className="mt-4 space-y-2">
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Vendas</span>
                             <span className="font-medium">
-                              {formatCurrency(eventWallet.totalSales)}
+                              {formatCurrency(albumWallet.totalSales)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between text-sm">
@@ -493,7 +493,7 @@ export default function DashboardPage() {
                               Disponivel
                             </span>
                             <span className="font-medium text-success">
-                              {formatCurrency(eventWallet.availableAmount)}
+                              {formatCurrency(albumWallet.availableAmount)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between text-sm">
@@ -501,13 +501,13 @@ export default function DashboardPage() {
                               <Clock className="h-3 w-3" />
                               Pendente
                             </span>
-                            <span>{formatCurrency(eventWallet.pendingAmount)}</span>
+                            <span>{formatCurrency(albumWallet.pendingAmount)}</span>
                           </div>
                         </div>
                       )}
                       <div className="mt-4 flex gap-2">
                         <Button variant="outline" size="sm" className="flex-1 bg-transparent" asChild>
-                          <Link href={`/album/${event.id}`}>
+                          <Link href={`/album/${album.id}`}>
                             <ArrowUpRight className="mr-1 h-4 w-4" />
                             Ver
                           </Link>
@@ -516,7 +516,7 @@ export default function DashboardPage() {
                           variant="outline" 
                           size="sm" 
                           className="flex-1 bg-transparent"
-                          onClick={() => handleEditEvent(event)}
+                          onClick={() => handleEditAlbum(album)}
                         >
                           <Pencil className="mr-1 h-4 w-4" />
                           Editar
@@ -525,7 +525,7 @@ export default function DashboardPage() {
                           variant="outline" 
                           size="sm" 
                           className="flex-1 bg-transparent"
-                          onClick={() => setUploadEventId(event.id)}
+                          onClick={() => setUploadAlbumId(album.id)}
                         >
                           <Upload className="mr-1 h-4 w-4" />
                           Enviar
@@ -560,20 +560,20 @@ export default function DashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {wallet.events.map((eventBalance) => (
-                      <TableRow key={eventBalance.eventId} className="border-border">
-                        <TableCell className="font-medium">{eventBalance.eventName}</TableCell>
+                    {wallet.albums.map((albumBalance) => (
+                      <TableRow key={albumBalance.albumId} className="border-border">
+                        <TableCell className="font-medium">{albumBalance.albumName}</TableCell>
                         <TableCell className="text-right">
-                          {formatCurrency(eventBalance.totalSales)}
+                          {formatCurrency(albumBalance.totalSales)}
                         </TableCell>
                         <TableCell className="text-right text-success">
-                          {formatCurrency(eventBalance.availableAmount)}
+                          {formatCurrency(albumBalance.availableAmount)}
                         </TableCell>
                         <TableCell className="text-right text-muted-foreground">
-                          {formatCurrency(eventBalance.pendingAmount)}
+                          {formatCurrency(albumBalance.pendingAmount)}
                         </TableCell>
                         <TableCell className="text-right">
-                          {formatCurrency(eventBalance.withdrawnAmount)}
+                          {formatCurrency(albumBalance.withdrawnAmount)}
                         </TableCell>
                         <TableCell className="text-right">
                           <Dialog>
@@ -582,7 +582,7 @@ export default function DashboardPage() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  disabled={eventBalance.availableAmount === 0}
+                                  disabled={albumBalance.availableAmount === 0}
                                   {...props}
                                 >
                                   Sacar
@@ -593,14 +593,14 @@ export default function DashboardPage() {
                               <DialogHeader>
                                 <DialogTitle>Solicitar Saque</DialogTitle>
                                 <DialogDescription>
-                                  Saque do álbum: {eventBalance.eventName}
+                                  Saque do álbum: {albumBalance.albumName}
                                 </DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 py-4">
                                 <div className="rounded-lg bg-accent/10 p-4">
                                   <p className="text-sm text-muted-foreground">Disponivel para saque</p>
                                   <p className="text-2xl font-bold text-accent">
-                                    {formatCurrency(eventBalance.availableAmount)}
+                                    {formatCurrency(albumBalance.availableAmount)}
                                   </p>
                                 </div>
                                 <div className="space-y-2">
@@ -609,7 +609,7 @@ export default function DashboardPage() {
                                     id="amount"
                                     type="number"
                                     placeholder="0,00"
-                                    max={eventBalance.availableAmount}
+                                    max={albumBalance.availableAmount}
                                     className="bg-secondary"
                                   />
                                 </div>
@@ -655,8 +655,8 @@ export default function DashboardPage() {
         </Tabs>
       </main>
 
-      {/* Create Event Dialog */}
-      <Dialog open={isCreateEventOpen} onOpenChange={setIsCreateEventOpen}>
+      {/* Create Album Dialog */}
+      <Dialog open={isCreateAlbumOpen} onOpenChange={setIsCreateAlbumOpen}>
         <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
             <DialogTitle>Criar novo álbum</DialogTitle>
@@ -664,58 +664,58 @@ export default function DashboardPage() {
               Preencha os dados do novo álbum
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleCreateEvent} className="space-y-4">
+          <form onSubmit={handleCreateAlbum} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="eventName">Nome do álbum *</Label>
+              <Label htmlFor="albumName">Nome do álbum *</Label>
               <Input
-                id="eventName"
-                value={eventName}
-                onChange={(e) => setEventName(e.target.value)}
+                id="albumName"
+                value={albumName}
+                onChange={(e) => setAlbumName(e.target.value)}
                 placeholder="Ex: Casamento João e Maria"
                 required
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="eventDate">Data do álbum *</Label>
+              <Label htmlFor="albumDate">Data do álbum *</Label>
               <Input
-                id="eventDate"
+                id="albumDate"
                 type="datetime-local"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
+                value={albumDate}
+                onChange={(e) => setAlbumDate(e.target.value)}
                 required
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="eventLocation">Localização</Label>
+              <Label htmlFor="albumLocation">Localização</Label>
               <Input
-                id="eventLocation"
-                value={eventLocation}
-                onChange={(e) => setEventLocation(e.target.value)}
+                id="albumLocation"
+                value={albumLocation}
+                onChange={(e) => setAlbumLocation(e.target.value)}
                 placeholder="Ex: São Paulo, SP"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="eventCoverImage">URL da Imagem de Capa</Label>
+              <Label htmlFor="albumCoverImage">URL da Imagem de Capa</Label>
               <Input
-                id="eventCoverImage"
-                value={eventCoverImage}
-                onChange={(e) => setEventCoverImage(e.target.value)}
+                id="albumCoverImage"
+                value={albumCoverImage}
+                onChange={(e) => setAlbumCoverImage(e.target.value)}
                 placeholder="https://..."
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="eventCategory">Categoria</Label>
-                <Select value={eventCategory} onValueChange={(value: any) => setEventCategory(value)}>
+                <Label htmlFor="albumCategory">Categoria</Label>
+                <Select value={albumCategory} onValueChange={(value: any) => setAlbumCategory(value)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EVENT_CATEGORIES.map((c) => (
+                    {ALBUM_CATEGORIES.map((c) => (
                       <SelectItem key={c.value} value={c.value}>
                         {c.label}
                       </SelectItem>
@@ -725,14 +725,14 @@ export default function DashboardPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="eventPricePerPhoto">Preço por foto (R$)</Label>
+                <Label htmlFor="albumPricePerPhoto">Preço por foto (R$)</Label>
                 <Input
-                  id="eventPricePerPhoto"
+                  id="albumPricePerPhoto"
                   type="number"
                   step="0.01"
                   min="0"
-                  value={eventPricePerPhoto}
-                  onChange={(e) => setEventPricePerPhoto(e.target.value)}
+                  value={albumPricePerPhoto}
+                  onChange={(e) => setAlbumPricePerPhoto(e.target.value)}
                   placeholder="0.00"
                 />
               </div>
@@ -741,21 +741,21 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <Label className="text-sm text-muted-foreground">Download gratuito — Permitir download gratuito das fotos</Label>
               <Switch
-                checked={eventAllowFreeDownload}
-                onCheckedChange={setEventAllowFreeDownload}
+                checked={albumAllowFreeDownload}
+                onCheckedChange={setAlbumAllowFreeDownload}
               />
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <Label className="text-sm text-muted-foreground">Desconto progressivo — ≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
               <Switch
-                checked={eventAllowProgressiveDiscount}
-                onCheckedChange={setEventAllowProgressiveDiscount}
+                checked={albumAllowProgressiveDiscount}
+                onCheckedChange={setAlbumAllowProgressiveDiscount}
               />
             </div>
 
-            {createEventError && (
+            {createAlbumError && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-                {createEventError}
+                {createAlbumError}
               </div>
             )}
 
@@ -763,14 +763,14 @@ export default function DashboardPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setIsCreateEventOpen(false)}
-                disabled={isCreatingEvent}
+                onClick={() => setIsCreateAlbumOpen(false)}
+                disabled={isCreatingAlbum}
                 className="w-full sm:w-auto"
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isCreatingEvent} className="w-full sm:w-auto">
-                {isCreatingEvent ? (
+              <Button type="submit" disabled={isCreatingAlbum} className="w-full sm:w-auto">
+                {isCreatingAlbum ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Criando...
@@ -784,8 +784,8 @@ export default function DashboardPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Event Dialog */}
-      <Dialog open={!!editingEvent} onOpenChange={(open) => !open && setEditingEvent(null)}>
+      {/* Edit Album Dialog */}
+      <Dialog open={!!editingAlbum} onOpenChange={(open) => !open && setEditingAlbum(null)}>
         <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
             <DialogTitle>Editar álbum</DialogTitle>
@@ -793,10 +793,10 @@ export default function DashboardPage() {
               Atualize as informações do álbum.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleUpdateEvent} className="space-y-4 py-2">
-            {updateEventError && (
+          <form onSubmit={handleUpdateAlbum} className="space-y-4 py-2">
+            {updateAlbumError && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-                {updateEventError}
+                {updateAlbumError}
               </div>
             )}
             <div className="space-y-2">
@@ -804,8 +804,8 @@ export default function DashboardPage() {
               <Input
                 id="edit-name"
                 name="name"
-                value={eventName}
-                onChange={(e) => setEventName(e.target.value)}
+                value={albumName}
+                onChange={(e) => setAlbumName(e.target.value)}
                 required
               />
             </div>
@@ -815,8 +815,8 @@ export default function DashboardPage() {
                 id="edit-date"
                 name="date"
                 type="date"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
+                value={albumDate}
+                onChange={(e) => setAlbumDate(e.target.value)}
                 required
               />
             </div>
@@ -825,8 +825,8 @@ export default function DashboardPage() {
               <Input
                 id="edit-location"
                 name="location"
-                value={eventLocation}
-                onChange={(e) => setEventLocation(e.target.value)}
+                value={albumLocation}
+                onChange={(e) => setAlbumLocation(e.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -834,8 +834,8 @@ export default function DashboardPage() {
               <Input
                 id="edit-cover_image"
                 name="cover_image"
-                value={eventCoverImage}
-                onChange={(e) => setEventCoverImage(e.target.value)}
+                value={albumCoverImage}
+                onChange={(e) => setAlbumCoverImage(e.target.value)}
                 placeholder="https://..."
               />
             </div>
@@ -844,15 +844,15 @@ export default function DashboardPage() {
                 <Label htmlFor="edit-category">Categoria</Label>
                 <Select
                   name="category"
-                  value={eventCategory}
-                  onValueChange={(value) => setEventCategory(value as Event["category"])}
+                  value={albumCategory}
+                  onValueChange={(value) => setAlbumCategory(value as Album["category"])}
                   required
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione uma categoria" />
                   </SelectTrigger>
                   <SelectContent>
-                    {EVENT_CATEGORIES.map((c) => (
+                    {ALBUM_CATEGORIES.map((c) => (
                       <SelectItem key={c.value} value={c.value}>
                         {c.label}
                       </SelectItem>
@@ -867,8 +867,8 @@ export default function DashboardPage() {
                   name="price_per_photo"
                   type="number"
                   step="0.01"
-                  value={eventPricePerPhoto}
-                  onChange={(e) => setEventPricePerPhoto(e.target.value)}
+                  value={albumPricePerPhoto}
+                  onChange={(e) => setAlbumPricePerPhoto(e.target.value)}
                   required
                 />
               </div>
@@ -876,29 +876,29 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <Label className="text-sm text-muted-foreground">Download gratuito — Permitir download gratuito das fotos</Label>
               <Switch
-                checked={eventAllowFreeDownload}
-                onCheckedChange={setEventAllowFreeDownload}
+                checked={albumAllowFreeDownload}
+                onCheckedChange={setAlbumAllowFreeDownload}
               />
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <Label className="text-sm text-muted-foreground">Desconto progressivo — ≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
               <Switch
-                checked={eventAllowProgressiveDiscount}
-                onCheckedChange={setEventAllowProgressiveDiscount}
+                checked={albumAllowProgressiveDiscount}
+                onCheckedChange={setAlbumAllowProgressiveDiscount}
               />
             </div>
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setEditingEvent(null)}
-                disabled={isUpdatingEvent}
+                onClick={() => setEditingAlbum(null)}
+                disabled={isUpdatingAlbum}
                 className="w-full sm:w-auto"
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isUpdatingEvent} className="w-full sm:w-auto">
-                {isUpdatingEvent ? (
+              <Button type="submit" disabled={isUpdatingAlbum} className="w-full sm:w-auto">
+                {isUpdatingAlbum ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Atualizando...
@@ -913,7 +913,7 @@ export default function DashboardPage() {
       </Dialog>
 
       {/* Upload Photos Dialog */}
-      <Dialog open={!!uploadEventId} onOpenChange={(open) => !open && setUploadEventId(null)}>
+      <Dialog open={!!uploadAlbumId} onOpenChange={(open) => !open && setUploadAlbumId(null)}>
         <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
             <DialogTitle>Enviar Fotos</DialogTitle>
@@ -921,18 +921,18 @@ export default function DashboardPage() {
               Selecione as fotos para enviar ao álbum
             </DialogDescription>
           </DialogHeader>
-          {uploadEventId && (
+          {uploadAlbumId && (
             <PhotoUpload
-              eventId={uploadEventId}
+              albumId={uploadAlbumId}
               onUploadSuccess={async () => {
-                setUploadEventId(null)
+                setUploadAlbumId(null)
                 // Recarregar álbuns para atualizar contagem de fotos
-                await loadEvents()
+                await loadAlbums()
               }}
             />
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setUploadEventId(null)}>
+            <Button variant="outline" onClick={() => setUploadAlbumId(null)}>
               Fechar
             </Button>
           </DialogFooter>

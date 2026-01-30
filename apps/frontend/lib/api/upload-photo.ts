@@ -1,5 +1,5 @@
 /**
- * Upload de foto para evento (módulo isolado para evitar falha de resolução no build).
+ * Upload de foto para álbum (módulo isolado para evitar falha de resolução no build).
  */
 
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
@@ -7,12 +7,12 @@ import { getAccessToken } from "./auth"
 
 export interface PhotoUploadResponse {
     id: string
-    event_id: string
+    album_id: string
     watermark_url: string | null
     created_at: string
 }
 
-export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUploadResponse> {
+export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUploadResponse> {
     const token = getAccessToken()
     if (!token) {
         throw new Error("Usuário não autenticado")
@@ -21,7 +21,7 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
     const formData = new FormData()
     formData.append("file", file)
 
-    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(eventId)}`, {
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(albumId)}`, {
         method: "POST",
         headers: {
             Authorization: `Bearer ${token}`,

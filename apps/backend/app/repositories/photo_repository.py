@@ -13,9 +13,9 @@ class PhotoRepository:
         stmt = select(Photo).where(Photo.id == photo_id)
         return self.db.scalar(stmt)
 
-    def get_by_event(self, event_id: UUID) -> list[Photo]:
-        """Obtém todas as fotos de um evento"""
-        stmt = select(Photo).where(Photo.event_id == event_id)
+    def get_by_album(self, album_id: UUID) -> list[Photo]:
+        """Obtém todas as fotos de um álbum"""
+        stmt = select(Photo).where(Photo.album_id == album_id)
         return list(self.db.scalars(stmt).all())
 
     def create(self, photo: Photo) -> Photo:
@@ -24,7 +24,7 @@ class PhotoRepository:
         self.db.commit()
         self.db.refresh(photo)
         # Expirar relacionamentos para evitar recursão na serialização
-        self.db.expire(photo, ['event', 'order_items'])
+        self.db.expire(photo, ['album', 'order_items'])
         return photo
 
     def delete(self, photo: Photo) -> None:

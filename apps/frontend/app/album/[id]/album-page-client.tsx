@@ -27,17 +27,17 @@ import {
   ScanFace,
   Trash2,
 } from "lucide-react"
-import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
-import { searchFacesInEvent } from "@/lib/api/facial-search"
-import type { Photo, Event } from "@/lib/types"
+import { fetchAlbumById, fetchPhotosByAlbumId, deletePhoto } from "@/lib/api"
+import { searchFacesInAlbum } from "@/lib/api/facial-search"
+import type { Photo, Album } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { toast } from "@/lib/utils/toast"
 import { Loader2 } from "lucide-react"
 
-export default function EventPageClient({ id }: { id: string }) {
-  const [event, setEvent] = useState<Event | null>(null)
-  const [eventPhotos, setEventPhotos] = useState<Photo[]>([])
+export default function AlbumPageClient({ id }: { id: string }) {
+  const [album, setAlbum] = useState<Album | null>(null)
+  const [albumPhotos, setAlbumPhotos] = useState<Photo[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -61,33 +61,33 @@ export default function EventPageClient({ id }: { id: string }) {
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
 
   // Verificar se o usuário é o fotógrafo dono do álbum
-  const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
+  const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
 
   useEffect(() => {
-    async function loadEventData() {
+    async function loadAlbumData() {
       try {
         setIsLoading(true)
         setError(null)
         
         // Buscar álbum
-        const eventData = await fetchEventById(id)
-        if (!eventData) {
+        const albumData = await fetchAlbumById(id)
+        if (!albumData) {
           setError("Álbum não encontrado")
           setIsLoading(false)
           return
         }
-        setEvent(eventData)
+        setAlbum(albumData)
 
-        // Buscar fotos (após ter o evento para usar o preço)
+        // Buscar fotos (após ter o álbum para usar o preço)
         try {
-          const photos = await fetchPhotosByEventId(id, eventData.pricePerPhoto)
-          setEventPhotos(photos)
+          const photos = await fetchPhotosByAlbumId(id, albumData.pricePerPhoto)
+          setAlbumPhotos(photos)
         } catch (photoError) {
           console.warn("Error loading photos:", photoError)
-          setEventPhotos([])
+          setAlbumPhotos([])
         }
       } catch (err) {
-        console.error("Error loading event:", err)
+        console.error("Error loading album:", err)
         const errorMessage = err instanceof Error ? err.message : "Erro ao carregar álbum. Tente novamente mais tarde."
         setError(errorMessage)
       } finally {
@@ -95,12 +95,12 @@ export default function EventPageClient({ id }: { id: string }) {
       }
     }
 
-    loadEventData()
+    loadAlbumData()
   }, [id])
 
   useEffect(() => {
-    if (event) {
-      const date = new Date(event.date)
+    if (album) {
+      const date = new Date(album.date)
       const formatted = new Intl.DateTimeFormat("pt-BR", {
         weekday: "long",
         day: "2-digit",
@@ -109,7 +109,7 @@ export default function EventPageClient({ id }: { id: string }) {
       }).format(date)
       setFormattedDate(formatted)
     }
-  }, [event?.date])
+  }, [album?.date])
 
   // Limpar seleção de fotos que foram adicionadas ao carrinho
   useEffect(() => {
@@ -127,8 +127,8 @@ export default function EventPageClient({ id }: { id: string }) {
   }, [cart, isInCart])
 
   const handleAddToCart = (photo: Photo) => {
-    if (!event) return
-    addToCart(photo, event)
+    if (!album) return
+    addToCart(photo, album)
     // Remover da seleção após adicionar ao carrinho
     setSelectedPhotosForCart(prev => {
       const newSet = new Set(prev)
@@ -168,13 +168,13 @@ export default function EventPageClient({ id }: { id: string }) {
   }
 
   const handleAddSelectedToCart = () => {
-    if (!event) return
+    if (!album) return
     // Adicionar todas as fotos selecionadas ao carrinho
     const photosToAdd = Array.from(selectedPhotosForCart)
     photosToAdd.forEach(photoId => {
-      const photo = eventPhotos.find(p => p.id === photoId)
+      const photo = albumPhotos.find(p => p.id === photoId)
       if (photo && !isInCart(photoId)) {
-        addToCart(photo, event)
+        addToCart(photo, album)
       }
     })
     // Limpar seleção imediatamente após adicionar
@@ -212,7 +212,7 @@ export default function EventPageClient({ id }: { id: string }) {
 
   const handleSelectAllPhotos = () => {
     if (!isOwner) return
-    const allPhotoIds = new Set(eventPhotos.map(p => p.id))
+    const allPhotoIds = new Set(albumPhotos.map(p => p.id))
     setSelectedPhotosForDelete(allPhotoIds)
   }
 
@@ -267,7 +267,7 @@ export default function EventPageClient({ id }: { id: string }) {
       )
 
       // Remover da lista local
-      setEventPhotos((prev) => prev.filter((p) => !successfulIds.includes(p.id)))
+      setAlbumPhotos((prev) => prev.filter((p) => !successfulIds.includes(p.id)))
 
       // Remover do carrinho se estiver
       successfulIds.forEach((photoId) => {
@@ -318,7 +318,7 @@ export default function EventPageClient({ id }: { id: string }) {
       await deletePhoto(photoId)
       
       // Remover da lista local
-      setEventPhotos((prev) => prev.filter((p) => p.id !== photoId))
+      setAlbumPhotos((prev) => prev.filter((p) => p.id !== photoId))
       
       // Remover do carrinho se estiver
       if (isInCart(photoId)) {
@@ -379,18 +379,18 @@ export default function EventPageClient({ id }: { id: string }) {
 
   const currentPhotoIndex = useMemo(() => {
     if (!viewingPhoto) return -1
-    return eventPhotos.findIndex((p) => p.id === viewingPhoto.id)
-  }, [viewingPhoto, eventPhotos])
+    return albumPhotos.findIndex((p) => p.id === viewingPhoto.id)
+  }, [viewingPhoto, albumPhotos])
 
   const handlePreviousPhoto = () => {
     if (currentPhotoIndex > 0) {
-      setViewingPhoto(eventPhotos[currentPhotoIndex - 1])
+      setViewingPhoto(albumPhotos[currentPhotoIndex - 1])
     }
   }
 
   const handleNextPhoto = () => {
-    if (currentPhotoIndex < eventPhotos.length - 1) {
-      setViewingPhoto(eventPhotos[currentPhotoIndex + 1])
+    if (currentPhotoIndex < albumPhotos.length - 1) {
+      setViewingPhoto(albumPhotos[currentPhotoIndex + 1])
     }
   }
 
@@ -415,7 +415,7 @@ export default function EventPageClient({ id }: { id: string }) {
       }, 300)
 
       // Fazer busca facial real
-      const matchingPhotos = await searchFacesInEvent(id, file, 0.6)
+      const matchingPhotos = await searchFacesInAlbum(id, file, 0.6)
       
       if (progressInterval) clearInterval(progressInterval)
       setSearchProgress(100)
@@ -479,13 +479,13 @@ export default function EventPageClient({ id }: { id: string }) {
 
   const displayPhotos = useMemo(() => {
     if (facialResults.length > 0) {
-      return eventPhotos.filter((p) => facialResults.includes(p.id))
+      return albumPhotos.filter((p) => facialResults.includes(p.id))
     }
-    return eventPhotos
-  }, [eventPhotos, facialResults])
+    return albumPhotos
+  }, [albumPhotos, facialResults])
 
   // URL pública do álbum para compartilhamento
-  const eventShareUrl = useMemo(() => {
+  const albumShareUrl = useMemo(() => {
     if (typeof window !== "undefined") {
       return `${window.location.origin}/album/${id}`
     }
@@ -494,7 +494,7 @@ export default function EventPageClient({ id }: { id: string }) {
   }, [id])
 
   const handleShareWhatsapp = () => {
-    const text = `Veja suas fotos do álbum ${event?.name || ""}: ${eventShareUrl}`
+    const text = `Veja suas fotos do álbum ${album?.name || ""}: ${albumShareUrl}`
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`
     if (typeof window !== "undefined") {
       window.open(url, "_blank", "noopener,noreferrer")
@@ -504,14 +504,14 @@ export default function EventPageClient({ id }: { id: string }) {
   const handleCopyLink = async () => {
     try {
       if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(eventShareUrl)
+        await navigator.clipboard.writeText(albumShareUrl)
         toast.success("Link copiado!", {
           description: "Você já pode colar e compartilhar onde quiser.",
         })
       } else {
         // Fallback simples
         const dummy = document.createElement("input")
-        dummy.value = eventShareUrl
+        dummy.value = albumShareUrl
         document.body.appendChild(dummy)
         dummy.select()
         document.execCommand("copy")
@@ -537,7 +537,7 @@ export default function EventPageClient({ id }: { id: string }) {
     )
   }
 
-  if (error || !event) {
+  if (error || !album) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
         <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
@@ -555,8 +555,8 @@ export default function EventPageClient({ id }: { id: string }) {
 
       <div className="relative h-48 sm:h-64 md:h-80">
         <Image
-          src={event.coverImage || "/placeholder.svg"}
-          alt={event.name}
+          src={album.coverImage || "/placeholder.svg"}
+          alt={album.name}
           fill
           className="object-cover"
           priority
@@ -572,7 +572,7 @@ export default function EventPageClient({ id }: { id: string }) {
               <span className="hidden sm:inline">Voltar para álbuns</span>
               <span className="sm:hidden">Voltar</span>
             </Link>
-            <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{event.name}</h1>
+            <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{album.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Calendar className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
@@ -580,11 +580,11 @@ export default function EventPageClient({ id }: { id: string }) {
               </span>
               <span className="flex items-center gap-1">
                 <MapPin className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
-                <span className="truncate">{event.location}</span>
+                <span className="truncate">{album.location}</span>
               </span>
               <span className="flex items-center gap-1">
                 <User className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
-                <span className="truncate">{event.photographerName}</span>
+                <span className="truncate">{album.photographerName}</span>
               </span>
             </div>
           </div>
@@ -598,17 +598,17 @@ export default function EventPageClient({ id }: { id: string }) {
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-lg font-semibold">Gerenciar Fotos</h3>
               <Badge variant="secondary" className="text-sm">
-                {eventPhotos.length} foto{eventPhotos.length !== 1 ? "s" : ""} no álbum
+                {albumPhotos.length} foto{albumPhotos.length !== 1 ? "s" : ""} no álbum
               </Badge>
             </div>
             <PhotoUpload
-              eventId={id}
+              albumId={id}
               onUploadSuccess={async () => {
                 // Recarregar fotos após upload bem-sucedido
                 try {
-                  if (event) {
-                    const photos = await fetchPhotosByEventId(id, event.pricePerPhoto)
-                    setEventPhotos(photos)
+                  if (album) {
+                    const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
+                    setAlbumPhotos(photos)
                   }
                 } catch (error) {
                   console.error("Error reloading photos:", error)
@@ -616,14 +616,14 @@ export default function EventPageClient({ id }: { id: string }) {
               }}
             />
             {/* Botões de seleção em massa */}
-            {eventPhotos.length > 0 && (
+            {albumPhotos.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={handleSelectAllPhotos}
-                    disabled={selectedPhotosForDelete.size === eventPhotos.length}
+                    disabled={selectedPhotosForDelete.size === albumPhotos.length}
                   >
                     Selecionar Todas
                   </Button>
@@ -748,7 +748,7 @@ export default function EventPageClient({ id }: { id: string }) {
             </Badge>
             {!isOwner && (
               <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-                R$ {event.pricePerPhoto.toFixed(2)}/foto
+                R$ {album.pricePerPhoto.toFixed(2)}/foto
               </Badge>
             )}
           </div>
@@ -794,7 +794,7 @@ export default function EventPageClient({ id }: { id: string }) {
               {/* QR Code gerado via serviço externo, sem dependência extra */}
               <Image
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
-                  eventShareUrl,
+                  albumShareUrl,
                 )}`}
                 alt="QR Code do álbum"
                 width={320}
@@ -803,7 +803,7 @@ export default function EventPageClient({ id }: { id: string }) {
               />
             </div>
             <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
-              {eventShareUrl}
+              {albumShareUrl}
             </p>
           </div>
         )}
@@ -855,18 +855,18 @@ export default function EventPageClient({ id }: { id: string }) {
             photo={viewingPhoto}
             isOpen={!!viewingPhoto}
             onClose={() => setViewingPhoto(null)}
-            onAddToCart={!isOwner && viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
+            onAddToCart={!isOwner && viewingPhoto && album ? () => handleAddToCart(viewingPhoto) : undefined}
             onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
             onDelete={isOwner ? handleDeletePhoto : undefined}
             onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
             onPrevious={handlePreviousPhoto}
             onNext={handleNextPhoto}
             hasPrevious={currentPhotoIndex > 0}
-            hasNext={currentPhotoIndex < eventPhotos.length - 1}
+            hasNext={currentPhotoIndex < albumPhotos.length - 1}
             isOwner={!!isOwner}
             isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
-            allPhotos={eventPhotos}
-            event={event}
+            allPhotos={albumPhotos}
+            album={album}
           />
 
       <CartSidebar
@@ -876,7 +876,7 @@ export default function EventPageClient({ id }: { id: string }) {
         onRemoveItem={handleRemoveFromCart}
         onCheckout={() => {
           setCartOpen(false)
-          window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&event=${event?.id || ""}`
+          window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&album=${album?.id || ""}`
         }}
       />
 

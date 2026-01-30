@@ -25,7 +25,7 @@ class Order(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)  # Nullable para guest checkout
     customer_email = Column(String, nullable=True)  # Email para guest checkout
-    event_id = Column(UUID(as_uuid=True), ForeignKey("events.id"), nullable=False)
+    album_id = Column(UUID(as_uuid=True), ForeignKey("albums.id"), nullable=False)
     total_amount = Column(Numeric(10, 2), nullable=False)
     status = Column(SQLEnum(OrderStatus), nullable=False, default=OrderStatus.PENDING)
     payment_provider = Column(SQLEnum(PaymentProvider), nullable=True)
@@ -33,7 +33,7 @@ class Order(Base):
 
     # Relationships
     user = relationship("User", backref="orders")
-    event = relationship("Event", backref="orders")
+    album = relationship("Album", backref="orders")
     items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
 
 

@@ -13,14 +13,14 @@ class OrderItemCreate(BaseModel):
 
 class OrderCreate(BaseModel):
     """Schema para criar pedido (requer autenticação)"""
-    event_id: UUID
+    album_id: UUID
     items: List[OrderItemCreate]
     payment_provider: Optional[PaymentProvider] = None
 
 
 class GuestOrderCreate(BaseModel):
     """Schema para criar pedido como convidado (não requer autenticação)"""
-    event_id: UUID
+    album_id: UUID
     customer_email: EmailStr
     customer_name: Optional[str] = None
     items: List[OrderItemCreate]
@@ -40,7 +40,7 @@ class OrderResponse(BaseModel):
     id: UUID
     user_id: Optional[UUID] = None
     customer_email: Optional[str] = None
-    event_id: UUID
+    album_id: UUID
     total_amount: Decimal
     status: OrderStatus
     payment_provider: Optional[PaymentProvider] = None

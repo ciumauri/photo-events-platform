@@ -1,11 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api import events, auth, photos, orders, facial_search, photographers, admin
+from app.api import albums, auth, photos, orders, facial_search, photographers, admin
 
 app = FastAPI(
     title="Photo Events Platform API",
-    description="API para plataforma de venda de fotos de eventos",
+    description="API para plataforma de venda de fotos de álbuns",
     version="1.0.0",
 )
 
@@ -20,7 +20,7 @@ app.add_middleware(
 
 # Rotas
 app.include_router(auth.router)
-app.include_router(events.router)
+app.include_router(albums.router)
 app.include_router(photos.router)
 app.include_router(orders.router)
 app.include_router(photographers.router)

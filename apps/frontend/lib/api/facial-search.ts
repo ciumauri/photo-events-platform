@@ -25,10 +25,10 @@ export class FacialSearchError extends Error {
 }
 
 /**
- * Busca fotos em um evento usando reconhecimento facial
+ * Busca fotos em um álbum usando reconhecimento facial
  */
-export async function searchFacesInEvent(
-    eventId: string,
+export async function searchFacesInAlbum(
+    albumId: string,
     file: File,
     tolerance: number = 0.6
 ): Promise<Photo[]> {
@@ -36,7 +36,7 @@ export async function searchFacesInEvent(
         const formData = new FormData()
         formData.append("file", file)
 
-        const url = new URL(`${API_BASE_URL}/api/facial-search/event/${eventId}`)
+        const url = new URL(`${API_BASE_URL}/api/facial-search/album/${albumId}`)
         url.searchParams.append("tolerance", tolerance.toString())
 
         const response = await fetch(url.toString(), {
@@ -79,7 +79,7 @@ export async function searchFacesInEvent(
         const data: ApiPhoto[] = await response.json()
 
         // Converter para o formato do frontend
-        // Usar preço do evento (precisaremos passar isso como parâmetro depois)
+        // Usar preço do álbum (precisaremos passar isso como parâmetro depois)
         return data.map((photo) =>
             mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, 0)
         )
@@ -99,3 +99,7 @@ export async function searchFacesInEvent(
         )
     }
 }
+
+// Alias para compatibilidade (deprecated)
+/** @deprecated Use searchFacesInAlbum instead */
+export const searchFacesInEvent = searchFacesInAlbum

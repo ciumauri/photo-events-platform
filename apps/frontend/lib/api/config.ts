@@ -49,17 +49,17 @@ export const getApiBaseUrl = () => {
 export const API_BASE_URL = getApiBaseUrl()
 
 export const API_ENDPOINTS = {
-  events: "/api/events/",  // Com trailing slash para evitar redirect
-  event: (id: string) => `/api/events/${id}`,
+  albums: "/api/albums/",  // Com trailing slash para evitar redirect
+  album: (id: string) => `/api/albums/${id}`,
   photographer: (id: string) => `/api/photographers/${id}`,
-  photographerEvents: (id: string) => `/api/photographers/${id}/events`,
+  photographerAlbums: (id: string) => `/api/photographers/${id}/albums`,
   photographerBySlug: (slug: string) => `/api/photographers/by-slug/${encodeURIComponent(slug)}`,
-  photographerEventsBySlug: (slug: string) => `/api/photographers/by-slug/${encodeURIComponent(slug)}/events`,
+  photographerAlbumsBySlug: (slug: string) => `/api/photographers/by-slug/${encodeURIComponent(slug)}/albums`,
   photos: "/api/photos/",
   photo: (id: string) => `/api/photos/${id}`,
   photoDownload: (id: string) => `/api/photos/${id}/download`,
-  uploadPhoto: (eventId: string) => `/api/photos/upload/${eventId}`,
-  photosByEvent: (eventId: string) => `/api/photos/event/${eventId}`,
+  uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
+  photosByAlbum: (albumId: string) => `/api/photos/album/${albumId}`,
   orders: "/api/orders/",
   health: "/health",
 } as const

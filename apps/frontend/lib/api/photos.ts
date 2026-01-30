@@ -8,7 +8,7 @@ import type { Photo } from "../types"
 
 export interface ApiPhoto {
     id: string
-    event_id: string
+    album_id: string
     original_path: string
     watermark_path: string
     watermark_url: string | null
@@ -18,7 +18,7 @@ export interface ApiPhoto {
 
 export interface PhotoUploadResponse {
     id: string
-    event_id: string
+    album_id: string
     watermark_url: string | null
     created_at: string
 }
@@ -47,7 +47,7 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
 
     return {
         id: apiPhoto.id,
-        eventId: apiPhoto.event_id,
+        albumId: apiPhoto.album_id,
         thumbnailUrl,
         originalUrl,
         price: pricePerPhoto,
@@ -56,11 +56,11 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
 }
 
 /**
- * Busca fotos de um evento
+ * Busca fotos de um álbum
  */
-export async function fetchPhotosByEventId(eventId: string, pricePerPhoto: number = 0): Promise<Photo[]> {
+export async function fetchPhotosByAlbumId(albumId: string, pricePerPhoto: number = 0): Promise<Photo[]> {
     try {
-        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosByEvent(eventId)}`, {
+        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosByAlbum(albumId)}`, {
             method: "GET",
             headers: {
                 "Content-Type": "application/json",
@@ -75,7 +75,7 @@ export async function fetchPhotosByEventId(eventId: string, pricePerPhoto: numbe
         const data: ApiPhoto[] = await response.json()
 
         // Usar thumbnail_url (sem marca d'água) para miniaturas, watermark_url para modal
-        // Usar preço do evento para cada foto
+        // Usar preço do álbum para cada foto
         return data.map((photo) =>
             mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, pricePerPhoto)
         )
@@ -86,9 +86,9 @@ export async function fetchPhotosByEventId(eventId: string, pricePerPhoto: numbe
 }
 
 /**
- * Faz upload de uma foto para um evento
+ * Faz upload de uma foto para um álbum
  */
-export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUploadResponse> {
+export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUploadResponse> {
     const token = getAccessToken()
     if (!token) {
         throw new Error("Usuário não autenticado")
@@ -100,7 +100,7 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
 
         // O timeout do servidor está configurado para 5 minutos
         // Não precisamos de AbortController aqui, o servidor gerencia o timeout
-        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(eventId)}`, {
+        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(albumId)}`, {
             method: "POST",
             headers: {
                 Authorization: `Bearer ${token}`,
@@ -137,7 +137,7 @@ export async function uploadPhoto(eventId: string, file: File): Promise<PhotoUpl
 /**
  * Faz download de uma foto (original sem watermark)
  * Permite download se:
- * - O evento permite download gratuito, OU
+ * - O álbum permite download gratuito, OU
  * - O preço por foto é 0.00, OU
  * - O usuário comprou a foto
  */

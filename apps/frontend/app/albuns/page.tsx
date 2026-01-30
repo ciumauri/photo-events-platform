@@ -3,14 +3,14 @@
 import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { Header } from "@/components/header"
-import { EventCard } from "@/components/event-card"
+import { AlbumCard } from "@/components/album-card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Search, SlidersHorizontal, Loader2 } from "lucide-react"
-import { fetchEvents } from "@/lib/api"
-import type { Event } from "@/lib/types"
-import { EVENT_CATEGORIES, MAIN_HOME_CATEGORIES } from "@/lib/event-categories"
+import { fetchAlbums } from "@/lib/api"
+import type { Album } from "@/lib/types"
+import { ALBUM_CATEGORIES, MAIN_HOME_CATEGORIES } from "@/lib/album-categories"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 export default function AlbunsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
-  const [events, setEvents] = useState<Event[]>([])
+  const [albums, setAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const searchParams = useSearchParams()
@@ -27,21 +27,21 @@ export default function AlbunsPage() {
   const [categorySearch, setCategorySearch] = useState("")
 
   useEffect(() => {
-    async function loadEvents() {
+    async function loadAlbums() {
       try {
         setIsLoading(true)
         setError(null)
-        const data = await fetchEvents()
-        setEvents(data)
+        const data = await fetchAlbums()
+        setAlbums(data)
       } catch (err) {
-        console.error("Error loading events:", err)
+        console.error("Error loading albums:", err)
         setError("Erro ao carregar álbuns. Tente novamente mais tarde.")
       } finally {
         setIsLoading(false)
       }
     }
 
-    loadEvents()
+    loadAlbums()
   }, [])
 
   useEffect(() => {
@@ -55,16 +55,16 @@ export default function AlbunsPage() {
 
   const hasCategoryFilter = selectedCategories.length > 0
 
-  const filteredCategoryOptions = EVENT_CATEGORIES.filter((c) =>
+  const filteredCategoryOptions = ALBUM_CATEGORIES.filter((c) =>
     c.label.toLowerCase().includes(categorySearch.toLowerCase()),
   )
 
-  const filteredEvents = events.filter((event) => {
+  const filteredAlbums = albums.filter((album) => {
     const matchesSearch =
-      event.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      event.location.toLowerCase().includes(searchQuery.toLowerCase())
+      album.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      album.location.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesCategory =
-      !hasCategoryFilter || selectedCategories.includes(event.category)
+      !hasCategoryFilter || selectedCategories.includes(album.category)
     return matchesSearch && matchesCategory
   })
 
@@ -216,8 +216,8 @@ export default function AlbunsPage() {
               "Erro ao carregar álbuns"
             ) : (
               <>
-                {filteredEvents.length} álbum{filteredEvents.length !== 1 ? "s" : ""} encontrado
-                {filteredEvents.length !== 1 ? "s" : ""}
+                {filteredAlbums.length} álbum{filteredAlbums.length !== 1 ? "s" : ""} encontrado
+                {filteredAlbums.length !== 1 ? "s" : ""}
               </>
             )}
           </h2>
@@ -242,10 +242,10 @@ export default function AlbunsPage() {
               Tentar novamente
             </Button>
           </div>
-        ) : filteredEvents.length > 0 ? (
+        ) : filteredAlbums.length > 0 ? (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {filteredEvents.map((event) => (
-              <EventCard key={event.id} event={event} />
+            {filteredAlbums.map((album) => (
+              <AlbumCard key={album.id} album={album} />
             ))}
           </div>
         ) : (

@@ -1,4 +1,4 @@
-import EventPageClient from "./event-page-client"
+import AlbumPageClient from "./album-page-client"
 
 export default async function AlbumPage({
   params,
@@ -6,5 +6,5 @@ export default async function AlbumPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  return <EventPageClient id={id} />
+  return <AlbumPageClient id={id} />
 }

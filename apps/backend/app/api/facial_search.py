@@ -9,29 +9,41 @@ from typing import List
 
 from app.core.database import get_db
 from app.services.photo_service import PhotoService
-from app.services.face_recognition_service import FaceRecognitionService
 from app.services.storage_service import StorageService
 from app.schemas.photo import PhotoResponse
+
+# Import opcional do serviço de reconhecimento facial
+try:
+    from app.services.face_recognition_service import FaceRecognitionService
+except ImportError:
+    FaceRecognitionService = None
 
 router = APIRouter(prefix="/api/facial-search", tags=["facial-search"])
 
 
-@router.post("/event/{event_id}", response_model=List[PhotoResponse])
-async def search_faces_in_event(
-    event_id: UUID,
+@router.post("/album/{album_id}", response_model=List[PhotoResponse])
+async def search_faces_in_album(
+    album_id: UUID,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     tolerance: float = 0.6,
 ):
     """
-    Busca fotos em um evento usando reconhecimento facial
+    Busca fotos em um álbum usando reconhecimento facial
     
-    - **event_id**: ID do evento
+    - **album_id**: ID do álbum
     - **file**: Selfie ou foto de referência para busca
     - **tolerance**: Tolerância para match (0.0-1.0, padrão 0.6)
     
     Retorna lista de fotos que contêm faces similares
     """
+    # Verificar se o serviço de reconhecimento facial está disponível
+    if FaceRecognitionService is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Serviço de reconhecimento facial não disponível. O módulo face_recognition não está instalado."
+        )
+    
     # Validar tipo de arquivo
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Arquivo deve ser uma imagem")
@@ -41,6 +53,11 @@ async def search_faces_in_event(
         query_image_bytes = await file.read()
         
         # Extrair embedding da foto de busca
+        if FaceRecognitionService is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Serviço de reconhecimento facial não disponível. O módulo face_recognition não está instalado."
+            )
         face_service = FaceRecognitionService()
         query_embedding = face_service.extract_face_embedding(query_image_bytes)
         
@@ -50,14 +67,14 @@ async def search_faces_in_event(
                 detail="Nenhuma face detectada na imagem enviada. Por favor, envie uma foto com seu rosto visível."
             )
         
-        # Buscar todas as fotos do evento
+        # Buscar todas as fotos do álbum
         photo_service = PhotoService(db)
-        photos = photo_service.list_photos_by_event(event_id)
+        photos = photo_service.list_photos_by_album(album_id)
         
         if not photos:
             return []
         
-        # Extrair embeddings das fotos do evento
+        # Extrair embeddings das fotos do álbum
         photo_embeddings = []
         photos_with_embeddings = []
         
@@ -67,7 +84,7 @@ async def search_faces_in_event(
                 photos_with_embeddings.append(photo)
         
         if not photo_embeddings:
-            # Nenhuma foto do evento tem embedding facial
+            # Nenhuma foto do álbum tem embedding facial
             return []
         
         # Comparar embedding de busca com embeddings das fotos
@@ -91,7 +108,7 @@ async def search_faces_in_event(
             result.append(
                 PhotoResponse(
                     id=photo.id,
-                    event_id=photo.event_id,
+                    album_id=photo.album_id,
                     original_path=photo.original_path,
                     watermark_path=photo.watermark_path,
                     watermark_url=watermark_url,

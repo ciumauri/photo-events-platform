@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 
 from app.repositories.user_repository import UserRepository
 from app.models.user import User, UserRole
-from app.models.event import Event
+from app.models.album import Album
 from app.models.photo import Photo
 from app.models.order import Order, OrderItem
 from app.schemas.user import AdminUserUpdate
@@ -67,30 +67,30 @@ class AdminService:
                 detail="Não é permitido excluir outro administrador.",
             )
 
-        # Cascade: order_items -> orders (user ou eventos do fotógrafo) -> photos -> events -> user
-        event_ids = [r[0] for r in self.db.execute(select(Event.id).where(Event.photographer_id == user_id)).all()]
+        # Cascade: order_items -> orders (user ou álbuns do fotógrafo) -> photos -> albums -> user
+        album_ids = [r[0] for r in self.db.execute(select(Album.id).where(Album.photographer_id == user_id)).all()]
         order_stmt = select(Order.id).where(Order.user_id == user_id)
-        if event_ids:
-            order_stmt = order_stmt.union(select(Order.id).where(Order.event_id.in_(event_ids)))
+        if album_ids:
+            order_stmt = order_stmt.union(select(Order.id).where(Order.album_id.in_(album_ids)))
         order_ids = [r[0] for r in self.db.execute(order_stmt).all()]
         if order_ids:
             self.db.execute(delete(OrderItem).where(OrderItem.order_id.in_(order_ids)))
             self.db.execute(delete(Order).where(Order.id.in_(order_ids)))
-        if event_ids:
-            self.db.execute(delete(Photo).where(Photo.event_id.in_(event_ids)))
-        self.db.execute(delete(Event).where(Event.photographer_id == user_id))
+        if album_ids:
+            self.db.execute(delete(Photo).where(Photo.album_id.in_(album_ids)))
+        self.db.execute(delete(Album).where(Album.photographer_id == user_id))
         self.db.execute(delete(User).where(User.id == user_id))
         self.db.commit()
 
     def get_storage_stats(self) -> dict:
-        """Retorna estatísticas de armazenamento: total de usuários, eventos, fotos; por fotógrafo."""
+        """Retorna estatísticas de armazenamento: total de usuários, álbuns, fotos; por fotógrafo."""
         total_users = self.db.scalar(select(func.count()).select_from(User)) or 0
-        total_events = self.db.scalar(select(func.count()).select_from(Event)) or 0
+        total_albums = self.db.scalar(select(func.count()).select_from(Album)) or 0
         total_photos = self.db.scalar(select(func.count()).select_from(Photo)) or 0
         photographers = (
             self.db.execute(
-                select(User.id, User.email, User.slug, func.count(Event.id).label("events_count"))
-                .outerjoin(Event, Event.photographer_id == User.id)
+                select(User.id, User.email, User.slug, func.count(Album.id).label("albums_count"))
+                .outerjoin(Album, Album.photographer_id == User.id)
                 .where(User.role == UserRole.PHOTOGRAPHER)
                 .group_by(User.id, User.email, User.slug)
             )
@@ -98,18 +98,18 @@ class AdminService:
         by_photographer = []
         for row in photographers:
             photo_count = self.db.scalar(
-                select(func.count()).select_from(Photo).join(Event).where(Event.photographer_id == row[0])
+                select(func.count()).select_from(Photo).join(Album).where(Album.photographer_id == row[0])
             ) or 0
             by_photographer.append({
                 "user_id": str(row[0]),
                 "email": row[1],
                 "slug": row[2],
-                "events_count": row[3],
+                "albums_count": row[3],
                 "photos_count": photo_count,
             })
         return {
             "total_users": total_users,
-            "total_events": total_events,
+            "total_albums": total_albums,
             "total_photos": total_photos,
             "by_photographer": by_photographer,
         }

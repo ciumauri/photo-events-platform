@@ -11,8 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2 } from "lucide-react"
-import { fetchEventById, fetchPhotosByEventId, createOrder, createGuestOrder } from "@/lib/api"
-import type { Photo, Event } from "@/lib/types"
+import { fetchAlbumById, fetchPhotosByAlbumId, createOrder, createGuestOrder } from "@/lib/api"
+import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
 import { Input } from "@/components/ui/input"
@@ -24,7 +24,7 @@ function PaymentContent() {
   const { user } = useAuth()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  const [cartItems, setCartItems] = useState<{ photo: Photo; event: Event }[]>([])
+  const [cartItems, setCartItems] = useState<{ photo: Photo; album: Album }[]>([])
   const [customerEmail, setCustomerEmail] = useState("")
   const [customerName, setCustomerName] = useState("")
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
@@ -32,7 +32,7 @@ function PaymentContent() {
   useEffect(() => {
     async function loadCartItems() {
       const itemIds = searchParams.get("items")?.split(",") || []
-      const eventId = searchParams.get("event")
+      const albumId = searchParams.get("album") || searchParams.get("event") // Compatibilidade com URLs antigas
 
       if (itemIds.length === 0) {
         router.push("/")
@@ -41,23 +41,23 @@ function PaymentContent() {
 
       try {
         // Buscar álbum
-        const event = eventId ? await fetchEventById(eventId) : null
-        if (!event) {
+        const album = albumId ? await fetchAlbumById(albumId) : null
+        if (!album) {
           router.push("/")
           return
         }
 
         // Buscar fotos com o preço do álbum
-        const photos = await fetchPhotosByEventId(eventId || "", event.pricePerPhoto)
+        const photos = await fetchPhotosByAlbumId(albumId || "", album.pricePerPhoto)
         const items = itemIds
           .map((id) => {
             const photo = photos.find((p) => p.id === id)
-            if (photo && event) {
-              return { photo, event }
+            if (photo && album) {
+              return { photo, album }
             }
             return null
           })
-          .filter(Boolean) as { photo: Photo; event: Event }[]
+          .filter(Boolean) as { photo: Photo; album: Album }[]
 
         setCartItems(items)
       } catch (error) {
@@ -79,8 +79,8 @@ function PaymentContent() {
       return
     }
 
-    const eventId = searchParams.get("event")
-    if (!eventId) {
+    const albumId = searchParams.get("album") || searchParams.get("event") // Compatibilidade com URLs antigas
+    if (!albumId) {
       toast.error("Álbum não encontrado")
       return
     }
@@ -96,7 +96,7 @@ function PaymentContent() {
       if (user) {
         // Usuário autenticado
         await createOrder({
-          event_id: eventId,
+          album_id: albumId,
           items,
         })
       } else {
@@ -108,7 +108,7 @@ function PaymentContent() {
         }
 
         await createGuestOrder({
-          event_id: eventId,
+          album_id: albumId,
           customer_email: customerEmail,
           customer_name: customerName || undefined,
           items,
@@ -189,7 +189,7 @@ function PaymentContent() {
                       </div>
                     </div>
                     <div className="p-3">
-                      <p className="text-sm font-medium line-clamp-1">{item.event.name}</p>
+                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
                       <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
                     </div>
                   </div>
@@ -304,7 +304,7 @@ function PaymentContent() {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium line-clamp-1">{item.event.name}</p>
+                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
                       <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
                     </div>
                     <p className="text-sm font-medium">R$ {item.photo.price.toFixed(2)}</p>

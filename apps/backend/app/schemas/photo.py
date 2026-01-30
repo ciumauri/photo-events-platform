@@ -8,7 +8,7 @@ class PhotoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    event_id: UUID
+    album_id: UUID
     original_path: str
     watermark_path: str
     thumbnail_path: Optional[str] = None
@@ -21,6 +21,6 @@ class PhotoUploadResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    event_id: UUID
+    album_id: UUID
     watermark_url: Optional[str] = None  # URL pública para preview
     created_at: datetime

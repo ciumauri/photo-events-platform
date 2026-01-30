@@ -11,7 +11,7 @@ import string
 from app.models.order import Order, OrderItem, OrderStatus, PaymentProvider
 from app.models.user import User
 from app.models.photo import Photo
-from app.models.event import Event
+from app.models.album import Album
 from app.repositories.user_repository import UserRepository
 from app.services.email_service import email_service
 from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
@@ -80,14 +80,14 @@ class OrderService:
     ) -> Order:
         """Cria um pedido para usuário autenticado"""
         subtotal = sum(item.price for item in order_data.items)
-        event = self.db.query(Event).filter(Event.id == order_data.event_id).first()
-        allow_discount = event and getattr(event, "allow_progressive_discount", False)
+        album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
+        allow_discount = album and getattr(album, "allow_progressive_discount", False)
         total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
         
         # Criar pedido
         order = Order(
             user_id=user_id,
-            event_id=order_data.event_id,
+            album_id=order_data.album_id,
             total_amount=total,
             status=OrderStatus.PENDING,
             payment_provider=order_data.payment_provider
@@ -127,15 +127,15 @@ class OrderService:
         )
         
         subtotal = sum(item.price for item in order_data.items)
-        event = self.db.query(Event).filter(Event.id == order_data.event_id).first()
-        allow_discount = event and getattr(event, "allow_progressive_discount", False)
+        album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
+        allow_discount = album and getattr(album, "allow_progressive_discount", False)
         total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
         
         # Criar pedido
         order = Order(
             user_id=user.id,
             customer_email=order_data.customer_email,
-            event_id=order_data.event_id,
+            album_id=order_data.album_id,
             total_amount=total,
             status=OrderStatus.PENDING,
             payment_provider=order_data.payment_provider

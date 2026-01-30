@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
-import type { Photo, Event } from "@/lib/types"
+import type { Photo, Album } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { downloadPhoto } from "@/lib/api/photos"
 import { toast } from "@/lib/utils/toast"
@@ -28,7 +28,7 @@ interface PhotoModalProps {
   isOwner?: boolean
   isInCart?: boolean // Se a foto está no carrinho
   allPhotos?: Photo[] // Todas as fotos do álbum para seleção múltipla
-  event?: Event | null // Álbum para verificar allowFreeDownload e pricePerPhoto
+  album?: Album | null // Álbum para verificar allowFreeDownload e pricePerPhoto
 }
 
 export function PhotoModal({
@@ -47,7 +47,7 @@ export function PhotoModal({
   isOwner = false,
   isInCart = false,
   allPhotos = [],
-  event = null,
+  album = null,
 }: PhotoModalProps) {
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
@@ -99,16 +99,16 @@ export function PhotoModal({
 
   // Verificar se a foto pode ser baixada
   const canDownload = () => {
-    if (!photo || !event) return false
+    if (!photo || !album) return false
     // Pode baixar se:
     // 1. Foi comprada, OU
-    // 2. O evento permite download gratuito, OU
+    // 2. O álbum permite download gratuito, OU
     // 3. O preço por foto é 0.00
     return (
       photo.isPurchased ||
       isPurchasedView ||
-      event.allowFreeDownload === true ||
-      event.pricePerPhoto === 0
+      album.allowFreeDownload === true ||
+      album.pricePerPhoto === 0
     )
   }
 

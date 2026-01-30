@@ -11,11 +11,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 
 interface PhotoUploadProps {
-  eventId: string
+  albumId: string
   onUploadSuccess?: () => void
 }
 
-export function PhotoUpload({ eventId, onUploadSuccess }: PhotoUploadProps) {
+export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const { user, isAuthenticated } = useAuth()
   const router = useRouter()
   const [isUploading, setIsUploading] = useState(false)
@@ -63,7 +63,7 @@ export function PhotoUpload({ eventId, onUploadSuccess }: PhotoUploadProps) {
           // Simular progresso (em produção, usar upload progress real)
           setUploadProgress((fileIndex / files.length) * 100)
 
-          await uploadPhoto(eventId, file)
+          await uploadPhoto(albumId, file)
           successfulUploads.push(file.name)
           setUploadedFiles((prev) => [...prev, file.name])
         } catch (err) {

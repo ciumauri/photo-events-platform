@@ -1,0 +1,49 @@
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import select
+from uuid import UUID
+from app.models.album import Album, AlbumStatus
+
+
+def _photographer_slug(user) -> str | None:
+    """Retorna o slug do fotógrafo (nick na URL); fallback para parte do email antes do @."""
+    if not user:
+        return None
+    return user.slug if getattr(user, "slug", None) else (user.email.split("@")[0] if user.email else None)
+
+
+class AlbumRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def get_by_id(self, album_id: UUID) -> Album | None:
+        stmt = select(Album).options(joinedload(Album.photographer)).where(Album.id == album_id)
+        return self.db.scalar(stmt)
+
+    def get_all(self, skip: int = 0, limit: int = 100) -> list[Album]:
+        stmt = select(Album).options(joinedload(Album.photographer)).offset(skip).limit(limit)
+        return list(self.db.scalars(stmt).all())
+
+    def get_by_photographer(self, photographer_id: UUID) -> list[Album]:
+        stmt = select(Album).where(Album.photographer_id == photographer_id)
+        return list(self.db.scalars(stmt).all())
+
+    def get_published_by_photographer(self, photographer_id: UUID) -> list[Album]:
+        """Retorna apenas álbuns publicados do fotógrafo (para página pública)."""
+        stmt = (
+            select(Album)
+            .options(joinedload(Album.photographer))
+            .where(Album.photographer_id == photographer_id)
+            .where(Album.status == AlbumStatus.PUBLISHED)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def create(self, album: Album) -> Album:
+        self.db.add(album)
+        self.db.commit()
+        self.db.refresh(album)
+        return album
+
+    def update(self, album: Album) -> Album:
+        self.db.commit()
+        self.db.refresh(album)
+        return album

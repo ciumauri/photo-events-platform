@@ -3,11 +3,11 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Header } from "@/components/header"
-import { EventCard } from "@/components/event-card"
+import { AlbumCard } from "@/components/album-card"
 import { Button } from "@/components/ui/button"
 import { Camera, ArrowLeft, Loader2 } from "lucide-react"
-import { getPhotographerBySlug, getPhotographerEventsBySlug } from "@/lib/api"
-import type { Event } from "@/lib/types"
+import { getPhotographerBySlug, getPhotographerAlbumsBySlug } from "@/lib/api"
+import type { Album } from "@/lib/types"
 
 interface PhotographerSlugPageProps {
   slug: string
@@ -16,7 +16,7 @@ interface PhotographerSlugPageProps {
 /** Conteúdo da página do fotógrafo por nick (slug). Usado em /[slug] e /fotografo. */
 export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
   const [displayName, setDisplayName] = useState<string>(slug)
-  const [events, setEvents] = useState<Event[]>([])
+  const [albums, setAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -34,8 +34,8 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
           return
         }
         setDisplayName(photographer.slug || slug)
-        const eventList = await getPhotographerEventsBySlug(slug, photographer.slug)
-        setEvents(eventList)
+        const albumList = await getPhotographerAlbumsBySlug(slug, photographer.slug)
+        setAlbums(albumList)
       } catch (err) {
         console.error("Error loading photographer page:", err)
         setError("Erro ao carregar a página do fotógrafo. Tente novamente mais tarde.")
@@ -141,8 +141,8 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((event) => (
-              <EventCard key={event.id} event={event} />
+            {albums.map((album) => (
+              <AlbumCard key={album.id} album={album} />
             ))}
           </div>
         )}

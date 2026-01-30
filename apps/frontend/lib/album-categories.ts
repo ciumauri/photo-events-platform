@@ -1,4 +1,4 @@
-export type EventCategoryOption = { value: string; label: string }
+export type AlbumCategoryOption = { value: string; label: string }
 
 function slugify(input: string) {
     return input
@@ -115,12 +115,12 @@ const CATEGORY_LABELS = [
     "Xadrez",
 ]
 
-export const EVENT_CATEGORIES: EventCategoryOption[] = CATEGORY_LABELS.map((label) => ({
+export const ALBUM_CATEGORIES: AlbumCategoryOption[] = CATEGORY_LABELS.map((label) => ({
     label,
     value: slugify(label),
 }))
 
-export const MAIN_HOME_CATEGORIES: EventCategoryOption[] = [
+export const MAIN_HOME_CATEGORIES: AlbumCategoryOption[] = [
     { value: "all", label: "Todos" },
     { value: "festa", label: "Festas" },
     { value: "festival", label: "Festivais" },
@@ -133,6 +133,6 @@ export const MAIN_HOME_CATEGORIES: EventCategoryOption[] = [
 export function getCategoryLabel(categoryValue: string) {
     if (!categoryValue) return "Outros"
     if (categoryValue === "all") return "Todos"
-    return EVENT_CATEGORIES.find((c) => c.value === categoryValue)?.label ?? categoryValue
+    return ALBUM_CATEGORIES.find((c) => c.value === categoryValue)?.label ?? categoryValue
 }
 
