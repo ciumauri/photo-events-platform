@@ -26,6 +26,23 @@ export interface ApiAlbum {
 /**
  * Converte álbum da API para o tipo do frontend (exportado para uso na página do fotógrafo)
  */
+/**
+ * Converte categoria do backend (CASAMENTO, FESTA, etc.) para slug do frontend
+ */
+function backendCategoryToSlug(backendCategory?: string | null): string {
+    if (!backendCategory) return "outros"
+    
+    const categoryMap: Record<string, string> = {
+        'CASAMENTO': 'casamento',
+        'FORMATURA': 'formatura',
+        'FESTA': 'festas',
+        'CORPORATIVO': 'corporativo',
+        'OUTRO': 'outros',
+    }
+    
+    return categoryMap[backendCategory.toUpperCase()] || 'outros'
+}
+
 export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string): Album {
     return {
         id: apiAlbum.id,
@@ -38,7 +55,8 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         photographerSlug: apiAlbum.photographer_slug ?? "fotografo",
         totalPhotos: apiAlbum.total_photos || 0,
         pricePerPhoto: apiAlbum.price_per_photo ? parseFloat(apiAlbum.price_per_photo) : 0,
-        category: (apiAlbum.category || "outro") as Album["category"],
+        // Converter categoria do backend para slug do frontend
+        category: backendCategoryToSlug(apiAlbum.category),
         allowFreeDownload: apiAlbum.allow_free_download ?? false,
         allowProgressiveDiscount: apiAlbum.allow_progressive_discount ?? false,
     }
@@ -95,7 +113,16 @@ export async function fetchAlbumById(id: string): Promise<Album | null> {
             let errorMessage = response.statusText
             try {
                 const errorData = await response.json()
-                errorMessage = errorData.detail || errorData.message || errorMessage
+                // Garantir que errorMessage seja sempre uma string
+                if (errorData.detail) {
+                    errorMessage = typeof errorData.detail === 'string' 
+                        ? errorData.detail 
+                        : JSON.stringify(errorData.detail)
+                } else if (errorData.message) {
+                    errorMessage = typeof errorData.message === 'string'
+                        ? errorData.message
+                        : JSON.stringify(errorData.message)
+                }
             } catch {
                 // Se não conseguir parsear JSON, usar statusText
             }
@@ -109,6 +136,45 @@ export async function fetchAlbumById(id: string): Promise<Album | null> {
         console.error("Error fetching album:", error)
         throw error
     }
+}
+
+/**
+ * Mapeia categoria do frontend (slug) para categoria do backend (enum)
+ * Backend aceita apenas: CASAMENTO, FORMATURA, FESTA, CORPORATIVO, OUTRO
+ */
+function mapCategoryToBackend(category?: string): string | undefined {
+    if (!category) return undefined
+    
+    // Normalizar categoria (lowercase, trim)
+    const normalized = category.toLowerCase().trim()
+    
+    // Mapeamento de valores slugificados para valores esperados pelo backend
+    // Casamento
+    if (normalized.includes('casamento') || normalized.includes('batismo') || normalized.includes('eucaristia')) {
+        return 'CASAMENTO'
+    }
+    
+    // Formatura
+    if (normalized.includes('formatura') || normalized.includes('ensaios') || normalized.includes('escolar')) {
+        return 'FORMATURA'
+    }
+    
+    // Festa
+    if (normalized.includes('festa') || normalized.includes('festival') || 
+        normalized.includes('show') || normalized.includes('concerto') ||
+        normalized.includes('carnaval') || normalized.includes('desfile')) {
+        return 'FESTA'
+    }
+    
+    // Corporativo
+    if (normalized.includes('corporativo') || normalized.includes('congresso') ||
+        normalized.includes('workshop') || normalized.includes('feiras') ||
+        normalized.includes('produtos')) {
+        return 'CORPORATIVO'
+    }
+    
+    // Padrão: OUTRO
+    return 'OUTRO'
 }
 
 export interface CreateAlbumData {
@@ -145,20 +211,35 @@ export async function createAlbum(albumData: CreateAlbumData): Promise<Album> {
     }
 
     try {
+        // Mapear categoria para formato esperado pelo backend
+        const mappedAlbumData = {
+            ...albumData,
+            category: mapCategoryToBackend(albumData.category),
+        }
+        
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albums}`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify(albumData),
+            body: JSON.stringify(mappedAlbumData),
         })
 
         if (!response.ok) {
             let errorMessage = response.statusText
             try {
                 const errorData = await response.json()
-                errorMessage = errorData.detail || errorData.message || errorMessage
+                // Garantir que errorMessage seja sempre uma string
+                if (errorData.detail) {
+                    errorMessage = typeof errorData.detail === 'string' 
+                        ? errorData.detail 
+                        : JSON.stringify(errorData.detail)
+                } else if (errorData.message) {
+                    errorMessage = typeof errorData.message === 'string'
+                        ? errorData.message
+                        : JSON.stringify(errorData.message)
+                }
             } catch {
                 // Se não conseguir parsear JSON, usar statusText
             }
@@ -183,25 +264,38 @@ export async function updateAlbum(albumId: string, albumData: UpdateAlbumData): 
     }
 
     try {
+        // Mapear categoria para formato esperado pelo backend
+        const mappedAlbumData = {
+            ...albumData,
+            category: albumData.category ? mapCategoryToBackend(albumData.category) : undefined,
+            price_per_photo: albumData.price_per_photo?.toFixed(2),
+            allow_free_download: albumData.allow_free_download ?? false,
+            allow_progressive_discount: albumData.allow_progressive_discount ?? false,
+        }
+        
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.album(albumId)}`, {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({
-                ...albumData,
-                price_per_photo: albumData.price_per_photo?.toFixed(2),
-                allow_free_download: albumData.allow_free_download ?? false,
-                allow_progressive_discount: albumData.allow_progressive_discount ?? false,
-            }),
+            body: JSON.stringify(mappedAlbumData),
         })
 
         if (!response.ok) {
             let errorMessage = response.statusText
             try {
                 const errorData = await response.json()
-                errorMessage = errorData.detail || errorData.message || errorMessage
+                // Garantir que errorMessage seja sempre uma string
+                if (errorData.detail) {
+                    errorMessage = typeof errorData.detail === 'string' 
+                        ? errorData.detail 
+                        : JSON.stringify(errorData.detail)
+                } else if (errorData.message) {
+                    errorMessage = typeof errorData.message === 'string'
+                        ? errorData.message
+                        : JSON.stringify(errorData.message)
+                }
             } catch {
                 // Se não conseguir parsear JSON, usar statusText
             }
