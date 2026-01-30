@@ -123,7 +123,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
                 {title}
               </h1>
               <p className="mt-1 text-muted-foreground">
-                Eventos e álbuns deste fotógrafo
+                Álbuns deste fotógrafo
               </p>
             </div>
           </div>
@@ -131,7 +131,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
       </section>
 
       <section className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {events.length === 0 ? (
+        {albums.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Camera className="h-12 w-12 text-muted-foreground mb-4" />
             <h2 className="text-lg font-semibold">Nenhum álbum publicado</h2>
