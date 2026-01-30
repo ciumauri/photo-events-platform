@@ -54,7 +54,8 @@ if [ ! -d "photo-events-platform" ]; then
 else
     echo "🔄 Repositório já existe, atualizando..."
     cd photo-events-platform
-    # Alguns repositórios usam master; outros main
+    # Remover arquivos não rastreados que impedem o pull (ex.: start.sh criado no servidor)
+    rm -f apps/backend/start.sh 2>/dev/null || true
     git pull origin master || git pull origin main || git pull || true
 fi
 

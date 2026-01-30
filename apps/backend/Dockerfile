@@ -29,6 +29,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copiar código da aplicação
 COPY . .
+RUN chmod +x /app/start.sh 2>/dev/null || true
 
 # Expor porta
 EXPOSE 8000
