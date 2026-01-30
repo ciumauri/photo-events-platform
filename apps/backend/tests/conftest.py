@@ -215,3 +215,26 @@ def sample_photographer_token(sample_photographer: User) -> str:
     from app.core.auth import create_access_token
 
     return create_access_token({"sub": str(sample_photographer.id)})
+
+
+@pytest.fixture
+def sample_admin(db_session: Session) -> User:
+    """Cria um usuário administrador de exemplo"""
+    admin_user = User(
+        id=uuid4(),
+        email="admin@example.com",
+        password_hash="hashed_password",
+        role=UserRole.ADMIN,
+    )
+    db_session.add(admin_user)
+    db_session.commit()
+    db_session.refresh(admin_user)
+    return admin_user
+
+
+@pytest.fixture
+def sample_admin_token(sample_admin: User) -> str:
+    """Cria um token de acesso para o admin de exemplo"""
+    from app.core.auth import create_access_token
+
+    return create_access_token({"sub": str(sample_admin.id)})

@@ -59,7 +59,8 @@ def update_user_block(
 ):
     """Atualiza bloqueio de usuário (apenas ADMIN)."""
     service = AdminService(db)
-    return service.update_user_block(user_id, data, current_user.id)
+    user = service.update_user_block(user_id, data, current_user.id)
+    return AdminUserResponse.model_validate(user)
 
 
 @router.delete("/users/{user_id}", status_code=204)

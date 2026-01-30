@@ -19,7 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { CartSidebar } from "@/components/cart-sidebar"
-import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart } from "lucide-react"
+import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield } from "lucide-react"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -29,6 +29,7 @@ export function Header() {
   
   const isLoggedIn = !!user
   const isPhotographer = user?.role === "PHOTOGRAPHER"
+  const isAdmin = user?.role === "ADMIN"
   const userName = user?.email?.split("@")[0] || ""
 
   const handleCheckout = () => {
@@ -93,6 +94,11 @@ export function Header() {
               Dashboard
             </Link>
           )}
+          {isAdmin && (
+            <Link href="/admin" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Admin
+            </Link>
+          )}
         </nav>
 
         {/* Desktop User Menu */}
@@ -148,6 +154,14 @@ export function Header() {
                     <Link href="/dashboard" className="flex items-center">
                       <LayoutDashboard className="mr-2 h-4 w-4" />
                       Dashboard
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {isAdmin && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/admin" className="flex items-center">
+                      <Shield className="mr-2 h-4 w-4" />
+                      Admin
                     </Link>
                   </DropdownMenuItem>
                 )}
@@ -249,6 +263,15 @@ export function Header() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Dashboard
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Admin
               </Link>
             )}
             {!isLoggedIn && (
