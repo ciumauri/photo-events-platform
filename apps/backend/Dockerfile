@@ -27,7 +27,9 @@ COPY requirements.txt .
 # Instalar dependências Python
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copiar código da aplicação
+# Copiar código da aplicação (start.sh explícito para garantir no container)
+COPY start.sh ./start.sh
+RUN chmod +x ./start.sh
 COPY . .
 RUN chmod +x /app/start.sh 2>/dev/null || true
 
