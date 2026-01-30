@@ -1,20 +1,28 @@
-"use client"
+'use client';
 
-import { useState, useEffect, useCallback } from "react"
-import Link from "next/link"
-import Image from "next/image"
-import { toast } from "@/lib/utils/toast"
-import { Header } from "@/components/header"
-import { ProtectedRoute } from "@/components/protected-route"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Calendar, Plus, ArrowUpRight, LayoutDashboard, Loader2, Pencil, Upload } from "lucide-react"
-import { fetchAlbums } from "@/lib/api"
-import type { Album } from "@/lib/types"
-import { useAuth } from "@/lib/contexts/auth-context"
-import { PhotoUpload } from "@/components/photo-upload"
-import { AlbumFormDialog } from "@/components/album-form-dialog"
+import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { toast } from '@/lib/utils/toast';
+import { Header } from '@/components/header';
+import { ProtectedRoute } from '@/components/protected-route';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Calendar,
+  Plus,
+  ArrowUpRight,
+  LayoutDashboard,
+  Loader2,
+  Pencil,
+  Upload,
+} from 'lucide-react';
+import { fetchAlbums } from '@/lib/api';
+import type { Album } from '@/lib/types';
+import { useAuth } from '@/lib/contexts/auth-context';
+import { PhotoUpload } from '@/components/photo-upload';
+import { AlbumFormDialog } from '@/components/album-form-dialog';
 import {
   Dialog,
   DialogContent,
@@ -22,47 +30,47 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from '@/components/ui/dialog';
 
 export default function MeusAlbunsPage() {
-  const { user } = useAuth()
-  const [albums, setAlbums] = useState<Album[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false)
-  const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
-  const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null)
+  const { user } = useAuth();
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false);
+  const [editingAlbum, setEditingAlbum] = useState<Album | null>(null);
+  const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null);
 
   const loadAlbums = useCallback(async () => {
     try {
-      setIsLoading(true)
-      const data = await fetchAlbums()
-      setAlbums(data)
+      setIsLoading(true);
+      const data = await fetchAlbums();
+      setAlbums(data);
     } catch (err) {
-      console.error("Error loading albums:", err)
+      console.error('Error loading albums:', err);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    loadAlbums()
-  }, [loadAlbums])
+    loadAlbums();
+  }, [loadAlbums]);
 
   const myAlbums =
-    user?.role === "PHOTOGRAPHER" ? albums.filter((a) => a.photographerId === user.id) : []
+    user?.role === 'PHOTOGRAPHER' ? albums.filter((a) => a.photographerId === user.id) : [];
 
   const handleAlbumSuccess = (album: Album) => {
     if (editingAlbum) {
-      setAlbums((prev) => prev.map((a) => (a.id === album.id ? album : a)))
-      setEditingAlbum(null)
+      setAlbums((prev) => prev.map((a) => (a.id === album.id ? album : a)));
+      setEditingAlbum(null);
     } else {
-      setAlbums((prev) => [...prev, album])
+      setAlbums((prev) => [...prev, album]);
     }
-    loadAlbums()
-  }
+    loadAlbums();
+  };
 
   return (
-    <ProtectedRoute allowedRoles={["PHOTOGRAPHER"]}>
+    <ProtectedRoute allowedRoles={['PHOTOGRAPHER']}>
       <div className="flex min-h-screen flex-col bg-background">
         <Header />
 
@@ -103,7 +111,7 @@ export default function MeusAlbunsPage() {
                 <p className="mt-1 text-sm text-muted-foreground">
                   Crie seu primeiro álbum para começar.
                 </p>
-                <Button className="mt-6" onClick={() => { resetForm(); setIsCreateAlbumOpen(true) }}>
+                <Button className="mt-6" onClick={() => setIsCreateAlbumOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Criar primeiro álbum
                 </Button>
@@ -115,7 +123,7 @@ export default function MeusAlbunsPage() {
                 <Card key={album.id} className="border-border bg-card">
                   <div className="relative aspect-video overflow-hidden rounded-t-lg">
                     <Image
-                      src={album.coverImage || "/placeholder.svg"}
+                      src={album.coverImage || '/placeholder.svg'}
                       alt={album.name}
                       fill
                       className="object-cover"
@@ -129,7 +137,7 @@ export default function MeusAlbunsPage() {
                   <CardContent className="p-4">
                     <h3 className="font-semibold line-clamp-1">{album.name}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {new Date(album.date).toLocaleDateString("pt-BR")} — {album.location}
+                      {new Date(album.date).toLocaleDateString('pt-BR')} — {album.location}
                     </p>
                     <div className="mt-4 flex gap-2">
                       <Button variant="outline" size="sm" className="flex-1" asChild>
@@ -138,11 +146,7 @@ export default function MeusAlbunsPage() {
                           Ver
                         </Link>
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditingAlbum(album)}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => setEditingAlbum(album)}>
                         <Pencil className="mr-1 h-4 w-4" />
                         Editar
                       </Button>
@@ -188,8 +192,8 @@ export default function MeusAlbunsPage() {
             <PhotoUpload
               albumId={uploadAlbumId}
               onUploadSuccess={async () => {
-                setUploadAlbumId(null)
-                await loadAlbums()
+                setUploadAlbumId(null);
+                await loadAlbums();
               }}
             />
           )}
@@ -201,5 +205,5 @@ export default function MeusAlbunsPage() {
         </DialogContent>
       </Dialog>
     </ProtectedRoute>
-  )
+  );
 }

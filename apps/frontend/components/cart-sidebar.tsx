@@ -51,7 +51,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                     key={item.photo.id}
                     className="flex items-start gap-3 rounded-lg border border-border bg-secondary/50 p-3"
                   >
-                    <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md">
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto"

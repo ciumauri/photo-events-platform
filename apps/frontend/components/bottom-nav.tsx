@@ -23,7 +23,7 @@ export function BottomNav() {
   const isHomeActive = isPhotographer ? pathname === "/meus-albuns" : pathname === "/albuns"
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 sm:hidden">
       <div className="mx-auto grid max-w-7xl grid-cols-5 px-2">
         <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus álbuns" : "Home"}>
           <Home className="h-5 w-5" />

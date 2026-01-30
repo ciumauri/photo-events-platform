@@ -1,11 +1,11 @@
-"use client"
+'use client';
 
-import { useState, useEffect } from "react"
-import { toast } from "@/lib/utils/toast"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+import { useState, useEffect } from 'react';
+import { toast } from '@/lib/utils/toast';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -13,41 +13,41 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from '@/components/ui/dialog';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Loader2 } from "lucide-react"
-import { createAlbum, updateAlbum } from "@/lib/api"
-import type { Album } from "@/lib/types"
-import { ALBUM_CATEGORIES } from "@/lib/album-categories"
+} from '@/components/ui/select';
+import { Loader2 } from 'lucide-react';
+import { createAlbum, updateAlbum } from '@/lib/api';
+import type { Album } from '@/lib/types';
+import { ALBUM_CATEGORIES } from '@/lib/album-categories';
 
 /**
  * Converte categoria do backend (CASAMENTO, FESTA, etc.) para slug do frontend
  */
 function backendCategoryToSlug(backendCategory?: string | null): string {
-  if (!backendCategory) return "outros"
-  
+  if (!backendCategory) return 'outros';
+
   const categoryMap: Record<string, string> = {
-    'CASAMENTO': 'casamento',
-    'FORMATURA': 'formatura',
-    'FESTA': 'festas',
-    'CORPORATIVO': 'corporativo',
-    'OUTRO': 'outros',
-  }
-  
-  return categoryMap[backendCategory.toUpperCase()] || 'outros'
+    CASAMENTO: 'casamento',
+    FORMATURA: 'formatura',
+    FESTA: 'festas',
+    CORPORATIVO: 'corporativo',
+    OUTRO: 'outros',
+  };
+
+  return categoryMap[backendCategory.toUpperCase()] || 'outros';
 }
 
 interface AlbumFormDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  editingAlbum?: Album | null
-  onSuccess?: (album: Album) => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  editingAlbum?: Album | null;
+  onSuccess?: (album: Album) => void;
 }
 
 export function AlbumFormDialog({
@@ -56,85 +56,85 @@ export function AlbumFormDialog({
   editingAlbum,
   onSuccess,
 }: AlbumFormDialogProps) {
-  const [albumName, setAlbumName] = useState("")
-  const [albumDate, setAlbumDate] = useState("")
-  const [albumTime, setAlbumTime] = useState("")
-  const [albumLocation, setAlbumLocation] = useState("")
-  const [albumCoverImage, setAlbumCoverImage] = useState("")
-  const [albumCategory, setAlbumCategory] = useState<string>("outros")
-  const [albumPricePerPhoto, setAlbumPricePerPhoto] = useState("")
-  const [albumAllowFreeDownload, setAlbumAllowFreeDownload] = useState(false)
-  const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [albumName, setAlbumName] = useState('');
+  const [albumDate, setAlbumDate] = useState('');
+  const [albumTime, setAlbumTime] = useState('');
+  const [albumLocation, setAlbumLocation] = useState('');
+  const [albumCoverImage, setAlbumCoverImage] = useState('');
+  const [albumCategory, setAlbumCategory] = useState<string>('outros');
+  const [albumPricePerPhoto, setAlbumPricePerPhoto] = useState('');
+  const [albumAllowFreeDownload, setAlbumAllowFreeDownload] = useState(false);
+  const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Reset form when dialog opens/closes or editingAlbum changes
   useEffect(() => {
     if (open) {
       if (editingAlbum) {
         // Preencher formulário com dados do álbum sendo editado
-        setAlbumName(editingAlbum.name)
-        const date = new Date(editingAlbum.date)
-        const year = date.getFullYear()
-        const month = String(date.getMonth() + 1).padStart(2, "0")
-        const day = String(date.getDate()).padStart(2, "0")
-        const hours = String(date.getHours()).padStart(2, "0")
-        const minutes = String(date.getMinutes()).padStart(2, "0")
-        setAlbumDate(`${year}-${month}-${day}`)
-        setAlbumTime(`${hours}:${minutes}`)
-        setAlbumLocation(editingAlbum.location || "")
-        setAlbumCoverImage(editingAlbum.coverImage || "")
+        setAlbumName(editingAlbum.name);
+        const date = new Date(editingAlbum.date);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        setAlbumDate(`${year}-${month}-${day}`);
+        setAlbumTime(`${hours}:${minutes}`);
+        setAlbumLocation(editingAlbum.location || '');
+        setAlbumCoverImage(editingAlbum.coverImage || '');
         // A categoria já vem convertida do mapApiAlbumToAlbum, mas garantimos que seja um slug válido
-        setAlbumCategory(editingAlbum.category || "outros")
-        setAlbumPricePerPhoto(editingAlbum.pricePerPhoto.toString())
-        setAlbumAllowFreeDownload(editingAlbum.allowFreeDownload ?? false)
-        setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false)
+        setAlbumCategory(editingAlbum.category || 'outros');
+        setAlbumPricePerPhoto(editingAlbum.pricePerPhoto.toString());
+        setAlbumAllowFreeDownload(editingAlbum.allowFreeDownload ?? false);
+        setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false);
       } else {
         // Reset form for new album
-        setAlbumName("")
-        setAlbumDate("")
-        setAlbumTime("")
-        setAlbumLocation("")
-        setAlbumCoverImage("")
-        setAlbumCategory("outros")
-        setAlbumPricePerPhoto("")
-        setAlbumAllowFreeDownload(false)
-        setAlbumAllowProgressiveDiscount(false)
+        setAlbumName('');
+        setAlbumDate('');
+        setAlbumTime('');
+        setAlbumLocation('');
+        setAlbumCoverImage('');
+        setAlbumCategory('outros');
+        setAlbumPricePerPhoto('');
+        setAlbumAllowFreeDownload(false);
+        setAlbumAllowProgressiveDiscount(false);
       }
-      setError(null)
+      setError(null);
     }
-  }, [open, editingAlbum])
+  }, [open, editingAlbum]);
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSubmitting(true)
-    setError(null)
+    e.preventDefault();
+    setIsSubmitting(true);
+    setError(null);
 
     // Validar campos obrigatórios
     if (!albumName.trim()) {
-      setError("O nome do álbum é obrigatório")
-      setIsSubmitting(false)
-      return
+      setError('O nome do álbum é obrigatório');
+      setIsSubmitting(false);
+      return;
     }
 
     if (!albumDate) {
-      setError("A data do álbum é obrigatória")
-      setIsSubmitting(false)
-      return
+      setError('A data do álbum é obrigatória');
+      setIsSubmitting(false);
+      return;
     }
 
     if (!albumTime) {
-      setError("A hora do álbum é obrigatória")
-      setIsSubmitting(false)
-      return
+      setError('A hora do álbum é obrigatória');
+      setIsSubmitting(false);
+      return;
     }
 
     // Combinar data e hora e converter para ISO
-    const dateValue = new Date(`${albumDate}T${albumTime}`)
+    const dateValue = new Date(`${albumDate}T${albumTime}`);
     if (isNaN(dateValue.getTime())) {
-      setError("Data e hora inválidas")
-      setIsSubmitting(false)
-      return
+      setError('Data e hora inválidas');
+      setIsSubmitting(false);
+      return;
     }
 
     try {
@@ -147,60 +147,53 @@ export function AlbumFormDialog({
         price_per_photo: albumPricePerPhoto ? parseFloat(albumPricePerPhoto) : undefined,
         allow_free_download: albumAllowFreeDownload,
         allow_progressive_discount: albumAllowProgressiveDiscount,
-        ...(editingAlbum ? {} : { status: "PUBLISHED" }),
-      }
+        ...(editingAlbum ? {} : { status: 'PUBLISHED' as const }),
+      };
 
       const album = editingAlbum
         ? await updateAlbum(editingAlbum.id, albumData)
-        : await createAlbum(albumData)
+        : await createAlbum(albumData);
 
-      toast.success(
-        editingAlbum ? "Álbum atualizado com sucesso!" : "Álbum criado com sucesso!",
-        {
-          description: editingAlbum
-            ? `As alterações em ${album.name} foram salvas.`
-            : `${album.name} foi adicionado à sua lista de álbuns.`,
-        }
-      )
+      toast.success(editingAlbum ? 'Álbum atualizado com sucesso!' : 'Álbum criado com sucesso!', {
+        description: editingAlbum
+          ? `As alterações em ${album.name} foram salvas.`
+          : `${album.name} foi adicionado à sua lista de álbuns.`,
+      });
 
-      onSuccess?.(album)
-      onOpenChange(false)
+      onSuccess?.(album);
+      onOpenChange(false);
     } catch (err) {
-      let errorMessage = "Erro ao salvar álbum"
+      let errorMessage = 'Erro ao salvar álbum';
       if (err instanceof Error) {
-        errorMessage = err.message
+        errorMessage = err.message;
       } else if (typeof err === 'string') {
-        errorMessage = err
+        errorMessage = err;
       } else if (err && typeof err === 'object') {
         // Tentar extrair mensagem de erro de objetos
-        const errorObj = err as any
-        errorMessage = errorObj.message || errorObj.detail || errorObj.error || JSON.stringify(err)
+        const errorObj = err as any;
+        errorMessage = errorObj.message || errorObj.detail || errorObj.error || JSON.stringify(err);
       }
-      setError(errorMessage)
-      toast.error("Erro ao salvar álbum", {
+      setError(errorMessage);
+      toast.error('Erro ao salvar álbum', {
         description: errorMessage,
-      })
+      });
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
         <DialogHeader>
-          <DialogTitle>{editingAlbum ? "Editar álbum" : "Criar novo álbum"}</DialogTitle>
+          <DialogTitle>{editingAlbum ? 'Editar álbum' : 'Criar novo álbum'}</DialogTitle>
           <DialogDescription>
-            {editingAlbum
-              ? "Atualize as informações do álbum."
-              : "Preencha os dados do novo álbum"}
+            {editingAlbum ? 'Atualize as informações do álbum.' : 'Preencha os dados do novo álbum'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-              {error}
-            </div>
+            <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
           )}
 
           <div className="space-y-2">
@@ -264,7 +257,10 @@ export function AlbumFormDialog({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Categoria</Label>
-              <Select value={albumCategory} onValueChange={(v) => setAlbumCategory(String(v ?? ""))}>
+              <Select
+                value={albumCategory}
+                onValueChange={(v) => setAlbumCategory(String(v ?? ''))}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -323,17 +319,17 @@ export function AlbumFormDialog({
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {editingAlbum ? "Salvando..." : "Criando..."}
+                  {editingAlbum ? 'Salvando...' : 'Criando...'}
                 </>
               ) : editingAlbum ? (
-                "Salvar alterações"
+                'Salvar alterações'
               ) : (
-                "Criar álbum"
+                'Criar álbum'
               )}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
