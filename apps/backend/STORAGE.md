@@ -21,7 +21,7 @@ As fotos são organizadas da seguinte forma:
 ```
 s3://bucket-name/
   photos/
-    {event_id}/
+    {album_id}/
       {photo_id}/
         original.jpg    # Foto original (PRIVADA - apenas após compra)
         watermark.jpg   # Foto com watermark (PÚBLICA - para preview)
@@ -53,12 +53,12 @@ S3_REGION=us-east-1
 
 ### Foto Original
 - **Privada**: Apenas acessível após compra
-- Armazenada em: `photos/{event_id}/{photo_id}/original.jpg`
+- Armazenada em: `photos/{album_id}/{photo_id}/original.jpg`
 - Acesso via URL pré-assinada (temporária)
 
 ### Foto com Watermark
 - **Pública**: Visível para todos (preview)
-- Armazenada em: `photos/{event_id}/{photo_id}/watermark.jpg`
+- Armazenada em: `photos/{album_id}/{photo_id}/watermark.jpg`
 - Acesso via URL pública direta
 
 ## Serviço de Storage

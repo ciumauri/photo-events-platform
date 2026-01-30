@@ -238,3 +238,9 @@ def sample_admin_token(sample_admin: User) -> str:
     from app.core.auth import create_access_token
 
     return create_access_token({"sub": str(sample_admin.id)})
+
+
+@pytest.fixture
+def sample_event(sample_album: Album) -> Album:
+    """Alias para sample_album para compatibilidade com testes antigos"""
+    return sample_album

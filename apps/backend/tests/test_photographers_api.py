@@ -4,7 +4,7 @@ import pytest
 from uuid import uuid4
 from datetime import datetime, timedelta
 
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.user import User, UserRole
 
 
@@ -43,49 +43,49 @@ class TestPhotographersBySlug:
         assert "Fotógrafo não encontrado" in response.json()["detail"]
 
 
-class TestPhotographersEventsBySlug:
-    """Testes para GET /api/photographers/by-slug/{slug}/events"""
+class TestPhotographersAlbumsBySlug:
+    """Testes para GET /api/photographers/by-slug/{slug}/albums"""
 
-    def test_list_photographer_events_by_slug_success(self, client, sample_photographer, sample_event):
-        """Retorna eventos publicados do fotógrafo pelo slug"""
-        response = client.get("/api/photographers/by-slug/photographer/events")
+    def test_list_photographer_albums_by_slug_success(self, client, sample_photographer, sample_album):
+        """Retorna álbuns publicados do fotógrafo pelo slug"""
+        response = client.get("/api/photographers/by-slug/photographer/albums")
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
         assert len(data) >= 1
-        event = next((e for e in data if e["name"] == sample_event.name), None)
-        assert event is not None
-        assert event["photographer_id"] == str(sample_photographer.id)
-        assert "photographer_slug" in event
+        album = next((a for a in data if a["name"] == sample_album.name), None)
+        assert album is not None
+        assert album["photographer_id"] == str(sample_photographer.id)
+        assert "photographer_slug" in album
 
-    def test_list_photographer_events_by_slug_only_published(
+    def test_list_photographer_albums_by_slug_only_published(
         self, client, db_session, sample_photographer
     ):
-        """Retorna apenas eventos publicados (não rascunho)"""
-        event_draft = Event(
+        """Retorna apenas álbuns publicados (não rascunho)"""
+        album_draft = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Draft Event",
+            name="Draft Album",
             date=datetime.now(),
-            status=EventStatus.DRAFT,
+            status=AlbumStatus.DRAFT,
         )
-        db_session.add(event_draft)
+        db_session.add(album_draft)
         db_session.commit()
 
-        response = client.get("/api/photographers/by-slug/photographer/events")
+        response = client.get("/api/photographers/by-slug/photographer/albums")
         assert response.status_code == 200
         data = response.json()
-        assert not any(e["name"] == "Draft Event" for e in data)
+        assert not any(a["name"] == "Draft Album" for a in data)
 
-    def test_list_photographer_events_by_slug_not_found(self, client):
+    def test_list_photographer_albums_by_slug_not_found(self, client):
         """Retorna 404 quando slug não existe"""
-        response = client.get("/api/photographers/by-slug/nickinexistente/events")
+        response = client.get("/api/photographers/by-slug/nickinexistente/albums")
         assert response.status_code == 404
         assert "Fotógrafo não encontrado" in response.json()["detail"]
 
 
 class TestPhotographersById:
-    """Testes para GET /api/photographers/{id} e /events (por UUID)"""
+    """Testes para GET /api/photographers/{id} e /albums (por UUID)"""
 
     def test_get_photographer_by_id_success(self, client, sample_photographer):
         """Retorna perfil do fotógrafo por UUID"""
@@ -100,9 +100,9 @@ class TestPhotographersById:
         response = client.get(f"/api/photographers/{uuid4()}")
         assert response.status_code == 404
 
-    def test_get_photographer_events_by_id_success(self, client, sample_photographer, sample_event):
-        """Retorna eventos publicados do fotógrafo por UUID"""
-        response = client.get(f"/api/photographers/{sample_photographer.id}/events")
+    def test_get_photographer_albums_by_id_success(self, client, sample_photographer, sample_album):
+        """Retorna álbuns publicados do fotógrafo por UUID"""
+        response = client.get(f"/api/photographers/{sample_photographer.id}/albums")
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)

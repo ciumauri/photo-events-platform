@@ -17,7 +17,7 @@ class TestPhotoRepository:
 
         assert photo is not None
         assert photo.id == sample_photo.id
-        assert photo.event_id == sample_photo.event_id
+        assert photo.album_id == sample_photo.album_id
         assert photo.original_path == sample_photo.original_path
 
     def test_get_by_id_not_found(self, db_session):
@@ -27,47 +27,47 @@ class TestPhotoRepository:
 
         assert photo is None
 
-    def test_get_by_event(self, db_session, sample_event):
-        """Testa obtenção de fotos por evento"""
+    def test_get_by_album(self, db_session, sample_album):
+        """Testa obtenção de fotos por álbum"""
         repo = PhotoRepository(db_session)
 
-        # Criar múltiplas fotos para o evento
+        # Criar múltiplas fotos para o álbum
         photo1 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo1.jpg",
             watermark_path="s3://bucket/watermark1.jpg",
         )
         photo2 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo2.jpg",
             watermark_path="s3://bucket/watermark2.jpg",
         )
         db_session.add_all([photo1, photo2])
         db_session.commit()
 
-        photos = repo.get_by_event(sample_event.id)
+        photos = repo.get_by_album(sample_album.id)
 
         assert len(photos) >= 2
         photo_ids = [p.id for p in photos]
         assert photo1.id in photo_ids
         assert photo2.id in photo_ids
 
-    def test_get_by_event_empty(self, db_session, sample_event):
-        """Testa obtenção de fotos de evento sem fotos"""
+    def test_get_by_album_empty(self, db_session, sample_album):
+        """Testa obtenção de fotos de álbum sem fotos"""
         repo = PhotoRepository(db_session)
-        photos = repo.get_by_event(sample_event.id)
+        photos = repo.get_by_album(sample_album.id)
 
         assert isinstance(photos, list)
         # Pode ter fotos do sample_photo se o fixture criar uma
 
-    def test_create(self, db_session, sample_event):
+    def test_create(self, db_session, sample_album):
         """Testa criação de foto via repositório"""
         repo = PhotoRepository(db_session)
         new_photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/new.jpg",
             watermark_path="s3://bucket/new_watermark.jpg",
         )

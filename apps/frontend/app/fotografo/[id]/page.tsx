@@ -45,8 +45,8 @@ export default function FotografoPage() {
           return
         }
         setPhotographerName(photographer.email)
-        const eventList = await getPhotographerEvents(id, photographer.email)
-        setEvents(eventList)
+        const albumList = await getPhotographerAlbums(id, photographer.email)
+        setAlbums(albumList)
       } catch (err) {
         console.error("Error loading photographer page:", err)
         setError("Erro ao carregar a página do fotógrafo. Tente novamente mais tarde.")

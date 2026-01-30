@@ -5,9 +5,9 @@ from datetime import datetime
 from uuid import uuid4
 
 from app.schemas.user import UserBase, UserCreate, UserResponse, UserLogin
-from app.schemas.event import EventBase, EventCreate, EventResponse
+from app.schemas.album import AlbumBase, AlbumCreate, AlbumResponse
 from app.models.user import UserRole
-from app.models.event import EventStatus
+from app.models.album import AlbumStatus
 
 
 class TestUserSchemas:
@@ -56,61 +56,61 @@ class TestUserSchemas:
         assert login.password == "password123"
 
 
-class TestEventSchemas:
-    """Testes para schemas de Event"""
+class TestAlbumSchemas:
+    """Testes para schemas de Album"""
 
-    def test_event_base(self):
-        """Testa EventBase"""
+    def test_album_base(self):
+        """Testa AlbumBase"""
         data = {
-            "name": "Test Event",
+            "name": "Test Album",
             "date": datetime.now(),
-            "status": EventStatus.PUBLISHED,
+            "status": AlbumStatus.PUBLISHED,
         }
-        event = EventBase(**data)
-        assert event.name == "Test Event"
-        assert event.status == EventStatus.PUBLISHED
+        album = AlbumBase(**data)
+        assert album.name == "Test Album"
+        assert album.status == AlbumStatus.PUBLISHED
 
-    def test_event_base_default_status(self):
-        """Testa EventBase com status padrão"""
+    def test_album_base_default_status(self):
+        """Testa AlbumBase com status padrão"""
         data = {
-            "name": "Test Event",
+            "name": "Test Album",
             "date": datetime.now(),
         }
-        event = EventBase(**data)
-        assert event.status == EventStatus.DRAFT
+        album = AlbumBase(**data)
+        assert album.status == AlbumStatus.DRAFT
 
-    def test_event_create(self):
-        """Testa EventCreate"""
+    def test_album_create(self):
+        """Testa AlbumCreate"""
         data = {
-            "name": "Test Event",
+            "name": "Test Album",
             "date": datetime.now(),
-            "status": EventStatus.PUBLISHED,
+            "status": AlbumStatus.PUBLISHED,
         }
-        event = EventCreate(**data)
-        assert event.name == "Test Event"
-        assert event.status == EventStatus.PUBLISHED
+        album = AlbumCreate(**data)
+        assert album.name == "Test Album"
+        assert album.status == AlbumStatus.PUBLISHED
 
-    def test_event_response(self):
-        """Testa EventResponse"""
-        event_id = uuid4()
+    def test_album_response(self):
+        """Testa AlbumResponse"""
+        album_id = uuid4()
         photographer_id = uuid4()
         data = {
-            "id": event_id,
+            "id": album_id,
             "photographer_id": photographer_id,
-            "name": "Test Event",
+            "name": "Test Album",
             "date": datetime.now(),
-            "status": EventStatus.PUBLISHED,
+            "status": AlbumStatus.PUBLISHED,
             "created_at": datetime.now(),
         }
-        event = EventResponse(**data)
-        assert event.id == event_id
-        assert event.photographer_id == photographer_id
-        assert event.name == "Test Event"
-        assert event.status == EventStatus.PUBLISHED
+        album = AlbumResponse(**data)
+        assert album.id == album_id
+        assert album.photographer_id == photographer_id
+        assert album.name == "Test Album"
+        assert album.status == AlbumStatus.PUBLISHED
 
-    def test_event_response_from_model(self, sample_event):
-        """Testa criação de EventResponse a partir de modelo"""
-        response = EventResponse.model_validate(sample_event)
-        assert response.id == sample_event.id
-        assert response.name == sample_event.name
-        assert response.photographer_id == sample_event.photographer_id
+    def test_album_response_from_model(self, sample_album):
+        """Testa criação de AlbumResponse a partir de modelo"""
+        response = AlbumResponse.model_validate(sample_album)
+        assert response.id == sample_album.id
+        assert response.name == sample_album.name
+        assert response.photographer_id == sample_album.photographer_id

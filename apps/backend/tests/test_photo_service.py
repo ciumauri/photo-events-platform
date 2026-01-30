@@ -7,7 +7,7 @@ from io import BytesIO
 
 from app.services.photo_service import PhotoService
 from app.models.photo import Photo
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from datetime import datetime, timedelta
 
 
@@ -20,12 +20,12 @@ class TestPhotoService:
     def test_upload_photo_success(self, mock_watermark, mock_storage, mock_thumbnail, db_session, sample_photographer):
         """Testa upload de foto com sucesso"""
         # Criar evento
-        event = Event(
+        event = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
             name="Test Event",
             date=datetime.now() + timedelta(days=30),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
         db_session.add(event)
         db_session.commit()
@@ -52,14 +52,14 @@ class TestPhotoService:
         filename = "test.jpg"
 
         photo = service.upload_photo(
-            event_id=event.id,
+            album_id=event.id,
             file_content=file_content,
             filename=filename,
             photographer_id=sample_photographer.id,
         )
 
         assert photo.id is not None
-        assert photo.event_id == event.id
+        assert photo.album_id == event.id
         assert photo.original_path == "s3://bucket/original.jpg"
         assert photo.watermark_path == "s3://bucket/watermark.jpg"
         
@@ -67,14 +67,14 @@ class TestPhotoService:
         found = service.repository.get_by_id(photo.id)
         assert found is not None
 
-    def test_upload_photo_event_not_found(self, db_session, sample_photographer):
-        """Testa upload quando evento não existe"""
+    def test_upload_photo_album_not_found(self, db_session, sample_photographer):
+        """Testa upload quando álbum não existe"""
         service = PhotoService(db_session)
-        fake_event_id = uuid4()
+        fake_album_id = uuid4()
 
         with pytest.raises(ValueError, match="Evento não encontrado"):
             service.upload_photo(
-                event_id=fake_event_id,
+                album_id=fake_album_id,
                 file_content=b"content",
                 filename="test.jpg",
                 photographer_id=sample_photographer.id,
@@ -94,12 +94,12 @@ class TestPhotoService:
         db_session.flush()
 
         # Criar evento do outro fotógrafo
-        event = Event(
+        event = Album(
             id=uuid4(),
             photographer_id=other_photographer.id,
             name="Other Event",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
         db_session.add(event)
         db_session.commit()
@@ -108,7 +108,7 @@ class TestPhotoService:
 
         with pytest.raises(ValueError, match="não pertence ao fotógrafo"):
             service.upload_photo(
-                event_id=event.id,
+                album_id=event.id,
                 file_content=b"content",
                 filename="test.jpg",
                 photographer_id=sample_photographer.id,
@@ -129,27 +129,27 @@ class TestPhotoService:
 
         assert photo is None
 
-    def test_list_photos_by_event(self, db_session, sample_event):
-        """Testa listagem de fotos de um evento"""
+    def test_list_photos_by_album(self, db_session, sample_album):
+        """Testa listagem de fotos de um álbum"""
         service = PhotoService(db_session)
         
         # Criar fotos adicionais
         photo1 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo1.jpg",
             watermark_path="s3://bucket/watermark1.jpg",
         )
         photo2 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo2.jpg",
             watermark_path="s3://bucket/watermark2.jpg",
         )
         db_session.add_all([photo1, photo2])
         db_session.commit()
 
-        photos = service.list_photos_by_event(sample_event.id)
+        photos = service.list_photos_by_album(sample_album.id)
 
         assert len(photos) >= 2
         photo_ids = [p.id for p in photos]
@@ -160,19 +160,19 @@ class TestPhotoService:
     def test_delete_photo_success(self, mock_storage, db_session, sample_photographer):
         """Testa deleção de foto com sucesso"""
         # Criar evento e foto
-        event = Event(
+        event = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
             name="Test Event",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
         db_session.add(event)
         db_session.flush()
 
         photo = Photo(
             id=uuid4(),
-            event_id=event.id,
+            album_id=event.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -213,19 +213,19 @@ class TestPhotoService:
         db_session.flush()
 
         # Criar evento do outro fotógrafo
-        event = Event(
+        event = Album(
             id=uuid4(),
             photographer_id=other_photographer.id,
             name="Other Event",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
         db_session.add(event)
         db_session.flush()
 
         photo = Photo(
             id=uuid4(),
-            event_id=event.id,
+            album_id=event.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )

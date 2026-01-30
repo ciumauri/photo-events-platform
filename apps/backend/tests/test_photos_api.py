@@ -7,7 +7,7 @@ from uuid import uuid4
 from io import BytesIO
 
 from app.models.user import User, UserRole
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
 from app.models.order import Order, OrderItem, OrderStatus
 from app.core.auth import create_access_token
@@ -33,15 +33,15 @@ class TestPhotosAPI:
         sample_photographer,
     ):
         """Testa upload de foto com sucesso"""
-        # Criar evento
-        event = Event(
+        # Criar albumo
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Test Event",
+            name="Test Album",
             date=datetime.now() + timedelta(days=30),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
 
         # Mock dos serviços
@@ -75,7 +75,7 @@ class TestPhotosAPI:
 
         # Fazer upload
         response = client.post(
-            f"/api/photos/upload/{event.id}",
+            f"/api/photos/upload/{album.id}",
             headers={"Authorization": f"Bearer {token}"},
             files={"file": ("test.jpg", BytesIO(b"fake_image"), "image/jpeg")},
         )
@@ -83,10 +83,10 @@ class TestPhotosAPI:
         assert response.status_code == status.HTTP_201_CREATED
         data = response.json()
         assert "id" in data
-        assert data["event_id"] == str(event.id)
+        assert data["album_id"] == str(album.id)
         assert "watermark_url" in data
 
-    def test_upload_photo_not_photographer(self, client, sample_user, sample_event):
+    def test_upload_photo_not_photographer(self, client, sample_user, sample_album):
         """Testa upload quando usuário não é fotógrafo"""
         token_data = {
             "sub": str(sample_user.id),
@@ -96,14 +96,14 @@ class TestPhotosAPI:
         token = create_access_token(token_data)
 
         response = client.post(
-            f"/api/photos/upload/{sample_event.id}",
+            f"/api/photos/upload/{sample_album.id}",
             headers={"Authorization": f"Bearer {token}"},
             files={"file": ("test.jpg", BytesIO(b"fake_image"), "image/jpeg")},
         )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_upload_photo_invalid_file_type(self, client, sample_photographer, sample_event):
+    def test_upload_photo_invalid_file_type(self, client, sample_photographer, sample_album):
         """Testa upload com tipo de arquivo inválido"""
         token_data = {
             "sub": str(sample_photographer.id),
@@ -113,7 +113,7 @@ class TestPhotosAPI:
         token = create_access_token(token_data)
 
         response = client.post(
-            f"/api/photos/upload/{sample_event.id}",
+            f"/api/photos/upload/{sample_album.id}",
             headers={"Authorization": f"Bearer {token}"},
             files={"file": ("test.pdf", BytesIO(b"fake_pdf"), "application/pdf")},
         )
@@ -122,18 +122,18 @@ class TestPhotosAPI:
         assert "imagem" in response.json()["detail"].lower()
 
     @patch("app.api.photos.StorageService")
-    def test_list_photos_by_event(self, mock_storage, client, db_session, sample_event):
-        """Testa listagem de fotos de um evento"""
+    def test_list_photos_by_album(self, mock_storage, client, db_session, sample_album):
+        """Testa listagem de fotos de um albumo"""
         # Criar fotos
         photo1 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo1.jpg",
             watermark_path="s3://bucket/watermark1.jpg",
         )
         photo2 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo2.jpg",
             watermark_path="s3://bucket/watermark2.jpg",
         )
@@ -147,7 +147,7 @@ class TestPhotosAPI:
         )
         mock_storage.return_value = mock_storage_instance
 
-        response = client.get(f"/api/photos/event/{sample_event.id}")
+        response = client.get(f"/api/photos/album/{sample_album.id}")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -181,20 +181,20 @@ class TestPhotosAPI:
     @patch("app.services.photo_service.StorageService")
     def test_delete_photo_success(self, mock_storage, client, db_session, sample_photographer):
         """Testa deleção de foto com sucesso"""
-        # Criar evento e foto
-        event = Event(
+        # Criar albumo e foto
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Test Event",
+            name="Test Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.flush()
 
         photo = Photo(
             id=uuid4(),
-            event_id=event.id,
+            album_id=album.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -221,20 +221,20 @@ class TestPhotosAPI:
 
     def test_delete_photo_not_owner(self, client, db_session, sample_user, sample_photographer):
         """Testa deleção quando não é dono da foto"""
-        # Criar evento de outro fotógrafo
-        event = Event(
+        # Criar albumo de outro fotógrafo
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Other Event",
+            name="Other Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.flush()
 
         photo = Photo(
             id=uuid4(),
-            event_id=event.id,
+            album_id=album.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -268,11 +268,11 @@ class TestPhotosAPI:
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_with_allow_free_download(
-        self, mock_storage, client, db_session, sample_event, sample_photo
+        self, mock_storage, client, db_session, sample_album, sample_photo
     ):
-        """Testa download quando evento permite download gratuito"""
-        # Atualizar evento para permitir download gratuito
-        sample_event.allow_free_download = True
+        """Testa download quando albumo permite download gratuito"""
+        # Atualizar albumo para permitir download gratuito
+        sample_album.allow_free_download = True
         db_session.commit()
 
         # Mock do storage
@@ -292,13 +292,13 @@ class TestPhotosAPI:
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_with_zero_price(
-        self, mock_storage, client, db_session, sample_event, sample_photo
+        self, mock_storage, client, db_session, sample_album, sample_photo
     ):
         """Testa download quando preço por foto é 0.00"""
-        # Atualizar evento para ter preço zero
+        # Atualizar albumo para ter preço zero
         from decimal import Decimal
 
-        sample_event.price_per_photo = Decimal("0.00")
+        sample_album.price_per_photo = Decimal("0.00")
         db_session.commit()
 
         # Mock do storage
@@ -317,7 +317,7 @@ class TestPhotosAPI:
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_purchased(
-        self, mock_storage, client, db_session, sample_user, sample_event, sample_photo
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
     ):
         """Testa download quando usuário comprou a foto"""
         # Criar pedido pago com a foto
@@ -326,7 +326,7 @@ class TestPhotosAPI:
         order = Order(
             id=uuid4(),
             user_id=sample_user.id,
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             total_amount=Decimal("50.00"),
             status=OrderStatus.PAID,
         )
@@ -369,14 +369,14 @@ class TestPhotosAPI:
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_denied_no_permission(
-        self, mock_storage, client, db_session, sample_user, sample_event, sample_photo
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
     ):
         """Testa download negado quando usuário não tem permissão"""
-        # Evento com preço e sem download gratuito
+        # Álbum com preço e sem download gratuito
         from decimal import Decimal
 
-        sample_event.price_per_photo = Decimal("50.00")
-        sample_event.allow_free_download = False
+        sample_album.price_per_photo = Decimal("50.00")
+        sample_album.allow_free_download = False
         db_session.commit()
 
         # Mock do storage (não deve ser chamado)
@@ -415,11 +415,11 @@ class TestPhotosAPI:
 
     @patch("app.api.photos.StorageService")
     def test_download_photo_storage_error(
-        self, mock_storage, client, db_session, sample_event, sample_photo
+        self, mock_storage, client, db_session, sample_album, sample_photo
     ):
         """Testa erro ao gerar URL de download"""
-        # Atualizar evento para permitir download gratuito
-        sample_event.allow_free_download = True
+        # Atualizar albumo para permitir download gratuito
+        sample_album.allow_free_download = True
         db_session.commit()
 
         # Mock do storage retornando None (erro)

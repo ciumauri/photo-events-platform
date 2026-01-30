@@ -61,7 +61,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium line-clamp-1">{item.event.name}</p>
+                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
                       <p className="text-sm text-muted-foreground">Foto #{item.photo.id}</p>
                       <p className="mt-1 font-medium text-accent">
                         R$ {item.photo.price.toFixed(2)}

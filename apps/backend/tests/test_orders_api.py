@@ -7,7 +7,7 @@ from uuid import uuid4
 from decimal import Decimal
 
 from app.models.user import User, UserRole
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
 from app.models.order import Order, OrderStatus, PaymentProvider
 from app.core.auth import create_access_token
@@ -17,12 +17,12 @@ from datetime import datetime, timedelta
 class TestOrdersAPI:
     """Testes para endpoints de pedidos"""
 
-    def test_create_order_success(self, client, db_session, sample_user, sample_event):
+    def test_create_order_success(self, client, db_session, sample_user, sample_album):
         """Testa criação de pedido autenticado"""
         # Criar foto
         photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -40,7 +40,7 @@ class TestOrdersAPI:
             "/api/orders/",
             headers={"Authorization": f"Bearer {token}"},
             json={
-                "event_id": str(sample_event.id),
+                "album_id": str(sample_album.id),
                 "items": [
                     {
                         "photo_id": str(photo.id),
@@ -54,16 +54,16 @@ class TestOrdersAPI:
         assert response.status_code == status.HTTP_201_CREATED
         data = response.json()
         assert data["user_id"] == str(sample_user.id)
-        assert data["event_id"] == str(sample_event.id)
+        assert data["album_id"] == str(sample_album.id)
         assert data["total_amount"] == "50.00"
         assert data["status"] == "PENDING"
 
-    def test_create_order_unauthorized(self, client, sample_event):
+    def test_create_order_unauthorized(self, client, sample_album):
         """Testa criação de pedido sem autenticação"""
         response = client.post(
             "/api/orders/",
             json={
-                "event_id": str(sample_event.id),
+                "album_id": str(sample_album.id),
                 "items": [],
             }
         )
@@ -77,12 +77,12 @@ class TestOrdersAPI:
         ]
 
     @patch('app.services.order_service.email_service')
-    def test_create_guest_order_success(self, mock_email, client, db_session, sample_event):
+    def test_create_guest_order_success(self, mock_email, client, db_session, sample_album):
         """Testa criação de pedido como convidado"""
         # Criar foto
         photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -95,7 +95,7 @@ class TestOrdersAPI:
         response = client.post(
             "/api/orders/guest",
             json={
-                "event_id": str(sample_event.id),
+                "album_id": str(sample_album.id),
                 "customer_email": "guest@example.com",
                 "customer_name": "Guest User",
                 "items": [
@@ -114,12 +114,12 @@ class TestOrdersAPI:
         assert data["total_amount"] == "50.00"
         assert data["status"] == "PENDING"
 
-    def test_create_guest_order_photo_not_found(self, client, sample_event):
+    def test_create_guest_order_photo_not_found(self, client, sample_album):
         """Testa criação de pedido com foto inexistente"""
         response = client.post(
             "/api/orders/guest",
             json={
-                "event_id": str(sample_event.id),
+                "album_id": str(sample_album.id),
                 "customer_email": "guest@example.com",
                 "items": [
                     {
@@ -132,13 +132,13 @@ class TestOrdersAPI:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_get_order_success(self, client, db_session, sample_user, sample_event):
+    def test_get_order_success(self, client, db_session, sample_user, sample_album):
         """Testa obtenção de pedido autenticado"""
         # Criar pedido
         order = Order(
             id=uuid4(),
             user_id=sample_user.id,
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             total_amount=Decimal("100.00"),
             status=OrderStatus.PENDING,
         )
@@ -162,7 +162,7 @@ class TestOrdersAPI:
         assert data["id"] == str(order.id)
         assert data["user_id"] == str(sample_user.id)
 
-    def test_get_order_not_owner(self, client, db_session, sample_user, sample_event):
+    def test_get_order_not_owner(self, client, db_session, sample_user, sample_album):
         """Testa obtenção de pedido de outro usuário"""
         # Criar outro usuário
         other_user = User(
@@ -178,7 +178,7 @@ class TestOrdersAPI:
         order = Order(
             id=uuid4(),
             user_id=other_user.id,
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             total_amount=Decimal("100.00"),
             status=OrderStatus.PENDING,
         )
@@ -218,20 +218,20 @@ class TestOrdersAPI:
 
     # ========== Testes de Desconto Progressivo (API) ==========
 
-    def test_create_order_with_progressive_discount(self, client, db_session, sample_user, sample_event):
+    def test_create_order_with_progressive_discount(self, client, db_session, sample_user, sample_album):
         """API: pedido com evento que permite desconto progressivo (2 fotos = 5%)"""
-        sample_event.allow_progressive_discount = True
+        sample_album.allow_progressive_discount = True
         db_session.commit()
 
         photo1 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/p1.jpg",
             watermark_path="s3://bucket/w1.jpg",
         )
         photo2 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/p2.jpg",
             watermark_path="s3://bucket/w2.jpg",
         )
@@ -248,7 +248,7 @@ class TestOrdersAPI:
             "/api/orders/",
             headers={"Authorization": f"Bearer {token}"},
             json={
-                "event_id": str(sample_event.id),
+                "album_id": str(sample_album.id),
                 "items": [
                     {"photo_id": str(photo1.id), "price": "50.00"},
                     {"photo_id": str(photo2.id), "price": "50.00"},
@@ -262,20 +262,20 @@ class TestOrdersAPI:
         assert data["total_amount"] == "95.00"  # 100 - 5%
 
     @patch('app.services.order_service.email_service')
-    def test_create_guest_order_with_progressive_discount(self, mock_email, client, db_session, sample_event):
+    def test_create_guest_order_with_progressive_discount(self, mock_email, client, db_session, sample_album):
         """API: guest order com desconto progressivo (2 fotos = 5%)"""
-        sample_event.allow_progressive_discount = True
+        sample_album.allow_progressive_discount = True
         db_session.commit()
 
         photo1 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/p1.jpg",
             watermark_path="s3://bucket/w1.jpg",
         )
         photo2 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/p2.jpg",
             watermark_path="s3://bucket/w2.jpg",
         )
@@ -288,7 +288,7 @@ class TestOrdersAPI:
         response = client.post(
             "/api/orders/guest",
             json={
-                "event_id": str(sample_event.id),
+                "album_id": str(sample_album.id),
                 "customer_email": "guest@example.com",
                 "items": [
                     {"photo_id": str(photo1.id), "price": "30.00"},

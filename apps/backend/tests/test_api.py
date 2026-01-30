@@ -4,7 +4,7 @@ import pytest
 from uuid import uuid4
 from datetime import datetime, timedelta
 
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.user import User, UserRole
 
 
@@ -29,138 +29,138 @@ class TestRootEndpoint:
         assert "Photo Events Platform API" in response.json()["message"]
 
 
-class TestEventsEndpoint:
-    """Testes para endpoints de eventos"""
+class TestAlbumsEndpoint:
+    """Testes para endpoints de álbuns"""
 
-    def test_list_events_empty(self, client):
-        """Testa listagem de eventos vazia"""
-        response = client.get("/api/events")
+    def test_list_albums_empty(self, client):
+        """Testa listagem de álbuns vazia"""
+        response = client.get("/api/albums")
         assert response.status_code == 200
         assert response.json() == []
 
-    def test_list_events(self, client, sample_event):
-        """Testa listagem de eventos"""
-        response = client.get("/api/events")
+    def test_list_albums(self, client, sample_album):
+        """Testa listagem de álbuns"""
+        response = client.get("/api/albums")
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
         assert len(data) >= 1
 
-        # Verificar estrutura do evento (inclui photographer_slug para link registraae.com/nick)
-        event = data[0]
-        assert "id" in event
-        assert "name" in event
-        assert "date" in event
-        assert "status" in event
-        assert "photographer_id" in event
-        assert "photographer_slug" in event
-        assert "created_at" in event
+        # Verificar estrutura do álbum (inclui photographer_slug para link registraae.com/nick)
+        album = data[0]
+        assert "id" in album
+        assert "name" in album
+        assert "date" in album
+        assert "status" in album
+        assert "photographer_id" in album
+        assert "photographer_slug" in album
+        assert "created_at" in album
 
-    def test_list_events_with_pagination(self, client, db_session, sample_photographer):
+    def test_list_albums_with_pagination(self, client, db_session, sample_photographer):
         """Testa listagem com paginação"""
-        # Criar múltiplos eventos
+        # Criar múltiplos álbuns
         for i in range(5):
-            event = Event(
+            album = Album(
                 id=uuid4(),
                 photographer_id=sample_photographer.id,
-                name=f"Event {i}",
+                name=f"Album {i}",
                 date=datetime.now(),
-                status=EventStatus.PUBLISHED,
+                status=AlbumStatus.PUBLISHED,
             )
-            db_session.add(event)
+            db_session.add(album)
         db_session.commit()
 
         # Testar paginação
-        response = client.get("/api/events?skip=0&limit=2")
+        response = client.get("/api/albums?skip=0&limit=2")
         assert response.status_code == 200
         data = response.json()
         assert len(data) == 2
 
-        response = client.get("/api/events?skip=2&limit=2")
+        response = client.get("/api/albums?skip=2&limit=2")
         assert response.status_code == 200
         data = response.json()
         assert len(data) == 2
 
-    def test_get_event_by_id(self, client, sample_event):
-        """Testa obtenção de evento por ID"""
-        response = client.get(f"/api/events/{sample_event.id}")
+    def test_get_album_by_id(self, client, sample_album):
+        """Testa obtenção de álbum por ID"""
+        response = client.get(f"/api/albums/{sample_album.id}")
         assert response.status_code == 200
         data = response.json()
 
-        assert data["id"] == str(sample_event.id)
-        assert data["name"] == sample_event.name
+        assert data["id"] == str(sample_album.id)
+        assert data["name"] == sample_album.name
         assert "date" in data
         assert "status" in data
         assert "photographer_id" in data
         assert "created_at" in data
 
-    def test_get_event_not_found(self, client):
-        """Testa obtenção de evento inexistente"""
+    def test_get_album_not_found(self, client):
+        """Testa obtenção de álbum inexistente"""
         fake_id = uuid4()
-        response = client.get(f"/api/events/{fake_id}")
+        response = client.get(f"/api/albums/{fake_id}")
         assert response.status_code == 404
         assert "detail" in response.json()
         assert "não encontrado" in response.json()["detail"].lower()
 
-    def test_get_event_invalid_uuid(self, client):
+    def test_get_album_invalid_uuid(self, client):
         """Testa obtenção com UUID inválido"""
-        response = client.get("/api/events/invalid-uuid")
+        response = client.get("/api/albums/invalid-uuid")
         assert response.status_code == 422  # Validation error
-        assert "ID de evento inválido" in response.json()["detail"]
+        assert "ID de álbum inválido" in response.json()["detail"]
 
-    def test_create_event_unauthorized(self, client):
-        """Testa criação de evento sem autenticação"""
-        event_data = {
-            "name": "New Event",
+    def test_create_album_unauthorized(self, client):
+        """Testa criação de álbum sem autenticação"""
+        album_data = {
+            "name": "New Album",
             "date": (datetime.now() + timedelta(days=30)).isoformat(),
             "status": "PUBLISHED",
         }
-        response = client.post("/api/events/", json=event_data)
+        response = client.post("/api/albums/", json=album_data)
         assert response.status_code == 401  # Unauthorized
 
-    def test_create_event_success(self, client, sample_photographer_token):
-        """Testa criação de evento com sucesso"""
-        event_data = {
-            "name": "New Event",
+    def test_create_album_success(self, client, sample_photographer_token):
+        """Testa criação de álbum com sucesso"""
+        album_data = {
+            "name": "New Album",
             "date": (datetime.now() + timedelta(days=30)).isoformat(),
             "status": "PUBLISHED",
             "location": "Test Location",
         }
         response = client.post(
-            "/api/events/",
-            json=event_data,
+            "/api/albums/",
+            json=album_data,
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
         assert response.status_code == 201
         data = response.json()
-        assert data["name"] == "New Event"
+        assert data["name"] == "New Album"
         assert data["location"] == "Test Location"
 
-    def test_update_event_invalid_uuid(self, client, sample_photographer_token):
+    def test_update_album_invalid_uuid(self, client, sample_photographer_token):
         """Testa atualização com UUID inválido"""
-        update_data = {"name": "Updated Event"}
+        update_data = {"name": "Updated Album"}
         response = client.put(
-            "/api/events/invalid-uuid",
+            "/api/albums/invalid-uuid",
             json=update_data,
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
         assert response.status_code == 422
-        assert "ID de evento inválido" in response.json()["detail"]
+        assert "ID de álbum inválido" in response.json()["detail"]
 
-    def test_update_event_not_found(self, client, sample_photographer_token):
-        """Testa atualização de evento inexistente"""
+    def test_update_album_not_found(self, client, sample_photographer_token):
+        """Testa atualização de álbum inexistente"""
         fake_id = uuid4()
-        update_data = {"name": "Updated Event"}
+        update_data = {"name": "Updated Album"}
         response = client.put(
-            f"/api/events/{fake_id}",
+            f"/api/albums/{fake_id}",
             json=update_data,
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
         assert response.status_code == 404
         assert "não encontrado" in response.json()["detail"].lower()
 
-    def test_update_event_not_owner(self, client, db_session, sample_photographer):
-        """Testa atualização de evento por fotógrafo que não é dono"""
+    def test_update_album_not_owner(self, client, db_session, sample_photographer):
+        """Testa atualização de álbum por fotógrafo que não é dono"""
         # Criar outro fotógrafo
         from app.core.auth import create_access_token
 
@@ -175,21 +175,21 @@ class TestEventsEndpoint:
 
         other_token = create_access_token({"sub": str(other_photographer.id)})
 
-        # Criar evento pertencente ao sample_photographer (não ao other_photographer)
-        event = Event(
+        # Criar álbum pertencente ao sample_photographer (não ao other_photographer)
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Original Event",
+            name="Original Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
 
         # Tentar atualizar com outro fotógrafo
-        update_data = {"name": "Updated Event"}
+        update_data = {"name": "Updated Album"}
         response = client.put(
-            f"/api/events/{event.id}",
+            f"/api/albums/{album.id}",
             json=update_data,
             headers={"Authorization": f"Bearer {other_token}"},
         )
@@ -199,20 +199,20 @@ class TestEventsEndpoint:
             or "não pertence" in response.json()["detail"].lower()
         )
 
-    def test_update_event_success(self, client, sample_event, sample_photographer_token):
-        """Testa atualização de evento com sucesso"""
+    def test_update_album_success(self, client, sample_album, sample_photographer_token):
+        """Testa atualização de álbum com sucesso"""
         update_data = {
-            "name": "Updated Event Name",
+            "name": "Updated Album Name",
             "location": "Updated Location",
         }
         response = client.put(
-            f"/api/events/{sample_event.id}",
+            f"/api/albums/{sample_album.id}",
             json=update_data,
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["name"] == "Updated Event Name"
+        assert data["name"] == "Updated Album Name"
         assert data["location"] == "Updated Location"
 
 
@@ -442,7 +442,7 @@ class TestAdminEndpoint:
         )
         assert response.status_code == 403
 
-    def test_get_storage_success(self, client, sample_admin_token, sample_user, sample_photographer, sample_event, sample_photo):
+    def test_get_storage_success(self, client, sample_admin_token, sample_user, sample_photographer, sample_album, sample_photo):
         """Admin pode obter estatísticas de armazenamento"""
         response = client.get(
             "/api/admin/storage",
@@ -451,10 +451,10 @@ class TestAdminEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "total_users" in data
-        assert "total_events" in data
+        assert "total_albums" in data
         assert "total_photos" in data
         assert "by_photographer" in data
         assert data["total_users"] >= 2
-        assert data["total_events"] >= 1
+        assert data["total_albums"] >= 1
         assert data["total_photos"] >= 1
         assert isinstance(data["by_photographer"], list)

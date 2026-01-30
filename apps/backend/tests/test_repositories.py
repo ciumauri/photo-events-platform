@@ -5,9 +5,9 @@ from uuid import uuid4, UUID
 from datetime import datetime, timedelta
 
 from app.repositories.user_repository import UserRepository
-from app.repositories.event_repository import EventRepository
+from app.repositories.album_repository import AlbumRepository
 from app.models.user import User, UserRole
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 
 
 class TestUserRepository:
@@ -80,70 +80,70 @@ class TestUserRepository:
         assert found.email == created.email
 
 
-class TestEventRepository:
-    """Testes para EventRepository"""
+class TestAlbumRepository:
+    """Testes para AlbumRepository"""
 
-    def test_get_by_id(self, db_session, sample_event):
-        """Testa obtenção de evento por ID"""
-        repo = EventRepository(db_session)
-        event = repo.get_by_id(sample_event.id)
+    def test_get_by_id(self, db_session, sample_album):
+        """Testa obtenção de álbum por ID"""
+        repo = AlbumRepository(db_session)
+        album = repo.get_by_id(sample_album.id)
 
-        assert event is not None
-        assert event.id == sample_event.id
-        assert event.name == sample_event.name
+        assert album is not None
+        assert album.id == sample_album.id
+        assert album.name == sample_album.name
 
     def test_get_by_id_not_found(self, db_session):
-        """Testa obtenção de evento inexistente"""
-        repo = EventRepository(db_session)
-        event = repo.get_by_id(uuid4())
+        """Testa obtenção de álbum inexistente"""
+        repo = AlbumRepository(db_session)
+        album = repo.get_by_id(uuid4())
 
-        assert event is None
+        assert album is None
 
     def test_get_all(self, db_session, sample_photographer):
-        """Testa listagem de todos os eventos"""
-        repo = EventRepository(db_session)
+        """Testa listagem de todos os albumos"""
+        repo = AlbumRepository(db_session)
 
-        # Criar múltiplos eventos
-        event1 = Event(
+        # Criar múltiplos albumos
+        album1 = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Event 1",
+            name="Album 1",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        event2 = Event(
+        album2 = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Event 2",
+            name="Album 2",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add_all([event1, event2])
+        db_session.add_all([album1, album2])
         db_session.commit()
 
-        events = repo.get_all()
+        albums = repo.get_all()
 
-        assert len(events) >= 2
-        event_names = [e.name for e in events]
-        assert "Event 1" in event_names
-        assert "Event 2" in event_names
+        assert len(albums) >= 2
+        album_names = [e.name for e in albums]
+        assert "Album 1" in album_names
+        assert "Album 2" in album_names
 
     def test_get_all_with_pagination(self, db_session, sample_photographer):
         """Testa listagem com paginação"""
-        repo = EventRepository(db_session)
+        repo = AlbumRepository(db_session)
 
-        # Criar 5 eventos
-        events = []
+        # Criar 5 albumos
+        albums = []
         for i in range(5):
-            event = Event(
+            album = Album(
                 id=uuid4(),
                 photographer_id=sample_photographer.id,
-                name=f"Event {i}",
+                name=f"Album {i}",
                 date=datetime.now(),
-                status=EventStatus.PUBLISHED,
+                status=AlbumStatus.PUBLISHED,
             )
-            events.append(event)
-        db_session.add_all(events)
+            albums.append(album)
+        db_session.add_all(albums)
         db_session.commit()
 
         # Testar paginação
@@ -154,66 +154,66 @@ class TestEventRepository:
         assert len(second_page) == 2
 
     def test_get_by_photographer(self, db_session, sample_photographer):
-        """Testa listagem de eventos por fotógrafo"""
-        repo = EventRepository(db_session)
+        """Testa listagem de albumos por fotógrafo"""
+        repo = AlbumRepository(db_session)
 
-        # Criar evento para o fotógrafo
-        event = Event(
+        # Criar albumo para o fotógrafo
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Photographer Event",
+            name="Photographer Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
 
-        events = repo.get_by_photographer(sample_photographer.id)
+        albums = repo.get_by_photographer(sample_photographer.id)
 
-        assert len(events) >= 1
-        assert any(e.name == "Photographer Event" for e in events)
+        assert len(albums) >= 1
+        assert any(e.name == "Photographer Album" for e in albums)
 
     def test_get_published_by_photographer(self, db_session, sample_photographer):
-        """Testa listagem apenas de eventos publicados do fotógrafo"""
-        repo = EventRepository(db_session)
+        """Testa listagem apenas de albumos publicados do fotógrafo"""
+        repo = AlbumRepository(db_session)
 
-        event_pub = Event(
+        album_pub = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Published Event",
+            name="Published Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        event_draft = Event(
+        album_draft = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Draft Event",
+            name="Draft Album",
             date=datetime.now(),
-            status=EventStatus.DRAFT,
+            status=AlbumStatus.DRAFT,
         )
-        db_session.add_all([event_pub, event_draft])
+        db_session.add_all([album_pub, album_draft])
         db_session.commit()
 
-        events = repo.get_published_by_photographer(sample_photographer.id)
+        albums = repo.get_published_by_photographer(sample_photographer.id)
 
-        assert len(events) >= 1
-        assert any(e.name == "Published Event" for e in events)
-        assert not any(e.name == "Draft Event" for e in events)
+        assert len(albums) >= 1
+        assert any(e.name == "Published Album" for e in albums)
+        assert not any(e.name == "Draft Album" for e in albums)
 
-    def test_create_event(self, db_session, sample_photographer):
-        """Testa criação de evento via repositório"""
-        repo = EventRepository(db_session)
-        new_event = Event(
+    def test_create_album(self, db_session, sample_photographer):
+        """Testa criação de albumo via repositório"""
+        repo = AlbumRepository(db_session)
+        new_album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="New Event",
+            name="New Album",
             date=datetime.now() + timedelta(days=30),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        created = repo.create(new_event)
+        created = repo.create(new_album)
 
         assert created.id is not None
-        assert created.name == "New Event"
+        assert created.name == "New Album"
 
         # Verificar que foi salvo no banco
         found = repo.get_by_id(created.id)

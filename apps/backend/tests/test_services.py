@@ -4,151 +4,151 @@ import pytest
 from uuid import uuid4
 from datetime import datetime, timedelta
 
-from app.services.event_service import EventService
-from app.schemas.event import EventCreate
-from app.models.event import Event, EventStatus
+from app.services.album_service import AlbumService
+from app.schemas.album import AlbumCreate
+from app.models.album import Album, AlbumStatus
 
 
-class TestEventService:
-    """Testes para EventService"""
+class TestAlbumService:
+    """Testes para AlbumService"""
 
-    def test_get_event(self, db_session, sample_event):
-        """Testa obtenção de evento"""
-        service = EventService(db_session)
-        event = service.get_event(sample_event.id)
+    def test_get_album(self, db_session, sample_album):
+        """Testa obtenção de álbum"""
+        service = AlbumService(db_session)
+        album = service.get_album(sample_album.id)
 
-        assert event is not None
-        assert event.id == sample_event.id
-        assert event.name == sample_event.name
+        assert album is not None
+        assert album.id == sample_album.id
+        assert album.name == sample_album.name
 
-    def test_get_event_not_found(self, db_session):
-        """Testa obtenção de evento inexistente"""
-        service = EventService(db_session)
-        event = service.get_event(uuid4())
+    def test_get_album_not_found(self, db_session):
+        """Testa obtenção de álbum inexistente"""
+        service = AlbumService(db_session)
+        album = service.get_album(uuid4())
 
-        assert event is None
+        assert album is None
 
-    def test_list_events(self, db_session, sample_photographer):
-        """Testa listagem de eventos"""
-        service = EventService(db_session)
+    def test_list_albums(self, db_session, sample_photographer):
+        """Testa listagem de álbuns"""
+        service = AlbumService(db_session)
 
-        # Criar eventos
-        event1 = Event(
+        # Criar álbuns
+        album1 = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Event 1",
+            name="Album 1",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        event2 = Event(
+        album2 = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Event 2",
+            name="Album 2",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add_all([event1, event2])
+        db_session.add_all([album1, album2])
         db_session.commit()
 
-        events = service.list_events()
+        albums = service.list_albums()
 
-        assert len(events) >= 2
-        event_names = [e.name for e in events]
-        assert "Event 1" in event_names
-        assert "Event 2" in event_names
+        assert len(albums) >= 2
+        album_names = [a.name for a in albums]
+        assert "Album 1" in album_names
+        assert "Album 2" in album_names
 
-    def test_list_events_with_pagination(self, db_session, sample_photographer):
+    def test_list_albums_with_pagination(self, db_session, sample_photographer):
         """Testa listagem com paginação"""
-        service = EventService(db_session)
+        service = AlbumService(db_session)
 
-        # Criar 5 eventos
+        # Criar 5 álbuns
         for i in range(5):
-            event = Event(
+            album = Album(
                 id=uuid4(),
                 photographer_id=sample_photographer.id,
-                name=f"Event {i}",
+                name=f"Album {i}",
                 date=datetime.now(),
-                status=EventStatus.PUBLISHED,
+                status=AlbumStatus.PUBLISHED,
             )
-            db_session.add(event)
+            db_session.add(album)
         db_session.commit()
 
         # Testar paginação
-        first_page = service.list_events(skip=0, limit=2)
+        first_page = service.list_albums(skip=0, limit=2)
         assert len(first_page) == 2
 
-        second_page = service.list_events(skip=2, limit=2)
+        second_page = service.list_albums(skip=2, limit=2)
         assert len(second_page) == 2
 
-    def test_create_event(self, db_session, sample_photographer):
-        """Testa criação de evento"""
-        service = EventService(db_session)
+    def test_create_album(self, db_session, sample_photographer):
+        """Testa criação de álbum"""
+        service = AlbumService(db_session)
 
-        event_data = EventCreate(
-            name="New Service Event",
+        album_data = AlbumCreate(
+            name="New Service Album",
             date=datetime.now() + timedelta(days=30),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
 
-        created = service.create_event(event_data, sample_photographer.id)
+        created = service.create_album(album_data, sample_photographer.id)
 
         assert created.id is not None
-        assert created.name == "New Service Event"
+        assert created.name == "New Service Album"
         assert created.photographer_id == sample_photographer.id
-        assert created.status == EventStatus.PUBLISHED
+        assert created.status == AlbumStatus.PUBLISHED
 
         # Verificar que foi salvo
-        found = service.get_event(created.id)
+        found = service.get_album(created.id)
         assert found is not None
         assert found.name == created.name
 
-    def test_update_event_success(self, db_session, sample_photographer):
-        """Testa atualização de evento com sucesso"""
-        service = EventService(db_session)
+    def test_update_album_success(self, db_session, sample_photographer):
+        """Testa atualização de álbum com sucesso"""
+        service = AlbumService(db_session)
         
-        # Criar evento
-        event = Event(
+        # Criar álbum
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Original Event",
+            name="Original Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
             location="Original Location",
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
         
-        # Atualizar evento
-        from app.schemas.event import EventUpdate
-        update_data = EventUpdate(
-            name="Updated Event",
+        # Atualizar álbum
+        from app.schemas.album import AlbumUpdate
+        update_data = AlbumUpdate(
+            name="Updated Album",
             location="Updated Location",
         )
         
-        updated = service.update_event(event.id, update_data, sample_photographer.id)
+        updated = service.update_album(album.id, update_data, sample_photographer.id)
         
-        assert updated.name == "Updated Event"
+        assert updated.name == "Updated Album"
         assert updated.location == "Updated Location"
-        assert updated.id == event.id
+        assert updated.id == album.id
         
         # Verificar que foi salvo
-        found = service.get_event(event.id)
-        assert found.name == "Updated Event"
+        found = service.get_album(album.id)
+        assert found.name == "Updated Album"
         assert found.location == "Updated Location"
 
-    def test_update_event_not_found(self, db_session, sample_photographer):
-        """Testa atualização de evento inexistente"""
-        service = EventService(db_session)
+    def test_update_album_not_found(self, db_session, sample_photographer):
+        """Testa atualização de álbum inexistente"""
+        service = AlbumService(db_session)
         
-        from app.schemas.event import EventUpdate
-        update_data = EventUpdate(name="Updated Event")
+        from app.schemas.album import AlbumUpdate
+        update_data = AlbumUpdate(name="Updated Album")
         
-        with pytest.raises(ValueError, match="Evento não encontrado"):
-            service.update_event(uuid4(), update_data, sample_photographer.id)
+        with pytest.raises(ValueError, match="Álbum não encontrado"):
+            service.update_album(uuid4(), update_data, sample_photographer.id)
 
-    def test_update_event_not_owner(self, db_session, sample_photographer):
-        """Testa atualização de evento por fotógrafo que não é dono"""
-        service = EventService(db_session)
+    def test_update_album_not_owner(self, db_session, sample_photographer):
+        """Testa atualização de álbum por fotógrafo que não é dono"""
+        service = AlbumService(db_session)
         
         # Criar outro fotógrafo
         from app.models.user import User, UserRole
@@ -161,46 +161,46 @@ class TestEventService:
         db_session.add(other_photographer)
         db_session.commit()
         
-        # Criar evento com sample_photographer
-        event = Event(
+        # Criar álbum com sample_photographer
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Original Event",
+            name="Original Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
         
         # Tentar atualizar com outro fotógrafo
-        from app.schemas.event import EventUpdate
-        update_data = EventUpdate(name="Updated Event")
+        from app.schemas.album import AlbumUpdate
+        update_data = AlbumUpdate(name="Updated Album")
         
-        with pytest.raises(ValueError, match="Evento não pertence ao fotógrafo"):
-            service.update_event(event.id, update_data, other_photographer.id)
+        with pytest.raises(ValueError, match="Álbum não pertence ao fotógrafo"):
+            service.update_album(album.id, update_data, other_photographer.id)
 
-    def test_update_event_partial_update(self, db_session, sample_photographer):
-        """Testa atualização parcial de evento (apenas alguns campos)"""
-        service = EventService(db_session)
+    def test_update_album_partial_update(self, db_session, sample_photographer):
+        """Testa atualização parcial de álbum (apenas alguns campos)"""
+        service = AlbumService(db_session)
         
-        # Criar evento
-        event = Event(
+        # Criar álbum
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Original Event",
+            name="Original Album",
             date=datetime.now(),
-            status=EventStatus.PUBLISHED,
+            status=AlbumStatus.PUBLISHED,
             location="Original Location",
             cover_image="original.jpg",
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
         
         # Atualizar apenas o nome
-        from app.schemas.event import EventUpdate
-        update_data = EventUpdate(name="Updated Name")
+        from app.schemas.album import AlbumUpdate
+        update_data = AlbumUpdate(name="Updated Name")
         
-        updated = service.update_event(event.id, update_data, sample_photographer.id)
+        updated = service.update_album(album.id, update_data, sample_photographer.id)
         
         assert updated.name == "Updated Name"
         assert updated.location == "Original Location"  # Não alterado

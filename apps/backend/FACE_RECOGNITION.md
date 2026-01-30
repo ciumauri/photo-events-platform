@@ -8,7 +8,7 @@ O sistema de reconhecimento facial permite que os usuários encontrem fotos onde
 
 1. **Durante o Upload**: Quando uma foto é enviada, o sistema extrai automaticamente o embedding facial (vetor de 128 dimensões) e armazena no banco de dados.
 
-2. **Durante a Busca**: O usuário envia uma selfie, o sistema extrai o embedding dessa foto e compara com todos os embeddings das fotos do evento.
+2. **Durante a Busca**: O usuário envia uma selfie, o sistema extrai o embedding dessa foto e compara com todos os embeddings das fotos do álbum.
 
 3. **Resultado**: Retorna as fotos que têm faces similares (dentro da tolerância configurada).
 
@@ -88,7 +88,7 @@ Recomendação: Começar com `0.6` e ajustar conforme necessário.
 ### Endpoint de Busca
 
 ```
-POST /api/facial-search/event/{event_id}
+POST /api/facial-search/album/{album_id}
 Content-Type: multipart/form-data
 
 Parâmetros:
@@ -99,7 +99,7 @@ Resposta:
 [
   {
     "id": "uuid",
-    "event_id": "uuid",
+    "album_id": "uuid",
     "watermark_url": "https://...",
     ...
   }
@@ -109,11 +109,11 @@ Resposta:
 ### Exemplo de Uso (Frontend)
 
 ```typescript
-import { searchFacesInEvent } from "@/lib/api/facial-search"
+import { searchFacesInAlbum } from "@/lib/api/facial-search"
 
 const handleSearch = async (file: File) => {
   try {
-    const results = await searchFacesInEvent(eventId, file, 0.6)
+    const results = await searchFacesInAlbum(albumId, file, 0.6)
     console.log(`Encontradas ${results.length} fotos`)
   } catch (error) {
     console.error("Erro:", error)
@@ -132,7 +132,7 @@ const handleSearch = async (file: File) => {
 
 3. **Orientação**: Faces muito rotacionadas podem não ser detectadas.
 
-4. **Performance**: Para eventos com muitas fotos (1000+), a busca pode ser lenta. Considerar:
+4. **Performance**: Para álbuns com muitas fotos (1000+), a busca pode ser lenta. Considerar:
    - Processamento assíncrono
    - Cache de embeddings
    - Índices no banco de dados

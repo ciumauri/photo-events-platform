@@ -32,10 +32,10 @@ class TestOrderSchemas:
 
     def test_order_create(self):
         """Testa OrderCreate"""
-        event_id = uuid4()
+        album_id = uuid4()
         photo_id = uuid4()
         data = {
-            "event_id": event_id,
+            "album_id": album_id,
             "items": [
                 {
                     "photo_id": photo_id,
@@ -46,17 +46,17 @@ class TestOrderSchemas:
         }
         order = OrderCreate(**data)
         
-        assert order.event_id == event_id
+        assert order.album_id == album_id
         assert len(order.items) == 1
         assert order.items[0].photo_id == photo_id
         assert order.payment_provider == PaymentProvider.PAGAR_ME
 
     def test_order_create_optional_payment_provider(self):
         """Testa OrderCreate sem payment_provider"""
-        event_id = uuid4()
+        album_id = uuid4()
         photo_id = uuid4()
         data = {
-            "event_id": event_id,
+            "album_id": album_id,
             "items": [
                 {
                     "photo_id": photo_id,
@@ -70,10 +70,10 @@ class TestOrderSchemas:
 
     def test_guest_order_create(self):
         """Testa GuestOrderCreate"""
-        event_id = uuid4()
+        album_id = uuid4()
         photo_id = uuid4()
         data = {
-            "event_id": event_id,
+            "album_id": album_id,
             "customer_email": "guest@example.com",
             "customer_name": "Guest User",
             "items": [
@@ -86,17 +86,17 @@ class TestOrderSchemas:
         }
         order = GuestOrderCreate(**data)
         
-        assert order.event_id == event_id
+        assert order.album_id == album_id
         assert order.customer_email == "guest@example.com"
         assert order.customer_name == "Guest User"
         assert len(order.items) == 1
 
     def test_guest_order_create_optional_name(self):
         """Testa GuestOrderCreate sem customer_name"""
-        event_id = uuid4()
+        album_id = uuid4()
         photo_id = uuid4()
         data = {
-            "event_id": event_id,
+            "album_id": album_id,
             "customer_email": "guest@example.com",
             "items": [
                 {
@@ -128,14 +128,14 @@ class TestOrderSchemas:
         """Testa OrderResponse"""
         order_id = uuid4()
         user_id = uuid4()
-        event_id = uuid4()
+        album_id = uuid4()
         item_id = uuid4()
         photo_id = uuid4()
         data = {
             "id": order_id,
             "user_id": user_id,
             "customer_email": "customer@example.com",
-            "event_id": event_id,
+            "album_id": album_id,
             "total_amount": "100.00",
             "status": OrderStatus.PENDING,
             "payment_provider": PaymentProvider.PAGAR_ME,
@@ -153,7 +153,7 @@ class TestOrderSchemas:
         assert order.id == order_id
         assert order.user_id == user_id
         assert order.customer_email == "customer@example.com"
-        assert order.event_id == event_id
+        assert order.album_id == album_id
         assert order.total_amount == Decimal("100.00")
         assert order.status == OrderStatus.PENDING
         assert len(order.items) == 1
@@ -161,10 +161,10 @@ class TestOrderSchemas:
     def test_order_response_optional_fields(self):
         """Testa OrderResponse com campos opcionais"""
         order_id = uuid4()
-        event_id = uuid4()
+        album_id = uuid4()
         data = {
             "id": order_id,
-            "event_id": event_id,
+            "album_id": album_id,
             "total_amount": "100.00",
             "status": OrderStatus.PENDING,
             "created_at": datetime.now(),

@@ -39,8 +39,8 @@ class TestStorageService:
             service = StorageService()
             file_content = BytesIO(b"fake_image_content")
             result = service.upload_photo(
-                event_id=uuid4(),
-                event_name="Test Event",
+                album_id=uuid4(),
+                album_name="Test Event",
                 photo_id=uuid4(),
                 file_content=file_content,
                 filename="test.jpg",
@@ -68,8 +68,8 @@ class TestStorageService:
 
             with pytest.raises(ValueError, match="S3 bucket não configurado"):
                 service.upload_photo(
-                    event_id=uuid4(),
-                    event_name="Test Event",
+                    album_id=uuid4(),
+                    album_name="Test Event",
                     photo_id=uuid4(),
                     file_content=BytesIO(b"content"),
                     filename="test.jpg"
@@ -108,8 +108,8 @@ class TestStorageService:
             # O código captura HTTPStatusError e lança Exception com mensagem
             with pytest.raises(Exception):
                 service.upload_photo(
-                    event_id=uuid4(),
-                    event_name="Test Event",
+                    album_id=uuid4(),
+                    album_name="Test Event",
                     photo_id=uuid4(),
                     file_content=BytesIO(b"content"),
                     filename="test.jpg"

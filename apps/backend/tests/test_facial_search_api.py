@@ -10,7 +10,7 @@ import pickle
 import numpy as np
 
 from app.models.user import User, UserRole
-from app.models.event import Event, EventStatus
+from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
 from app.core.auth import create_access_token
 from datetime import datetime, timedelta
@@ -29,20 +29,20 @@ class TestFacialSearchAPI:
         mock_storage,
         client: TestClient,
         db_session,
-        sample_event: Event
+        sample_album: Album
     ):
         """Testa busca facial com sucesso"""
         # Criar fotos com embeddings
         photo1 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo1.jpg",
             watermark_path="s3://bucket/photo1_watermark.jpg",
             face_embedding=pickle.dumps(np.array([0.1] * 128)),
         )
         photo2 = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo2.jpg",
             watermark_path="s3://bucket/photo2_watermark.jpg",
             face_embedding=pickle.dumps(np.array([0.4] * 128)),
@@ -72,7 +72,7 @@ class TestFacialSearchAPI:
         image_file.name = "test.jpg"
 
         response = client.post(
-            f"/api/facial-search/event/{sample_event.id}",
+            f"/api/facial-search/album/{sample_album.id}",
             files={"file": ("test.jpg", image_file, "image/jpeg")},
             params={"tolerance": 0.6},
         )
@@ -89,7 +89,7 @@ class TestFacialSearchAPI:
         mock_face_service,
         client: TestClient,
         db_session,
-        sample_event: Event
+        sample_album: Album
     ):
         """Testa busca quando nenhuma face é detectada na imagem de busca"""
         # Mock do FaceRecognitionService retornando None
@@ -101,20 +101,20 @@ class TestFacialSearchAPI:
         image_file.name = "test.jpg"
 
         response = client.post(
-            f"/api/facial-search/event/{sample_event.id}",
+            f"/api/facial-search/album/{sample_album.id}",
             files={"file": ("test.jpg", image_file, "image/jpeg")},
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "Nenhuma face detectada" in response.json()["detail"]
 
-    def test_search_faces_invalid_file_type(self, client: TestClient, sample_event: Event):
+    def test_search_faces_invalid_file_type(self, client: TestClient, sample_album: Album):
         """Testa busca com tipo de arquivo inválido"""
         text_file = BytesIO(b"not an image")
         text_file.name = "test.txt"
 
         response = client.post(
-            f"/api/facial-search/event/{sample_event.id}",
+            f"/api/facial-search/album/{sample_album.id}",
             files={"file": ("test.txt", text_file, "text/plain")},
         )
 
@@ -122,12 +122,12 @@ class TestFacialSearchAPI:
         assert "imagem" in response.json()["detail"].lower()
 
     @patch('app.api.facial_search.PhotoService')
-    def test_search_faces_no_photos_in_event(
+    def test_search_faces_no_photos_in_album(
         self,
         mock_photo_service,
         client: TestClient,
         db_session,
-        sample_event: Event
+        sample_album: Album
     ):
         """Testa busca quando evento não tem fotos"""
         # Mock do PhotoService retornando lista vazia
@@ -145,7 +145,7 @@ class TestFacialSearchAPI:
             image_file.name = "test.jpg"
 
             response = client.post(
-                f"/api/facial-search/event/{sample_event.id}",
+                f"/api/facial-search/album/{sample_album.id}",
                 files={"file": ("test.jpg", image_file, "image/jpeg")},
             )
 
@@ -162,13 +162,13 @@ class TestFacialSearchAPI:
         mock_storage,
         client: TestClient,
         db_session,
-        sample_event: Event
+        sample_album: Album
     ):
         """Testa busca quando fotos não têm embeddings"""
         # Criar foto sem embedding
         photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo.jpg",
             watermark_path="s3://bucket/photo_watermark.jpg",
             face_embedding=None,  # Sem embedding
@@ -190,7 +190,7 @@ class TestFacialSearchAPI:
         image_file.name = "test.jpg"
 
         response = client.post(
-            f"/api/facial-search/event/{sample_event.id}",
+            f"/api/facial-search/album/{sample_album.id}",
             files={"file": ("test.jpg", image_file, "image/jpeg")},
         )
 
@@ -202,7 +202,7 @@ class TestFacialSearchAPI:
         self,
         mock_face_service,
         client: TestClient,
-        sample_event: Event
+        sample_album: Album
     ):
         """Testa tratamento de erro durante processamento"""
         # Mock do FaceRecognitionService lançando exceção
@@ -214,7 +214,7 @@ class TestFacialSearchAPI:
         image_file.name = "test.jpg"
 
         response = client.post(
-            f"/api/facial-search/event/{sample_event.id}",
+            f"/api/facial-search/album/{sample_album.id}",
             files={"file": ("test.jpg", image_file, "image/jpeg")},
         )
 
@@ -231,12 +231,12 @@ class TestFacialSearchAPI:
         mock_storage,
         client: TestClient,
         db_session,
-        sample_event: Event
+        sample_album: Album
     ):
         """Testa busca com tolerância customizada"""
         photo = Photo(
             id=uuid4(),
-            event_id=sample_event.id,
+            album_id=sample_album.id,
             original_path="s3://bucket/photo.jpg",
             watermark_path="s3://bucket/photo_watermark.jpg",
             face_embedding=pickle.dumps(np.array([0.1] * 128)),
@@ -265,7 +265,7 @@ class TestFacialSearchAPI:
 
         # Testar com tolerância customizada
         response = client.post(
-            f"/api/facial-search/event/{sample_event.id}",
+            f"/api/facial-search/album/{sample_album.id}",
             files={"file": ("test.jpg", image_file, "image/jpeg")},
             params={"tolerance": 0.4},  # Tolerância mais estrita
         )
