@@ -657,7 +657,7 @@ export default function DashboardPage() {
 
       {/* Create Event Dialog */}
       <Dialog open={isCreateEventOpen} onOpenChange={setIsCreateEventOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
             <DialogTitle>Criar Novo Evento</DialogTitle>
             <DialogDescription>
@@ -707,7 +707,7 @@ export default function DashboardPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="eventCategory">Categoria</Label>
                 <Select value={eventCategory} onValueChange={(value: any) => setEventCategory(value)}>
@@ -725,7 +725,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="eventPricePerPhoto">Preço por Foto (R$)</Label>
+                <Label htmlFor="eventPricePerPhoto">Preço por foto (R$)</Label>
                 <Input
                   id="eventPricePerPhoto"
                   type="number"
@@ -738,25 +738,19 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Download Grátis</Label>
-              <div className="col-span-3 flex items-center justify-between">
-                <Label className="text-sm text-muted-foreground">Permitir download gratuito das fotos</Label>
-                <Switch
-                  checked={eventAllowFreeDownload}
-                  onCheckedChange={setEventAllowFreeDownload}
-                />
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <Label className="text-sm text-muted-foreground">Download gratuito — Permitir download gratuito das fotos</Label>
+              <Switch
+                checked={eventAllowFreeDownload}
+                onCheckedChange={setEventAllowFreeDownload}
+              />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Desconto progressivo</Label>
-              <div className="col-span-3 flex items-center justify-between">
-                <Label className="text-sm text-muted-foreground">≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
-                <Switch
-                  checked={eventAllowProgressiveDiscount}
-                  onCheckedChange={setEventAllowProgressiveDiscount}
-                />
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <Label className="text-sm text-muted-foreground">Desconto progressivo — ≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
+              <Switch
+                checked={eventAllowProgressiveDiscount}
+                onCheckedChange={setEventAllowProgressiveDiscount}
+              />
             </div>
 
             {createEventError && (
@@ -765,23 +759,24 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <DialogFooter>
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsCreateEventOpen(false)}
                 disabled={isCreatingEvent}
+                className="w-full sm:w-auto"
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isCreatingEvent}>
+              <Button type="submit" disabled={isCreatingEvent} className="w-full sm:w-auto">
                 {isCreatingEvent ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Criando...
                   </>
                 ) : (
-                  "Criar Evento"
+                  "Criar evento"
                 )}
               </Button>
             </DialogFooter>
@@ -791,147 +786,125 @@ export default function DashboardPage() {
 
       {/* Edit Event Dialog */}
       <Dialog open={!!editingEvent} onOpenChange={(open) => !open && setEditingEvent(null)}>
-        <DialogContent className="sm:max-w-[425px] border-border bg-card">
+        <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
-            <DialogTitle>Editar Evento</DialogTitle>
+            <DialogTitle>Editar evento</DialogTitle>
             <DialogDescription>
               Atualize as informações do evento.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleUpdateEvent} className="grid gap-4 py-4">
+          <form onSubmit={handleUpdateEvent} className="space-y-4 py-2">
             {updateEventError && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 {updateEventError}
               </div>
             )}
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-name" className="text-right">
-                Nome
-              </Label>
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Nome *</Label>
               <Input
                 id="edit-name"
                 name="name"
                 value={eventName}
                 onChange={(e) => setEventName(e.target.value)}
-                className="col-span-3"
                 required
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-date" className="text-right">
-                Data
-              </Label>
+            <div className="space-y-2">
+              <Label htmlFor="edit-date">Data *</Label>
               <Input
                 id="edit-date"
                 name="date"
                 type="date"
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
-                className="col-span-3"
                 required
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-location" className="text-right">
-                Localização
-              </Label>
+            <div className="space-y-2">
+              <Label htmlFor="edit-location">Localização</Label>
               <Input
                 id="edit-location"
                 name="location"
                 value={eventLocation}
                 onChange={(e) => setEventLocation(e.target.value)}
-                className="col-span-3"
-                required
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-cover_image" className="text-right">
-                URL Imagem
-              </Label>
+            <div className="space-y-2">
+              <Label htmlFor="edit-cover_image">URL da imagem de capa</Label>
               <Input
                 id="edit-cover_image"
                 name="cover_image"
                 value={eventCoverImage}
                 onChange={(e) => setEventCoverImage(e.target.value)}
-                className="col-span-3"
-                placeholder="https://images.unsplash.com/..."
-                required
+                placeholder="https://..."
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-category" className="text-right">
-                Categoria
-              </Label>
-              <Select
-                name="category"
-                value={eventCategory}
-                onValueChange={(value) => setEventCategory(value as Event["category"])}
-                required
-              >
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Selecione uma categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  {EVENT_CATEGORIES.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>
-                      {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit-price_per_photo" className="text-right">
-                Preço/Foto
-              </Label>
-              <Input
-                id="edit-price_per_photo"
-                name="price_per_photo"
-                type="number"
-                step="0.01"
-                value={eventPricePerPhoto}
-                onChange={(e) => setEventPricePerPhoto(e.target.value)}
-                className="col-span-3"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Download Grátis</Label>
-              <div className="col-span-3 flex items-center justify-between">
-                <Label className="text-sm text-muted-foreground">Permitir download gratuito das fotos</Label>
-                <Switch
-                  checked={eventAllowFreeDownload}
-                  onCheckedChange={setEventAllowFreeDownload}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-category">Categoria</Label>
+                <Select
+                  name="category"
+                  value={eventCategory}
+                  onValueChange={(value) => setEventCategory(value as Event["category"])}
+                  required
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione uma categoria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EVENT_CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-price_per_photo">Preço por foto (R$)</Label>
+                <Input
+                  id="edit-price_per_photo"
+                  name="price_per_photo"
+                  type="number"
+                  step="0.01"
+                  value={eventPricePerPhoto}
+                  onChange={(e) => setEventPricePerPhoto(e.target.value)}
+                  required
                 />
               </div>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Desconto progressivo</Label>
-              <div className="col-span-3 flex items-center justify-between">
-                <Label className="text-sm text-muted-foreground">≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
-                <Switch
-                  checked={eventAllowProgressiveDiscount}
-                  onCheckedChange={setEventAllowProgressiveDiscount}
-                />
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <Label className="text-sm text-muted-foreground">Download gratuito — Permitir download gratuito das fotos</Label>
+              <Switch
+                checked={eventAllowFreeDownload}
+                onCheckedChange={setEventAllowFreeDownload}
+              />
             </div>
-            <DialogFooter>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <Label className="text-sm text-muted-foreground">Desconto progressivo — ≥2 fotos 5%, ≥5 10%, ≥10 20%</Label>
+              <Switch
+                checked={eventAllowProgressiveDiscount}
+                onCheckedChange={setEventAllowProgressiveDiscount}
+              />
+            </div>
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setEditingEvent(null)}
                 disabled={isUpdatingEvent}
+                className="w-full sm:w-auto"
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isUpdatingEvent}>
+              <Button type="submit" disabled={isUpdatingEvent} className="w-full sm:w-auto">
                 {isUpdatingEvent ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Atualizando...
                   </>
                 ) : (
-                  "Atualizar Evento"
+                  "Atualizar evento"
                 )}
               </Button>
             </DialogFooter>
@@ -941,7 +914,7 @@ export default function DashboardPage() {
 
       {/* Upload Photos Dialog */}
       <Dialog open={!!uploadEventId} onOpenChange={(open) => !open && setUploadEventId(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
             <DialogTitle>Enviar Fotos</DialogTitle>
             <DialogDescription>

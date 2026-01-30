@@ -73,7 +73,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href={isPhotographer ? "/meus-eventos" : "/"} className="flex items-center gap-2">
           <Camera className="h-7 w-7 text-accent" />
           <span className="text-xl font-semibold tracking-tight">Registraaê</span>
         </Link>
@@ -83,17 +83,23 @@ export function Header() {
           <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Eventos
           </Link>
-          <Link href="/minhas-fotos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Minhas fotos
-          </Link>
+          {isPhotographer ? (
+            <>
+              <Link href="/meus-eventos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                Meus eventos
+              </Link>
+              <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                Dashboard
+              </Link>
+            </>
+          ) : (
+            <Link href="/minhas-fotos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Minhas fotos
+            </Link>
+          )}
           <Link href="/suporte" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Contato
           </Link>
-          {isPhotographer && (
-            <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Dashboard
-            </Link>
-          )}
           {isAdmin && (
             <Link href="/admin" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               Admin
@@ -141,19 +147,18 @@ export function Header() {
                   </div>
                 </div>
                 <DropdownMenuSeparator />
-                {!isPhotographer && (
+                {isPhotographer ? (
+                  <DropdownMenuItem asChild>
+                    <Link href="/meus-eventos" className="flex items-center">
+                      <LayoutDashboard className="mr-2 h-4 w-4" />
+                      Meus eventos
+                    </Link>
+                  </DropdownMenuItem>
+                ) : (
                   <DropdownMenuItem asChild>
                     <Link href="/minhas-fotos" className="flex items-center">
                       <ImageIcon className="mr-2 h-4 w-4" />
                       Minhas Fotos
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-                {isPhotographer && (
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard" className="flex items-center">
-                      <LayoutDashboard className="mr-2 h-4 w-4" />
-                      Dashboard
                     </Link>
                   </DropdownMenuItem>
                 )}
@@ -242,13 +247,32 @@ export function Header() {
             >
               Eventos
             </Link>
-            <Link
-              href="/minhas-fotos"
-              className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Minhas fotos
-            </Link>
+            {isPhotographer ? (
+              <>
+                <Link
+                  href="/meus-eventos"
+                  className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  Meus eventos
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  Dashboard
+                </Link>
+              </>
+            ) : (
+              <Link
+                href="/minhas-fotos"
+                className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Minhas fotos
+              </Link>
+            )}
             <Link
               href="/suporte"
               className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -256,15 +280,6 @@ export function Header() {
             >
               Contato
             </Link>
-            {isPhotographer && (
-              <Link
-                href="/dashboard"
-                className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Dashboard
-              </Link>
-            )}
             {isAdmin && (
               <Link
                 href="/admin"

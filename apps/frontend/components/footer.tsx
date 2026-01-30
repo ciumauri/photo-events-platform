@@ -2,9 +2,12 @@
 
 import Link from "next/link"
 import { Camera, Mail } from "lucide-react"
+import { useAuth } from "@/lib/contexts/auth-context"
 
 export function Footer() {
   const currentYear = new Date().getFullYear()
+  const { user } = useAuth()
+  const isPhotographer = user?.role === "PHOTOGRAPHER"
 
   return (
     <footer className="border-t border-border bg-background">
@@ -12,7 +15,7 @@ export function Footer() {
         <div className="grid gap-8 md:grid-cols-4">
           {/* Logo e Descrição */}
           <div className="space-y-4">
-            <Link href="/" className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity">
+            <Link href={isPhotographer ? "/meus-eventos" : "/"} className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity">
               <Camera className="h-6 w-6" />
               <span className="text-xl font-semibold">Registraaê</span>
             </Link>
@@ -29,12 +32,20 @@ export function Footer() {
               <Link href="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                 Eventos
               </Link>
-              <Link href="/minhas-fotos" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                Minhas Fotos
-              </Link>
-              <Link href="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                Dashboard
-              </Link>
+              {isPhotographer ? (
+                <>
+                  <Link href="/meus-eventos" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    Meus eventos
+                  </Link>
+                  <Link href="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    Dashboard
+                  </Link>
+                </>
+              ) : (
+                <Link href="/minhas-fotos" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  Minhas Fotos
+                </Link>
+              )}
             </nav>
           </div>
 

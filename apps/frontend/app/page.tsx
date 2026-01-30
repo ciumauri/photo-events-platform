@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { useSearchParams } from "next/navigation"
+import { useSearchParams, useRouter } from "next/navigation"
 import { Header } from "@/components/header"
+import { useAuth } from "@/lib/contexts/auth-context"
 import { EventCard } from "@/components/event-card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export default function HomePage() {
+  const router = useRouter()
+  const { user, isLoading: authLoading } = useAuth()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [events, setEvents] = useState<Event[]>([])
@@ -25,6 +28,14 @@ export default function HomePage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [filterDialogOpen, setFilterDialogOpen] = useState(false)
   const [categorySearch, setCategorySearch] = useState("")
+
+  // Fotógrafo: home é a página Meus eventos
+  useEffect(() => {
+    if (authLoading) return
+    if (user?.role === "PHOTOGRAPHER") {
+      router.replace("/meus-eventos")
+    }
+  }, [user?.role, authLoading, router])
 
   useEffect(() => {
     async function loadEvents() {
@@ -86,6 +97,15 @@ export default function HomePage() {
   const isChipActive = (value: string) => {
     if (value === "all") return !hasCategoryFilter
     return hasCategoryFilter && selectedCategories.length === 1 && selectedCategories[0] === value
+  }
+
+  // Fotógrafo é redirecionado para o dashboard
+  if (user?.role === "PHOTOGRAPHER") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+      </div>
+    )
   }
 
   return (
