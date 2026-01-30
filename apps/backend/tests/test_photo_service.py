@@ -19,15 +19,15 @@ class TestPhotoService:
     @patch('app.services.photo_service.WatermarkService')
     def test_upload_photo_success(self, mock_watermark, mock_storage, mock_thumbnail, db_session, sample_photographer):
         """Testa upload de foto com sucesso"""
-        # Criar evento
-        event = Album(
+        # Criar álbum
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Test Event",
+            name="Test Album",
             date=datetime.now() + timedelta(days=30),
             status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
 
         # Mock dos serviços
@@ -52,14 +52,14 @@ class TestPhotoService:
         filename = "test.jpg"
 
         photo = service.upload_photo(
-            album_id=event.id,
+            album_id=album.id,
             file_content=file_content,
             filename=filename,
             photographer_id=sample_photographer.id,
         )
 
         assert photo.id is not None
-        assert photo.album_id == event.id
+        assert photo.album_id == album.id
         assert photo.original_path == "s3://bucket/original.jpg"
         assert photo.watermark_path == "s3://bucket/watermark.jpg"
         
@@ -94,21 +94,21 @@ class TestPhotoService:
         db_session.flush()
 
         # Criar evento do outro fotógrafo
-        event = Album(
+        album = Album(
             id=uuid4(),
             photographer_id=other_photographer.id,
-            name="Other Event",
+            name="Other Album",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.commit()
 
         service = PhotoService(db_session)
 
         with pytest.raises(ValueError, match="não pertence ao fotógrafo"):
             service.upload_photo(
-                album_id=event.id,
+                album_id=album.id,
                 file_content=b"content",
                 filename="test.jpg",
                 photographer_id=sample_photographer.id,
@@ -160,19 +160,19 @@ class TestPhotoService:
     def test_delete_photo_success(self, mock_storage, db_session, sample_photographer):
         """Testa deleção de foto com sucesso"""
         # Criar evento e foto
-        event = Album(
+        album = Album(
             id=uuid4(),
             photographer_id=sample_photographer.id,
-            name="Test Event",
+            name="Test Album",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.flush()
 
         photo = Photo(
             id=uuid4(),
-            album_id=event.id,
+            album_id=album.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )
@@ -213,19 +213,19 @@ class TestPhotoService:
         db_session.flush()
 
         # Criar evento do outro fotógrafo
-        event = Album(
+        album = Album(
             id=uuid4(),
             photographer_id=other_photographer.id,
-            name="Other Event",
+            name="Other Album",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
         )
-        db_session.add(event)
+        db_session.add(album)
         db_session.flush()
 
         photo = Photo(
             id=uuid4(),
-            album_id=event.id,
+            album_id=album.id,
             original_path="s3://bucket/original.jpg",
             watermark_path="s3://bucket/watermark.jpg",
         )

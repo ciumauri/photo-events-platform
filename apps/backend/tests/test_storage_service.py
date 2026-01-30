@@ -40,7 +40,7 @@ class TestStorageService:
             file_content = BytesIO(b"fake_image_content")
             result = service.upload_photo(
                 album_id=uuid4(),
-                album_name="Test Event",
+                album_name="Test Album",
                 photo_id=uuid4(),
                 file_content=file_content,
                 filename="test.jpg",
@@ -48,7 +48,7 @@ class TestStorageService:
             )
 
             assert result.startswith("s3://test-bucket/photos/")
-            assert "test_event" in result.lower()
+            assert "test_album" in result.lower()
             assert mock_client.generate_presigned_url.called
             assert mock_httpx_client.put.called
 
@@ -69,7 +69,7 @@ class TestStorageService:
             with pytest.raises(ValueError, match="S3 bucket não configurado"):
                 service.upload_photo(
                     album_id=uuid4(),
-                    album_name="Test Event",
+                    album_name="Test Album",
                     photo_id=uuid4(),
                     file_content=BytesIO(b"content"),
                     filename="test.jpg"
@@ -109,7 +109,7 @@ class TestStorageService:
             with pytest.raises(Exception):
                 service.upload_photo(
                     album_id=uuid4(),
-                    album_name="Test Event",
+                    album_name="Test Album",
                     photo_id=uuid4(),
                     file_content=BytesIO(b"content"),
                     filename="test.jpg"

@@ -24,7 +24,7 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 
 ### 1. Modelos (Models) - 100% ✅
 - ✅ `User` - 3 testes
-- ✅ `Event` - 3 testes
+- ✅ `Album` - 3 testes
 - ✅ `Photo` - 2 testes
 - ✅ `Order` - 3 testes
 - ✅ `Wallet` - 2 testes
@@ -38,7 +38,7 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 - ✅ `get_by_email` - 2 testes (sucesso e não encontrado)
 - ✅ `create` - 1 teste
 
-#### ✅ `EventRepository` - 100%
+#### ✅ `AlbumRepository` - 100%
 - ✅ `get_by_id` - 2 testes
 - ✅ `get_all` - 1 teste
 - ✅ `get_all_with_pagination` - 1 teste
@@ -48,17 +48,17 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 #### ❌ `PhotoRepository` - 0%
 **Faltam testes para:**
 - `get_by_id`
-- `get_by_event`
+- `get_by_album`
 - `create`
 - `delete`
 
 ### 3. Serviços - Cobertura Muito Baixa
 
-#### ✅ `EventService` - 100%
-- ✅ `get_event` - 2 testes
-- ✅ `list_events` - 1 teste
-- ✅ `list_events_with_pagination` - 1 teste
-- ✅ `create_event` - 1 teste
+#### ✅ `AlbumService` - 100%
+- ✅ `get_album` - 2 testes
+- ✅ `list_albums` - 1 teste
+- ✅ `list_albums_with_pagination` - 1 teste
+- ✅ `create_album` - 1 teste
 - ✅ `_get_photo_count` - testado indiretamente
 
 #### ❌ `AuthService` - 0% (16 statements missing)
@@ -73,10 +73,10 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 #### ❌ `PhotoService` - 0%
 **Faltam testes para:**
 - `upload_photo` - upload bem-sucedido
-- `upload_photo` - erro quando evento não existe
-- `upload_photo` - erro quando evento não pertence ao fotógrafo
+- `upload_photo` - erro quando álbum não existe
+- `upload_photo` - erro quando álbum não pertence ao fotógrafo
 - `get_photo` - obter foto por ID
-- `list_photos_by_event` - listar fotos de um evento
+- `list_photos_by_album` - listar fotos de um álbum
 - `delete_photo` - deletar foto com sucesso
 - `delete_photo` - erro quando foto não existe
 - `delete_photo` - erro quando foto não pertence ao fotógrafo
@@ -117,15 +117,15 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 
 ### 4. API Endpoints - Cobertura Muito Baixa
 
-#### ✅ `Events API` - ~70% (3 statements missing)
-- ✅ `GET /api/events` - listar eventos (vazio)
-- ✅ `GET /api/events` - listar eventos (com dados)
-- ✅ `GET /api/events` - paginação
-- ✅ `GET /api/events/{id}` - obter evento por ID
-- ✅ `GET /api/events/{id}` - erro quando não encontrado
-- ✅ `GET /api/events/{id}` - erro com UUID inválido
-- ❌ `POST /api/events` - criar evento (faltando)
-- ❌ `PUT /api/events/{id}` - atualizar evento (faltando)
+#### ✅ `Albums API` - ~70% (3 statements missing)
+- ✅ `GET /api/albums` - listar álbuns (vazio)
+- ✅ `GET /api/albums` - listar álbuns (com dados)
+- ✅ `GET /api/albums` - paginação
+- ✅ `GET /api/albums/{id}` - obter álbum por ID
+- ✅ `GET /api/albums/{id}` - erro quando não encontrado
+- ✅ `GET /api/albums/{id}` - erro com UUID inválido
+- ❌ `POST /api/albums` - criar álbum (faltando)
+- ❌ `PUT /api/albums/{id}` - atualizar álbum (faltando)
 
 #### ❌ `Auth API` - 0% (11 statements missing)
 **Faltam testes para:**
@@ -139,10 +139,10 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 
 #### ❌ `Photos API` - 0%
 **Faltam testes para:**
-- `POST /api/photos/upload/{event_id}` - upload bem-sucedido
-- `POST /api/photos/upload/{event_id}` - erro quando não é fotógrafo
-- `POST /api/photos/upload/{event_id}` - erro com arquivo inválido
-- `GET /api/photos/event/{event_id}` - listar fotos do evento
+- `POST /api/photos/upload/{album_id}` - upload bem-sucedido
+- `POST /api/photos/upload/{album_id}` - erro quando não é fotógrafo
+- `POST /api/photos/upload/{album_id}` - erro com arquivo inválido
+- `GET /api/photos/album/{album_id}` - listar fotos do álbum
 - `GET /api/photos/{photo_id}` - obter foto por ID
 - `DELETE /api/photos/{photo_id}` - deletar foto
 - `DELETE /api/photos/{photo_id}` - erro quando não é dono
@@ -163,12 +163,12 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 - ✅ `UserResponse`
 - ✅ `UserLogin`
 
-#### ✅ `Event Schemas` - 100%
-- ✅ `EventBase`
-- ✅ `EventBase` (status padrão)
-- ✅ `EventCreate`
-- ✅ `EventResponse`
-- ✅ `EventResponse.from_model`
+#### ✅ `Album Schemas` - 100%
+- ✅ `AlbumBase`
+- ✅ `AlbumBase` (status padrão)
+- ✅ `AlbumCreate`
+- ✅ `AlbumResponse`
+- ✅ `AlbumResponse.from_model`
 
 #### ❌ `Photo Schemas` - 0%
 **Faltam testes para:**
@@ -323,8 +323,8 @@ Com base na análise do código e do arquivo `status.json` de cobertura:
 - `tests/test_dependencies.py`
 
 ### Arquivos de Teste a Expandir:
-- `tests/test_api.py` - adicionar testes para POST e PUT de eventos
-- `tests/test_services.py` - adicionar testes para EventService (já completo)
+- `tests/test_api.py` - adicionar testes para POST e PUT de álbuns
+- `tests/test_services.py` - adicionar testes para AlbumService (já completo)
 
 ---
 
