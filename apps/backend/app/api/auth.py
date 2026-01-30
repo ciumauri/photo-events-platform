@@ -63,7 +63,7 @@ def get_current_user_info(current_user: User = Depends(get_current_user)):
     return current_user
 
 
-@router.patch("/me/slug", response_model=UserResponse)
+@router.patch("/slug", response_model=UserResponse)
 def update_my_slug(
     data: UserUpdateSlug,
     current_user: User = Depends(get_current_user),

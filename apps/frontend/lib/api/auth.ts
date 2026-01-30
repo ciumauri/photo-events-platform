@@ -44,6 +44,7 @@ export interface User {
   id: string
   email: string
   role: "CLIENT" | "PHOTOGRAPHER" | "ADMIN"
+  slug?: string | null
   created_at: string
 }
 
@@ -225,7 +226,7 @@ export async function updateMySlug(slug: string): Promise<User> {
   const token = getAccessToken()
   if (!token) throw new Error("Usuário não autenticado")
 
-  const response = await fetch(`${API_BASE_URL}/api/auth/me/slug`, {
+  const response = await fetch(`${API_BASE_URL}/api/auth/slug`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
