@@ -5,7 +5,7 @@ import { PhotographerSlugPage } from "@/components/photographer-slug-page"
 
 /**
  * Página do fotógrafo por nick (slug): registraae.com/bolota, etc.
- * Só fotógrafos têm página com eventos/álbuns.
+ * Só fotógrafos têm página com álbuns.
  */
 export default function PhotographerBySlugPage() {
   const params = useParams()

@@ -125,7 +125,7 @@ export default function MyPhotosPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{events.length}</p>
-                <p className="text-sm text-muted-foreground">Eventos</p>
+                <p className="text-sm text-muted-foreground">Álbuns</p>
               </div>
             </CardContent>
           </Card>
@@ -148,7 +148,7 @@ export default function MyPhotosPage() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Buscar por evento..."
+              placeholder="Buscar por álbum..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-secondary pl-10"
@@ -157,10 +157,10 @@ export default function MyPhotosPage() {
           <Select value={selectedEvent} onValueChange={(value) => setSelectedEvent(value as string)}>
             <SelectTrigger className="w-full bg-secondary sm:w-64">
               <Filter className="mr-2 h-4 w-4" />
-              <SelectValue placeholder="Filtrar por evento" />
+              <SelectValue placeholder="Filtrar por álbum" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos os eventos</SelectItem>
+              <SelectItem value="all">Todos os álbuns</SelectItem>
               {events.map((event) => (
                 <SelectItem key={event.id} value={event.id}>
                   {event.name}
@@ -178,10 +178,10 @@ export default function MyPhotosPage() {
             </div>
             <h3 className="mt-4 font-medium">Nenhuma foto comprada ainda</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Explore os eventos e compre suas primeiras fotos
+              Explore os álbuns e compre suas primeiras fotos
             </p>
             <Button className="mt-4" asChild>
-              <a href="/">Ver Eventos</a>
+              <a href="/albuns">Ver Álbuns</a>
             </Button>
           </div>
         ) : filteredPhotos.length === 0 ? (

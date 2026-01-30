@@ -110,7 +110,7 @@ export default function DashboardPage() {
     try {
       setIsLoading(true)
       const events = await fetchEvents()
-      // TODO: Filtrar apenas eventos do fotógrafo logado
+      // TODO: Filtrar apenas álbuns do fotógrafo logado
       setPhotographerEvents(events)
     } catch (error) {
       console.error("Error loading events:", error)
@@ -171,11 +171,11 @@ export default function DashboardPage() {
         status: "PUBLISHED",
       })
 
-      // Adicionar o novo evento à lista
+      // Adicionar o novo álbum à lista
       setPhotographerEvents([...photographerEvents, newEvent])
       
-      toast.success("Evento criado com sucesso!", {
-        description: `${newEvent.name} foi adicionado à sua lista de eventos.`,
+      toast.success("Álbum criado com sucesso!", {
+        description: `${newEvent.name} foi adicionado à sua lista de álbuns.`,
       })
       
       // Limpar formulário e fechar modal
@@ -190,9 +190,9 @@ export default function DashboardPage() {
       setIsCreateEventOpen(false)
     } catch (error) {
       console.error("Error creating event:", error)
-      const errorMessage = error instanceof Error ? error.message : "Erro ao criar evento"
+      const errorMessage = error instanceof Error ? error.message : "Erro ao criar álbum"
       setCreateEventError(errorMessage)
-      toast.error("Erro ao criar evento", {
+      toast.error("Erro ao criar álbum", {
         description: errorMessage,
       })
     } finally {
@@ -235,7 +235,7 @@ export default function DashboardPage() {
       // Atualizar o evento na lista
       setPhotographerEvents(photographerEvents.map(e => e.id === updatedEvent.id ? updatedEvent : e))
       
-      toast.success("Evento atualizado com sucesso!", {
+      toast.success("Álbum atualizado com sucesso!", {
         description: `As alterações em ${updatedEvent.name} foram salvas.`,
       })
       
@@ -251,9 +251,9 @@ export default function DashboardPage() {
       setEventAllowProgressiveDiscount(false)
     } catch (error) {
       console.error("Error updating event:", error)
-      const errorMessage = error instanceof Error ? error.message : "Erro ao atualizar evento"
+      const errorMessage = error instanceof Error ? error.message : "Erro ao atualizar álbum"
       setUpdateEventError(errorMessage)
-      toast.error("Erro ao atualizar evento", {
+      toast.error("Erro ao atualizar álbum", {
         description: errorMessage,
       })
     } finally {
@@ -288,7 +288,7 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1>
             <p className="mt-1 text-muted-foreground">
-              Gerencie seus eventos e acompanhe suas vendas
+              Gerencie seus álbuns e acompanhe suas vendas
             </p>
           </div>
           <div className="flex gap-2">
@@ -298,7 +298,7 @@ export default function DashboardPage() {
             </Button>
             <Button size="sm" onClick={() => setIsCreateEventOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Novo Evento
+              Novo álbum
             </Button>
           </div>
         </div>
@@ -306,7 +306,7 @@ export default function DashboardPage() {
         {/* Stats Grid */}
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatsCard
-            title="Total de Eventos"
+            title="Total de Álbuns"
             value={stats.totalEvents}
             icon={Calendar}
             trend={{ value: 12, isPositive: true }}
@@ -333,7 +333,7 @@ export default function DashboardPage() {
         <Tabs defaultValue="overview" className="space-y-6">
           <TabsList className="bg-secondary">
             <TabsTrigger value="overview">Visao Geral</TabsTrigger>
-            <TabsTrigger value="events">Meus Eventos</TabsTrigger>
+            <TabsTrigger value="events">Meus álbuns</TabsTrigger>
             <TabsTrigger value="wallet">Carteira</TabsTrigger>
           </TabsList>
 
@@ -390,7 +390,7 @@ export default function DashboardPage() {
               <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle>Vendas Recentes</CardTitle>
-                  <CardDescription>Ultimas vendas dos seus eventos</CardDescription>
+                  <CardDescription>Últimas vendas dos seus álbuns</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
@@ -507,7 +507,7 @@ export default function DashboardPage() {
                       )}
                       <div className="mt-4 flex gap-2">
                         <Button variant="outline" size="sm" className="flex-1 bg-transparent" asChild>
-                          <Link href={`/evento/${event.id}`}>
+                          <Link href={`/album/${event.id}`}>
                             <ArrowUpRight className="mr-1 h-4 w-4" />
                             Ver
                           </Link>
@@ -542,16 +542,16 @@ export default function DashboardPage() {
           <TabsContent value="wallet" className="space-y-6">
             <Card className="border-border bg-card">
               <CardHeader>
-                <CardTitle>Saldo por Evento</CardTitle>
+                <CardTitle>Saldo por álbum</CardTitle>
                 <CardDescription>
-                  Gerencie seus saques por evento. Cada saque e vinculado a um evento especifico.
+                  Gerencie seus saques por álbum. Cada saque é vinculado a um álbum específico.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead>Evento</TableHead>
+                      <TableHead>Álbum</TableHead>
                       <TableHead className="text-right">Total Vendido</TableHead>
                       <TableHead className="text-right">Disponivel</TableHead>
                       <TableHead className="text-right">Pendente</TableHead>
@@ -593,7 +593,7 @@ export default function DashboardPage() {
                               <DialogHeader>
                                 <DialogTitle>Solicitar Saque</DialogTitle>
                                 <DialogDescription>
-                                  Saque do evento: {eventBalance.eventName}
+                                  Saque do álbum: {eventBalance.eventName}
                                 </DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 py-4">
@@ -659,14 +659,14 @@ export default function DashboardPage() {
       <Dialog open={isCreateEventOpen} onOpenChange={setIsCreateEventOpen}>
         <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
-            <DialogTitle>Criar Novo Evento</DialogTitle>
+            <DialogTitle>Criar novo álbum</DialogTitle>
             <DialogDescription>
-              Preencha os dados do novo evento
+              Preencha os dados do novo álbum
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateEvent} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="eventName">Nome do Evento *</Label>
+              <Label htmlFor="eventName">Nome do álbum *</Label>
               <Input
                 id="eventName"
                 value={eventName}
@@ -677,7 +677,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="eventDate">Data do Evento *</Label>
+              <Label htmlFor="eventDate">Data do álbum *</Label>
               <Input
                 id="eventDate"
                 type="datetime-local"
@@ -776,7 +776,7 @@ export default function DashboardPage() {
                     Criando...
                   </>
                 ) : (
-                  "Criar evento"
+                  "Criar álbum"
                 )}
               </Button>
             </DialogFooter>
@@ -788,9 +788,9 @@ export default function DashboardPage() {
       <Dialog open={!!editingEvent} onOpenChange={(open) => !open && setEditingEvent(null)}>
         <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
           <DialogHeader>
-            <DialogTitle>Editar evento</DialogTitle>
+            <DialogTitle>Editar álbum</DialogTitle>
             <DialogDescription>
-              Atualize as informações do evento.
+              Atualize as informações do álbum.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdateEvent} className="space-y-4 py-2">
@@ -904,7 +904,7 @@ export default function DashboardPage() {
                     Atualizando...
                   </>
                 ) : (
-                  "Atualizar evento"
+                  "Atualizar álbum"
                 )}
               </Button>
             </DialogFooter>
@@ -918,7 +918,7 @@ export default function DashboardPage() {
           <DialogHeader>
             <DialogTitle>Enviar Fotos</DialogTitle>
             <DialogDescription>
-              Selecione as fotos para enviar ao evento
+              Selecione as fotos para enviar ao álbum
             </DialogDescription>
           </DialogHeader>
           {uploadEventId && (
@@ -926,7 +926,7 @@ export default function DashboardPage() {
               eventId={uploadEventId}
               onUploadSuccess={async () => {
                 setUploadEventId(null)
-                // Recarregar eventos para atualizar contagem de fotos
+                // Recarregar álbuns para atualizar contagem de fotos
                 await loadEvents()
               }}
             />

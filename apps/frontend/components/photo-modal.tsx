@@ -27,8 +27,8 @@ interface PhotoModalProps {
   isPurchasedView?: boolean
   isOwner?: boolean
   isInCart?: boolean // Se a foto está no carrinho
-  allPhotos?: Photo[] // Todas as fotos do evento para seleção múltipla
-  event?: Event | null // Evento para verificar allowFreeDownload e pricePerPhoto
+  allPhotos?: Photo[] // Todas as fotos do álbum para seleção múltipla
+  event?: Event | null // Álbum para verificar allowFreeDownload e pricePerPhoto
 }
 
 export function PhotoModal({
@@ -142,7 +142,7 @@ export function PhotoModal({
           <div className="relative aspect-4/3 w-full shrink-0 bg-secondary" onContextMenu={(e) => e.preventDefault()}>
             <Image
               src={imageSrc}
-              alt="Foto do evento"
+              alt="Foto do álbum"
               fill
               className="object-contain"
               sizes="(max-width: 1024px) 100vw, 896px"

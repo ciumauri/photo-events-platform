@@ -18,7 +18,7 @@ interface PhotoCardProps {
   isSelected?: boolean
   showActions?: boolean
   isPurchasedView?: boolean
-  isOwner?: boolean // Se o usuário é o dono do evento
+  isOwner?: boolean // Se o usuário é o dono do álbum
   isInCart?: boolean // Se a foto está no carrinho
 }
 
@@ -108,7 +108,7 @@ export function PhotoCard({
       >
         <Image
           src={imageSrc}
-          alt="Foto do evento"
+          alt="Foto do álbum"
           fill
           className={`object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none ${
             isInCart ? "opacity-75" : ""

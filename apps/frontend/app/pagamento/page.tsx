@@ -40,14 +40,14 @@ function PaymentContent() {
       }
 
       try {
-        // Buscar evento
+        // Buscar álbum
         const event = eventId ? await fetchEventById(eventId) : null
         if (!event) {
           router.push("/")
           return
         }
 
-        // Buscar fotos com o preço do evento
+        // Buscar fotos com o preço do álbum
         const photos = await fetchPhotosByEventId(eventId || "", event.pricePerPhoto)
         const items = itemIds
           .map((id) => {
@@ -81,7 +81,7 @@ function PaymentContent() {
 
     const eventId = searchParams.get("event")
     if (!eventId) {
-      toast.error("Evento não encontrado")
+      toast.error("Álbum não encontrado")
       return
     }
 
@@ -211,8 +211,8 @@ function PaymentContent() {
           </Card>
 
           <div className="mt-6 text-center">
-            <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
-              Voltar para eventos
+            <Link href="/albuns" className="text-sm text-muted-foreground hover:text-foreground">
+              Voltar para álbuns
             </Link>
           </div>
         </main>
@@ -226,7 +226,7 @@ function PaymentContent() {
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         <Link
-          href="/"
+          href="/albuns"
           className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="mr-1 h-4 w-4" />

@@ -60,7 +60,7 @@ export default function EventPageClient({ id }: { id: string }) {
   const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
 
-  // Verificar se o usuário é o fotógrafo dono do evento
+  // Verificar se o usuário é o fotógrafo dono do álbum
   const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
 
   useEffect(() => {
@@ -69,10 +69,10 @@ export default function EventPageClient({ id }: { id: string }) {
         setIsLoading(true)
         setError(null)
         
-        // Buscar evento
+        // Buscar álbum
         const eventData = await fetchEventById(id)
         if (!eventData) {
-          setError("Evento não encontrado")
+          setError("Álbum não encontrado")
           setIsLoading(false)
           return
         }
@@ -88,7 +88,7 @@ export default function EventPageClient({ id }: { id: string }) {
         }
       } catch (err) {
         console.error("Error loading event:", err)
-        const errorMessage = err instanceof Error ? err.message : "Erro ao carregar evento. Tente novamente mais tarde."
+        const errorMessage = err instanceof Error ? err.message : "Erro ao carregar álbum. Tente novamente mais tarde."
         setError(errorMessage)
       } finally {
         setIsLoading(false)
@@ -200,7 +200,7 @@ export default function EventPageClient({ id }: { id: string }) {
   const handleDeletePhoto = (photo: Photo) => {
     if (!isOwner) {
       toast.error("Sem permissão", {
-        description: "Apenas o fotógrafo dono do evento pode deletar fotos.",
+        description: "Apenas o fotógrafo dono do álbum pode deletar fotos.",
       })
       return
     }
@@ -243,7 +243,7 @@ export default function EventPageClient({ id }: { id: string }) {
   const handleDeleteMultiplePhotos = async (photoIds: string[]) => {
     if (!isOwner) {
       toast.error("Sem permissão", {
-        description: "Apenas o fotógrafo dono do evento pode deletar fotos.",
+        description: "Apenas o fotógrafo dono do álbum pode deletar fotos.",
       })
       return
     }
@@ -284,7 +284,7 @@ export default function EventPageClient({ id }: { id: string }) {
       // Mostrar mensagem apropriada
       if (successful > 0 && failed === 0) {
         toast.success(`${successful} foto${successful !== 1 ? "s" : ""} deletada${successful !== 1 ? "s" : ""} com sucesso`, {
-          description: "As fotos foram removidas do evento.",
+          description: "As fotos foram removidas do álbum.",
         })
       } else if (successful > 0 && failed > 0) {
         toast.warning(`${successful} foto${successful !== 1 ? "s" : ""} deletada${successful !== 1 ? "s" : ""}`, {
@@ -331,7 +331,7 @@ export default function EventPageClient({ id }: { id: string }) {
       }
 
       toast.success("Foto deletada com sucesso", {
-        description: "A foto foi removida do evento.",
+        description: "A foto foi removida do álbum.",
       })
     } catch (error) {
       // Não logar erros esperados (como token expirado)
@@ -356,7 +356,7 @@ export default function EventPageClient({ id }: { id: string }) {
             error.message.includes("não autenticado")) {
           errorDescription = "Por favor, faça login novamente para continuar."
         } else if (error.message.includes("não tem permissão")) {
-          errorDescription = "Apenas o fotógrafo dono do evento pode deletar fotos."
+          errorDescription = "Apenas o fotógrafo dono do álbum pode deletar fotos."
         } else if (error.message.includes("não encontrada")) {
           errorDescription = "A foto pode já ter sido deletada."
         } else if (error.message.includes("conexão") || 
@@ -484,7 +484,7 @@ export default function EventPageClient({ id }: { id: string }) {
     return eventPhotos
   }, [eventPhotos, facialResults])
 
-  // URL pública do evento para compartilhamento
+  // URL pública do álbum para compartilhamento
   const eventShareUrl = useMemo(() => {
     if (typeof window !== "undefined") {
       return `${window.location.origin}/evento/${id}`
@@ -494,7 +494,7 @@ export default function EventPageClient({ id }: { id: string }) {
   }, [id])
 
   const handleShareWhatsapp = () => {
-    const text = `Veja suas fotos do evento ${event?.name || ""}: ${eventShareUrl}`
+    const text = `Veja suas fotos do álbum ${event?.name || ""}: ${eventShareUrl}`
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`
     if (typeof window !== "undefined") {
       window.open(url, "_blank", "noopener,noreferrer")
@@ -532,7 +532,7 @@ export default function EventPageClient({ id }: { id: string }) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-accent" />
-        <p className="mt-4 text-muted-foreground">Carregando evento...</p>
+        <p className="mt-4 text-muted-foreground">Carregando álbum...</p>
       </div>
     )
   }
@@ -540,9 +540,9 @@ export default function EventPageClient({ id }: { id: string }) {
   if (error || !event) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="text-2xl font-bold">Evento não encontrado</h1>
-        <p className="mt-2 text-muted-foreground">{error || "O evento solicitado não existe."}</p>
-        <Link href="/">
+        <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
+        <p className="mt-2 text-muted-foreground">{error || "O álbum solicitado não existe."}</p>
+        <Link href="/eventos">
           <Button className="mt-4">Voltar para Home</Button>
         </Link>
       </div>
@@ -565,7 +565,7 @@ export default function EventPageClient({ id }: { id: string }) {
         <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
             <Link
-              href="/"
+              href="/eventos"
               className="mb-2 sm:mb-4 inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
             >
               <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
@@ -598,7 +598,7 @@ export default function EventPageClient({ id }: { id: string }) {
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-lg font-semibold">Gerenciar Fotos</h3>
               <Badge variant="secondary" className="text-sm">
-                {eventPhotos.length} foto{eventPhotos.length !== 1 ? "s" : ""} no evento
+                {eventPhotos.length} foto{eventPhotos.length !== 1 ? "s" : ""} no álbum
               </Badge>
             </div>
             <PhotoUpload
@@ -788,7 +788,7 @@ export default function EventPageClient({ id }: { id: string }) {
         {showShareQr && (
           <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
             <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
-              Escaneie o QR Code para abrir o evento em outro dispositivo ou compartilhe a imagem.
+              Escaneie o QR Code para abrir o álbum em outro dispositivo ou compartilhe a imagem.
             </p>
             <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
               {/* QR Code gerado via serviço externo, sem dependência extra */}
@@ -796,7 +796,7 @@ export default function EventPageClient({ id }: { id: string }) {
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
                   eventShareUrl,
                 )}`}
-                alt="QR Code do evento"
+                alt="QR Code do álbum"
                 width={320}
                 height={320}
                 className="w-full h-auto"
@@ -845,7 +845,7 @@ export default function EventPageClient({ id }: { id: string }) {
             <ImageIcon className="h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Nao encontramos fotos com seu rosto neste evento
+              Não encontramos fotos com seu rosto neste álbum
             </p>
           </div>
         )}

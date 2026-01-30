@@ -20,8 +20,8 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'Registraaê - Suas fotos de eventos',
-  description: 'Encontre e compre suas fotos de eventos com facilidade. Download instantaneo apos pagamento.',
+  title: 'Registraaê - Suas fotos de álbuns',
+  description: 'Encontre e compre suas fotos de álbuns com facilidade. Download instantaneo apos pagamento.',
   generator: 'v0.app',
   icons: {
     icon: [

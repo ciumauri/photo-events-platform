@@ -53,7 +53,7 @@ export async function getPhotographerEvents(
     )
     if (!response.ok) {
       if (response.status === 404) return []
-      throw new Error(`Falha ao buscar eventos: ${response.statusText}`)
+      throw new Error(`Falha ao buscar álbuns: ${response.statusText}`)
     }
     const data: ApiEvent[] = await response.json()
     return data.map((event) => mapApiEventToEvent(event, photographerName))
@@ -106,7 +106,7 @@ export async function getPhotographerEventsBySlug(
     )
     if (!response.ok) {
       if (response.status === 404) return []
-      throw new Error(`Falha ao buscar eventos: ${response.statusText}`)
+      throw new Error(`Falha ao buscar álbuns: ${response.statusText}`)
     }
     const data: ApiEvent[] = await response.json()
     return data.map((event) => mapApiEventToEvent(event, photographerName))

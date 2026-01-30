@@ -1,0 +1,977 @@
+"use client"
+
+import { useState, useMemo, useEffect } from "react"
+import Link from "next/link"
+import Image from "next/image"
+import { Header } from "@/components/header"
+import { PhotoCard } from "@/components/photo-card"
+import { PhotoModal } from "@/components/photo-modal"
+import { CartSidebar } from "@/components/cart-sidebar"
+import { FacialSearch } from "@/components/facial-search"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { PhotoUpload } from "@/components/photo-upload"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  ChevronLeft,
+  Calendar,
+  MapPin,
+  ImageIcon,
+  ShoppingCart,
+  ChevronDown,
+  User,
+  Share2,
+  QrCode,
+  Copy,
+  ScanFace,
+  Trash2,
+} from "lucide-react"
+import { fetchEventById, fetchPhotosByEventId, deletePhoto } from "@/lib/api"
+import { searchFacesInEvent } from "@/lib/api/facial-search"
+import type { Photo, Event } from "@/lib/types"
+import { useCart } from "@/lib/contexts/cart-context"
+import { useAuth } from "@/lib/contexts/auth-context"
+import { toast } from "@/lib/utils/toast"
+import { Loader2 } from "lucide-react"
+
+export default function EventPageClient({ id }: { id: string }) {
+  const [event, setEvent] = useState<Event | null>(null)
+  const [eventPhotos, setEventPhotos] = useState<Photo[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
+  const [facialSearchOpen, setFacialSearchOpen] = useState(false)
+  const [facialSearchModalOpen, setFacialSearchModalOpen] = useState(false)
+  
+  // Usar contexto do carrinho
+  const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
+  const { user } = useAuth()
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchProgress, setSearchProgress] = useState(0)
+  const [facialResults, setFacialResults] = useState<string[]>([])
+  const [formattedDate, setFormattedDate] = useState<string>("")
+  const [isDeleting, setIsDeleting] = useState<string | null>(null) // ID da foto sendo deletada
+  const [photoToDelete, setPhotoToDelete] = useState<Photo | null>(null) // Foto a ser deletada
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [showShareQr, setShowShareQr] = useState(false)
+  const [selectedPhotosForDelete, setSelectedPhotosForDelete] = useState<Set<string>>(new Set()) // Fotos selecionadas para deletar
+  const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
+  const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
+
+  // Verificar se o usuário é o fotógrafo dono do álbum
+  const isOwner = user && event && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === event.photographerId
+
+  useEffect(() => {
+    async function loadEventData() {
+      try {
+        setIsLoading(true)
+        setError(null)
+        
+        // Buscar álbum
+        const eventData = await fetchEventById(id)
+        if (!eventData) {
+          setError("Álbum não encontrado")
+          setIsLoading(false)
+          return
+        }
+        setEvent(eventData)
+
+        // Buscar fotos (após ter o evento para usar o preço)
+        try {
+          const photos = await fetchPhotosByEventId(id, eventData.pricePerPhoto)
+          setEventPhotos(photos)
+        } catch (photoError) {
+          console.warn("Error loading photos:", photoError)
+          setEventPhotos([])
+        }
+      } catch (err) {
+        console.error("Error loading event:", err)
+        const errorMessage = err instanceof Error ? err.message : "Erro ao carregar álbum. Tente novamente mais tarde."
+        setError(errorMessage)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    loadEventData()
+  }, [id])
+
+  useEffect(() => {
+    if (event) {
+      const date = new Date(event.date)
+      const formatted = new Intl.DateTimeFormat("pt-BR", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }).format(date)
+      setFormattedDate(formatted)
+    }
+  }, [event?.date])
+
+  // Limpar seleção de fotos que foram adicionadas ao carrinho
+  useEffect(() => {
+    setSelectedPhotosForCart(prev => {
+      const newSet = new Set(prev)
+      let changed = false
+      prev.forEach(photoId => {
+        if (isInCart(photoId)) {
+          newSet.delete(photoId)
+          changed = true
+        }
+      })
+      return changed ? newSet : prev
+    })
+  }, [cart, isInCart])
+
+  const handleAddToCart = (photo: Photo) => {
+    if (!event) return
+    addToCart(photo, event)
+    // Remover da seleção após adicionar ao carrinho
+    setSelectedPhotosForCart(prev => {
+      const newSet = new Set(prev)
+      newSet.delete(photo.id)
+      return newSet
+    })
+  }
+
+  const handleRemoveFromCart = (photoId: string) => {
+    removeFromCart(photoId)
+  }
+
+  const handleTogglePhotoSelectionForCart = (photoId: string) => {
+    // Se a foto está no carrinho, selecionar para remoção
+    if (isInCart(photoId)) {
+      setSelectedPhotosForRemoveFromCart(prev => {
+        const newSet = new Set(prev)
+        if (newSet.has(photoId)) {
+          newSet.delete(photoId)
+        } else {
+          newSet.add(photoId)
+        }
+        return newSet
+      })
+      return
+    }
+    // Caso contrário, adicionar/remover da seleção (para adicionar depois via barra fixa)
+    setSelectedPhotosForCart(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(photoId)) {
+        newSet.delete(photoId)
+      } else {
+        newSet.add(photoId)
+      }
+      return newSet
+    })
+  }
+
+  const handleAddSelectedToCart = () => {
+    if (!event) return
+    // Adicionar todas as fotos selecionadas ao carrinho
+    const photosToAdd = Array.from(selectedPhotosForCart)
+    photosToAdd.forEach(photoId => {
+      const photo = eventPhotos.find(p => p.id === photoId)
+      if (photo && !isInCart(photoId)) {
+        addToCart(photo, event)
+      }
+    })
+    // Limpar seleção imediatamente após adicionar
+    setSelectedPhotosForCart(new Set())
+  }
+
+  const handleDeselectAllForCart = () => {
+    setSelectedPhotosForCart(new Set())
+    setSelectedPhotosForRemoveFromCart(new Set())
+  }
+
+  const handleRemoveSelectedFromCart = () => {
+    // Remover todas as fotos selecionadas do carrinho
+    selectedPhotosForRemoveFromCart.forEach(photoId => {
+      if (isInCart(photoId)) {
+        removeFromCart(photoId)
+      }
+    })
+    // Limpar seleção
+    setSelectedPhotosForRemoveFromCart(new Set())
+  }
+
+  const handleDeletePhoto = (photo: Photo) => {
+    if (!isOwner) {
+      toast.error("Sem permissão", {
+        description: "Apenas o fotógrafo dono do álbum pode deletar fotos.",
+      })
+      return
+    }
+
+    // Abrir dialog de confirmação
+    setPhotoToDelete(photo)
+    setDeleteDialogOpen(true)
+  }
+
+  const handleSelectAllPhotos = () => {
+    if (!isOwner) return
+    const allPhotoIds = new Set(eventPhotos.map(p => p.id))
+    setSelectedPhotosForDelete(allPhotoIds)
+  }
+
+  const handleDeselectAllPhotos = () => {
+    setSelectedPhotosForDelete(new Set())
+  }
+
+  const handleTogglePhotoSelection = (photoId: string) => {
+    setSelectedPhotosForDelete(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(photoId)) {
+        newSet.delete(photoId)
+      } else {
+        newSet.add(photoId)
+      }
+      return newSet
+    })
+  }
+
+  const handleDeleteAllSelected = async () => {
+    if (!isOwner || selectedPhotosForDelete.size === 0) return
+    
+    const photoIds = Array.from(selectedPhotosForDelete)
+    await handleDeleteMultiplePhotos(photoIds)
+    setSelectedPhotosForDelete(new Set())
+  }
+
+  const handleDeleteMultiplePhotos = async (photoIds: string[]) => {
+    if (!isOwner) {
+      toast.error("Sem permissão", {
+        description: "Apenas o fotógrafo dono do álbum pode deletar fotos.",
+      })
+      return
+    }
+
+    if (photoIds.length === 0) return
+
+    setIsDeleting("multiple")
+    try {
+      // Deletar todas as fotos selecionadas, tratando erros individualmente
+      const results = await Promise.allSettled(
+        photoIds.map((photoId) => deletePhoto(photoId))
+      )
+
+      // Contar sucessos e falhas
+      const successful = results.filter(r => r.status === "fulfilled").length
+      const failed = results.filter(r => r.status === "rejected").length
+
+      // Remover da lista local apenas as que foram deletadas com sucesso
+      const successfulIds = photoIds.filter((_, index) => 
+        results[index].status === "fulfilled"
+      )
+
+      // Remover da lista local
+      setEventPhotos((prev) => prev.filter((p) => !successfulIds.includes(p.id)))
+
+      // Remover do carrinho se estiver
+      successfulIds.forEach((photoId) => {
+        if (isInCart(photoId)) {
+          removeFromCart(photoId)
+        }
+      })
+
+      // Fechar modal se estiver visualizando uma foto deletada
+      if (viewingPhoto && successfulIds.includes(viewingPhoto.id)) {
+        setViewingPhoto(null)
+      }
+
+      // Mostrar mensagem apropriada
+      if (successful > 0 && failed === 0) {
+        toast.success(`${successful} foto${successful !== 1 ? "s" : ""} deletada${successful !== 1 ? "s" : ""} com sucesso`, {
+          description: "As fotos foram removidas do álbum.",
+        })
+      } else if (successful > 0 && failed > 0) {
+        toast.warning(`${successful} foto${successful !== 1 ? "s" : ""} deletada${successful !== 1 ? "s" : ""}`, {
+          description: `${failed} foto${failed !== 1 ? "s" : ""} não puderam ser deletadas.`,
+        })
+      } else if (failed > 0) {
+        toast.error("Erro ao deletar fotos", {
+          description: "Não foi possível deletar as fotos. Tente novamente.",
+        })
+      }
+    } catch (error) {
+      console.error("Error deleting photos:", error)
+      toast.error("Erro ao deletar fotos", {
+        description: "Ocorreu um erro inesperado. Tente novamente.",
+      })
+    } finally {
+      setIsDeleting(null)
+    }
+  }
+
+  const confirmDeletePhoto = async () => {
+    if (!photoToDelete) return
+
+    // Fechar dialog imediatamente
+    setDeleteDialogOpen(false)
+    const photoId = photoToDelete.id
+    setPhotoToDelete(null)
+
+    setIsDeleting(photoId)
+    try {
+      await deletePhoto(photoId)
+      
+      // Remover da lista local
+      setEventPhotos((prev) => prev.filter((p) => p.id !== photoId))
+      
+      // Remover do carrinho se estiver
+      if (isInCart(photoId)) {
+        removeFromCart(photoId)
+      }
+      
+      // Fechar modal se estiver visualizando a foto deletada
+      if (viewingPhoto?.id === photoId) {
+        setViewingPhoto(null)
+      }
+
+      toast.success("Foto deletada com sucesso", {
+        description: "A foto foi removida do álbum.",
+      })
+    } catch (error) {
+      // Não logar erros esperados (como token expirado)
+      const isExpectedError = error instanceof Error && 
+        (error.message.toLowerCase().includes("sessão expirou") ||
+         error.message.toLowerCase().includes("não tem permissão") ||
+         error.message.toLowerCase().includes("não encontrada"))
+      
+      if (!isExpectedError) {
+        console.error("Error deleting photo:", error)
+      }
+      
+      // Mensagem de erro amigável
+      let errorMessage = "Erro ao deletar foto. Tente novamente mais tarde."
+      let errorDescription = "Ocorreu um erro inesperado."
+      
+      if (error instanceof Error) {
+        errorMessage = error.message
+        
+        // Descrições específicas baseadas no tipo de erro
+        if (error.message.includes("sessão expirou") || 
+            error.message.includes("não autenticado")) {
+          errorDescription = "Por favor, faça login novamente para continuar."
+        } else if (error.message.includes("não tem permissão")) {
+          errorDescription = "Apenas o fotógrafo dono do álbum pode deletar fotos."
+        } else if (error.message.includes("não encontrada")) {
+          errorDescription = "A foto pode já ter sido deletada."
+        } else if (error.message.includes("conexão") || 
+                   error.message.includes("internet")) {
+          errorDescription = "Verifique sua conexão com a internet."
+        } else {
+          errorDescription = error.message
+        }
+      }
+      
+      toast.error(errorMessage, {
+        description: errorDescription,
+      })
+    } finally {
+      setIsDeleting(null)
+      setPhotoToDelete(null)
+      setDeleteDialogOpen(false)
+    }
+  }
+
+  const currentPhotoIndex = useMemo(() => {
+    if (!viewingPhoto) return -1
+    return eventPhotos.findIndex((p) => p.id === viewingPhoto.id)
+  }, [viewingPhoto, eventPhotos])
+
+  const handlePreviousPhoto = () => {
+    if (currentPhotoIndex > 0) {
+      setViewingPhoto(eventPhotos[currentPhotoIndex - 1])
+    }
+  }
+
+  const handleNextPhoto = () => {
+    if (currentPhotoIndex < eventPhotos.length - 1) {
+      setViewingPhoto(eventPhotos[currentPhotoIndex + 1])
+    }
+  }
+
+  const handleFacialSearch = async (file: File) => {
+    // Fechar modal ao iniciar busca
+    setFacialSearchModalOpen(false)
+    
+    setIsSearching(true)
+    setSearchProgress(0)
+    let progressInterval: NodeJS.Timeout | null = null
+
+    try {
+      // Simular progresso durante a busca
+      progressInterval = setInterval(() => {
+        setSearchProgress((prev) => {
+          if (prev >= 90) {
+            if (progressInterval) clearInterval(progressInterval)
+            return prev
+          }
+          return prev + 10
+        })
+      }, 300)
+
+      // Fazer busca facial real
+      const matchingPhotos = await searchFacesInEvent(id, file, 0.6)
+      
+      if (progressInterval) clearInterval(progressInterval)
+      setSearchProgress(100)
+
+      // Converter resultados para IDs
+      const resultIds = matchingPhotos.map((p) => p.id)
+      setFacialResults(resultIds)
+
+      if (resultIds.length === 0) {
+        toast.info("Nenhuma foto encontrada com reconhecimento facial")
+      } else {
+        toast.success(`${resultIds.length} foto(s) encontrada(s) com reconhecimento facial`)
+      }
+    } catch (error) {
+      // Limpar intervalo de progresso em caso de erro
+      if (progressInterval) clearInterval(progressInterval)
+      
+      // Não logar erros esperados (como "nenhuma face detectada")
+      const isExpectedError = error instanceof Error && 
+        (error.message.toLowerCase().includes("nenhuma face detectada") ||
+         error.message.toLowerCase().includes("no face detected"))
+      
+      if (!isExpectedError) {
+        console.error("Erro na busca facial:", error)
+      }
+      
+      // Mensagens de erro mais amigáveis
+      let errorMessage = "Erro ao buscar fotos. Tente novamente."
+      
+      // Verificar se é um FacialSearchError (importado do módulo)
+      if (error instanceof Error && 'userFriendlyMessage' in error) {
+        errorMessage = (error as any).userFriendlyMessage || error.message
+      } else if (error instanceof Error) {
+        const errorMessageLower = error.message.toLowerCase()
+        
+        if (errorMessageLower.includes("nenhuma face detectada") || 
+            errorMessageLower.includes("no face detected")) {
+          errorMessage = "Nenhuma face detectada na imagem. Por favor, envie uma foto com seu rosto visível e bem iluminado."
+        } else if (errorMessageLower.includes("permissão") || 
+                   errorMessageLower.includes("permission")) {
+          errorMessage = "Erro de permissão. Verifique suas configurações."
+        } else if (errorMessageLower.includes("rede") || 
+                   errorMessageLower.includes("network") ||
+                   errorMessageLower.includes("fetch")) {
+          errorMessage = "Erro de conexão. Verifique sua internet e tente novamente."
+        } else if (errorMessageLower.includes("timeout")) {
+          errorMessage = "A busca demorou muito. Tente novamente com uma foto mais clara."
+        } else {
+          // Usar a mensagem original se não for um dos casos acima
+          errorMessage = error.message.replace(/^Falha na busca facial: /, "")
+        }
+      }
+      
+      toast.error(errorMessage)
+      setFacialResults([])
+    } finally {
+      setIsSearching(false)
+      setSearchProgress(0)
+    }
+  }
+
+  const displayPhotos = useMemo(() => {
+    if (facialResults.length > 0) {
+      return eventPhotos.filter((p) => facialResults.includes(p.id))
+    }
+    return eventPhotos
+  }, [eventPhotos, facialResults])
+
+  // URL pública do álbum para compartilhamento
+  const eventShareUrl = useMemo(() => {
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}/album/${id}`
+    }
+    // Fallback para SSR / ambientes sem window
+    return `https://registraae.com/album/${id}`
+  }, [id])
+
+  const handleShareWhatsapp = () => {
+    const text = `Veja suas fotos do álbum ${event?.name || ""}: ${eventShareUrl}`
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`
+    if (typeof window !== "undefined") {
+      window.open(url, "_blank", "noopener,noreferrer")
+    }
+  }
+
+  const handleCopyLink = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(eventShareUrl)
+        toast.success("Link copiado!", {
+          description: "Você já pode colar e compartilhar onde quiser.",
+        })
+      } else {
+        // Fallback simples
+        const dummy = document.createElement("input")
+        dummy.value = eventShareUrl
+        document.body.appendChild(dummy)
+        dummy.select()
+        document.execCommand("copy")
+        document.body.removeChild(dummy)
+        toast.success("Link copiado!", {
+          description: "Você já pode colar e compartilhar onde quiser.",
+        })
+      }
+    } catch (error) {
+      console.error("Error copying link:", error)
+      toast.error("Não foi possível copiar o link.", {
+        description: "Tente novamente ou copie manualmente da barra do navegador.",
+      })
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-accent" />
+        <p className="mt-4 text-muted-foreground">Carregando álbum...</p>
+      </div>
+    )
+  }
+
+  if (error || !event) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
+        <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
+        <p className="mt-2 text-muted-foreground">{error || "O álbum solicitado não existe."}</p>
+        <Link href="/albuns">
+          <Button className="mt-4">Voltar para Home</Button>
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background">
+      <Header />
+
+      <div className="relative h-48 sm:h-64 md:h-80">
+        <Image
+          src={event.coverImage || "/placeholder.svg"}
+          alt={event.name}
+          fill
+          className="object-cover"
+          priority
+        />
+        <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
+        <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
+          <div className="mx-auto max-w-7xl">
+            <Link
+              href="/albuns"
+              className="mb-2 sm:mb-4 inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Voltar para álbuns</span>
+              <span className="sm:hidden">Voltar</span>
+            </Link>
+            <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{event.name}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <Calendar className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+                <span className="truncate">{formattedDate}</span>
+              </span>
+              <span className="flex items-center gap-1">
+                <MapPin className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+                <span className="truncate">{event.location}</span>
+              </span>
+              <span className="flex items-center gap-1">
+                <User className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+                <span className="truncate">{event.photographerName}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8">
+        {/* Upload de fotos - apenas para fotógrafo dono */}
+        {isOwner && (
+          <div className="mb-6 rounded-lg border border-border bg-card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-lg font-semibold">Gerenciar Fotos</h3>
+              <Badge variant="secondary" className="text-sm">
+                {eventPhotos.length} foto{eventPhotos.length !== 1 ? "s" : ""} no álbum
+              </Badge>
+            </div>
+            <PhotoUpload
+              eventId={id}
+              onUploadSuccess={async () => {
+                // Recarregar fotos após upload bem-sucedido
+                try {
+                  if (event) {
+                    const photos = await fetchPhotosByEventId(id, event.pricePerPhoto)
+                    setEventPhotos(photos)
+                  }
+                } catch (error) {
+                  console.error("Error reloading photos:", error)
+                }
+              }}
+            />
+            {/* Botões de seleção em massa */}
+            {eventPhotos.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSelectAllPhotos}
+                    disabled={selectedPhotosForDelete.size === eventPhotos.length}
+                  >
+                    Selecionar Todas
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDeselectAllPhotos}
+                    disabled={selectedPhotosForDelete.size === 0}
+                  >
+                    Desmarcar Todas
+                  </Button>
+                  {selectedPhotosForDelete.size > 0 && (
+                    <Badge variant="secondary" className="text-sm">
+                      {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
+                    </Badge>
+                  )}
+                </div>
+                {selectedPhotosForDelete.size > 0 && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleDeleteAllSelected}
+                    disabled={isDeleting !== null}
+                  >
+                    {isDeleting !== null ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Deletando...
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Apagar Selecionadas ({selectedPhotosForDelete.size})
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Card de reconhecimento facial - estilo concorrente */}
+        <div className="mb-4 sm:mb-6 flex justify-center">
+          <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
+            <CardContent className="p-3 sm:p-4 md:p-4">
+              {/* Mobile igual concorrente: ícone ao lado do texto + botão embaixo */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="flex items-center gap-3">
+                  {/* Ícone circular azul/claro */}
+                  <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
+                    <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-accent" />
+                  </div>
+
+                  {/* Texto */}
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-sm sm:text-base md:text-lg font-bold text-gray-900 dark:text-foreground">
+                      Encontre suas fotos com reconhecimento facial!
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-muted-foreground">
+                      Envie uma selfie ou uma foto sua!
+                    </p>
+                  </div>
+                </div>
+
+                {/* Botão: embaixo no mobile, à direita no desktop */}
+                <div className="flex sm:block">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm h-10 px-5"
+                    onClick={() => setFacialSearchModalOpen(true)}
+                  >
+                    Encontrar
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Modal de reconhecimento facial */}
+        <FacialSearch
+          isOpen={facialSearchModalOpen}
+          onOpenChange={setFacialSearchModalOpen}
+          onSearch={handleFacialSearch}
+          isSearching={isSearching}
+          searchProgress={searchProgress}
+        />
+
+        {facialResults.length > 0 && (
+          <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg bg-accent/10 p-3 sm:p-4">
+            <div className="flex-1">
+              <p className="font-medium text-accent text-sm sm:text-base">
+                {displayPhotos.length} foto{displayPhotos.length !== 1 ? "s" : ""} encontrada
+                {displayPhotos.length !== 1 ? "s" : ""} com seu rosto
+              </p>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Baseado no reconhecimento facial da sua selfie
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs sm:text-sm shrink-0"
+              onClick={() => {
+                setFacialResults([])
+                setFacialSearchOpen(false)
+              }}
+            >
+              Ver todas as fotos
+            </Button>
+          </div>
+        )}
+
+        <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+          {/* Badges de informações - à esquerda no desktop, acima no mobile */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
+              <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
+              {displayPhotos.length} fotos
+            </Badge>
+            {!isOwner && (
+              <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
+                R$ {event.pricePerPhoto.toFixed(2)}/foto
+              </Badge>
+            )}
+          </div>
+          
+          {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
+              onClick={handleShareWhatsapp}
+            >
+              <Share2 className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">WhatsApp</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
+              onClick={handleCopyLink}
+            >
+              <Copy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">Copiar</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-accent text-accent-foreground hover:bg-accent/90" : "bg-transparent"}`}
+              onClick={() => setShowShareQr((prev) => !prev)}
+            >
+              <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span className="truncate">QR Code</span>
+            </Button>
+          </div>
+        </div>
+
+        {showShareQr && (
+          <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
+            <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
+              Escaneie o QR Code para abrir o álbum em outro dispositivo ou compartilhe a imagem.
+            </p>
+            <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
+              {/* QR Code gerado via serviço externo, sem dependência extra */}
+              <Image
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
+                  eventShareUrl,
+                )}`}
+                alt="QR Code do álbum"
+                width={320}
+                height={320}
+                className="w-full h-auto"
+              />
+            </div>
+            <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
+              {eventShareUrl}
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {displayPhotos.map((photo) => {
+            // Para dono: seleção é para deletar
+            // Para usuário comum: seleção é para adicionar ao carrinho (se não estiver no carrinho) ou remover (se estiver no carrinho)
+            const photoIsInCart = isInCart(photo.id)
+            // Se está no carrinho, verificar selectedPhotosForRemoveFromCart, senão selectedPhotosForCart
+            const isSelected = isOwner 
+              ? selectedPhotosForDelete.has(photo.id)
+              : photoIsInCart 
+                ? selectedPhotosForRemoveFromCart.has(photo.id)
+                : selectedPhotosForCart.has(photo.id)
+            
+            return (
+              <PhotoCard
+                key={photo.id}
+                photo={photo}
+                isSelected={isSelected}
+                isInCart={photoIsInCart}
+                onSelect={undefined} // Não adicionar diretamente ao carrinho pelo checkbox
+                onDeselect={undefined} // Não remover diretamente do carrinho pelo checkbox
+                onView={setViewingPhoto}
+                onDelete={isOwner ? handleDeletePhoto : undefined}
+                isOwner={!!isOwner}
+                // Sempre passar onToggleSelection para permitir seleção (adicionar ou remover)
+                onToggleSelection={isOwner 
+                  ? handleTogglePhotoSelection 
+                  : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
+              />
+            )
+          })}
+        </div>
+
+        {displayPhotos.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <ImageIcon className="h-12 w-12 text-muted-foreground" />
+            <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Não encontramos fotos com seu rosto neste álbum
+            </p>
+          </div>
+        )}
+      </main>
+
+          <PhotoModal
+            photo={viewingPhoto}
+            isOpen={!!viewingPhoto}
+            onClose={() => setViewingPhoto(null)}
+            onAddToCart={!isOwner && viewingPhoto && event ? () => handleAddToCart(viewingPhoto) : undefined}
+            onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
+            onDelete={isOwner ? handleDeletePhoto : undefined}
+            onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
+            onPrevious={handlePreviousPhoto}
+            onNext={handleNextPhoto}
+            hasPrevious={currentPhotoIndex > 0}
+            hasNext={currentPhotoIndex < eventPhotos.length - 1}
+            isOwner={!!isOwner}
+            isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
+            allPhotos={eventPhotos}
+            event={event}
+          />
+
+      <CartSidebar
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        onRemoveItem={handleRemoveFromCart}
+        onCheckout={() => {
+          setCartOpen(false)
+          window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&event=${event?.id || ""}`
+        }}
+      />
+
+      {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
+      {!isOwner && selectedPhotosForCart.size > 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
+              {/* Contador e deselecionar - à esquerda */}
+              <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
+                  {selectedPhotosForCart.size} foto{selectedPhotosForCart.size !== 1 ? "s" : ""} selecionada{selectedPhotosForCart.size !== 1 ? "s" : ""}
+                </span>
+                <button
+                  onClick={handleDeselectAllForCart}
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-accent dark:hover:text-accent/80 underline-offset-4 hover:underline shrink-0"
+                >
+                  Deselecionar
+                </button>
+              </div>
+
+              {/* Botão adicionar ao carrinho - à direita */}
+              <Button
+                size="sm"
+                className="bg-blue-600 hover:bg-blue-700 text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                onClick={handleAddSelectedToCart}
+              >
+                <ShoppingCart className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Adicionar ao carrinho</span>
+                <span className="sm:hidden">Adicionar</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para remover do carrinho, não mostrar para o dono */}
+      {!isOwner && selectedPhotosForRemoveFromCart.size > 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
+              {/* Contador e deselecionar - à esquerda */}
+              <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
+                  {selectedPhotosForRemoveFromCart.size} foto{selectedPhotosForRemoveFromCart.size !== 1 ? "s" : ""} selecionada{selectedPhotosForRemoveFromCart.size !== 1 ? "s" : ""}
+                </span>
+                <button
+                  onClick={handleDeselectAllForCart}
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-accent dark:hover:text-accent/80 underline-offset-4 hover:underline shrink-0"
+                >
+                  Deselecionar
+                </button>
+              </div>
+
+              {/* Botão remover do carrinho - à direita */}
+              <Button
+                size="sm"
+                variant="destructive"
+                className="px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                onClick={handleRemoveSelectedFromCart}
+              >
+                <Trash2 className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Remover do carrinho</span>
+                <span className="sm:hidden">Remover</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Botão flutuante do carrinho (desktop) - não mostrar para o dono */}
+      {!isOwner && cartCount > 0 && (
+        <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
+          <Button
+            size="lg"
+            className="shadow-lg bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground px-5"
+            onClick={() => setCartOpen(true)}
+          >
+            <ShoppingCart className="mr-2 h-4 w-4" />
+            Ver carrinho ({cartCount})
+          </Button>
+        </div>
+      )}
+
+      {/* Confirm Delete Dialog */}
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Deletar Foto"
+        description="Tem certeza que deseja deletar esta foto? Esta ação não pode ser desfeita."
+        confirmText="Deletar"
+        cancelText="Cancelar"
+        onConfirm={confirmDeletePhoto}
+        variant="destructive"
+      />
+    </div>
+  )
+}

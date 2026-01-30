@@ -1,10 +1,14 @@
-import EventPageClient from "./event-page-client"
+"use client"
 
-export default async function EventPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
-  const { id } = await params
-  return <EventPageClient id={id} />
+import { useEffect } from "react"
+import { useRouter, useParams } from "next/navigation"
+
+export default function EventoRedirectPage() {
+  const router = useRouter()
+  const params = useParams()
+  const id = params?.id as string
+  useEffect(() => {
+    if (id) router.replace(`/album/${id}`)
+  }, [id, router])
+  return null
 }

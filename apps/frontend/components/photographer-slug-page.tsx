@@ -79,7 +79,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
             O perfil que você procura não existe ou não está disponível.
           </p>
           <Button asChild variant="outline">
-            <Link href="/">
+            <Link href="/albuns">
               <ArrowLeft className="mr-2 h-4 w-4" />
               Voltar ao início
             </Link>
@@ -96,7 +96,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
         <div className="flex-1 flex flex-col items-center justify-center px-4 gap-4">
           <p className="text-destructive">{error}</p>
           <Button asChild variant="outline">
-            <Link href="/">Voltar ao início</Link>
+            <Link href="/albuns">Voltar ao início</Link>
           </Button>
         </div>
       </div>
@@ -112,9 +112,9 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
       <section className="border-b border-border bg-card/50">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <Button asChild variant="ghost" size="sm" className="mb-4 -ml-1">
-            <Link href="/">
+            <Link href="/albuns">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Voltar aos eventos
+              Voltar aos álbuns
             </Link>
           </Button>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -134,9 +134,9 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
         {events.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Camera className="h-12 w-12 text-muted-foreground mb-4" />
-            <h2 className="text-lg font-semibold">Nenhum evento publicado</h2>
+            <h2 className="text-lg font-semibold">Nenhum álbum publicado</h2>
             <p className="text-muted-foreground mt-1 max-w-sm">
-              Este fotógrafo ainda não tem eventos ou álbuns públicos.
+              Este fotógrafo ainda não tem álbuns públicos.
             </p>
           </div>
         ) : (

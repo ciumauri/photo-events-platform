@@ -15,12 +15,12 @@ export function Footer() {
         <div className="grid gap-8 md:grid-cols-4">
           {/* Logo e Descrição */}
           <div className="space-y-4">
-            <Link href={isPhotographer ? "/meus-eventos" : "/"} className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity">
+            <Link href={isPhotographer ? "/meus-albuns" : "/albuns"} className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity">
               <Camera className="h-6 w-6" />
               <span className="text-xl font-semibold">Registraaê</span>
             </Link>
             <p className="text-sm text-muted-foreground">
-              Sua plataforma para encontrar e comprar fotos de eventos. 
+              Sua plataforma para encontrar e comprar fotos de álbuns. 
               Momentos especiais capturados para você.
             </p>
           </div>
@@ -29,13 +29,13 @@ export function Footer() {
           <div className="space-y-4">
             <h3 className="font-semibold text-foreground">Links Rápidos</h3>
             <nav className="flex flex-col space-y-2">
-              <Link href="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                Eventos
+              <Link href="/albuns" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                Álbuns
               </Link>
               {isPhotographer ? (
                 <>
-                  <Link href="/meus-eventos" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                    Meus eventos
+                  <Link href="/meus-albuns" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    Meus álbuns
                   </Link>
                   <Link href="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Dashboard

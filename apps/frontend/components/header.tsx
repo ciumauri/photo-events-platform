@@ -40,7 +40,7 @@ export function Header() {
       return
     }
 
-    // Agrupar fotos por evento
+    // Agrupar fotos por álbum
     const eventsMap = new Map<string, { event: Event; photoIds: string[] }>()
     
     cart.forEach((item) => {
@@ -51,21 +51,21 @@ export function Header() {
       eventsMap.get(eventId)!.photoIds.push(item.photo.id)
     })
 
-    // Se houver apenas um evento, passar os parâmetros na URL
+    // Se houver apenas um álbum, passar os parâmetros na URL
     if (eventsMap.size === 1) {
       const [eventId, { photoIds }] = Array.from(eventsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
       window.location.href = `/pagamento?event=${eventId}&items=${itemsParam}`
     } else {
-      // Múltiplos eventos - passar via state ou criar uma página de resumo
-      // Por enquanto, vamos usar o primeiro evento
+      // Múltiplos álbuns - passar via state ou criar uma página de resumo
+      // Por enquanto, vamos usar o primeiro álbum
       const [eventId, { photoIds }] = Array.from(eventsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
       window.location.href = `/pagamento?event=${eventId}&items=${itemsParam}`
-      toast.info("Múltiplos eventos", {
-        description: "Por enquanto, apenas o primeiro evento será processado.",
+      toast.info("Múltiplos álbuns", {
+        description: "Por enquanto, apenas o primeiro álbum será processado.",
       })
     }
   }
@@ -73,21 +73,21 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href={isPhotographer ? "/meus-eventos" : "/"} className="flex items-center gap-2">
+        <Link href={isPhotographer ? "/meus-albuns" : "/albuns"} className="flex items-center gap-2">
           <Camera className="h-7 w-7 text-accent" />
           <span className="text-xl font-semibold tracking-tight">Registraaê</span>
         </Link>
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-6 md:flex">
-          <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Eventos
+          <Link href="/albuns" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Álbuns
           </Link>
           {isPhotographer ? (
             <>
-              <Link href="/meus-eventos" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                Meus eventos
-              </Link>
+              <Link href="/meus-albuns" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+Meus álbuns
+            </Link>
               <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Dashboard
               </Link>
@@ -149,10 +149,10 @@ export function Header() {
                 <DropdownMenuSeparator />
                 {isPhotographer ? (
                   <DropdownMenuItem asChild>
-                    <Link href="/meus-eventos" className="flex items-center">
+                    <Link href="/meus-albuns" className="flex items-center">
                       <LayoutDashboard className="mr-2 h-4 w-4" />
-                      Meus eventos
-                    </Link>
+Meus álbuns
+            </Link>
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem asChild>
@@ -241,21 +241,21 @@ export function Header() {
             </Button>
 
             <Link
-              href="/"
+              href="/albuns"
               className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
             >
-              Eventos
+              Álbuns
             </Link>
             {isPhotographer ? (
               <>
                 <Link
-                  href="/meus-eventos"
+                  href="/meus-albuns"
                   className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  Meus eventos
-                </Link>
+Meus álbuns
+            </Link>
                 <Link
                   href="/dashboard"
                   className="block rounded-md px-3 py-2 text-base font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"

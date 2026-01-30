@@ -55,7 +55,7 @@ export default function PrivacidadePage() {
                 <ul className="list-disc list-inside ml-4 space-y-1">
                   <li>Fornecer e melhorar nossos serviços</li>
                   <li>Processar transações e pagamentos</li>
-                  <li>Enviar notificações sobre pedidos e eventos</li>
+                  <li>Enviar notificações sobre pedidos e álbuns</li>
                   <li>Comunicar-nos com você sobre o serviço</li>
                   <li>Garantir a segurança da plataforma</li>
                   <li>Cumprir obrigações legais</li>

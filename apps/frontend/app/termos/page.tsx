@@ -26,9 +26,9 @@ export default function TermosPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3">2. Descrição do Serviço</h2>
               <p className="text-muted-foreground">
-                O Registraaê é uma plataforma que permite a compra e download de fotos de eventos. 
-                Fotógrafos podem criar eventos e fazer upload de fotos, enquanto clientes podem buscar, 
-                visualizar e comprar fotos dos eventos.
+                O Registraaê é uma plataforma que permite a compra e download de fotos de álbuns. 
+                Fotógrafos podem criar álbuns e fazer upload de fotos, enquanto clientes podem buscar, 
+                visualizar e comprar fotos dos álbuns.
               </p>
             </section>
 

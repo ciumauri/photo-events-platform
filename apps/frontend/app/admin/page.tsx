@@ -240,7 +240,7 @@ export default function AdminPage() {
                     </div>
                     <div className="w-full space-y-2 sm:w-48">
                       <Label>Papel</Label>
-                      <Select value={roleFilter} onValueChange={setRoleFilter}>
+                      <Select value={roleFilter} onValueChange={(v) => setRoleFilter(String(v ?? ""))}>
                         <SelectTrigger>
                           <SelectValue placeholder="Todos" />
                         </SelectTrigger>
@@ -423,7 +423,7 @@ export default function AdminPage() {
                     <Card className="border-border bg-card">
                       <CardHeader className="flex flex-row items-center justify-between pb-2">
                         <CardTitle className="text-sm font-medium text-muted-foreground">
-                          Eventos
+                          Álbuns
                         </CardTitle>
                         <Camera className="h-4 w-4 text-muted-foreground" />
                       </CardHeader>
@@ -447,7 +447,7 @@ export default function AdminPage() {
                     <CardHeader>
                       <CardTitle>Por fotógrafo</CardTitle>
                       <CardDescription>
-                        Eventos e fotos por usuário com papel Fotógrafo
+                        Álbuns e fotos por usuário com papel Fotógrafo
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -464,7 +464,7 @@ export default function AdminPage() {
                           {storage.by_photographer.length === 0 ? (
                             <TableRow className="border-border">
                               <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                                Nenhum fotógrafo com eventos.
+                                Nenhum fotógrafo com álbuns.
                               </TableCell>
                             </TableRow>
                           ) : (
@@ -547,7 +547,7 @@ export default function AdminPage() {
         title="Excluir usuário"
         description={
           deleteConfirm
-            ? `Tem certeza que deseja excluir "${deleteConfirm.email}"? Esta ação remove o usuário e todos os dados relacionados (eventos, fotos, pedidos) e não pode ser desfeita.`
+            ? `Tem certeza que deseja excluir "${deleteConfirm.email}"? Esta ação remove o usuário e todos os dados relacionados (álbuns, fotos, pedidos) e não pode ser desfeita.`
             : ""
         }
         confirmText="Excluir"

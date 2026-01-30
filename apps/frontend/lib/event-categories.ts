@@ -47,7 +47,7 @@ const CATEGORY_LABELS = [
     "Equestre",
     "Escolar",
     "Eucaristia",
-    "Eventos sociais",
+    "Álbuns sociais",
     "Feiras",
     "Festas",
     "Festival",

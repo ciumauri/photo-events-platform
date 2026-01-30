@@ -29,7 +29,7 @@ export function EventCard({ event }: EventCardProps) {
   }, [event.date])
 
   const handleCardClick = () => {
-    router.push(`/evento/${event.id}`)
+    router.push(`/album/${event.id}`)
   }
 
   return (

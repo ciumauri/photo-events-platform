@@ -52,7 +52,7 @@ export default function SuportePage() {
   const faqs = [
     {
       question: "Como faço para comprar fotos?",
-      answer: "Navegue pelos eventos disponíveis, encontre as fotos que deseja e adicione-as ao carrinho. Depois, finalize a compra na página de pagamento.",
+      answer: "Navegue pelos álbuns disponíveis, encontre as fotos que deseja e adicione-as ao carrinho. Depois, finalize a compra na página de pagamento.",
     },
     {
       question: "Quais formas de pagamento são aceitas?",
@@ -64,15 +64,15 @@ export default function SuportePage() {
     },
     {
       question: "Posso usar as fotos comercialmente?",
-      answer: "As fotos compradas são para uso pessoal. Para uso comercial, entre em contato com o fotógrafo do evento.",
+      answer: "As fotos compradas são para uso pessoal. Para uso comercial, entre em contato com o fotógrafo do álbum.",
     },
     {
       question: "Como me torno um fotógrafo na plataforma?",
-      answer: "Ao se cadastrar, escolha a opção 'Fotógrafo'. Depois, você poderá criar eventos e fazer upload de fotos.",
+      answer: "Ao se cadastrar, escolha a opção 'Fotógrafo'. Depois, você poderá criar álbuns e fazer upload de fotos.",
     },
     {
       question: "Como funciona o reconhecimento facial?",
-      answer: "O reconhecimento facial permite que você encontre fotos suas nos eventos. Envie uma foto sua e o sistema buscará fotos similares.",
+      answer: "O reconhecimento facial permite que você encontre fotos suas nos álbuns. Envie uma foto sua e o sistema buscará fotos similares.",
     },
   ]
 

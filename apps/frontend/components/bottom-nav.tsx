@@ -18,19 +18,19 @@ export function BottomNav() {
   const active = "text-foreground"
   const inactive = "text-muted-foreground"
 
-  const homeHref = isPhotographer ? "/meus-eventos" : "/"
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname?.startsWith(href))
-  const isHomeActive = isPhotographer ? pathname === "/meus-eventos" : pathname === "/"
+  const homeHref = isPhotographer ? "/meus-albuns" : "/albuns"
+  const isActive = (href: string) => (href === "/albuns" ? pathname === "/albuns" : pathname?.startsWith(href))
+  const isHomeActive = isPhotographer ? pathname === "/meus-albuns" : pathname === "/albuns"
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:hidden">
       <div className="mx-auto grid max-w-7xl grid-cols-5 px-2">
-        <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus eventos" : "Home"}>
+        <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus álbuns" : "Home"}>
           <Home className="h-5 w-5" />
-          {isPhotographer ? "Eventos" : "Home"}
+          {isPhotographer ? "Álbuns" : "Home"}
         </Link>
 
-        <Link href="/?focus=search" className={cn(itemBase, inactive)} aria-label="Buscar">
+        <Link href="/albuns?focus=search" className={cn(itemBase, inactive)} aria-label="Buscar">
           <Search className="h-5 w-5" />
           Buscar
         </Link>
@@ -52,12 +52,12 @@ export function BottomNav() {
 
         {isPhotographer ? (
           <Link
-            href="/meus-eventos"
-            className={cn(itemBase, isActive("/meus-eventos") ? active : inactive)}
-            aria-label="Meus eventos"
+            href="/meus-albuns"
+            className={cn(itemBase, isActive("/meus-albuns") ? active : inactive)}
+            aria-label="Meus álbuns"
           >
             <Calendar className="h-5 w-5" />
-            Eventos
+            Álbuns
           </Link>
         ) : (
           <Link
