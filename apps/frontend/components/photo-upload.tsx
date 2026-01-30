@@ -6,7 +6,7 @@ import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Upload, X, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
-import { uploadPhoto } from "@/lib/api/photos"
+import { uploadPhoto } from "../lib/api/upload-photo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 

@@ -59,6 +59,13 @@ class AuthService:
                 detail="Email ou senha incorretos"
             )
 
+        # Usuário bloqueado (ex.: falta de pagamento)
+        if getattr(user, "is_blocked", False):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=getattr(user, "block_reason", None) or "Conta bloqueada. Entre em contato com o suporte."
+            )
+
         # Criar tokens
         token_data = {
             "sub": str(user.id),

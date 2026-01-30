@@ -157,9 +157,7 @@ class TestEventsEndpoint:
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
         assert response.status_code == 404
-        assert "não encontrado" in response.json()["detail"].lower()
-
-    def test_update_event_not_owner(self, client, db_session, sample_photographer):
+        assert "não encontrado" in response.json()["detail"].lower()    def test_update_event_not_owner(self, client, db_session, sample_photographer):
         """Testa atualização de evento por fotógrafo que não é dono"""
         # Criar outro fotógrafo
         from app.models.user import User, UserRole

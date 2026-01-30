@@ -54,3 +54,23 @@ class UserUpdateSlug(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+
+class AdminUserResponse(BaseModel):
+    """Resposta de usuário para painel admin (inclui bloqueio)."""
+    id: UUID
+    email: str
+    role: UserRole
+    slug: str | None = None
+    is_blocked: bool = False
+    block_reason: str | None = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AdminUserUpdate(BaseModel):
+    """Atualização de usuário pelo admin (bloquear/desbloquear)."""
+    is_blocked: bool | None = None
+    block_reason: str | None = None

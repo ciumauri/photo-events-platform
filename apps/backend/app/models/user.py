@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Enum as SQLEnum
+from sqlalchemy import Column, String, DateTime, Boolean, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 import uuid
@@ -21,4 +21,6 @@ class User(Base):
     password_hash = Column(String, nullable=False)
     role = Column(SQLEnum(UserRole), nullable=False, default=UserRole.CLIENT)
     slug = Column(String, unique=True, index=True, nullable=True)  # nick na URL: registraae.com/fotografo
+    is_blocked = Column(Boolean, nullable=False, default=False)
+    block_reason = Column(String(500), nullable=True)  # ex: "Falta de pagamento"
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
