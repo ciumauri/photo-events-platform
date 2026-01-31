@@ -1,0 +1,87 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { AlbumCard } from '@/components/album-card';
+import type { Album } from '@/lib/types';
+import { useRouter } from 'next/navigation';
+
+// Mock do next/navigation
+jest.mock('next/navigation', () => ({
+  useRouter: jest.fn(),
+}));
+
+// Mock do next/image
+jest.mock('next/image', () => ({
+  __esModule: true,
+  default: (props: any) => <img {...props} />,
+}));
+
+const mockAlbum: Album = {
+  id: '1',
+  name: 'Casamento João e Maria',
+  date: new Date('2024-01-15T10:00:00Z'),
+  location: 'São Paulo, SP',
+  coverImage: 'https://example.com/cover.jpg',
+  photographerId: 'photographer-1',
+  photographerName: 'Fotógrafo Teste',
+  photographerSlug: 'fotografo-teste',
+  totalPhotos: 200,
+  pricePerPhoto: 10.5,
+  category: 'casamento-civil',
+  allowFreeDownload: false,
+  allowProgressiveDiscount: true,
+};
+
+describe('AlbumCard Component', () => {
+  it('renders album information correctly', () => {
+    render(<AlbumCard album={mockAlbum} />);
+
+    expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
+    expect(screen.getByText('São Paulo, SP')).toBeInTheDocument();
+  });
+
+  it('displays price per photo correctly', () => {
+    render(<AlbumCard album={mockAlbum} />);
+    expect(screen.getByText('R$ 10.50/foto')).toBeInTheDocument();
+  });
+
+  it('displays photographer slug', () => {
+    render(<AlbumCard album={mockAlbum} />);
+    expect(screen.getByText('fotografo-teste')).toBeInTheDocument();
+  });
+
+  it('displays category correctly', () => {
+    render(<AlbumCard album={mockAlbum} />);
+    expect(screen.getByText('Casamento Civil')).toBeInTheDocument();
+  });
+
+  it('displays total photos count', () => {
+    render(<AlbumCard album={mockAlbum} />);
+    expect(screen.getByText('200 fotos')).toBeInTheDocument();
+  });
+
+  it('renders cover image when available', () => {
+    render(<AlbumCard album={mockAlbum} />);
+    const image = screen.getByRole('img');
+    expect(image).toHaveAttribute('src', 'https://example.com/cover.jpg');
+  });
+
+  it('handles click events', () => {
+    const mockPush = jest.fn();
+    (useRouter as jest.Mock).mockReturnValue({
+      push: mockPush,
+    });
+
+    render(<AlbumCard album={mockAlbum} />);
+    const links = screen.getAllByRole('link');
+    const card = links[0]; // O primeiro link deve ser o card principal
+    fireEvent.click(card);
+
+    expect(mockPush).toHaveBeenCalledWith('/album/1');
+  });
+
+  it('formats date correctly', () => {
+    render(<AlbumCard album={mockAlbum} />);
+    // Verifica se a data formatada aparece (formato pode variar)
+    expect(screen.getByText(/2024/)).toBeInTheDocument();
+  });
+});
