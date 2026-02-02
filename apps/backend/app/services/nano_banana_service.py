@@ -174,7 +174,12 @@ class NanoBananaService:
             if not result.get("success"):
                 raise Exception(result.get("error", "Erro ao processar"))
             
-            # 3. Incrementar uso
+            # 3. Marcar foto como processada com IA
+            photo.ai_processed = True
+            self.db.add(photo)
+            self.db.commit()
+            
+            # 4. Incrementar uso
             usage_info = self.increment_usage(user_id)
             
             logger.info(f"Foto processada: {photo_id}, uso agora: {usage_info['used']}/{usage_info['limit']}")
@@ -183,6 +188,7 @@ class NanoBananaService:
                 "success": True,
                 "photo_id": str(photo_id),
                 "processed": True,
+                "ai_processed": True,
                 "edited_url": result.get("edited_image_url"),
                 "usage_remaining": usage_info["remaining"],
                 "limit_reached": usage_info["limit_reached"]
