@@ -108,7 +108,7 @@ def batch_process_album(
             detail="Apenas fotógrafos podem processar fotos com Nano Banana"
         )
     
-    service = NanoBananaService(db)
+    service = NanoBananaService(db, google_access_token=current_user.google_access_token)
     
     try:
         # Usar plano pro por padrão (pode ser expandido depois)
@@ -158,7 +158,7 @@ def process_photo(
             detail="Apenas fotógrafos podem processar fotos"
         )
     
-    service = NanoBananaService(db)
+    service = NanoBananaService(db, google_access_token=current_user.google_access_token)
     
     result = service.process_photo(
         user_id=current_user.id,
@@ -184,6 +184,8 @@ def test_process_photo(
     """
     from app.models.photo import Photo
     from sqlalchemy import update
+    
+    from app.models.photo import Photo
     
     # Marcar foto como processada
     stmt = update(Photo).where(Photo.id == photo_id).values(ai_processed=True)

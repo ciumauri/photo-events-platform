@@ -32,15 +32,11 @@ PLAN_LIMITS = {
 class NanoBananaService:
     """Serviço de edição automática de fotos"""
     
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, google_access_token: Optional[str] = None):
         self.db = db
         self.quality_filter = QualityFilterService()
-        # Inicializar cliente Nano Banana apenas se a API key está configurada
-        try:
-            self.nano_banana = NanoBananaClient()
-        except ValueError:
-            logger.warning("GOOGLE_GEMINI_API_KEY não configurada. Nano Banana funcionará em modo mock.")
-            self.nano_banana = None
+        # Inicializar cliente Nano Banana com token do usuário
+        self.nano_banana = NanoBananaClient(google_access_token=google_access_token)
     
     # ============ USAGE MANAGEMENT ============
     
@@ -171,21 +167,13 @@ class NanoBananaService:
         
         try:
             # 2. Processar com Nano Banana Fast (gratuito)
-            if self.nano_banana:
-                result = self.nano_banana.edit_image(
-                    image_path=photo.original_path,  # TODO: Download do S3
-                    prompt=prompt
-                )
-                
-                if not result.get("success"):
-                    raise Exception(result.get("error", "Erro ao processar"))
-            else:
-                # Mock: se não tem API key, simular sucesso
-                logger.info(f"Nano Banana em modo mock para foto {photo_id}")
-                result = {
-                    "success": True,
-                    "edited_image_url": photo.original_path
-                }
+            result = self.nano_banana.edit_image(
+                image_path=photo.original_path,  # TODO: Download do S3
+                prompt=prompt
+            )
+            
+            if not result.get("success"):
+                raise Exception(result.get("error", "Erro ao processar"))
             
             # 3. Marcar foto como processada com IA
             photo.ai_processed = True

@@ -102,16 +102,43 @@ def handle_google_callback(
                 detail="Email não retornado pelo Google"
             )
         
-        # TODO: Criar/atualizar usuário e armazenar tokens Google
-        # Por enquanto, apenas retornar mock
+        # Criar/atualizar usuário e armazenar tokens Google
+        from datetime import datetime, timedelta
+        from app.core.auth import create_access_token
+        
+        user = db.query(User).filter_by(email=email).first()
+        
+        if not user:
+            # Novo usuário - criar
+            user = User(
+                email=email,
+                password_hash="",  # Usuários Google não têm senha local
+                role="PHOTOGRAPHER"
+            )
+            db.add(user)
+        
+        # Atualizar/armazenar tokens Google
+        user.google_access_token = access_token
+        user.google_refresh_token = tokens.get("refresh_token")
+        
+        # Calcular expiração do token (geralmente 3600 segundos = 1 hora)
+        expires_in = tokens.get("expires_in", 3600)
+        user.google_token_expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+        
+        db.commit()
+        db.refresh(user)
+        
+        # Gerar JWT da aplicação
+        token_data = {"sub": str(user.id), "email": user.email}
+        app_access_token = create_access_token(token_data)
         
         return {
             "success": True,
-            "access_token": "jwt_token_aqui",  # TODO: Gerar JWT
+            "access_token": app_access_token,
             "user": {
-                "id": "user_id_aqui",
-                "email": email,
-                "role": "PHOTOGRAPHER"
+                "id": str(user.id),
+                "email": user.email,
+                "role": user.role.value
             }
         }
     

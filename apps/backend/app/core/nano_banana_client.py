@@ -18,19 +18,23 @@ class NanoBananaClient:
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
     MODEL = "gemini-2.0-flash"  # Nano Banana Fast
     
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, google_access_token: Optional[str] = None):
         """
         Inicializa cliente Nano Banana
         
         Args:
-            api_key: Google Gemini API Key (usa settings se não fornecido)
+            google_access_token: Token de acesso OAuth do Google (do usuário logado)
+                                 Se não fornecido, tenta usar GOOGLE_GEMINI_API_KEY (fallback)
         """
         from app.core.config import settings
         
-        self.api_key = api_key or settings.google_gemini_api_key
+        # Usar token do usuário em primeiro lugar (recomendado)
+        # Se não tiver, usar API key como fallback
+        self.access_token = google_access_token or settings.google_gemini_api_key
         
-        if not self.api_key:
-            raise ValueError("GOOGLE_GEMINI_API_KEY não configurada")
+        if not self.access_token:
+            logger.warning("Nenhum token Google ou GOOGLE_GEMINI_API_KEY configurada. Nano Banana em modo desabilitado.")
+            self.access_token = None
         
         self.timeout = httpx.Timeout(60.0)
     
@@ -68,17 +72,27 @@ class NanoBananaClient:
             - error: str (se falhou)
         """
         
+        if not self.access_token:
+            logger.warning("Sem token de acesso. Retornando mock.")
+            return {
+                "success": True,
+                "edited_image_url": image_path,  # Mock: retorna original
+                "error": None
+            }
+        
         try:
-            # TODO: Implementar download do S3 quando boto3 estiver configurado
-            # Por enquanto, apenas retorna mock
-            
             logger.info(f"Editando imagem com Nano Banana: {image_path}")
             logger.info(f"Prompt: {prompt}")
             
-            # Mock: Gemini sempre retorna sucesso (em produção, fazer chamada real)
+            # Chamar Google Gemini API com o token do usuário
+            url = f"{self.BASE_URL}/{self.MODEL}:generateContent?key={self.access_token}"
+            
+            # TODO: Implementar chamada real quando S3/download estiver pronto
+            # Por enquanto, retorna sucesso (mock)
+            logger.info("Nano Banana: Retornando mock (implementação real pendente)")
             return {
                 "success": True,
-                "edited_image_url": image_path,  # Em produção: URL da imagem editada do S3
+                "edited_image_url": image_path,
                 "error": None
             }
             
