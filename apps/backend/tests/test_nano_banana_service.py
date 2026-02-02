@@ -1,17 +1,17 @@
 """
-Testes para NanoBananaService
+Testes para NanoBananaService (modelo refatorado - assinatura com limite mensal)
 """
 
 import pytest
 from uuid import uuid4
 from datetime import datetime
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 
-from app.services.nano_banana_service import NanoBananaService, PLAN_LIMITS, TOKEN_COSTS
-from app.models.nano_banana import NanoBananaTokens, NanoBananaTransaction
+from app.services.nano_banana_service import NanoBananaService, PLAN_LIMITS
+from app.models.nano_banana import NanoBananaUsage
 from app.models.user import User
 
 
@@ -34,204 +34,137 @@ def mock_user():
 @pytest.fixture
 def service(mock_db):
     """Instância do serviço"""
-    return NanoBananaService(mock_db)
+    service = NanoBananaService(mock_db)
+    service.nano_banana = Mock()  # Mock do cliente Nano Banana
+    return service
 
 
-class TestTokenManagement:
-    """Testes de gerenciamento de tokens"""
+class TestPlanLimits:
+    """Testes de limites por plano"""
     
-    def test_get_or_create_token_balance_creates_for_new_user(self, service, mock_db, mock_user):
-        """Deve criar saldo para novo usuário"""
-        # Mock query
+    def test_plan_limits_defined(self):
+        """Limites por plano devem estar definidos"""
+        assert PLAN_LIMITS["free"] == 0
+        assert PLAN_LIMITS["pro"] == 500
+        assert PLAN_LIMITS["pro_plus"] == 2000
+        assert PLAN_LIMITS["enterprise"] == 100000
+    
+    def test_pro_plan_is_minimum_500(self):
+        """Plano mínimo (pro) tem pelo menos 500 fotos"""
+        assert PLAN_LIMITS["pro"] >= 500
+
+
+class TestUsageManagement:
+    """Testes de gerenciamento de uso mensal"""
+    
+    def test_get_or_create_usage_creates_new(self, service, mock_db, mock_user):
+        """Deve criar novo registro de uso"""
         mock_db.query().filter_by().first.return_value = None
         
-        result = service.get_or_create_token_balance(mock_user.id)
+        result = service.get_or_create_usage(mock_user.id, "pro")
         
-        assert result.balance == 50
-        assert result.plan == "free"
-        mock_db.add.assert_called_once()
-        mock_db.commit.assert_called_once()
+        assert result.photos_processed_this_month == 0
+        assert result.monthly_limit == 500
+        mock_db.add.assert_called()
+        mock_db.commit.assert_called()
     
-    def test_get_or_create_token_balance_returns_existing(self, service, mock_db, mock_user):
-        """Deve retornar saldo existente"""
-        existing_tokens = NanoBananaTokens(
+    def test_get_or_create_usage_returns_existing(self, service, mock_db, mock_user):
+        """Deve retornar registro existente"""
+        existing_usage = NanoBananaUsage(
             user_id=mock_user.id,
-            balance=100,
-            plan="pro"
+            photos_processed_this_month=100,
+            monthly_limit=500,
+            current_month="2026-02"
         )
-        mock_db.query().filter_by().first.return_value = existing_tokens
+        mock_db.query().filter_by().first.return_value = existing_usage
         
-        result = service.get_or_create_token_balance(mock_user.id)
+        result = service.get_or_create_usage(mock_user.id, "pro")
         
-        assert result.balance == 100
-        assert result.plan == "pro"
+        assert result.photos_processed_this_month == 100
     
-    def test_get_balance_returns_dict(self, service, mock_db, mock_user):
-        """get_balance deve retornar dicionário"""
-        tokens = NanoBananaTokens(
+    def test_can_process_photo_free_plan_no_access(self, service, mock_db, mock_user):
+        """Plano free não pode processar"""
+        usage = NanoBananaUsage(
             user_id=mock_user.id,
-            balance=50,
-            plan="free",
-            total_used=0
+            photos_processed_this_month=0,
+            monthly_limit=0,
+            current_month="2026-02"
         )
-        mock_db.query().filter_by().first.return_value = tokens
+        mock_db.query().filter_by().first.return_value = usage
         
-        result = service.get_balance(mock_user.id)
+        can_process, used, limit = service.can_process_photo(mock_user.id, "free")
         
-        assert isinstance(result, dict)
-        assert "balance" in result
-        assert "plan" in result
-        assert "total_used" in result
-        assert "monthly_limit" in result
+        assert can_process is False
+        assert limit == 0
     
-    def test_has_sufficient_tokens_returns_true_when_enough(self, service, mock_db, mock_user):
-        """Deve retornar True se tokens suficientes"""
-        tokens = NanoBananaTokens(
+    def test_can_process_photo_pro_plan_has_limit(self, service, mock_db, mock_user):
+        """Plano pro tem 500 fotos"""
+        usage = NanoBananaUsage(
             user_id=mock_user.id,
-            balance=150
+            photos_processed_this_month=0,
+            monthly_limit=500,
+            current_month="2026-02"
         )
-        mock_db.query().filter_by().first.return_value = tokens
+        mock_db.query().filter_by().first.return_value = usage
         
-        has_tokens, balance = service.has_sufficient_tokens(mock_user.id, 100)
+        can_process, used, limit = service.can_process_photo(mock_user.id, "pro")
         
-        assert has_tokens is True
-        assert balance == 150
+        assert can_process is True
+        assert limit == 500
     
-    def test_has_sufficient_tokens_returns_false_when_insufficient(self, service, mock_db, mock_user):
-        """Deve retornar False se tokens insuficientes"""
-        tokens = NanoBananaTokens(
+    def test_can_process_photo_limit_reached(self, service, mock_db, mock_user):
+        """Não pode processar se atingiu limite"""
+        usage = NanoBananaUsage(
             user_id=mock_user.id,
-            balance=50
+            photos_processed_this_month=500,
+            monthly_limit=500,
+            current_month="2026-02"
         )
-        mock_db.query().filter_by().first.return_value = tokens
+        mock_db.query().filter_by().first.return_value = usage
         
-        has_tokens, balance = service.has_sufficient_tokens(mock_user.id, 100)
+        can_process, used, limit = service.can_process_photo(mock_user.id, "pro")
         
-        assert has_tokens is False
-        assert balance == 50
+        assert can_process is False
+        assert used == 500
     
-    def test_deduct_tokens_raises_error_if_insufficient(self, service, mock_db, mock_user):
-        """Deve lançar erro se tokens insuficientes"""
-        tokens = NanoBananaTokens(
+    def test_increment_usage_increases_count(self, service, mock_db, mock_user):
+        """Deve incrementar contador de uso"""
+        usage = NanoBananaUsage(
             user_id=mock_user.id,
-            balance=30
+            photos_processed_this_month=10,
+            monthly_limit=500,
+            current_month="2026-02"
         )
-        mock_db.query().filter_by().first.return_value = tokens
+        mock_db.query().filter_by().first.return_value = usage
         
-        with pytest.raises(HTTPException) as exc_info:
-            service.deduct_tokens(mock_user.id, 100, uuid4(), "test")
+        result = service.increment_usage(mock_user.id)
         
-        assert exc_info.value.status_code == 402  # Payment Required
-    
-    def test_deduct_tokens_updates_balance(self, service, mock_db, mock_user):
-        """Deve atualizar saldo ao deduzir"""
-        tokens = NanoBananaTokens(
-            user_id=mock_user.id,
-            balance=150,
-            total_used=0,
-            updated_at=datetime.utcnow()
-        )
-        mock_db.query().filter_by().first.return_value = tokens
-        
-        photo_id = uuid4()
-        transaction = service.deduct_tokens(mock_user.id, 50, photo_id, "test prompt")
-        
-        assert tokens.balance == 100
-        assert tokens.total_used == 50
-        assert transaction.tokens_used == 50
-    
-    def test_refund_tokens_restores_balance(self, service, mock_db, mock_user):
-        """Deve restaurar tokens ao reembolsar"""
-        tokens = NanoBananaTokens(
-            user_id=mock_user.id,
-            balance=100,
-            total_used=50
-        )
-        transaction = Mock(spec=NanoBananaTransaction)
-        transaction.id = uuid4()
-        
-        mock_db.query().filter_by.side_effect = [
-            Mock(first=Mock(return_value=tokens)),
-            Mock(first=Mock(return_value=transaction))
-        ]
-        
-        service.refund_tokens(mock_user.id, 50, transaction.id)
-        
-        assert tokens.balance == 150
-        assert tokens.total_used == 0
+        assert usage.photos_processed_this_month == 11
+        assert result["used"] == 11
+        assert result["remaining"] == 489
 
 
-class TestQualityCheck:
-    """Testes de verificação de qualidade"""
+class TestNanoBananaProcessing:
+    """Testes de processamento com Nano Banana"""
     
-    def test_check_photo_quality_raises_if_not_found(self, service, mock_db, mock_user):
+    def test_process_photo_raises_if_not_found(self, service, mock_db, mock_user):
         """Deve lançar erro se foto não existe"""
         mock_db.query().filter_by().first.return_value = None
         
         with pytest.raises(HTTPException) as exc_info:
-            service.check_photo_quality(mock_user.id, uuid4())
+            service.process_photo(mock_user.id, uuid4())
         
         assert exc_info.value.status_code == 404
-
-
-class TestProcessPhoto:
-    """Testes de processamento de foto"""
     
-    def test_process_photo_raises_if_photo_not_found(self, service, mock_db, mock_user):
-        """Deve lançar erro se foto não existe"""
+    def test_filter_photos_handles_missing_photos(self, service, mock_db):
+        """Deve filtrar fotos que não existem"""
         mock_db.query().filter_by().first.return_value = None
         
-        with pytest.raises(HTTPException) as exc_info:
-            service.process_photo(
-                mock_user.id,
-                uuid4(),
-                "test prompt"
-            )
+        photo_ids = [uuid4()]
+        to_process, filtered_out = service.filter_photos(photo_ids)
         
-        assert exc_info.value.status_code == 404
-
-
-class TestTransactions:
-    """Testes de transações"""
-    
-    def test_get_transactions_returns_list(self, service, mock_db, mock_user):
-        """get_transactions deve retornar lista"""
-        transactions = []
-        mock_query = Mock()
-        mock_query.filter_by.return_value.count.return_value = 0
-        mock_query.filter_by.return_value.order_by.return_value.offset.return_value.limit.return_value.all.return_value = transactions
-        mock_db.query.return_value = mock_query
-        
-        result, total = service.get_transactions(mock_user.id)
-        
-        assert isinstance(result, list)
-        assert total == 0
-
-
-class TestPlanManagement:
-    """Testes de gerenciamento de planos"""
-    
-    def test_upgrade_plan_invalid_plan_raises_error(self, service, mock_db, mock_user):
-        """Deve lançar erro para plano inválido"""
-        with pytest.raises(HTTPException) as exc_info:
-            service.upgrade_plan(mock_user.id, "invalid_plan")
-        
-        assert exc_info.value.status_code == 400
-    
-    def test_upgrade_plan_valid_plans(self, service, mock_db, mock_user):
-        """Deve aceitar planos válidos"""
-        for plan in ["basic", "pro", "enterprise"]:
-            tokens = NanoBananaTokens(
-                user_id=mock_user.id,
-                plan="free",
-                balance=50
-            )
-            mock_db.query().filter_by().first.return_value = tokens
-            
-            result = service.upgrade_plan(mock_user.id, plan)
-            
-            assert result["new_plan"] == plan
-            assert result["new_balance"] == PLAN_LIMITS[plan]
+        assert len(to_process) == 0
+        assert len(filtered_out) == 1
 
 
 class TestBatchProcessing:
@@ -245,104 +178,8 @@ class TestBatchProcessing:
             service.batch_process_album(
                 mock_user.id,
                 uuid4(),
-                [uuid4()]
+                [uuid4()],
+                "pro"
             )
         
         assert exc_info.value.status_code == 404
-    
-    def test_batch_process_album_returns_dict(self, service, mock_db, mock_user):
-        """batch_process_album deve retornar dicionário com resultado"""
-        from app.models.album import Album
-        
-        album = Mock(spec=Album)
-        album_id = uuid4()
-        album.id = album_id
-        album.photographer_id = mock_user.id
-        
-        tokens = NanoBananaTokens(
-            user_id=mock_user.id,
-            balance=2000,
-            plan="pro",
-            total_used=0
-        )
-        
-        # Mock queries complexas
-        album_query = Mock()
-        album_query.filter_by.return_value.first.return_value = album
-        
-        token_query = Mock()
-        token_query.filter_by.return_value.first.return_value = tokens
-        
-        # Alternando entre album_query e token_query
-        mock_db.query.side_effect = [album_query, token_query]
-        
-        result = service.batch_process_album(
-            mock_user.id,
-            album_id,
-            []
-        )
-        
-        assert isinstance(result, dict)
-        assert result["success"] is True
-        assert "processed_count" in result
-        assert "removed_count" in result
-        assert "failed_count" in result
-        assert "tokens_used" in result
-        assert "tokens_remaining" in result
-    
-    def test_batch_process_album_stops_on_insufficient_tokens(self, service, mock_db, mock_user):
-        """Deve parar de processar quando tokens acabarem"""
-        from app.models.album import Album
-        
-        album = Mock(spec=Album)
-        album_id = uuid4()
-        album.id = album_id
-        album.photographer_id = mock_user.id
-        
-        tokens = NanoBananaTokens(
-            user_id=mock_user.id,
-            balance=50,  # Só tem 50, precisa de 100
-            plan="free",
-            total_used=0
-        )
-        
-        # Mock queries
-        album_query = Mock()
-        album_query.filter_by.return_value.first.return_value = album
-        
-        token_query = Mock()
-        token_query.filter_by.return_value.first.return_value = tokens
-        
-        quality_result = {
-            "passed": True,
-            "can_process": True,
-            "issues": []
-        }
-        
-        # Mock para o service
-        service.check_photo_quality = Mock(return_value=quality_result)
-        service.has_sufficient_tokens = Mock(return_value=(False, 50))
-        
-        result = service.batch_process_album(
-            mock_user.id,
-            album_id,
-            [uuid4(), uuid4()]  # 2 fotos
-        )
-        
-        assert result["failed_count"] == 2  # Ambas falharam por falta de tokens
-
-
-class TestConstants:
-    """Testes de constantes"""
-    
-    def test_token_costs_defined(self):
-        """Custos de tokens devem estar definidos"""
-        assert TOKEN_COSTS["nano_banana_pro"] == 100
-        assert TOKEN_COSTS["nano_banana_basic"] == 50
-    
-    def test_plan_limits_defined(self):
-        """Limites por plano devem estar definidos"""
-        assert PLAN_LIMITS["free"] == 50
-        assert PLAN_LIMITS["basic"] == 500
-        assert PLAN_LIMITS["pro"] == 2000
-        assert PLAN_LIMITS["enterprise"] == 10000

@@ -30,6 +30,9 @@ class NanoBananaUsage(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
+    # Relacionamento
+    user = relationship("User", back_populates="nano_banana_usage")
+    
     def __repr__(self):
         return f"<NanoBananaUsage user={self.user_id} usage={self.photos_processed_this_month}/{self.monthly_limit}>"
     

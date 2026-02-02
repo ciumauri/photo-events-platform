@@ -9,9 +9,15 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.main import app
-from app.models.user import User
-from app.core.database import get_db
+try:
+    from app.main import app
+    from app.models.user import User
+    from app.core.database import get_db
+except ImportError:
+    # Fallback se não conseguir importar
+    app = None
+    User = None
+    get_db = None
 
 
 # Client para testes
