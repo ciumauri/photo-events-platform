@@ -17,12 +17,14 @@ import {
   Loader2,
   Pencil,
   Upload,
+  Sparkles,
 } from 'lucide-react';
 import { fetchAlbums } from '@/lib/api';
 import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { PhotoUpload } from '@/components/photo-upload';
 import { AlbumFormDialog } from '@/components/album-form-dialog';
+import { NanoBananaModal } from '@/components/NanoBanana/NanoBananaModal';
 import {
   Dialog,
   DialogContent,
@@ -39,6 +41,9 @@ export default function MeusAlbunsPage() {
   const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false);
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null);
   const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null);
+  const [nanoBananaModalOpen, setNanoBananaModalOpen] = useState(false);
+  const [nanoBananaAlbumPhotos, setNanoBananaAlbumPhotos] = useState<any[]>([]);
+  const [currentAlbum, setCurrentAlbum] = useState<Album | null>(null);
 
   const loadAlbums = useCallback(async () => {
     try {
@@ -195,6 +200,14 @@ export default function MeusAlbunsPage() {
                 setUploadAlbumId(null);
                 await loadAlbums();
               }}
+              onNanoBanana={() => {
+                // Achar álbum atual
+                const album = albums.find(a => a.id === uploadAlbumId);
+                if (album) {
+                  setCurrentAlbum(album);
+                  setNanoBananaModalOpen(true);
+                }
+              }}
             />
           )}
           <DialogFooter>
@@ -204,6 +217,22 @@ export default function MeusAlbunsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Nano Banana Modal */}
+      {currentAlbum && (
+        <NanoBananaModal
+          isOpen={nanoBananaModalOpen}
+          onClose={() => {
+            setNanoBananaModalOpen(false);
+            setCurrentAlbum(null);
+          }}
+          photos={nanoBananaAlbumPhotos}
+          album={currentAlbum}
+          onSuccess={async () => {
+            await loadAlbums();
+          }}
+        />
+      )}
     </ProtectedRoute>
   );
 }
