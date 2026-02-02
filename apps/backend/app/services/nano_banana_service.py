@@ -23,9 +23,9 @@ logger = logging.getLogger(__name__)
 # Limites por plano (fotos/mês)
 PLAN_LIMITS = {
     "free": 0,              # Sem acesso
-    "basic": 50,            # 50 fotos/mês
-    "pro": 500,             # 500 fotos/mês
-    "enterprise": 10000,    # Ilimitado praticamente
+    "pro": 500,             # 500 fotos/mês - ~17 fotos/dia
+    "pro_plus": 2000,       # 2000 fotos/mês - ~67 fotos/dia
+    "enterprise": 100000,   # Praticamente ilimitado
 }
 
 
