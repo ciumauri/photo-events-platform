@@ -286,11 +286,15 @@ class NanoBananaService:
         return {
             "success": True,
             "album_id": str(album_id),
-            "filtered_count": len(filtered_out),      # Removidas por qualidade
-            "processed_count": len(processed),        # Processadas
-            "failed_count": len(failed),              # Falharam
-            "total_input": len(photo_ids),
-            "usage_remaining": usage.get_remaining(),
-            "limit_reached": usage.photos_processed_this_month >= usage.monthly_limit,
-            "message": f"Processamento concluído: {len(processed)} fotos editadas, {len(filtered_out)} removidas, {len(failed)} falhadas"
+            "processed": len(processed),              # Processadas
+            "filtered_out": len(filtered_out),        # Removidas por qualidade
+            "skipped_count": len(failed),             # Falharam
+            "usage_after": {
+                "photos_processed_this_month": usage.photos_processed_this_month,
+                "monthly_limit": usage.monthly_limit,
+                "remaining": usage.get_remaining(),
+                "percentage_used": (usage.photos_processed_this_month / usage.monthly_limit * 100) if usage.monthly_limit > 0 else 0,
+                "plan": "pro",
+                "last_reset": usage.last_reset.isoformat() if usage.last_reset else None
+            }
         }
