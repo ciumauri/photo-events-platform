@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Numeric
+from sqlalchemy import Column, String, DateTime, ForeignKey, Numeric, Boolean
 from sqlalchemy.dialects.postgresql import UUID, BYTEA
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -16,6 +16,7 @@ class Photo(Base):
     watermark_path = Column(String, nullable=False)  # PUBLIC - com watermark pesado (preview)
     thumbnail_path = Column(String, nullable=True)  # PUBLIC - miniatura degradada com watermark leve
     face_embedding = Column(BYTEA, nullable=True)  # Vector para reconhecimento facial
+    ai_processed = Column(Boolean, default=False, nullable=True)  # Marcado após processar com IA
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

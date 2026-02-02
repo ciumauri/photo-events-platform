@@ -33,6 +33,7 @@ export interface Photo {
   price: number
   isPurchased: boolean
   purchasedAt?: Date
+  ai_processed?: boolean // Processada com IA
 }
 
 export interface CartItem {
