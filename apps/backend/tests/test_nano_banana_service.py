@@ -234,6 +234,104 @@ class TestPlanManagement:
             assert result["new_balance"] == PLAN_LIMITS[plan]
 
 
+class TestBatchProcessing:
+    """Testes de processamento em batch"""
+    
+    def test_batch_process_album_raises_if_not_owner(self, service, mock_db, mock_user):
+        """Deve lançar erro se não é dono do álbum"""
+        mock_db.query().filter_by().first.return_value = None
+        
+        with pytest.raises(HTTPException) as exc_info:
+            service.batch_process_album(
+                mock_user.id,
+                uuid4(),
+                [uuid4()]
+            )
+        
+        assert exc_info.value.status_code == 404
+    
+    def test_batch_process_album_returns_dict(self, service, mock_db, mock_user):
+        """batch_process_album deve retornar dicionário com resultado"""
+        from app.models.album import Album
+        
+        album = Mock(spec=Album)
+        album_id = uuid4()
+        album.id = album_id
+        album.photographer_id = mock_user.id
+        
+        tokens = NanoBananaTokens(
+            user_id=mock_user.id,
+            balance=2000,
+            plan="pro",
+            total_used=0
+        )
+        
+        # Mock queries complexas
+        album_query = Mock()
+        album_query.filter_by.return_value.first.return_value = album
+        
+        token_query = Mock()
+        token_query.filter_by.return_value.first.return_value = tokens
+        
+        # Alternando entre album_query e token_query
+        mock_db.query.side_effect = [album_query, token_query]
+        
+        result = service.batch_process_album(
+            mock_user.id,
+            album_id,
+            []
+        )
+        
+        assert isinstance(result, dict)
+        assert result["success"] is True
+        assert "processed_count" in result
+        assert "removed_count" in result
+        assert "failed_count" in result
+        assert "tokens_used" in result
+        assert "tokens_remaining" in result
+    
+    def test_batch_process_album_stops_on_insufficient_tokens(self, service, mock_db, mock_user):
+        """Deve parar de processar quando tokens acabarem"""
+        from app.models.album import Album
+        
+        album = Mock(spec=Album)
+        album_id = uuid4()
+        album.id = album_id
+        album.photographer_id = mock_user.id
+        
+        tokens = NanoBananaTokens(
+            user_id=mock_user.id,
+            balance=50,  # Só tem 50, precisa de 100
+            plan="free",
+            total_used=0
+        )
+        
+        # Mock queries
+        album_query = Mock()
+        album_query.filter_by.return_value.first.return_value = album
+        
+        token_query = Mock()
+        token_query.filter_by.return_value.first.return_value = tokens
+        
+        quality_result = {
+            "passed": True,
+            "can_process": True,
+            "issues": []
+        }
+        
+        # Mock para o service
+        service.check_photo_quality = Mock(return_value=quality_result)
+        service.has_sufficient_tokens = Mock(return_value=(False, 50))
+        
+        result = service.batch_process_album(
+            mock_user.id,
+            album_id,
+            [uuid4(), uuid4()]  # 2 fotos
+        )
+        
+        assert result["failed_count"] == 2  # Ambas falharam por falta de tokens
+
+
 class TestConstants:
     """Testes de constantes"""
     
