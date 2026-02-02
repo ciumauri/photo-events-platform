@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { Upload, X, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
+import { Upload, X, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react"
 import { uploadPhoto } from "../lib/api/upload-photo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
@@ -13,9 +13,10 @@ import { useAuth } from "@/lib/contexts/auth-context"
 interface PhotoUploadProps {
   albumId: string
   onUploadSuccess?: () => void
+  onNanoBanana?: () => void
 }
 
-export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
+export function PhotoUpload({ albumId, onUploadSuccess, onNanoBanana }: PhotoUploadProps) {
   const { user, isAuthenticated } = useAuth()
   const router = useRouter()
   const [isUploading, setIsUploading] = useState(false)
@@ -159,11 +160,23 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       )}
 
       {uploadedFiles.length > 0 && !isUploading && (
-        <div className="rounded-md bg-green-50 dark:bg-green-900/20 p-3">
+        <div className="rounded-md bg-green-50 dark:bg-green-900/20 p-3 space-y-3">
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle2 className="h-4 w-4" />
             <span>Fotos enviadas com sucesso!</span>
           </div>
+          
+          {/* Botão Nano Banana após upload bem-sucedido */}
+          <Button
+            onClick={onNanoBanana}
+            className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
+          >
+            <Sparkles className="mr-2 h-4 w-4" />
+            Melhorar Fotos com IA Agora
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            💡 Dica: Use Nano Banana para melhorar qualidade, iluminação e cores das suas fotos antes de disponibilizá-las
+          </p>
         </div>
       )}
     </div>

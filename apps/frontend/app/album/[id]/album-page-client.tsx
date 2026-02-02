@@ -616,6 +616,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   console.error("Error reloading photos:", error)
                 }
               }}
+              onNanoBanana={() => setNanoBananaModalOpen(true)}
             />
             {/* Botões de seleção em massa */}
             {albumPhotos.length > 0 && (
