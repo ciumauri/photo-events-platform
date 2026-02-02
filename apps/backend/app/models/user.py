@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, DateTime, Boolean, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 import uuid
 import enum
 
@@ -24,3 +25,6 @@ class User(Base):
     is_blocked = Column(Boolean, nullable=False, default=False)
     block_reason = Column(String(500), nullable=True)  # ex: "Falta de pagamento"
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    
+    # Relacionamentos
+    nano_banana_tokens = relationship("NanoBananaTokens", back_populates="user", uselist=False)

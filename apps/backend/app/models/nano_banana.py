@@ -34,7 +34,6 @@ class NanoBananaTokens(Base):
     
     # Relacionamentos
     user = relationship("User", back_populates="nano_banana_tokens")
-    transactions = relationship("NanoBananaTransaction", back_populates="user_tokens")
     
     def __repr__(self):
         return f"<NanoBananaTokens user_id={self.user_id} balance={self.balance} plan={self.plan}>"
@@ -63,7 +62,8 @@ class NanoBananaTransaction(Base):
     completed_at = Column(DateTime, nullable=True)
     
     # Relacionamentos
-    user_tokens = relationship("NanoBananaTokens", back_populates="transactions")
+    # Relacionamento com User (one-to-many: um usuário pode ter muitas transações)
+    # Removemos relacionamento direto com NanoBananaTokens pois o acesso é via user_id
     
     def __repr__(self):
         return f"<NanoBananaTransaction user={self.user_id} status={self.status} tokens={self.tokens_used}>"
