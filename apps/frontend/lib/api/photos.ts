@@ -13,6 +13,7 @@ export interface ApiPhoto {
     watermark_path: string
     watermark_url: string | null
     thumbnail_url: string | null  // URL sem marca d'água para miniaturas
+    ai_processed?: boolean  // Se foi processada com IA
     created_at: string
 }
 
@@ -52,6 +53,7 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
         originalUrl,
         price: pricePerPhoto,
         isPurchased: false,
+        ai_processed: apiPhoto.ai_processed,
     }
 }
 
