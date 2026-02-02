@@ -2,11 +2,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api import albums, auth, photos, orders, facial_search, photographers, admin
+from app.redoc_wrapper import get_redoc_html_fixed
 
 app = FastAPI(
     title="Photo Events Platform API",
     description="API para plataforma de venda de fotos de álbuns",
     version="1.0.0",
+    redoc_url=None,  # Desabilitar ReDoc automático para usar rota customizada
 )
 
 # CORS
@@ -26,6 +28,13 @@ app.include_router(orders.router)
 app.include_router(photographers.router)
 app.include_router(facial_search.router)
 app.include_router(admin.router)
+
+
+# Documentação com ReDoc corrigido (versão estável, não @next)
+@app.get("/redoc", include_in_schema=False)
+async def redoc():
+    """Serve ReDoc documentation usando CDN estável"""
+    return get_redoc_html_fixed()
 
 
 @app.get("/")
