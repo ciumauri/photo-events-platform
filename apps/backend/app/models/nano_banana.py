@@ -1,8 +1,8 @@
 """
-Modelos ORM para Nano Banana (Image Processing)
+Modelos para Nano Banana - Edição de Fotos com IA Gratuita
 """
 
-from sqlalchemy import Column, String, Integer, DateTime, UUID, ForeignKey, Boolean, Text
+from sqlalchemy import Column, String, Integer, DateTime, UUID, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -10,60 +10,39 @@ import uuid
 from app.core.database import Base
 
 
-class NanoBananaTokens(Base):
-    """Saldo de tokens de cada usuário para Nano Banana"""
+class NanoBananaUsage(Base):
+    """Rastreia uso mensal de Nano Banana por fotógrafo"""
     
-    __tablename__ = "nano_banana_tokens"
+    __tablename__ = "nano_banana_usage"
     
     id = Column(UUID, primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID, ForeignKey("users.id"), nullable=False, unique=True, index=True)
     
-    # Saldo atual de tokens
-    balance = Column(Integer, default=50, nullable=False)
+    # Uso do mês atual
+    photos_processed_this_month = Column(Integer, default=0, nullable=False)
     
-    # Plano do usuário
-    plan = Column(String(50), default="free", nullable=False)  # free, basic, pro, enterprise
+    # Limite baseado no plano
+    monthly_limit = Column(Integer, nullable=False)  # 50, 500, 10000, etc
     
-    # Estatísticas
-    total_used = Column(Integer, default=0, nullable=False)
-    
-    # Datas
+    # Rastreamento
+    current_month = Column(String(7), nullable=False)  # "2026-02" para facilitar reset
+    last_reset = Column(DateTime, default=datetime.utcnow, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-    last_reset = Column(DateTime, nullable=True)
-    
-    # Relacionamentos
-    user = relationship("User", back_populates="nano_banana_tokens")
     
     def __repr__(self):
-        return f"<NanoBananaTokens user_id={self.user_id} balance={self.balance} plan={self.plan}>"
-
-
-class NanoBananaTransaction(Base):
-    """Registro de cada processamento de foto"""
+        return f"<NanoBananaUsage user={self.user_id} usage={self.photos_processed_this_month}/{self.monthly_limit}>"
     
-    __tablename__ = "nano_banana_transactions"
+    def can_process(self) -> bool:
+        """Verifica se ainda tem limite para processar"""
+        return self.photos_processed_this_month < self.monthly_limit
     
-    id = Column(UUID, primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID, ForeignKey("users.id"), nullable=False, index=True)
-    photo_id = Column(UUID, ForeignKey("photos.id"), nullable=False, index=True)
+    def get_remaining(self) -> int:
+        """Retorna quantas fotos ainda pode processar este mês"""
+        return max(0, self.monthly_limit - self.photos_processed_this_month)
     
-    # Detalhes da transação
-    tokens_used = Column(Integer, nullable=False)
-    prompt = Column(Text, nullable=False)
-    
-    # Status e resultado
-    status = Column(String(50), default="pending", nullable=False)  # pending, completed, failed
-    result_photo_id = Column(UUID, ForeignKey("photos.id"), nullable=True)
-    error_message = Column(Text, nullable=True)
-    
-    # Datas
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
-    completed_at = Column(DateTime, nullable=True)
-    
-    # Relacionamentos
-    # Relacionamento com User (one-to-many: um usuário pode ter muitas transações)
-    # Removemos relacionamento direto com NanoBananaTokens pois o acesso é via user_id
-    
-    def __repr__(self):
-        return f"<NanoBananaTransaction user={self.user_id} status={self.status} tokens={self.tokens_used}>"
+    def get_percentage_used(self) -> float:
+        """Retorna percentual de uso (0-100)"""
+        if self.monthly_limit == 0:
+            return 0
+        return (self.photos_processed_this_month / self.monthly_limit) * 100

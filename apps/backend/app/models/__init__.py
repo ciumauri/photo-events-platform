@@ -9,7 +9,7 @@ from app.models.wallet import (
     WalletTransaction,
     TransactionType,
 )
-from app.models.nano_banana import NanoBananaTokens, NanoBananaTransaction
+from app.models.nano_banana import NanoBananaUsage
 
 __all__ = [
     "Base",
@@ -26,6 +26,5 @@ __all__ = [
     "WalletAlbumBalance",
     "WalletTransaction",
     "TransactionType",
-    "NanoBananaTokens",
-    "NanoBananaTransaction",
+    "NanoBananaUsage",
 ]

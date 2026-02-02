@@ -27,4 +27,4 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     
     # Relacionamentos
-    nano_banana_tokens = relationship("NanoBananaTokens", back_populates="user", uselist=False)
+    nano_banana_usage = relationship("NanoBananaUsage", back_populates="user", uselist=False)
