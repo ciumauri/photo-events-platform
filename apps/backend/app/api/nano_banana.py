@@ -111,11 +111,14 @@ def batch_process_album(
     service = NanoBananaService(db)
     
     try:
+        # Usar plano pro por padrão (pode ser expandido depois)
+        plan = "pro"
+        
         result = service.batch_process_album(
             user_id=current_user.id,
             album_id=album_id,
             photo_ids=request.photo_ids,
-            plan=current_user.subscription_plan or "free",
+            plan=plan,
         )
         
         return result
