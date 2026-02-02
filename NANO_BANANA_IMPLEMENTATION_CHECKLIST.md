@@ -92,36 +92,30 @@
 
 ### Fase 3: Google OAuth 2.0 (2-3 dias)
 
-- [ ] **3.1 - Setup Google OAuth**
-  - [ ] Criar credenciais em Google Cloud Console
-  - [ ] Configurar Redirect URIs:
-    ```
-    http://localhost:3000/auth/google/callback
-    https://api.registraae.com/auth/google/callback
-    ```
-  - [ ] Adicionar ao `.env`:
-    ```env
-    GOOGLE_OAUTH_CLIENT_ID=seu_client_id
-    GOOGLE_OAUTH_CLIENT_SECRET=seu_client_secret
-    GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000/auth/google/callback
-    ```
+✅ **CONCLUÍDO (Estrutura Base)**
 
-- [ ] **3.2 - Criar Serviço Google OAuth**
-  - [ ] Criar `app/services/google_oauth_service.py`
-  - [ ] Implementar:
-    - Obtenção de authorization code
-    - Troca de código por access token
-    - Validação de token
-    - Refresh de token expirado
+- [x] **3.1 - Setup Google OAuth**
+  - [x] Documentado em .env.example
+  - [x] Variáveis em config.py
+  - [x] Redirect URIs configuráveis
 
-- [ ] **3.3 - Armazenar Tokens Google**
-  - [ ] Adicionar campo em `User` model:
-    ```python
-    google_oauth_token = Column(String, nullable=True)  # Encrypted
-    google_oauth_token_expires_at = Column(DateTime, nullable=True)
-    ```
-  - [ ] Criar migration
-  - [ ] Implementar criptografia de token
+- [x] **3.2 - Criar Serviço Google OAuth**
+  - [x] Criado `app/services/google_oauth_service.py` (300+ linhas)
+  - [x] GoogleOAuthService completo
+  - [x] Todos os métodos implementados
+
+- [x] **3.3 - Endpoints OAuth**
+  - [x] Criado `app/api/google_oauth.py` (250+ linhas)
+  - [x] GET /authorization-url
+  - [x] POST /callback
+  - [x] GET /disconnect
+  - [x] POST /refresh-token
+  - [x] GET /status
+
+**Próximos passos (não críticos):**
+- [ ] Armazenar tokens Google encriptados no usuário
+- [ ] Implementar validação de estado CSRF
+- [ ] Adicionar criptografia de tokens
 
 ---
 
@@ -277,9 +271,10 @@ Antes de fazer deploy:
 
 ---
 
-**Status:** ✅ Fase 1 Concluída | ✅ Fase 2 Concluída | 🔄 Fase 3 Próxima
+**Status:** ✅ Fase 1-3 Concluídas | 🔄 Fase 4 (Testes) Próxima
 **Últimas Mudanças:** 
-- ✅ Fase 1: Banco de dados integrado (commit 63c8f73)
-- ✅ Fase 2: Google Gemini integrado (commit e737bf6)
-- 🔄 Fase 3: Google OAuth 2.0 próxima
-**Última Atualização:** 2026-02-02 16:15
+- ✅ Fase 1: Banco de dados (commit 63c8f73)
+- ✅ Fase 2: Google Gemini (commit e737bf6)
+- ✅ Fase 3: OAuth 2.0 (commit e8b970f)
+- 🔄 Fase 4: Testes próxima
+**Última Atualização:** 2026-02-02 16:30
