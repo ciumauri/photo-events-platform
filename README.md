@@ -109,6 +109,30 @@ pnpm dev:backend
 4. Liberação download
 5. Wallet atualizada
 
+## Documentação da API
+
+A API FastAPI possui documentação automática gerada via OpenAPI/Swagger:
+
+### Acessar Swagger UI
+Durante o desenvolvimento, com o backend rodando:
+```
+http://localhost:8000/docs
+```
+
+### Acessar ReDoc
+Documentação alternativa em formato ReDoc:
+```
+http://localhost:8000/redoc
+```
+
+### Schema OpenAPI JSON
+Para integrar com ferramentas externas:
+```
+http://localhost:8000/openapi.json
+```
+
+**Observação**: A documentação é gerada automaticamente a partir das docstrings e anotações de tipo das funções do FastAPI. Todas as melhorias na documentação (summaries, descrições de parâmetros, etc.) são refletidas automaticamente na interface Swagger.
+
 ## Segurança
 
 - JWT para autenticação
