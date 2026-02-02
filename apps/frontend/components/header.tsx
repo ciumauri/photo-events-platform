@@ -19,7 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { CartSidebar } from "@/components/cart-sidebar"
-import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield } from "lucide-react"
+import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield, Sparkles } from "lucide-react"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -86,8 +86,12 @@ export function Header() {
           {isPhotographer ? (
             <>
               <Link href="/meus-albuns" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-Meus álbuns
-            </Link>
+                Meus álbuns
+              </Link>
+              <Link href="/nano-banana-tutorial" className="text-sm text-muted-foreground transition-colors hover:text-foreground flex items-center gap-1">
+                <Sparkles className="h-3.5 w-3.5 text-purple-500" />
+                Nano Banana
+              </Link>
               <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Dashboard
               </Link>
@@ -148,12 +152,20 @@ Meus álbuns
                 </div>
                 <DropdownMenuSeparator />
                 {isPhotographer ? (
-                  <DropdownMenuItem asChild>
-                    <Link href="/meus-albuns" className="flex items-center">
-                      <LayoutDashboard className="mr-2 h-4 w-4" />
-Meus álbuns
-            </Link>
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link href="/meus-albuns" className="flex items-center">
+                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        Meus álbuns
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/nano-banana-tutorial" className="flex items-center">
+                        <Sparkles className="mr-2 h-4 w-4 text-purple-500" />
+                        Como Usar Nano Banana
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
                 ) : (
                   <DropdownMenuItem asChild>
                     <Link href="/minhas-fotos" className="flex items-center">
