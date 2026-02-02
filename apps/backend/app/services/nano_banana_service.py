@@ -1,0 +1,340 @@
+"""
+Serviço de Nano Banana - Orquestração de processamento de fotos
+"""
+
+import logging
+from datetime import datetime
+from typing import Optional, Tuple
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+from fastapi import HTTPException, status
+
+from app.models.nano_banana import NanoBananaTokens, NanoBananaTransaction
+from app.models.photo import Photo
+from app.models.user import User
+from app.services.quality_filter_service import QualityFilterService
+
+logger = logging.getLogger(__name__)
+
+
+# Tabela de custos de tokens por operação
+TOKEN_COSTS = {
+    "nano_banana_basic": 50,      # Edição simples
+    "nano_banana_pro": 100,       # Nano Banana Pro com Thinking
+    "batch_processing": 250,      # Processar lote de fotos
+}
+
+# Limites de tokens por plano (tokens/mês)
+PLAN_LIMITS = {
+    "free": 50,           # Trial
+    "basic": 500,         # R$ 9,90
+    "pro": 2000,          # R$ 29,90
+    "enterprise": 10000,  # R$ 99,90
+}
+
+
+class NanoBananaService:
+    """Serviço central para Nano Banana"""
+    
+    def __init__(self, db: Session):
+        self.db = db
+    
+    # ============ TOKEN MANAGEMENT ============
+    
+    def get_or_create_token_balance(self, user_id: UUID) -> NanoBananaTokens:
+        """Obtém ou cria saldo de tokens para usuário"""
+        tokens = self.db.query(NanoBananaTokens).filter_by(user_id=user_id).first()
+        
+        if not tokens:
+            tokens = NanoBananaTokens(
+                user_id=user_id,
+                balance=50,  # Free tier padrão
+                plan="free"
+            )
+            self.db.add(tokens)
+            self.db.commit()
+            logger.info(f"Criado saldo de tokens para usuário {user_id}")
+        
+        return tokens
+    
+    def get_balance(self, user_id: UUID) -> dict:
+        """Retorna saldo de tokens do usuário"""
+        tokens = self.get_or_create_token_balance(user_id)
+        
+        return {
+            "balance": tokens.balance,
+            "plan": tokens.plan,
+            "total_used": tokens.total_used,
+            "monthly_limit": PLAN_LIMITS.get(tokens.plan, 0),
+            "last_reset": tokens.last_reset
+        }
+    
+    def has_sufficient_tokens(
+        self,
+        user_id: UUID,
+        tokens_needed: int
+    ) -> Tuple[bool, int]:
+        """
+        Verifica se usuário tem tokens suficientes
+        
+        Returns:
+            (has_tokens, balance)
+        """
+        tokens = self.get_or_create_token_balance(user_id)
+        has_tokens = tokens.balance >= tokens_needed
+        
+        return has_tokens, tokens.balance
+    
+    def deduct_tokens(
+        self,
+        user_id: UUID,
+        amount: int,
+        photo_id: UUID,
+        prompt: str
+    ) -> NanoBananaTransaction:
+        """Deduz tokens e cria registro de transação"""
+        
+        tokens = self.get_or_create_token_balance(user_id)
+        
+        if tokens.balance < amount:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Saldo insuficiente. Você tem {tokens.balance} tokens, precisava de {amount}"
+            )
+        
+        # Criar transação
+        transaction = NanoBananaTransaction(
+            user_id=user_id,
+            photo_id=photo_id,
+            tokens_used=amount,
+            prompt=prompt,
+            status="pending"
+        )
+        
+        # Atualizar saldo
+        tokens.balance -= amount
+        tokens.total_used += amount
+        tokens.updated_at = datetime.utcnow()
+        
+        self.db.add(transaction)
+        self.db.add(tokens)
+        self.db.commit()
+        
+        logger.info(f"Tokens deduzidos: user={user_id}, amount={amount}, new_balance={tokens.balance}")
+        
+        return transaction
+    
+    def refund_tokens(self, user_id: UUID, amount: int, transaction_id: UUID):
+        """Reembolsa tokens em caso de erro"""
+        
+        tokens = self.get_or_create_token_balance(user_id)
+        transaction = self.db.query(NanoBananaTransaction).filter_by(id=transaction_id).first()
+        
+        if not transaction:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Transação não encontrada"
+            )
+        
+        # Reembolsar
+        tokens.balance += amount
+        tokens.total_used -= amount
+        tokens.updated_at = datetime.utcnow()
+        
+        transaction.status = "refunded"
+        
+        self.db.add(tokens)
+        self.db.add(transaction)
+        self.db.commit()
+        
+        logger.info(f"Tokens reembolsados: user={user_id}, amount={amount}")
+    
+    # ============ QUALITY CHECK ============
+    
+    def check_photo_quality(
+        self,
+        user_id: UUID,
+        photo_id: UUID
+    ) -> dict:
+        """
+        Verifica qualidade da foto antes de processar
+        """
+        
+        # Validar que foto existe e pertence ao usuário
+        photo = self.db.query(Photo).filter_by(id=photo_id).first()
+        
+        if not photo:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Foto não encontrada"
+            )
+        
+        # TODO: Implementar download de S3 e análise de qualidade
+        # Por enquanto, retornar mock
+        
+        quality_report = {
+            "photo_id": str(photo_id),
+            "passed": True,
+            "can_process": True,
+            "issues": [],
+            "recommendation": None
+        }
+        
+        return quality_report
+    
+    # ============ PROCESSING ============
+    
+    def process_photo(
+        self,
+        user_id: UUID,
+        photo_id: UUID,
+        prompt: str,
+        style: Optional[str] = None,
+        advanced_options: Optional[dict] = None
+    ) -> dict:
+        """
+        Processa foto com Nano Banana
+        
+        Fluxo:
+        1. Validar foto
+        2. Verificar qualidade
+        3. Verificar saldo de tokens
+        4. Chamar API Gemini
+        5. Deduzir tokens
+        6. Salvar resultado
+        """
+        
+        # 1. Validar foto
+        photo = self.db.query(Photo).filter_by(id=photo_id).first()
+        
+        if not photo:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Foto não encontrada"
+            )
+        
+        # Verificar se foto pertence ao usuário (através do álbum)
+        # TODO: Implementar validação de propriedade
+        
+        # 2. Verificar qualidade
+        quality_check = self.check_photo_quality(user_id, photo_id)
+        
+        if not quality_check["can_process"]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "error": "Foto não passou na verificação de qualidade",
+                    "issues": quality_check["issues"],
+                    "recommendation": quality_check["recommendation"]
+                }
+            )
+        
+        # 3. Verificar saldo
+        tokens_needed = TOKEN_COSTS["nano_banana_pro"]
+        has_tokens, balance = self.has_sufficient_tokens(user_id, tokens_needed)
+        
+        if not has_tokens:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Saldo insuficiente. Você tem {balance} tokens, precisa de {tokens_needed}"
+            )
+        
+        # 4. Deduzir tokens e criar transação
+        transaction = self.deduct_tokens(
+            user_id=user_id,
+            amount=tokens_needed,
+            photo_id=photo_id,
+            prompt=prompt
+        )
+        
+        try:
+            # 5. Chamar API Gemini (TODO: implementar)
+            # processed_image = self._call_gemini_api(photo, prompt, style, advanced_options)
+            
+            # Mock: apenas retornar que processou
+            result_photo_id = None  # TODO: Salvar foto processada e retornar ID
+            
+            # 6. Atualizar transação como completa
+            transaction.status = "completed"
+            transaction.result_photo_id = result_photo_id
+            transaction.completed_at = datetime.utcnow()
+            self.db.add(transaction)
+            self.db.commit()
+            
+            return {
+                "success": True,
+                "photo_id": str(photo_id),
+                "processed_photo_url": "https://placeholder.com/processed.jpg",  # TODO: URL real
+                "tokens_used": tokens_needed,
+                "tokens_remaining": self.get_or_create_token_balance(user_id).balance,
+                "processing_time_ms": 2500
+            }
+            
+        except Exception as e:
+            # Em caso de erro, reembolsar tokens
+            logger.error(f"Erro ao processar foto: {str(e)}")
+            self.refund_tokens(user_id, tokens_needed, transaction.id)
+            
+            transaction.status = "failed"
+            transaction.error_message = str(e)
+            self.db.add(transaction)
+            self.db.commit()
+            
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro ao processar foto: {str(e)}"
+            )
+    
+    # ============ TRANSACTIONS ============
+    
+    def get_transactions(
+        self,
+        user_id: UUID,
+        skip: int = 0,
+        limit: int = 10
+    ) -> Tuple[list, int]:
+        """Lista transações do usuário"""
+        
+        query = self.db.query(NanoBananaTransaction).filter_by(user_id=user_id)
+        total = query.count()
+        
+        transactions = query.order_by(
+            NanoBananaTransaction.created_at.desc()
+        ).offset(skip).limit(limit).all()
+        
+        return transactions, total
+    
+    # ============ PLAN MANAGEMENT ============
+    
+    def upgrade_plan(self, user_id: UUID, new_plan: str) -> dict:
+        """Faz upgrade do plano do usuário"""
+        
+        if new_plan not in PLAN_LIMITS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Plano inválido: {new_plan}"
+            )
+        
+        tokens = self.get_or_create_token_balance(user_id)
+        old_plan = tokens.plan
+        
+        # TODO: Implementar pagamento
+        # Por enquanto, apenas mudar o plano
+        
+        tokens.plan = new_plan
+        tokens.balance = PLAN_LIMITS[new_plan]
+        tokens.updated_at = datetime.utcnow()
+        
+        self.db.add(tokens)
+        self.db.commit()
+        
+        logger.info(f"Plano atualizado: user={user_id}, {old_plan} -> {new_plan}")
+        
+        return {
+            "success": True,
+            "old_plan": old_plan,
+            "new_plan": new_plan,
+            "new_balance": PLAN_LIMITS[new_plan],
+            "monthly_limit": PLAN_LIMITS[new_plan]
+        }
