@@ -172,16 +172,46 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       )}
 
       {uploadedFiles.length > 0 && !isUploading && (
-        <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-4 border border-green-200 dark:border-green-800">
-          <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-            <CheckCircle2 className="h-5 w-5" />
-            <div>
-              <p className="font-semibold">{uploadedFiles.length} foto(s) enviadas com sucesso!</p>
-              {treatWithAI && (
-                <p className="text-xs mt-1">✨ Fotos serão processadas com IA automaticamente</p>
-              )}
+        <div className="space-y-3">
+          {/* Sucesso do upload */}
+          <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-4 border border-green-200 dark:border-green-800">
+            <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+              <CheckCircle2 className="h-5 w-5" />
+              <div>
+                <p className="font-semibold">{uploadedFiles.length} foto(s) enviadas com sucesso!</p>
+              </div>
             </div>
           </div>
+
+          {/* Status do processamento com IA */}
+          {treatWithAI ? (
+            <div className="rounded-lg bg-purple-50 dark:bg-purple-900/20 p-4 border border-purple-200 dark:border-purple-800">
+              <div className="flex items-start gap-3">
+                <Sparkles className="h-5 w-5 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
+                <div className="text-sm text-purple-900 dark:text-purple-100">
+                  <p className="font-semibold">Tratamento com IA ativado ✓</p>
+                  <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
+                    As fotos serão processadas automaticamente no servidor
+                  </p>
+                  <p className="text-xs mt-2 font-mono bg-purple-100 dark:bg-purple-900/40 p-2 rounded">
+                    Status: IA processando...
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
+              <div className="flex items-start gap-3">
+                <Upload className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                <div className="text-sm text-blue-900 dark:text-blue-100">
+                  <p className="font-semibold">Apenas upload (sem IA)</p>
+                  <p className="text-xs mt-1 text-blue-700 dark:text-blue-300">
+                    Fotos importadas sem processamento de IA
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
