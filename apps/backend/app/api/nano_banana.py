@@ -222,6 +222,52 @@ def upgrade_plan(
     )
 
 
+@router.post(
+    "/albums/{album_id}/import-batch",
+    summary="Importar e processar lote de fotos",
+    status_code=200
+)
+def batch_import_photos(
+    album_id: UUID,
+    photo_ids: list[UUID],
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Importa múltiplas fotos para um álbum e processa automaticamente com Nano Banana.
+    
+    Fluxo:
+    1. Valida que usuário é dono do álbum
+    2. Para cada foto:
+       - Verifica qualidade (remove duplicatas, desfocadas, etc)
+       - Se passou: processa com Nano Banana (deduz 100 tokens)
+       - Se falhou: remove da lista
+    3. Retorna resultado com fotos processadas e removidas
+    
+    Parâmetros:
+    - album_id: ID do álbum
+    - photo_ids: Lista de IDs das fotos brutas a processar
+    
+    Retorna:
+    - processed_count: Fotos processadas com sucesso
+    - removed_count: Fotos removidas (duplicatas, desfocadas, etc)
+    - failed_count: Fotos que falharam no processamento
+    - tokens_used: Total de tokens gastos
+    - tokens_remaining: Tokens restantes
+    - details: Detalhes de cada foto processada/removida
+    """
+    
+    service = NanoBananaService(db)
+    
+    result = service.batch_process_album(
+        user_id=current_user.id,
+        album_id=album_id,
+        photo_ids=photo_ids,
+    )
+    
+    return result
+
+
 @router.get("/", include_in_schema=False)
 def nano_banana_info():
     """Informações sobre Nano Banana"""
@@ -233,6 +279,7 @@ def nano_banana_info():
             "tokens": "GET /api/nano-banana/tokens",
             "quality_check": "GET /api/nano-banana/photos/{photo_id}/quality-check",
             "process": "POST /api/nano-banana/photos/{photo_id}/process",
+            "batch_import": "POST /api/nano-banana/albums/{album_id}/import-batch",
             "transactions": "GET /api/nano-banana/transactions",
             "upgrade_plan": "POST /api/nano-banana/upgrade-plan",
         }

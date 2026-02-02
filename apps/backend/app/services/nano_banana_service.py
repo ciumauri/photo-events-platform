@@ -401,3 +401,143 @@ class NanoBananaService:
             "new_balance": PLAN_LIMITS[new_plan],
             "monthly_limit": PLAN_LIMITS[new_plan]
         }
+    
+    # ============ BATCH PROCESSING ============
+    
+    def batch_process_album(
+        self,
+        user_id: UUID,
+        album_id: UUID,
+        photo_ids: list[UUID]
+    ) -> dict:
+        """
+        Processa lote de fotos para um álbum automaticamente.
+        
+        Fluxo:
+        1. Valida que usuário é dono do álbum
+        2. Para cada foto: verifica qualidade
+        3. Remove fotos que falharam (duplicatas, desfocadas, etc)
+        4. Processa as que passaram com Nano Banana
+        5. Retorna resultado completo
+        """
+        
+        from app.models.album import Album
+        
+        # Validar que usuário é dono do álbum
+        album = self.db.query(Album).filter_by(id=album_id, photographer_id=user_id).first()
+        
+        if not album:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Álbum não encontrado ou você não é o dono"
+            )
+        
+        processed = []
+        removed = []
+        failed = []
+        tokens_used_total = 0
+        
+        # Processar cada foto
+        for photo_id in photo_ids:
+            try:
+                # 1. Verifica qualidade
+                quality_check = self.check_photo_quality(user_id, photo_id)
+                
+                if not quality_check["can_process"]:
+                    # Foto não passou - remover
+                    removed.append({
+                        "photo_id": str(photo_id),
+                        "reason": quality_check.get("issues", [{}])[0].get("message", "Qualidade insuficiente"),
+                        "issues": quality_check.get("issues", [])
+                    })
+                    logger.info(f"Foto removida do batch: {photo_id}, razão: {quality_check.get('issues')}")
+                    continue
+                
+                # 2. Verifica saldo de tokens
+                tokens_needed = TOKEN_COSTS["nano_banana_pro"]
+                has_tokens, balance = self.has_sufficient_tokens(user_id, tokens_needed)
+                
+                if not has_tokens:
+                    # Saldo insuficiente para processar mais
+                    failed.append({
+                        "photo_id": str(photo_id),
+                        "reason": f"Saldo insuficiente. Precisa de {tokens_needed}, tem {balance}"
+                    })
+                    logger.warning(f"Saldo insuficiente para processar {photo_id}")
+                    break  # Para de processar mais fotos
+                
+                # 3. Deduz tokens e cria transação
+                transaction = self.deduct_tokens(
+                    user_id=user_id,
+                    amount=tokens_needed,
+                    photo_id=photo_id,
+                    prompt="Processamento automático de lote - melhoria de iluminação e cores"
+                )
+                
+                try:
+                    # 4. Chama Google Gemini
+                    result = self._call_gemini_api(
+                        photo_data=b"",  # TODO: Download do S3
+                        prompt="Melhorar iluminação, cores e contraste automaticamente",
+                        style="professional",
+                        advanced_options=None
+                    )
+                    
+                    if result.get("error"):
+                        raise Exception(result["error"])
+                    
+                    # 5. Atualiza transação
+                    transaction.status = "completed"
+                    transaction.result_photo_id = photo_id  # TODO: Seria a foto processada
+                    transaction.completed_at = datetime.utcnow()
+                    self.db.add(transaction)
+                    self.db.commit()
+                    
+                    tokens_used_total += tokens_needed
+                    
+                    processed.append({
+                        "photo_id": str(photo_id),
+                        "status": "completed",
+                        "tokens_used": tokens_needed
+                    })
+                    
+                    logger.info(f"Foto processada com sucesso no batch: {photo_id}")
+                    
+                except Exception as e:
+                    # Reembolsa tokens se falhar
+                    self.refund_tokens(user_id, tokens_needed, transaction.id)
+                    tokens_used_total -= tokens_needed
+                    
+                    failed.append({
+                        "photo_id": str(photo_id),
+                        "reason": f"Erro ao processar: {str(e)}"
+                    })
+                    
+                    logger.error(f"Erro ao processar foto {photo_id}: {str(e)}")
+                    
+            except Exception as e:
+                failed.append({
+                    "photo_id": str(photo_id),
+                    "reason": f"Erro inesperado: {str(e)}"
+                })
+                logger.error(f"Erro inesperado ao processar {photo_id}: {str(e)}")
+        
+        # Retornar resultado
+        final_balance = self.get_or_create_token_balance(user_id).balance
+        
+        return {
+            "success": True,
+            "album_id": str(album_id),
+            "processed_count": len(processed),
+            "removed_count": len(removed),
+            "failed_count": len(failed),
+            "total_photos": len(photo_ids),
+            "tokens_used": tokens_used_total,
+            "tokens_remaining": final_balance,
+            "details": {
+                "processed": processed,
+                "removed": removed,
+                "failed": failed
+            },
+            "message": f"Importação concluída: {len(processed)} processadas, {len(removed)} removidas, {len(failed)} falhadas"
+        }
