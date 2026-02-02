@@ -200,12 +200,19 @@ export default function MeusAlbunsPage() {
                 setUploadAlbumId(null);
                 await loadAlbums();
               }}
-              onNanoBanana={() => {
+              onProcessWithAI={(photoIds) => {
                 // Achar álbum atual
                 const album = albums.find(a => a.id === uploadAlbumId);
                 if (album) {
                   setCurrentAlbum(album);
+                  setNanoBananaAlbumPhotos(
+                    photoIds.map(id => ({
+                      id,
+                      albumId: uploadAlbumId,
+                    }))
+                  );
                   setNanoBananaModalOpen(true);
+                  setUploadAlbumId(null);
                 }
               }}
             />

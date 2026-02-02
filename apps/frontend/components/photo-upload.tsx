@@ -71,7 +71,9 @@ export function PhotoUpload({ albumId, onUploadSuccess, onProcessWithAI }: Photo
 
           const result = await uploadPhoto(albumId, file)
           successfulUploads.push(file.name)
-          photoIds.push(result.id || "")
+          if (result.id) {
+            photoIds.push(result.id)
+          }
           setUploadedFiles((prev) => [...prev, file.name])
         } catch (err) {
           console.error(`Erro ao fazer upload de ${file.name}:`, err)
