@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { Upload, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
+import { Upload, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react"
 import { uploadPhoto } from "../lib/api/upload-photo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
 
 interface PhotoUploadProps {
   albumId: string
@@ -22,6 +24,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [treatWithAI, setTreatWithAI] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!isAuthenticated || !user) {
@@ -102,6 +105,27 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
 
   return (
     <div className="space-y-4">
+      {/* Opção de Tratar com IA - ANTES do upload */}
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
+        <Checkbox
+          id="treat-with-ai"
+          checked={treatWithAI}
+          onCheckedChange={setTreatWithAI}
+        />
+        <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-purple-500" />
+            <div>
+              <p className="font-semibold text-sm">Tratar imagens com IA</p>
+              <p className="text-xs text-muted-foreground">
+                As fotos serão melhoradas automaticamente (iluminação, cores, contraste)
+              </p>
+            </div>
+          </div>
+        </Label>
+      </div>
+
+      {/* Botão de Upload */}
       <div className="flex items-center gap-4">
         <input
           ref={fileInputRef}
@@ -117,34 +141,26 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
-          variant="outline"
+          variant="default"
+          className="flex-1"
         >
           {isUploading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Enviando...
+              Enviando... {Math.round(uploadProgress)}%
             </>
           ) : (
             <>
               <Upload className="mr-2 h-4 w-4" />
-              Selecionar Fotos
+              Selecionar e Enviar Fotos
             </>
           )}
         </Button>
-        {uploadedFiles.length > 0 && !isUploading && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
-            <span>{uploadedFiles.length} foto(s) enviada(s)</span>
-          </div>
-        )}
       </div>
 
       {isUploading && (
         <div className="space-y-2">
           <Progress value={uploadProgress} className="h-2" />
-          <p className="text-xs text-muted-foreground">
-            Enviando fotos... {Math.round(uploadProgress)}%
-          </p>
         </div>
       )}
 
@@ -156,10 +172,15 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       )}
 
       {uploadedFiles.length > 0 && !isUploading && (
-        <div className="rounded-md bg-green-50 dark:bg-green-900/20 p-3">
+        <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-4 border border-green-200 dark:border-green-800">
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-            <CheckCircle2 className="h-4 w-4" />
-            <span>Fotos enviadas com sucesso!</span>
+            <CheckCircle2 className="h-5 w-5" />
+            <div>
+              <p className="font-semibold">{uploadedFiles.length} foto(s) enviadas com sucesso!</p>
+              {treatWithAI && (
+                <p className="text-xs mt-1">✨ Fotos serão processadas com IA automaticamente</p>
+              )}
+            </div>
           </div>
         </div>
       )}
