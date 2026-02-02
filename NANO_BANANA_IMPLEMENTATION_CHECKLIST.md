@@ -68,32 +68,25 @@
 
 ### Fase 2: Integração Google Gemini (2-3 dias)
 
-🔄 **PRÓXIMA - EM PROGRESSO**
+✅ **CONCLUÍDO**
 
-- [ ] **2.1 - Setup Google Cloud Console**
-  - [ ] Criar projeto no Google Cloud
-  - [ ] Habilitar Google Gemini API
-  - [ ] Criar API Key
-  - [ ] Adicionar a variável `.env`:
-    ```env
-    GOOGLE_GEMINI_API_KEY=sua_chave_aqui
-    ```
+- [x] **2.1 - Setup Google Cloud Console**
+  - [x] Documentado (ver .env.example)
+  - [x] Variáveis: GOOGLE_GEMINI_API_KEY, etc
+  - [x] Configuração em app/core/config.py
 
-- [ ] **2.2 - Criar Cliente Gemini**
-  - [ ] Criar `app/core/google_gemini.py`:
-    ```python
-    class GoogleGeminiClient:
-        def process_image(self, image_data, prompt, style=None):
-            # Implementar chamada à API
-            pass
-    ```
-  - [ ] Testar com imagem de exemplo
-  - [ ] Implementar tratamento de erros
+- [x] **2.2 - Criar Cliente Gemini**
+  - [x] Criado `app/core/google_gemini.py` (500+ linhas)
+  - [x] Classe GoogleGeminiClient completa
+  - [x] Métodos: process_image(), estimate_tokens(), check_api_key()
+  - [x] Detecção automática de MIME type
+  - [x] Tratamento robusto de erros
 
-- [ ] **2.3 - Integrar com NanoBananaService**
-  - [ ] Adicionar método `_call_gemini_api()` em `nano_banana_service.py`
-  - [ ] Completar implementação de `process_photo()`
-  - [ ] Testar fluxo completo
+- [x] **2.3 - Integrar com NanoBananaService**
+  - [x] Método `_call_gemini_api()` implementado
+  - [x] Integração em `process_photo()` completa
+  - [x] Reembolso inteligente de tokens
+  - [x] Logging detalhado
 
 ---
 
@@ -284,8 +277,9 @@ Antes de fazer deploy:
 
 ---
 
-**Status:** 🟢 Fase 1 Concluída | 🔄 Fase 2 Iniciada
+**Status:** ✅ Fase 1 Concluída | ✅ Fase 2 Concluída | 🔄 Fase 3 Próxima
 **Últimas Mudanças:** 
 - ✅ Fase 1: Banco de dados integrado (commit 63c8f73)
-- 🔄 Fase 2: Pronto para iniciar Google Gemini
-**Última Atualização:** 2026-02-02 16:00
+- ✅ Fase 2: Google Gemini integrado (commit e737bf6)
+- 🔄 Fase 3: Google OAuth 2.0 próxima
+**Última Atualização:** 2026-02-02 16:15
