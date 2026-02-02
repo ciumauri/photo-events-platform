@@ -140,6 +140,7 @@ def list_photos_by_album(
                 thumbnail_path=photo.thumbnail_path,
                 watermark_url=watermark_url,
                 thumbnail_url=thumbnail_url,
+                ai_processed=photo.ai_processed or False,
                 created_at=photo.created_at,
             )
         )
@@ -171,6 +172,7 @@ def get_photo(
         thumbnail_path=photo.thumbnail_path,
         watermark_url=watermark_url,
         thumbnail_url=thumbnail_url,
+        ai_processed=photo.ai_processed or False,
         created_at=photo.created_at,
     )
 

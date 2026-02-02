@@ -14,6 +14,7 @@ class PhotoResponse(BaseModel):
     thumbnail_path: Optional[str] = None
     watermark_url: Optional[str] = None  # URL para preview (com marca d'água pesada)
     thumbnail_url: Optional[str] = None  # URL para miniatura (degradada com watermark leve)
+    ai_processed: Optional[bool] = False  # Se foi processada com IA
     created_at: datetime
 
 

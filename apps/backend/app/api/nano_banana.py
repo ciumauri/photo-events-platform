@@ -165,6 +165,36 @@ def process_photo(
     return result
 
 
+@router.post(
+    "/test/process-photo/{photo_id}",
+    summary="[TEST ONLY] Processar foto para teste",
+    include_in_schema=False
+)
+def test_process_photo(
+    photo_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Endpoint de teste para processar uma foto e marcar ai_processed = true.
+    Útil para testar o fluxo sem chave de Google Gemini.
+    """
+    from app.models.photo import Photo
+    from sqlalchemy import update
+    
+    # Marcar foto como processada
+    stmt = update(Photo).where(Photo.id == photo_id).values(ai_processed=True)
+    db.execute(stmt)
+    db.commit()
+    
+    return {
+        "success": True,
+        "photo_id": str(photo_id),
+        "ai_processed": True,
+        "message": "Foto marcada como processada (teste)"
+    }
+
+
 @router.get("/", include_in_schema=False)
 def nano_banana_info():
     """Informações sobre Nano Banana"""
@@ -183,5 +213,6 @@ def nano_banana_info():
             "usage": "GET /api/nano-banana/usage",
             "batch_process": "POST /api/nano-banana/albums/{album_id}/import-batch",
             "process_single": "POST /api/nano-banana/photos/{photo_id}/process",
+            "test_process": "POST /api/nano-banana/test/process-photo/{photo_id}",
         }
     }
