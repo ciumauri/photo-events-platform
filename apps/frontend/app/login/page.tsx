@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
 import { Mail } from "lucide-react"
+import { getApiBaseUrl } from "@/lib/api/config"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -63,7 +64,8 @@ export default function LoginPage() {
     try {
       setIsLoading(true)
       // Redirecionar para o endpoint de autorização do Google
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/auth/google/authorization-url`)
+      const apiUrl = getApiBaseUrl()
+      const response = await fetch(`${apiUrl}/api/auth/google/authorization-url`)
       const data = await response.json()
       
       if (data.authorization_url) {

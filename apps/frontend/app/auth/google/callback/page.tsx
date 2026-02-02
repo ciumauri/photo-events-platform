@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Loader2 } from "lucide-react"
+import { getApiBaseUrl } from "@/lib/api/config"
 
 export default function GoogleCallbackPage() {
   const router = useRouter()
@@ -22,8 +23,9 @@ export default function GoogleCallbackPage() {
         }
 
         // Trocar código por JWT no backend
+        const apiUrl = getApiBaseUrl()
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/auth/google/callback?code=${code}&state=${state || ""}`,
+          `${apiUrl}/api/auth/google/callback?code=${code}&state=${state || ""}`,
           {
             method: "POST",
           }
