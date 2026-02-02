@@ -14,6 +14,8 @@ from app.models.nano_banana import NanoBananaTokens, NanoBananaTransaction
 from app.models.photo import Photo
 from app.models.user import User
 from app.services.quality_filter_service import QualityFilterService
+from app.core.google_gemini import get_gemini_client
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -249,26 +251,48 @@ class NanoBananaService:
         )
         
         try:
-            # 5. Chamar API Gemini (TODO: implementar)
-            # processed_image = self._call_gemini_api(photo, prompt, style, advanced_options)
+            # 5. Chamar API Gemini
+            result = self._call_gemini_api(
+                photo_data=photo.original_path,  # TODO: Download do S3
+                prompt=prompt,
+                style=style,
+                advanced_options=advanced_options
+            )
             
-            # Mock: apenas retornar que processou
-            result_photo_id = None  # TODO: Salvar foto processada e retornar ID
+            if result.get("error"):
+                raise Exception(result["error"])
+            
+            # Atualizar tokens reais utilizados
+            actual_tokens_used = result.get("tokens_used", tokens_needed)
+            token_difference = tokens_needed - actual_tokens_used
+            
+            if token_difference > 0:
+                # Se usou menos tokens, reembolsar a diferença
+                tokens_obj = self.get_or_create_token_balance(user_id)
+                tokens_obj.balance += token_difference
+                tokens_obj.total_used -= token_difference
+                self.db.add(tokens_obj)
+            
+            # Mock: salvar resultado (TODO: Upload para S3)
+            result_photo_id = None
             
             # 6. Atualizar transação como completa
             transaction.status = "completed"
             transaction.result_photo_id = result_photo_id
+            transaction.tokens_used = actual_tokens_used
             transaction.completed_at = datetime.utcnow()
             self.db.add(transaction)
             self.db.commit()
             
+            logger.info(f"Foto processada com sucesso. User: {user_id}, Tokens: {actual_tokens_used}")
+            
             return {
                 "success": True,
                 "photo_id": str(photo_id),
-                "processed_photo_url": "https://placeholder.com/processed.jpg",  # TODO: URL real
-                "tokens_used": tokens_needed,
+                "processed_photo_url": "https://placeholder.com/processed.jpg",  # TODO: URL real do S3
+                "tokens_used": actual_tokens_used,
                 "tokens_remaining": self.get_or_create_token_balance(user_id).balance,
-                "processing_time_ms": 2500
+                "processing_time_ms": 3000
             }
             
         except Exception as e:
@@ -285,6 +309,45 @@ class NanoBananaService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Erro ao processar foto: {str(e)}"
             )
+    
+    def _call_gemini_api(
+        self,
+        photo_data: bytes,
+        prompt: str,
+        style: Optional[str] = None,
+        advanced_options: Optional[dict] = None
+    ) -> dict:
+        """
+        Chama Google Gemini API para processar foto
+        
+        Args:
+            photo_data: Dados binários da foto
+            prompt: Prompt de processamento
+            style: Estilo opcional
+            advanced_options: Opções avançadas
+            
+        Returns:
+            Dicionário com resultado ou erro
+        """
+        try:
+            gemini = get_gemini_client()
+            
+            result = gemini.process_image(
+                image_data=photo_data,
+                prompt=prompt,
+                style=style,
+                advanced_options=advanced_options
+            )
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Erro ao chamar Gemini API: {str(e)}")
+            return {
+                "result": None,
+                "tokens_used": 0,
+                "error": f"Erro ao processar com Nano Banana: {str(e)}"
+            }
     
     # ============ TRANSACTIONS ============
     

@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     sendgrid_from_email: str = "noreply@registraae.com"
     sendgrid_from_name: str = "Registraaê"
 
+    # Google Gemini (Nano Banana)
+    google_gemini_api_key: str = ""
+    nano_banana_enabled: bool = True
+    nano_banana_default_tokens_free: int = 50
+
+    # Google OAuth 2.0
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_redirect_uri: str = "http://localhost:3000/auth/google/callback"
+
     # CORS
     cors_origins: str = "http://localhost:3000"
 
