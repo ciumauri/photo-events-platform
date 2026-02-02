@@ -1,160 +1,137 @@
 /**
- * API do painel admin (apenas role ADMIN).
+ * API client para administração (usuários, bloqueio, storage)
+ * Nomes e tipos esperados pela página /admin/page.tsx
  */
 
 import { API_BASE_URL } from "./config"
 import { getAccessToken } from "./auth"
+import type { User } from "../types"
 
 export type AdminUserRole = "CLIENT" | "PHOTOGRAPHER" | "ADMIN"
 
-export interface AdminUser {
-  id: string
-  email: string
+export interface AdminUser extends User {
   role: AdminUserRole
-  slug: string | null
   is_blocked: boolean
   block_reason: string | null
-  created_at: string
 }
 
-export interface AdminUsersListResponse {
+export interface AdminUserUpdate {
+  is_blocked?: boolean
+  block_reason?: string | null
+}
+
+export interface AdminUsersResponse {
   items: AdminUser[]
   total: number
   skip: number
   limit: number
 }
 
-export interface AdminUserUpdatePayload {
-  is_blocked?: boolean
-  block_reason?: string | null
-}
-
-export interface StorageByPhotographer {
-  user_id: string
-  email: string
-  slug: string | null
-  albums_count: number
-  photos_count: number
-}
-
 export interface AdminStorageStats {
   total_users: number
-  total_albums: number
+  total_events: number
   total_photos: number
-  by_photographer: StorageByPhotographer[]
+  by_photographer: Array<{
+    user_id: string
+    email: string
+    slug: string | null
+    events_count: number
+    photos_count: number
+  }>
 }
 
-function getAuthHeaders(): HeadersInit {
+const ADMIN_API = `${API_BASE_URL}/api/admin`
+
+async function adminFetch(url: string, options: RequestInit = {}) {
   const token = getAccessToken()
-  if (!token) throw new Error("Usuário não autenticado")
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
+  if (!token) {
+    throw new Error("Usuário não autenticado")
   }
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...options.headers,
+    },
+  })
+
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const data = await response.json()
+      errorMessage = data.detail || data.message || errorMessage
+    } catch {
+      // ignore
+    }
+    throw new Error(errorMessage)
+  }
+
+  return response.json()
 }
 
-export interface ListUsersParams {
+/**
+ * Lista usuários com paginação e filtros
+ */
+export async function adminListUsers(options: {
   skip?: number
   limit?: number
   role?: AdminUserRole
   search_email?: string
+}): Promise<AdminUsersResponse> {
+  const params = new URLSearchParams()
+  if (options.skip !== undefined) params.append("skip", options.skip.toString())
+  if (options.limit !== undefined) params.append("limit", options.limit.toString())
+  if (options.role) params.append("role", options.role)
+  if (options.search_email) params.append("search_email", options.search_email)
+
+  return adminFetch(`${ADMIN_API}/users?${params.toString()}`)
 }
 
 /**
- * Lista usuários com paginação e filtros.
- */
-export async function adminListUsers(params: ListUsersParams = {}): Promise<AdminUsersListResponse> {
-  const search = new URLSearchParams()
-  if (params.skip != null) search.set("skip", String(params.skip))
-  if (params.limit != null) search.set("limit", String(params.limit))
-  if (params.role) search.set("role", params.role)
-  if (params.search_email) search.set("search_email", params.search_email)
-  const qs = search.toString()
-  const url = `${API_BASE_URL}/api/admin/users${qs ? `?${qs}` : ""}`
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: getAuthHeaders(),
-    cache: "no-store",
-  })
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
-    throw new Error(data.detail || `Erro ao listar usuários: ${response.status}`)
-  }
-
-  return response.json()
-}
-
-/**
- * Obtém um usuário por ID.
+ * Obtém um usuário por ID
  */
 export async function adminGetUser(userId: string): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
-    method: "GET",
-    headers: getAuthHeaders(),
-    cache: "no-store",
-  })
-
-  if (!response.ok) {
-    if (response.status === 404) throw new Error("Usuário não encontrado")
-    const data = await response.json().catch(() => ({}))
-    throw new Error(data.detail || `Erro ao obter usuário: ${response.status}`)
-  }
-
-  return response.json()
+  return adminFetch(`${ADMIN_API}/users/${userId}`)
 }
 
 /**
- * Atualiza bloqueio de usuário.
+ * Bloqueia ou desbloqueia um usuário
  */
-export async function adminUpdateUserBlock(
-  userId: string,
-  payload: AdminUserUpdatePayload
-): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+export async function adminUpdateUserBlock(userId: string, data: AdminUserUpdate): Promise<AdminUser> {
+  return adminFetch(`${ADMIN_API}/users/${userId}`, {
     method: "PATCH",
-    headers: getAuthHeaders(),
-    body: JSON.stringify(payload),
+    body: JSON.stringify(data),
   })
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
-    throw new Error(data.detail || `Erro ao atualizar usuário: ${response.status}`)
-  }
-
-  return response.json()
 }
 
 /**
- * Exclui usuário (em cascata). Não permite excluir a si mesmo ou outro ADMIN.
+ * Exclui um usuário (com cascade dos dados relacionados)
  */
 export async function adminDeleteUser(userId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+  const response = await fetch(`${ADMIN_API}/users/${userId}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
   })
 
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
-    throw new Error(data.detail || `Erro ao excluir usuário: ${response.status}`)
+    let errorMessage = response.statusText
+    try {
+      const data = await response.json()
+      errorMessage = data.detail || data.message || errorMessage
+    } catch {
+      // ignore
+    }
+    throw new Error(errorMessage)
   }
 }
 
 /**
- * Estatísticas de armazenamento (usuários, eventos, fotos; por fotógrafo).
+ * Obtém estatísticas de armazenamento
  */
 export async function adminGetStorageStats(): Promise<AdminStorageStats> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/storage`, {
-    method: "GET",
-    headers: getAuthHeaders(),
-    cache: "no-store",
-  })
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
-    throw new Error(data.detail || `Erro ao obter estatísticas: ${response.status}`)
-  }
-
-  return response.json()
+  return adminFetch(`${ADMIN_API}/storage`)
 }

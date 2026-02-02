@@ -16,16 +16,21 @@ from app.schemas.user import AdminUserResponse, AdminUserUpdate
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/users", response_model=dict)
+@router.get("/users", response_model=dict, summary="Listar usuários")
 def list_users(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-    role: str | None = Query(None, description="CLIENT, PHOTOGRAPHER ou ADMIN"),
-    search_email: str | None = Query(None),
+    skip: int = Query(0, ge=0, description="Número de usuários a pular"),
+    limit: int = Query(50, ge=1, le=100, description="Limite de usuários por página"),
+    role: str | None = Query(None, description="Filtro por role: CLIENT, PHOTOGRAPHER ou ADMIN"),
+    search_email: str | None = Query(None, description="Buscar por email (substring)"),
     current_user: User = Depends(require_role(["ADMIN"])),
     db: Session = Depends(get_db),
 ):
-    """Lista usuários com paginação e filtros (apenas ADMIN)."""
+    """
+    Lista todos os usuários com paginação e filtros.
+    
+    Retorna uma lista de usuários com metadados (total, skip, limit).
+    Requer autenticação como ADMIN.
+    """
     service = AdminService(db)
     users, total = service.list_users(skip=skip, limit=limit, role=role, search_email=search_email)
     return {
@@ -36,13 +41,18 @@ def list_users(
     }
 
 
-@router.get("/users/{user_id}", response_model=AdminUserResponse)
+@router.get("/users/{user_id}", response_model=AdminUserResponse, summary="Obter usuário por ID")
 def get_user(
     user_id: UUID,
     current_user: User = Depends(require_role(["ADMIN"])),
     db: Session = Depends(get_db),
 ):
-    """Retorna um usuário por ID (apenas ADMIN)."""
+    """
+    Retorna os detalhes de um usuário específico.
+    
+    Inclui informações de bloqueio (is_blocked, block_reason).
+    Requer autenticação como ADMIN.
+    """
     service = AdminService(db)
     user = service.get_user(user_id)
     if not user:
@@ -50,36 +60,66 @@ def get_user(
     return AdminUserResponse.model_validate(user)
 
 
-@router.patch("/users/{user_id}", response_model=AdminUserResponse)
+@router.patch("/users/{user_id}", response_model=AdminUserResponse, summary="Bloquear/desbloquear usuário")
 def update_user_block(
     user_id: UUID,
     data: AdminUserUpdate,
     current_user: User = Depends(require_role(["ADMIN"])),
     db: Session = Depends(get_db),
 ):
-    """Atualiza bloqueio de usuário (apenas ADMIN)."""
+    """
+    Bloqueia ou desbloqueia um usuário.
+    
+    - Pode ser usado para bloquear por falta de pagamento
+    - Define uma razão de bloqueio (block_reason)
+    - Admin não pode bloquear outro admin
+    - Requer autenticação como ADMIN
+    """
     service = AdminService(db)
     user = service.update_user_block(user_id, data, current_user.id)
     return AdminUserResponse.model_validate(user)
 
 
-@router.delete("/users/{user_id}", status_code=204)
+@router.delete("/users/{user_id}", status_code=204, summary="Excluir usuário")
 def delete_user(
     user_id: UUID,
     current_user: User = Depends(require_role(["ADMIN"])),
     db: Session = Depends(get_db),
 ):
-    """Exclui usuário e dados relacionados em cascata (apenas ADMIN). Não permite excluir a si mesmo ou outro ADMIN."""
+    """
+    Exclui um usuário e todos os seus dados relacionados em cascata.
+    
+    Deleta em cascata:
+    - Eventos do fotógrafo
+    - Fotos dos eventos
+    - Pedidos do usuário
+    - Items dos pedidos
+    
+    Restrições:
+    - Não permite excluir a si mesmo
+    - Não permite excluir outro administrador
+    - Requer autenticação como ADMIN
+    """
     service = AdminService(db)
     service.delete_user(user_id, current_user.id)
     return None
 
 
-@router.get("/storage", response_model=dict)
+@router.get("/storage", response_model=dict, summary="Estatísticas de armazenamento")
 def get_storage_stats(
     current_user: User = Depends(require_role(["ADMIN"])),
     db: Session = Depends(get_db),
 ):
-    """Estatísticas de armazenamento: total de usuários, eventos, fotos; por fotógrafo (apenas ADMIN)."""
+    """
+    Retorna estatísticas de armazenamento do sistema.
+    
+    Informações retornadas:
+    - total_users: Número total de usuários
+    - total_events: Número total de eventos
+    - total_photos: Número total de fotos
+    - by_photographer: Detalhamento por fotógrafo (eventos e fotos)
+    
+    Requer autenticação como ADMIN.
+    """
     service = AdminService(db)
     return service.get_storage_stats()
