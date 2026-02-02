@@ -16,7 +16,7 @@ class NanoBananaTokens(Base):
     __tablename__ = "nano_banana_tokens"
     
     id = Column(UUID, primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID, ForeignKey("user.id"), nullable=False, unique=True, index=True)
+    user_id = Column(UUID, ForeignKey("users.id"), nullable=False, unique=True, index=True)
     
     # Saldo atual de tokens
     balance = Column(Integer, default=50, nullable=False)
@@ -46,8 +46,8 @@ class NanoBananaTransaction(Base):
     __tablename__ = "nano_banana_transactions"
     
     id = Column(UUID, primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID, ForeignKey("user.id"), nullable=False, index=True)
-    photo_id = Column(UUID, ForeignKey("photo.id"), nullable=False, index=True)
+    user_id = Column(UUID, ForeignKey("users.id"), nullable=False, index=True)
+    photo_id = Column(UUID, ForeignKey("photos.id"), nullable=False, index=True)
     
     # Detalhes da transação
     tokens_used = Column(Integer, nullable=False)
@@ -55,7 +55,7 @@ class NanoBananaTransaction(Base):
     
     # Status e resultado
     status = Column(String(50), default="pending", nullable=False)  # pending, completed, failed
-    result_photo_id = Column(UUID, ForeignKey("photo.id"), nullable=True)
+    result_photo_id = Column(UUID, ForeignKey("photos.id"), nullable=True)
     error_message = Column(Text, nullable=True)
     
     # Datas
