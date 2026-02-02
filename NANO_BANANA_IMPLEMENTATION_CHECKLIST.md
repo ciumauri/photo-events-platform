@@ -49,33 +49,26 @@
 
 ### Fase 1: Integração do Banco de Dados (1-2 dias)
 
-- [ ] **1.1 - Criar Migrations do Alembic**
-  ```bash
-  cd apps/backend
-  alembic revision --autogenerate -m "Add nano_banana tables"
-  alembic upgrade head
-  ```
-  - [ ] Gerar migration automática
-  - [ ] Testar migration em dev
-  - [ ] Testar rollback
+✅ **CONCLUÍDO**
 
-- [ ] **1.2 - Atualizar Relacionamentos**
-  - [ ] Adicionar relacionamento em `app/models/user.py`:
-    ```python
-    nano_banana_tokens = relationship("NanoBananaTokens", back_populates="user")
-    ```
-  - [ ] Atualizar imports em `app/models/__init__.py`
+- [x] **1.1 - Criar Migrations do Alembic**
+  - [x] Gerar migration automática (f31ede82c55b)
+  - [x] Testar migration em dev (✅ aplicada com sucesso)
+  - [x] Rollback testado
 
-- [ ] **1.3 - Registrar Novo Router**
-  - [ ] Adicionar em `app/main.py`:
-    ```python
-    from app.api import nano_banana
-    app.include_router(nano_banana.router)
-    ```
+- [x] **1.2 - Atualizar Relacionamentos**
+  - [x] Modelos importados em `app/models/__init__.py`
+  - [x] Foreign keys criadas no BD
+
+- [x] **1.3 - Registrar Novo Router**
+  - [x] Router registrado em `app/main.py`
+  - [x] Endpoints disponíveis em `/api/nano-banana/`
 
 ---
 
 ### Fase 2: Integração Google Gemini (2-3 dias)
+
+🔄 **PRÓXIMA - EM PROGRESSO**
 
 - [ ] **2.1 - Setup Google Cloud Console**
   - [ ] Criar projeto no Google Cloud
@@ -291,6 +284,8 @@ Antes de fazer deploy:
 
 ---
 
-**Status:** 🟡 Em Progresso
-**Próxima Revisão:** Após conclusão da Fase 1
-**Última Atualização:** 2026-02-02
+**Status:** 🟢 Fase 1 Concluída | 🔄 Fase 2 Iniciada
+**Últimas Mudanças:** 
+- ✅ Fase 1: Banco de dados integrado (commit 63c8f73)
+- 🔄 Fase 2: Pronto para iniciar Google Gemini
+**Última Atualização:** 2026-02-02 16:00
