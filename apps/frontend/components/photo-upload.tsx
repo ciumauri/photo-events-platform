@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { batchProcessAlbum } from "@/lib/api/nano-banana"
 
 interface PhotoUploadProps {
   albumId: string
@@ -23,6 +24,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
+  const [uploadedPhotoIds, setUploadedPhotoIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [treatWithAI, setTreatWithAI] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -52,9 +54,11 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
     setError(null)
     setIsUploading(true)
     setUploadProgress(0)
+    setUploadedPhotoIds([])
 
     const uploadPromises: Promise<void>[] = []
     const successfulUploads: string[] = []
+    const photoIds: string[] = []
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
@@ -63,8 +67,9 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       const uploadPromise = (async () => {
         try {
           setUploadProgress((fileIndex / files.length) * 100)
-          await uploadPhoto(albumId, file)
+          const uploadResponse = await uploadPhoto(albumId, file)
           successfulUploads.push(file.name)
+          photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
         } catch (err) {
           console.error(`Erro ao fazer upload de ${file.name}:`, err)
@@ -81,10 +86,31 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       toast.success("Fotos enviadas com sucesso!", {
         description: `${successfulUploads.length} foto(s) foram enviadas.`,
       })
+
+      // Se marcou para tratar com IA, chamar processamento
+      if (treatWithAI && photoIds.length > 0) {
+        try {
+          console.log(`Iniciando processamento com IA para ${photoIds.length} fotos...`)
+          await batchProcessAlbum(albumId, photoIds)
+          toast.success("Processamento com IA iniciado!", {
+            description: "As fotos serão processadas em breve.",
+          })
+        } catch (processError) {
+          console.error("Erro ao iniciar processamento com IA:", processError)
+          // Não falhar o upload se a IA falhar
+          toast.warning("Upload OK, mas houve erro ao iniciar processamento com IA", {
+            description: "As fotos foram salvas normalmente.",
+          })
+        }
+      }
+
+      setUploadedPhotoIds(photoIds)
+
       setTimeout(() => {
         setIsUploading(false)
         setUploadProgress(0)
         setUploadedFiles([])
+        setUploadedPhotoIds([])
         if (fileInputRef.current) {
           fileInputRef.current.value = ""
         }
