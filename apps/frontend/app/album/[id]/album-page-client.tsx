@@ -10,6 +10,7 @@ import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotoUpload } from "@/components/photo-upload"
+import { NanoBananaModal } from "@/components/NanoBanana/NanoBananaModal"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -44,6 +45,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
   const [facialSearchOpen, setFacialSearchOpen] = useState(false)
   const [facialSearchModalOpen, setFacialSearchModalOpen] = useState(false)
+  const [nanoBananaModalOpen, setNanoBananaModalOpen] = useState(false)
   
   // Usar contexto do carrinho
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
@@ -63,38 +65,38 @@ export default function AlbumPageClient({ id }: { id: string }) {
   // Verificar se o usuário é o fotógrafo dono do álbum
   const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
 
-  useEffect(() => {
-    async function loadAlbumData() {
-      try {
-        setIsLoading(true)
-        setError(null)
-        
-        // Buscar álbum
-        const albumData = await fetchAlbumById(id)
-        if (!albumData) {
-          setError("Álbum não encontrado")
-          setIsLoading(false)
-          return
-        }
-        setAlbum(albumData)
-
-        // Buscar fotos (após ter o álbum para usar o preço)
-        try {
-          const photos = await fetchPhotosByAlbumId(id, albumData.pricePerPhoto)
-          setAlbumPhotos(photos)
-        } catch (photoError) {
-          console.warn("Error loading photos:", photoError)
-          setAlbumPhotos([])
-        }
-      } catch (err) {
-        console.error("Error loading album:", err)
-        const errorMessage = err instanceof Error ? err.message : "Erro ao carregar álbum. Tente novamente mais tarde."
-        setError(errorMessage)
-      } finally {
+  const loadAlbumData = async () => {
+    try {
+      setIsLoading(true)
+      setError(null)
+      
+      // Buscar álbum
+      const albumData = await fetchAlbumById(id)
+      if (!albumData) {
+        setError("Álbum não encontrado")
         setIsLoading(false)
+        return
       }
-    }
+      setAlbum(albumData)
 
+      // Buscar fotos (após ter o álbum para usar o preço)
+      try {
+        const photos = await fetchPhotosByAlbumId(id, albumData.pricePerPhoto)
+        setAlbumPhotos(photos)
+      } catch (photoError) {
+        console.warn("Error loading photos:", photoError)
+        setAlbumPhotos([])
+      }
+    } catch (err) {
+      console.error("Error loading album:", err)
+      const errorMessage = err instanceof Error ? err.message : "Erro ao carregar álbum. Tente novamente mais tarde."
+      setError(errorMessage)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
     loadAlbumData()
   }, [id])
 
@@ -867,6 +869,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
             isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
             allPhotos={albumPhotos}
             album={album}
+            onNanoBanana={() => setNanoBananaModalOpen(true)}
           />
 
       <CartSidebar
@@ -972,6 +975,20 @@ export default function AlbumPageClient({ id }: { id: string }) {
         onConfirm={confirmDeletePhoto}
         variant="destructive"
       />
+
+      {/* Nano Banana Modal */}
+      {isOwner && album && (
+        <NanoBananaModal
+          isOpen={nanoBananaModalOpen}
+          onClose={() => setNanoBananaModalOpen(false)}
+          photos={albumPhotos}
+          album={album}
+          onSuccess={() => {
+            // Recarregar fotos após sucesso
+            loadAlbumData()
+          }}
+        />
+      )}
     </div>
   )
 }
