@@ -212,7 +212,9 @@ class NanoBananaService:
         """
 
         from app.models.album import Album
-
+        
+        logger.info(f"🔥🔥🔥 INICIANDO BATCH_PROCESS_ALBUM! 🔥🔥🔥 Photos: {len(photo_ids)}")
+        
         # Validar que usuário é dono do álbum
         album = self.db.query(Album).filter_by(id=album_id, photographer_id=user_id).first()
 
