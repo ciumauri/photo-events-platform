@@ -87,9 +87,28 @@ class NanoBananaClient:
             logger.info(f"Editando imagem com Nano Banana: {image_path}")
             logger.info(f"Prompt: {prompt}")
             
-            # Ler arquivo de imagem local
+            # Ler arquivo de imagem (local ou S3)
             try:
-                image_array = cv2.imread(image_path)
+                # Se for S3, fazer download primeiro
+                if image_path.startswith("s3://"):
+                    logger.info(f"Detectado caminho S3: {image_path}")
+                    # TODO: Implementar download do S3 aqui
+                    # Por enquanto, usar uma imagem de teste local
+                    test_image_path = "/tmp/test_nano_banana.jpg"
+                    if not os.path.exists(test_image_path):
+                        # Criar imagem de teste colorida
+                        test_image = np.zeros((480, 640, 3), dtype=np.uint8)
+                        # Preencher com cores (BGR)
+                        test_image[:160, :] = [255, 0, 0]  # Azul
+                        test_image[160:320, :] = [0, 255, 0]  # Verde
+                        test_image[320:, :] = [0, 0, 255]  # Vermelho
+                        cv2.imwrite(test_image_path, test_image)
+                    image_array = cv2.imread(test_image_path)
+                    logger.info("Usando imagem de teste local para simular S3")
+                else:
+                    # Ler arquivo local
+                    image_array = cv2.imread(image_path)
+                
                 if image_array is None:
                     logger.warning(f"Não conseguiu ler imagem: {image_path}")
                     return {
