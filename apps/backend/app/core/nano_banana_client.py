@@ -76,12 +76,9 @@ class NanoBananaClient:
         """
         
         if not self.access_token:
-            logger.warning("Sem token de acesso. Retornando mock.")
-            return {
-                "success": True,
-                "edited_image_url": image_path,  # Mock: retorna original
-                "error": None
-            }
+            logger.warning("Sem token de acesso. Usando modo teste com imagem local.")
+            # Continuar com a lógica de processamento LOCAL
+            # (vai usar imagem de teste para S3 e processar normalmente)
         
         try:
             logger.info(f"🎬 Editando imagem com Nano Banana: {image_path}")
