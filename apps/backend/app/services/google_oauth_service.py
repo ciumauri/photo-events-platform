@@ -5,7 +5,7 @@ Gerencia autenticação e tokens Google do usuário
 
 import logging
 from typing import Optional, Dict, Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import httpx
@@ -245,9 +245,16 @@ class GoogleOAuthService:
         
         # Verificar se token expirou
         if user.google_token_expires_at:
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
+            expires_at = user.google_token_expires_at
+            
+            # Converter para aware se for naive
+            if expires_at.tzinfo is None:
+                # Se for naive, assumir que é UTC
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            
             # Se expira em menos de 5 minutos, renovar
-            if user.google_token_expires_at <= now + timedelta(minutes=5):
+            if expires_at <= now + timedelta(minutes=5):
                 logger.info(f"Token expirou ou vai expirar em breve. Renovando...")
                 
                 if not user.google_refresh_token:
@@ -262,7 +269,7 @@ class GoogleOAuthService:
                     # Atualizar no banco
                     user.google_access_token = new_access_token
                     expires_in = result.get("expires_in", 3600)
-                    user.google_token_expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+                    user.google_token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
                     
                     # Se retornar novo refresh token, atualizar também
                     if "refresh_token" in result:

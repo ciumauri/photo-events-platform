@@ -103,7 +103,7 @@ def handle_google_callback(
             )
         
         # Criar/atualizar usuário e armazenar tokens Google
-        from datetime import datetime, timedelta
+        from datetime import datetime, timedelta, timezone
         from app.core.auth import create_access_token
         
         user = db.query(User).filter_by(email=email).first()
@@ -123,7 +123,7 @@ def handle_google_callback(
         
         # Calcular expiração do token (geralmente 3600 segundos = 1 hora)
         expires_in = tokens.get("expires_in", 3600)
-        user.google_token_expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+        user.google_token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
         
         db.commit()
         db.refresh(user)

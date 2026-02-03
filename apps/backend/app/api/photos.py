@@ -48,6 +48,7 @@ async def upload_photo(
             filename=file.filename or "photo.jpg",
             photographer_id=current_user.id,
             treat_with_ai=treat_with_ai,
+            google_access_token=current_user.google_access_token,
         )
 
         # Extrair atributos diretamente para evitar problemas de serialização

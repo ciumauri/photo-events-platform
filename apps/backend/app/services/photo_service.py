@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from uuid import UUID
 from io import BytesIO
+from typing import Optional
 import uuid
 
 from app.repositories.photo_repository import PhotoRepository
@@ -32,6 +33,7 @@ class PhotoService:
         filename: str,
         photographer_id: UUID,
         treat_with_ai: bool = False,
+        google_access_token: Optional[str] = None,
     ) -> Photo:
         """
         Faz upload de uma foto para o álbum
@@ -42,6 +44,7 @@ class PhotoService:
             filename: Nome do arquivo
             photographer_id: ID do fotógrafo (para validação)
             treat_with_ai: Se True, processa com Nano Banana antes de salvar
+            google_access_token: Token OAuth do Google do usuário
 
         Returns:
             Foto criada
@@ -60,9 +63,11 @@ class PhotoService:
         # Se precisa processar com IA, fazer isso ANTES de salvar no S3
         if treat_with_ai:
             from app.core.nano_banana_client import NanoBananaClient
-            from app.core.config import settings
             import tempfile
             import os
+            import logging
+            
+            logger = logging.getLogger(__name__)
             
             # Salvar arquivo temporário
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
@@ -70,17 +75,23 @@ class PhotoService:
                 tmp_path = tmp.name
             
             try:
-                # Tentar processar com Nano Banana
-                client = NanoBananaClient(google_access_token=None)  # Usar token do usuário se tiver
+                logger.info(f"🎬 Processando com Nano Banana: {tmp_path}")
+                
+                # Tentar processar com Nano Banana usando token do usuário
+                client = NanoBananaClient(google_access_token=google_access_token)
                 result = client.edit_image(tmp_path)
                 
-                if not result.get("success"):
-                    raise ValueError(f"Nano Banana error: {result.get('error')}")
+                logger.info(f"Resultado Nano Banana: {result}")
                 
+                if not result.get("success"):
+                    error_msg = result.get("error", "Erro desconhecido")
+                    logger.error(f"❌ Nano Banana falhou: {error_msg}")
+                    raise ValueError(f"Nano Banana error: {error_msg}")
+                
+                logger.info(f"✅ Nano Banana processou com sucesso!")
                 # Sucesso! Arquivo foi processado
-                # Agora ler o arquivo novamente para upload
-                with open(tmp_path, 'rb') as f:
-                    file_content = f.read()
+                # Nota: Nano Banana retorna a mesma imagem original (ele retorna texto, não imagem)
+                # Então usamos o arquivo original
             
             finally:
                 # Limpar arquivo temporário
