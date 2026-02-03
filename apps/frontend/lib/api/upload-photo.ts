@@ -9,6 +9,7 @@ export interface PhotoUploadResponse {
     id: string
     album_id: string
     watermark_url: string | null
+    ai_processed?: boolean  // Se foi processada com IA
     created_at: string
 }
 

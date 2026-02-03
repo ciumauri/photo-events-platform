@@ -32,11 +32,33 @@ PLAN_LIMITS = {
 class NanoBananaService:
     """Serviço de edição automática de fotos"""
 
-    def __init__(self, db: Session, google_access_token: Optional[str] = None):
+    def __init__(self, db: Session, google_access_token: Optional[str] = None, user_id: Optional[UUID] = None):
+        """
+        Inicializa serviço Nano Banana
+        
+        Args:
+            db: Sessão do banco de dados
+            google_access_token: [DEPRECATED] Não usado mais - OAuth requer escopos invasivos
+            user_id: ID do usuário para buscar API Key própria (BYOK - Bring Your Own Key)
+        """
         self.db = db
         self.quality_filter = QualityFilterService()
-        # Inicializar cliente Nano Banana com token do usuário
-        self.nano_banana = NanoBananaClient(google_access_token=google_access_token)
+        
+        # Buscar API Key do usuário (BYOK) se disponível
+        user_api_key = None
+        if user_id:
+            user = self.db.query(User).filter(User.id == user_id).first()
+            if user and user.gemini_api_key_encrypted:
+                from app.services.encryption_service import decrypt_api_key
+                user_api_key = decrypt_api_key(user.gemini_api_key_encrypted)
+                logger.info(f"✅ API Key do usuário encontrada (BYOK)!")
+        
+        # Inicializar cliente Nano Banana
+        # Prioridade: 1) API Key do usuário (BYOK), 2) API Key do sistema
+        # OAuth foi removido porque requer escopos invasivos do Google Cloud Platform
+        self.nano_banana = NanoBananaClient(
+            user_api_key=user_api_key
+        )
 
     # ============ USAGE MANAGEMENT ============
 

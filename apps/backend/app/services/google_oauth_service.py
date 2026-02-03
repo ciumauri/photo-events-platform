@@ -58,7 +58,7 @@ class GoogleOAuthService:
             "client_id": self.client_id,
             "redirect_uri": self.redirect_uri,
             "response_type": "code",
-            "scope": "openid email profile",
+            "scope": "openid email profile",  # OAuth apenas para login, não para Gemini
             "state": state,
             "access_type": "offline",  # Para obter refresh token
             "prompt": "consent"

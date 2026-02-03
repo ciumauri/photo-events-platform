@@ -26,6 +26,8 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [uploadedPhotoIds, setUploadedPhotoIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [treatWithAI, setTreatWithAI] = useState(true)
+  const [aiProcessedCount, setAiProcessedCount] = useState(0)
+  const [aiSkippedCount, setAiSkippedCount] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!isAuthenticated || !user) {
@@ -54,10 +56,14 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
     setIsUploading(true)
     setUploadProgress(0)
     setUploadedPhotoIds([])
+    setAiProcessedCount(0)
+    setAiSkippedCount(0)
 
     const uploadPromises: Promise<void>[] = []
     const successfulUploads: string[] = []
     const photoIds: string[] = []
+    let processedCount = 0
+    let skippedCount = 0
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
@@ -70,6 +76,13 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
+          
+          // Contar quantas foram realmente processadas com IA
+          if (uploadResponse.ai_processed) {
+            processedCount++
+          } else if (treatWithAI) {
+            skippedCount++
+          }
         } catch (err) {
           console.error(`Erro ao fazer upload de ${file.name}:`, err)
           throw err
@@ -82,19 +95,21 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
     try {
       await Promise.all(uploadPromises)
       setUploadProgress(100)
-      toast.success("Fotos enviadas com sucesso!", {
-        description: `${successfulUploads.length} foto(s) foram enviadas.`,
-      })
-
-      // Se marcou para tratar com IA durante upload, NÃO chamar batch process novamente
-      // porque já foi processado durante o upload
-      if (!treatWithAI && photoIds.length > 0) {
-        // Apenas atualizar a lista de fotos
-        console.log(`Fotos salvas sem processamento de IA: ${photoIds.length}`)
-      } else if (treatWithAI && photoIds.length > 0) {
-        console.log(`✨ Fotos já foram processadas com IA durante o upload!`)
-        toast.success("Fotos processadas com IA!", {
-          description: "O processamento foi feito durante o upload.",
+      setAiProcessedCount(processedCount)
+      setAiSkippedCount(skippedCount)
+      
+      // Mensagem baseada no resultado real do processamento
+      if (treatWithAI && processedCount > 0) {
+        toast.success("Fotos enviadas e processadas com IA!", {
+          description: `${successfulUploads.length} foto(s) enviadas, ${processedCount} processada(s) com IA.`,
+        })
+      } else if (treatWithAI && skippedCount > 0) {
+        toast.warning("Fotos enviadas (IA não disponível)", {
+          description: `${successfulUploads.length} foto(s) enviadas, mas não foi possível processar com IA. Configure uma API Key em /api/auth/gemini-api-key`,
+        })
+      } else {
+        toast.success("Fotos enviadas com sucesso!", {
+          description: `${successfulUploads.length} foto(s) foram enviadas.`,
         })
       }
       
@@ -201,22 +216,42 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
           {treatWithAI ? (
             <div className="rounded-lg bg-purple-50 dark:bg-purple-900/20 p-4 border border-purple-200 dark:border-purple-800">
               <div className="flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
+                <Sparkles className="h-5 w-5 text-purple-600 dark:text-purple-400 mt-0.5 shrink-0" />
                 <div className="text-sm text-purple-900 dark:text-purple-100">
                   <p className="font-semibold">Tratamento com IA ativado ✓</p>
-                  <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
-                    As fotos serão processadas automaticamente no servidor
-                  </p>
-                  <p className="text-xs mt-2 font-mono bg-purple-100 dark:bg-purple-900/40 p-2 rounded">
-                    Status: IA processando...
-                  </p>
+                  {isUploading ? (
+                    <>
+                      <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
+                        As fotos serão processadas automaticamente no servidor
+                      </p>
+                      <p className="text-xs mt-2 font-mono bg-purple-100 dark:bg-purple-900/40 p-2 rounded">
+                        Status: {uploadProgress < 100 ? "Enviando e processando..." : "Concluído"}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      {aiProcessedCount > 0 ? (
+                        <p className="text-xs mt-1 text-green-700 dark:text-green-300">
+                          ✅ {aiProcessedCount} foto(s) processada(s) com IA com sucesso!
+                        </p>
+                      ) : aiSkippedCount > 0 ? (
+                        <p className="text-xs mt-1 text-yellow-700 dark:text-yellow-300">
+                          ⚠️ {aiSkippedCount} foto(s) enviada(s), mas IA não está disponível. Configure uma API Key em /api/auth/gemini-api-key
+                        </p>
+                      ) : (
+                        <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
+                          Configure uma API Key em /api/auth/gemini-api-key para usar IA
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
           ) : (
             <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
               <div className="flex items-start gap-3">
-                <Upload className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                <Upload className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                 <div className="text-sm text-blue-900 dark:text-blue-100">
                   <p className="font-semibold">Apenas upload (sem IA)</p>
                   <p className="text-xs mt-1 text-blue-700 dark:text-blue-300">

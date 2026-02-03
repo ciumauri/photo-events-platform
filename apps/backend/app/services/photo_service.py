@@ -19,6 +19,7 @@ from app.models.photo import Photo
 
 class PhotoService:
     def __init__(self, db: Session):
+        self.db = db
         self.repository = PhotoRepository(db)
         self.album_repository = AlbumRepository(db)
         self.storage = StorageService()
@@ -33,7 +34,6 @@ class PhotoService:
         filename: str,
         photographer_id: UUID,
         treat_with_ai: bool = False,
-        google_access_token: Optional[str] = None,
     ) -> Photo:
         """
         Faz upload de uma foto para o álbum
@@ -44,7 +44,7 @@ class PhotoService:
             filename: Nome do arquivo
             photographer_id: ID do fotógrafo (para validação)
             treat_with_ai: Se True, processa com Nano Banana antes de salvar
-            google_access_token: Token OAuth do Google do usuário
+            (usa API Key do usuário se disponível - BYOK, senão usa API Key do sistema)
 
         Returns:
             Foto criada
@@ -70,9 +70,7 @@ class PhotoService:
             import os
             
             logger.info(f"🔥 TRATANDO COM IA!")
-            logger.info(f"google_access_token recebido: {google_access_token[:30] if google_access_token else 'NONE'}...")
-            logger.info(f"Token é None? {google_access_token is None}")
-            logger.info(f"Token é string vazia? {google_access_token == ''}")
+            logger.info(f"Usando BYOK (API Key do usuário) ou API Key do sistema")
             
             # Salvar arquivo temporário
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
@@ -82,19 +80,63 @@ class PhotoService:
             try:
                 logger.info(f"🎬 Processando com Nano Banana: {tmp_path}")
                 
-                # Tentar processar com Nano Banana usando token do usuário
-                client = NanoBananaClient(google_access_token=google_access_token)
-                result = client.edit_image(tmp_path)
+                # Buscar API Key do usuário (BYOK) se disponível
+                user_api_key = None
+                if photographer_id:
+                    from app.models.user import User
+                    user = self.db.query(User).filter(User.id == photographer_id).first()
+                    if user and user.gemini_api_key_encrypted:
+                        from app.services.encryption_service import decrypt_api_key
+                        user_api_key = decrypt_api_key(user.gemini_api_key_encrypted)
+                        logger.info(f"✅ API Key do usuário encontrada (BYOK)!")
                 
-                logger.info(f"Resultado Nano Banana: {result}")
+                # Verificar se há autenticação disponível antes de tentar processar
+                from app.core.config import settings
+                # Verificar se há API Key válida (não vazia)
+                has_auth = (user_api_key and user_api_key.strip()) or (settings.google_gemini_api_key and settings.google_gemini_api_key.strip())
                 
-                if not result.get("success"):
-                    error_msg = result.get("error", "Erro desconhecido")
-                    logger.error(f"❌ Nano Banana falhou: {error_msg}")
-                    raise ValueError(f"Nano Banana error: {error_msg}")
-                
-                logger.info(f"✅ Nano Banana processou com sucesso!")
-                # Sucesso! Arquivo foi processado
+                if not has_auth:
+                    logger.warning(
+                        "⚠️ Nenhuma autenticação disponível para Nano Banana. "
+                        "Upload continuará sem processamento com IA. "
+                        "Configure GOOGLE_GEMINI_API_KEY ou use BYOK em /api/auth/gemini-api-key"
+                    )
+                    # Continuar upload normalmente sem processar com IA
+                else:
+                    # Processar com Nano Banana
+                    # Prioridade: 1) API Key do usuário (BYOK), 2) API Key do sistema
+                    # OAuth foi removido porque requer escopos invasivos do Google Cloud Platform
+                    try:
+                        client = NanoBananaClient(
+                            user_api_key=user_api_key
+                        )
+                        
+                        # Verificar se cliente tem autenticação
+                        if not getattr(client, 'has_auth', True):
+                            logger.warning("⚠️ Cliente Nano Banana criado sem autenticação. Upload continuará sem IA.")
+                        else:
+                            result = client.edit_image(
+                                tmp_path,
+                                prompt="Converta a imagem para preto e branco (grayscale), mantendo boa qualidade e contraste"
+                            )
+                            
+                            logger.info(f"Resultado Nano Banana: {result}")
+                            
+                            if not result.get("success"):
+                                error_msg = result.get("error", "Erro desconhecido")
+                                logger.error(f"❌ Nano Banana falhou: {error_msg}")
+                                # Não falhar o upload, apenas avisar
+                                logger.warning(f"⚠️ Upload continuará sem processamento com IA devido ao erro: {error_msg}")
+                            else:
+                                logger.info(f"✅ Nano Banana processou com sucesso!")
+                                # Sucesso! Arquivo foi processado
+                    except ValueError as e:
+                        # Se não houver autenticação, apenas avisar e continuar
+                        logger.warning(f"⚠️ {str(e)}. Upload continuará sem processamento com IA.")
+                    except Exception as e:
+                        # Qualquer outro erro também não deve falhar o upload
+                        logger.error(f"❌ Erro inesperado no Nano Banana: {str(e)}")
+                        logger.warning(f"⚠️ Upload continuará sem processamento com IA.")
             
             finally:
                 # Limpar arquivo temporário

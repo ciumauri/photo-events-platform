@@ -30,6 +30,9 @@ class User(Base):
     google_refresh_token = Column(String, nullable=True)  # Refresh token para renovar
     google_token_expires_at = Column(DateTime(timezone=True), nullable=True)  # Quando expira
     
+    # BYOK (Bring Your Own Key) - API Key do Gemini do próprio usuário
+    gemini_api_key_encrypted = Column(String, nullable=True)  # API Key criptografada do usuário
+    
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     
     # Relacionamentos

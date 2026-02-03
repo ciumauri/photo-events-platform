@@ -11,7 +11,6 @@ from app.core.database import get_db
 from app.api.dependencies import get_current_user
 from app.models.user import User
 from app.services.nano_banana_service import NanoBananaService
-from app.services.google_oauth_service import get_oauth_service
 from app.schemas.nano_banana import (
     NanoBananaUsageInfo,
     BatchProcessResult,
@@ -45,7 +44,7 @@ def get_usage_info(
     
     Requer autenticação.
     """
-    service = NanoBananaService(db)
+    service = NanoBananaService(db, user_id=current_user.id)
     
     # Obter ou criar registro de uso
     usage = service.get_or_create_usage(current_user.id, current_user.subscription_plan or "free")
@@ -116,18 +115,10 @@ def batch_process_album(
             detail="Apenas fotógrafos podem processar fotos com Nano Banana"
         )
     
-    # Garantir que o token Google é válido (renovar se necessário)
-    oauth_service = get_oauth_service()
-    valid_token = oauth_service.ensure_valid_google_token(current_user, db)
-    
-    if not valid_token:
-        logger.warning(f"⚠️ Usuário {current_user.email} não tem token Google válido")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Você precisa autenticar com Google para usar Nano Banana"
-        )
-    
-    service = NanoBananaService(db, google_access_token=valid_token)
+    # Criar serviço com user_id para buscar API Key própria (BYOK)
+    # Prioridade: 1) API Key do usuário (BYOK), 2) API Key do sistema
+    # OAuth foi removido porque requer escopos invasivos do Google Cloud Platform
+    service = NanoBananaService(db, user_id=current_user.id)
     
     try:
         # Usar plano pro por padrão (pode ser expandido depois)
@@ -177,17 +168,10 @@ def process_photo(
             detail="Apenas fotógrafos podem processar fotos"
         )
     
-    # Garantir que o token Google é válido (renovar se necessário)
-    oauth_service = get_oauth_service()
-    valid_token = oauth_service.ensure_valid_google_token(current_user, db)
-    
-    if not valid_token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Você precisa autenticar com Google para usar Nano Banana"
-        )
-    
-    service = NanoBananaService(db, google_access_token=valid_token)
+    # Criar serviço com user_id para buscar API Key própria (BYOK)
+    # Prioridade: 1) API Key do usuário (BYOK), 2) API Key do sistema
+    # OAuth foi removido porque requer escopos invasivos do Google Cloud Platform
+    service = NanoBananaService(db, user_id=current_user.id)
     
     result = service.process_photo(
         user_id=current_user.id,
@@ -242,8 +226,8 @@ def test_batch_process():
     
     from app.core.nano_banana_client import NanoBananaClient
     
-    # Criar cliente
-    client = NanoBananaClient(google_access_token=None)
+    # Criar cliente (usa API Key do backend)
+    client = NanoBananaClient()
     logger.error("✅ Cliente criado")
     
     # Simular caminho S3

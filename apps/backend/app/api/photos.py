@@ -39,8 +39,11 @@ async def upload_photo(
     treat_with_ai_bool = treat_with_ai.lower() == "true"
     
     logger.info(f"🔥🔥🔥 UPLOAD ENDPOINT CHAMADO!")
-    logger.info(f"treat_with_ai={treat_with_ai} (string) -> {treat_with_ai_bool} (bool)")
-    logger.info(f"user: {current_user.email}")
+    logger.info(f"treat_with_ai={treat_with_ai} -> {treat_with_ai_bool}")
+    logger.info(f"user.email: {current_user.email}")
+    
+    # OAuth foi removido - agora usamos apenas BYOK (API Key do usuário) ou API Key do sistema
+    # O sistema busca automaticamente a API Key do usuário se disponível
     
     # Validar tipo de arquivo
     if not file.content_type or not file.content_type.startswith("image/"):
@@ -58,13 +61,13 @@ async def upload_photo(
             filename=file.filename or "photo.jpg",
             photographer_id=current_user.id,
             treat_with_ai=treat_with_ai_bool,  # Passar como boolean
-            google_access_token=current_user.google_access_token,
         )
 
         # Extrair atributos diretamente para evitar problemas de serialização
         photo_id = photo.id
         photo_album_id = photo.album_id
         photo_created_at = photo.created_at
+        photo_ai_processed = photo.ai_processed or False
         watermark_path = photo.watermark_path
 
         # Gerar URL pré-assinada para watermark (preview)
@@ -81,6 +84,7 @@ async def upload_photo(
             id=photo_id,
             album_id=photo_album_id,
             watermark_url=watermark_url,
+            ai_processed=photo_ai_processed,
             created_at=photo_created_at,
         )
         return response_data
