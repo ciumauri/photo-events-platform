@@ -84,8 +84,8 @@ class NanoBananaClient:
             }
         
         try:
-            logger.info(f"Editando imagem com Nano Banana: {image_path}")
-            logger.info(f"Prompt: {prompt}")
+            logger.info(f"🎬 Editando imagem com Nano Banana: {image_path}")
+            logger.info(f"📝 Prompt: {prompt}")
             
             # Ler arquivo de imagem (local ou S3)
             try:
@@ -131,7 +131,7 @@ class NanoBananaClient:
                     edited_image = cv2.cvtColor(image_array, cv2.COLOR_BGR2GRAY)
                     # Converter de volta para BGR para salvar como JPEG
                     edited_image = cv2.cvtColor(edited_image, cv2.COLOR_GRAY2BGR)
-                    logger.info("Convertido para preto e branco")
+                    logger.info("✅ ✨ CONVERTIDO PARA PRETO E BRANCO! ✨ ✅")
                     
                 elif "sepia" in prompt.lower():
                     # Aplicar efeito Sepia
