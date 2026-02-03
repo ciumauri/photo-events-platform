@@ -49,6 +49,9 @@ class PhotoService:
         Returns:
             Foto criada
         """
+        import logging
+        logger = logging.getLogger(__name__)
+        
         # Verificar se evento existe e pertence ao fotógrafo
         album = self.album_repository.get_by_id(album_id)
         if not album:
@@ -65,9 +68,6 @@ class PhotoService:
             from app.core.nano_banana_client import NanoBananaClient
             import tempfile
             import os
-            import logging
-            
-            logger = logging.getLogger(__name__)
             
             # Salvar arquivo temporário
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
@@ -90,8 +90,6 @@ class PhotoService:
                 
                 logger.info(f"✅ Nano Banana processou com sucesso!")
                 # Sucesso! Arquivo foi processado
-                # Nota: Nano Banana retorna a mesma imagem original (ele retorna texto, não imagem)
-                # Então usamos o arquivo original
             
             finally:
                 # Limpar arquivo temporário
@@ -146,7 +144,7 @@ class PhotoService:
                 face_embedding = self.face_recognition_service.extract_face_embedding(file_content)
             except Exception as e:
                 # Se falhar, continuar sem embedding (foto pode não ter faces)
-                print(f"AVISO: Não foi possível extrair embedding facial: {str(e)}")
+                logger.warning(f"AVISO: Não foi possível extrair embedding facial: {str(e)}")
 
         # Criar registro da foto no banco
         photo = Photo(
