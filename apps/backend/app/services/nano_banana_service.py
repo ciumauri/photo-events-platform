@@ -270,19 +270,16 @@ class NanoBananaService:
         
         # Retornar resultado
         usage = self.get_or_create_usage(user_id, plan)
+        total_input = len(photo_ids)
         
         return {
             "success": True,
             "album_id": str(album_id),
-            "processed": len(processed),              # Processadas
-            "filtered_out": len(filtered_out),        # Removidas por qualidade
-            "skipped_count": len(failed),             # Falharam
-            "usage_after": {
-                "photos_processed_this_month": usage.photos_processed_this_month,
-                "monthly_limit": usage.monthly_limit,
-                "remaining": usage.get_remaining(),
-                "percentage_used": (usage.photos_processed_this_month / usage.monthly_limit * 100) if usage.monthly_limit > 0 else 0,
-                "plan": "pro",
-                "last_reset": usage.last_reset.isoformat() if usage.last_reset else None
-            }
+            "filtered_count": len(filtered_out),      # Removidas por qualidade
+            "processed_count": len(processed),        # Processadas com IA
+            "failed_count": len(failed),              # Falharam
+            "total_input": total_input,               # Total de fotos enviadas
+            "usage_remaining": usage.get_remaining(), # Fotos que ainda podem ser processadas
+            "limit_reached": usage.photos_processed_this_month >= usage.monthly_limit,  # Atingiu limite?
+            "message": f"Processadas {len(processed)} de {total_input} fotos"
         }
