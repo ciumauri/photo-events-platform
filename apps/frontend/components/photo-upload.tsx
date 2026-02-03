@@ -88,9 +88,11 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       })
 
       // Se marcou para tratar com IA, chamar processamento
+      console.log(`treatWithAI=${treatWithAI}, photoIds.length=${photoIds.length}, albumId=${albumId}`)
       if (treatWithAI && photoIds.length > 0) {
         try {
-          console.log(`Iniciando processamento com IA para ${photoIds.length} fotos...`)
+          console.log(`✨ INICIANDO PROCESSAMENTO COM IA PARA ${photoIds.length} FOTOS!`)
+          console.log(`Photo IDs: ${photoIds.join(", ")}`)
           await batchProcessAlbum(albumId, photoIds)
           toast.success("Processamento com IA iniciado!", {
             description: "As fotos serão processadas em breve.",
