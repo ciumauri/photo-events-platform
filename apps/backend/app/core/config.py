@@ -1,4 +1,19 @@
+from urllib.parse import urlparse, urlunparse
+
 from pydantic_settings import BaseSettings
+
+
+def _normalize_database_url(url: str) -> str:
+    """Garante que o nome do banco seja photo_events, não photo_events_user."""
+    try:
+        parsed = urlparse(url)
+        path = (parsed.path or "").strip("/")
+        if path == "photo_events_user":
+            parsed = parsed._replace(path="/photo_events")
+            return urlunparse(parsed)
+    except Exception:
+        pass
+    return url
 
 
 class Settings(BaseSettings):
@@ -6,8 +21,13 @@ class Settings(BaseSettings):
     app_name: str = "Photo Events Platform"
     debug: bool = False
 
-    # Database
+    # Database (nome do banco deve ser photo_events; photo_events_user é o usuário)
     database_url: str = "postgresql://user:password@localhost:5432/photo_events"
+
+    @property
+    def database_url_normalized(self) -> str:
+        """URL do banco com nome do banco corrigido (photo_events, não photo_events_user)."""
+        return _normalize_database_url(self.database_url)
 
     # JWT
     secret_key: str = "your-secret-key-change-in-production"

@@ -29,10 +29,9 @@ logger = logging.getLogger(__name__)
 
 
 class NanoBananaClient:
-    """Cliente para Google Nano Banana (edição de imagens com Imagen)"""
-    
-    MODEL = "imagen-3.0-generate-001"  # Nano Banana - modelo Imagen para edição de imagens
-    # Nota: O modelo pode variar dependendo da região e disponibilidade da API Key
+    """Cliente para Google Nano Banana (edição e geração de imagens nativa do Gemini).
+    Ref: https://ai.google.dev/gemini-api/docs/image-generation
+    """
     
     def __init__(self, google_access_token: Optional[str] = None, user_api_key: Optional[str] = None):
         """
@@ -201,78 +200,78 @@ class NanoBananaClient:
                 try:
                     logger.info("🚀 Usando novo pacote google-genai para edição de imagens")
                     
-                    # Modelos disponíveis para edição de imagens (ordem de preferência)
+                    # Nano Banana: gemini-2.5-flash-image (velocidade) e gemini-3-pro-image-preview (pro).
+                    # Doc: https://ai.google.dev/gemini-api/docs/image-generation
                     model_names = [
-                        "gemini-2.5-flash-image",  # Modelo mais recente para edição de imagens
-                        "gemini-2.0-flash-image",  # Fallback
-                        "gemini-1.5-flash-image",  # Fallback adicional
+                        "gemini-2.5-flash-image",       # Nano Banana - produção
+                        "gemini-3-pro-image-preview",   # Nano Banana Pro - preview
                     ]
-                    
-                    # Converter imagem PIL para bytes
-                    img_bytes = BytesIO()
-                    image.save(img_bytes, format='JPEG', quality=95)
-                    img_bytes.seek(0)
-                    
+                    # Primeiro tenta chamada simples (como na doc "Edição de imagens"); depois com config.
+                    configs_to_try = [
+                        None,  # sem config (exemplo oficial de edição)
+                        GenerateContentConfig(response_modalities=[Modality.IMAGE]),
+                    ]
                     response = None
                     last_error = None
-                    
+
                     for model_name in model_names:
-                        try:
-                            logger.info(f"🔄 Tentando modelo: {model_name}")
-                            response = self.client.models.generate_content(
-                                model=model_name,
-                                contents=[image, prompt],
-                                config=GenerateContentConfig(
-                                    response_modalities=[Modality.IMAGE],
-                                ),
-                            )
-                            logger.info(f"✅ Modelo {model_name} funcionou!")
+                        for config in configs_to_try:
+                            try:
+                                logger.info(f"🔄 Tentando modelo: {model_name} (config={config is not None})")
+                                kwargs = {"model": model_name, "contents": [prompt, image]}
+                                if config is not None:
+                                    kwargs["config"] = config
+                                response = self.client.models.generate_content(**kwargs)
+                                logger.info(f"✅ Modelo {model_name} funcionou!")
+                                break
+                            except Exception as e:
+                                last_error = e
+                                logger.debug(f"Modelo {model_name} não disponível: {e}")
+                                continue
+                        if response is not None:
                             break
-                        except Exception as e:
-                            last_error = e
-                            logger.debug(f"Modelo {model_name} não disponível: {e}")
-                            continue
-                    
-                    if not response or not response.candidates:
-                        error_msg = "Nenhum modelo de edição de imagem disponível"
-                        if last_error:
-                            error_msg += f": {str(last_error)}"
-                        logger.error(f"❌ {error_msg}")
-                        raise ValueError(error_msg)
-                    
-                    # Extrair imagem editada da resposta
-                    edited_image_data = None
-                    for part in response.candidates[0].content.parts:
-                        if hasattr(part, 'inline_data') and part.inline_data:
-                            edited_image_data = part.inline_data.data
-                            break
-                    
-                    if not edited_image_data:
-                        logger.error("❌ Nenhuma imagem editada retornada pela API")
+
+                    # Extrair imagem: doc usa response.parts e part.as_image(); fallback para candidates[0].content.parts
+                    edited_image_pil = None
+                    if response is not None:
+                        if hasattr(response, "parts") and response.parts:
+                            for part in response.parts:
+                                if hasattr(part, "as_image") and callable(getattr(part, "as_image", None)):
+                                    try:
+                                        edited_image_pil = part.as_image()
+                                        if edited_image_pil is not None:
+                                            break
+                                    except Exception:
+                                        pass
+                                if hasattr(part, "inline_data") and part.inline_data and getattr(part.inline_data, "data", None):
+                                    edited_image_pil = PIL.Image.open(BytesIO(part.inline_data.data))
+                                    break
+                        if edited_image_pil is None and getattr(response, "candidates", None) and len(response.candidates) > 0:
+                            for part in getattr(response.candidates[0].content, "parts", []) or []:
+                                if hasattr(part, "inline_data") and part.inline_data:
+                                    edited_image_pil = PIL.Image.open(BytesIO(part.inline_data.data))
+                                    break
+
+                    if edited_image_pil is not None:
+                        logger.info("✅ Imagem editada recebida do Nano Banana!")
+                        with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
+                            output_path = tmp.name
+                        edited_image_pil.save(output_path, quality=95, optimize=True)
+                        logger.info(f"✅ Imagem editada salva em: {output_path}")
                         return {
-                            "success": False,
-                            "edited_image_url": None,
-                            "error": "A API não retornou uma imagem editada. Tente novamente ou mude o prompt."
+                            "success": True,
+                            "edited_image_url": output_path,
+                            "error": None,
+                            "response_text": f"Imagem editada com sucesso: {prompt}",
                         }
-                    
-                    # Converter bytes para imagem PIL
-                    edited_image = PIL.Image.open(BytesIO(edited_image_data))
-                    logger.info("✅ Imagem editada recebida do Nano Banana!")
-                    
-                    # Salvar imagem editada
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
-                        output_path = tmp.name
-                    
-                    edited_image.save(output_path, quality=95, optimize=True)
-                    logger.info(f"✅ Imagem editada salva em: {output_path}")
-                    
-                    return {
-                        "success": True,
-                        "edited_image_url": output_path,
-                        "error": None,
-                        "response_text": f"Imagem editada com sucesso: {prompt}"
-                    }
-                    
+                    if response is not None:
+                        logger.warning("API não retornou imagem; usando fallback com Pillow.")
+                    else:
+                        logger.warning(
+                            "Nenhum modelo Nano Banana disponível na API; usando fallback com Pillow. %s",
+                            str(last_error) if last_error else "",
+                        )
+
                 except Exception as e:
                     logger.warning(f"⚠️ Erro ao usar google-genai: {e}")
                     logger.info("🔄 Tentando fallback com processamento básico...")

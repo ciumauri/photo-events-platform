@@ -40,7 +40,7 @@ target_metadata = Base.metadata
 
 
 def get_url():
-    return settings.database_url
+    return settings.database_url_normalized
 
 
 def run_migrations_offline() -> None:
