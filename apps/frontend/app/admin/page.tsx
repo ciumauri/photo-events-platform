@@ -306,7 +306,7 @@ export default function AdminPage() {
                                     )}
                                   </TableCell>
                                   <TableCell className="text-muted-foreground text-sm">
-                                    {formatDate(user.created_at)}
+                                    {user.created_at ? formatDate(user.created_at) : "-"}
                                   </TableCell>
                                   <TableCell className="text-right">
                                     {user.role !== "ADMIN" && (
