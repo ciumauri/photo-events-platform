@@ -21,26 +21,24 @@ router = APIRouter(prefix="/api/photos", tags=["photos"])
 async def upload_photo(
     album_id: UUID,
     file: UploadFile = File(...),
-    treat_with_ai: str = "false",  # Receber como string
+    treat_with_ai: str = "false",
+    ai_style: str = "enhance",
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     """
-    Faz upload de uma foto para um álbum
-    Apenas fotógrafos podem fazer upload
-    
+    Faz upload de uma foto para um álbum.
+    Apenas fotógrafos podem fazer upload.
+
     Query Parameters:
-    - treat_with_ai: Se "true", processa com Hugging Face (super-res) ou Pillow (local) antes de salvar no S3
+    - treat_with_ai: Se "true", processa com IA antes de salvar.
+    - ai_style: Estilo do tratamento - "enhance" (melhorar), "grayscale" (P&B), "sepia".
     """
     import logging
     logger = logging.getLogger(__name__)
-    
-    # Converter string para booleano
+
     treat_with_ai_bool = treat_with_ai.lower() == "true"
-    
-    logger.info(f"🔥🔥🔥 UPLOAD ENDPOINT CHAMADO!")
-    logger.info(f"treat_with_ai={treat_with_ai} -> {treat_with_ai_bool}")
-    logger.info(f"user.email: {current_user.email}")
+    logger.info("Upload: treat_with_ai=%s, ai_style=%s, user=%s", treat_with_ai_bool, ai_style, current_user.email)
     
     # OAuth foi removido - agora usamos apenas BYOK (API Key do usuário) ou API Key do sistema
     # O sistema busca automaticamente a API Key do usuário se disponível
@@ -60,7 +58,8 @@ async def upload_photo(
             file_content=file_content,
             filename=file.filename or "photo.jpg",
             photographer_id=current_user.id,
-            treat_with_ai=treat_with_ai_bool,  # Passar como boolean
+            treat_with_ai=treat_with_ai_bool,
+            ai_style=ai_style or "enhance",
         )
 
         # Extrair atributos diretamente para evitar problemas de serialização

@@ -6,7 +6,7 @@ import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Upload, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react"
-import { uploadPhoto } from "../lib/api/upload-photo"
+import { uploadPhoto, type AIUploadStyle } from "../lib/api/upload-photo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,7 +25,8 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [uploadedPhotoIds, setUploadedPhotoIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [treatWithAI, setTreatWithAI] = useState(false) // Por padrão DESMARCADO
+  const [treatWithAI, setTreatWithAI] = useState(false)
+  const [aiStyle, setAiStyle] = useState<AIUploadStyle>("enhance")
   const [aiProcessedCount, setAiProcessedCount] = useState(0)
   const [aiSkippedCount, setAiSkippedCount] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -72,7 +73,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       const uploadPromise = (async () => {
         try {
           setUploadProgress((fileIndex / files.length) * 100)
-          const uploadResponse = await uploadPhoto(albumId, file, treatWithAI)
+          const uploadResponse = await uploadPhoto(albumId, file, treatWithAI, aiStyle)
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
@@ -152,24 +153,60 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
 
   return (
     <div className="space-y-4">
-      {/* Opção de Tratar com IA (Hugging Face ou processamento local — sem cota restritiva) */}
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
-        <Checkbox
-          id="treat-with-ai"
-          checked={treatWithAI}
-          onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
-        />
-        <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-purple-500" />
-            <div>
-              <p className="font-semibold text-sm">Tratar imagens com IA</p>
-              <p className="text-xs text-muted-foreground">
-                Melhoria automática (iluminação, cores, contraste) — sem limite de requisições
-              </p>
+      {/* Opção de Tratar com IA */}
+      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center gap-3">
+          <Checkbox
+            id="treat-with-ai"
+            checked={treatWithAI}
+            onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
+          />
+          <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-purple-500" />
+              <div>
+                <p className="font-semibold text-sm">Tratar imagens com IA</p>
+                <p className="text-xs text-muted-foreground">
+                  Melhoria automática ou estilo (P&B, sépia) — sem limite de requisições
+                </p>
+              </div>
+            </div>
+          </Label>
+        </div>
+        {treatWithAI && (
+          <div className="pl-7 space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Estilo do tratamento:</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant={aiStyle === "enhance" ? "default" : "outline"}
+                size="sm"
+                onClick={() => !isUploading && setAiStyle("enhance")}
+                disabled={isUploading}
+              >
+                Normal (melhorar)
+              </Button>
+              <Button
+                type="button"
+                variant={aiStyle === "grayscale" ? "default" : "outline"}
+                size="sm"
+                onClick={() => !isUploading && setAiStyle("grayscale")}
+                disabled={isUploading}
+              >
+                P&B
+              </Button>
+              <Button
+                type="button"
+                variant={aiStyle === "sepia" ? "default" : "outline"}
+                size="sm"
+                onClick={() => !isUploading && setAiStyle("sepia")}
+                disabled={isUploading}
+              >
+                Sépia
+              </Button>
             </div>
           </div>
-        </Label>
+        )}
       </div>
 
       {/* Botão de Upload */}

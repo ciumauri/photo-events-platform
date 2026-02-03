@@ -13,10 +13,14 @@ export interface PhotoUploadResponse {
     created_at: string
 }
 
+/** Estilos de tratamento com IA: enhance (melhorar), grayscale (P&B), sepia */
+export type AIUploadStyle = "enhance" | "grayscale" | "sepia"
+
 export async function uploadPhoto(
     albumId: string,
     file: File,
-    treatWithAI: boolean = false
+    treatWithAI: boolean = false,
+    aiStyle: AIUploadStyle = "enhance"
 ): Promise<PhotoUploadResponse> {
     const token = getAccessToken()
     if (!token) {
@@ -28,6 +32,9 @@ export async function uploadPhoto(
 
     const url = new URL(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(albumId)}`)
     url.searchParams.append("treat_with_ai", String(treatWithAI))
+    if (treatWithAI) {
+        url.searchParams.append("ai_style", aiStyle)
+    }
 
     const response = await fetch(url.toString(), {
         method: "POST",

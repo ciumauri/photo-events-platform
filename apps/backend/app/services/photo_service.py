@@ -34,6 +34,7 @@ class PhotoService:
         filename: str,
         photographer_id: UUID,
         treat_with_ai: bool = False,
+        ai_style: str = "enhance",
     ) -> Photo:
         """
         Faz upload de uma foto para o álbum
@@ -43,7 +44,8 @@ class PhotoService:
             file_content: Conteúdo do arquivo em bytes
             filename: Nome do arquivo
             photographer_id: ID do fotógrafo (para validação)
-            treat_with_ai: Se True, processa com Hugging Face (super-res) ou Pillow (local) antes de salvar
+            treat_with_ai: Se True, processa com IA antes de salvar
+            ai_style: Estilo do tratamento - "enhance" (padrão), "grayscale" (P&B), "sepia"
 
         Returns:
             Foto criada
@@ -79,10 +81,15 @@ class PhotoService:
                 tmp_path = tmp.name
             processed_image_path = None
             try:
+                from app.core.huggingface_client import VALID_STYLES
+                style = (ai_style or "enhance").lower().strip()
+                if style not in VALID_STYLES:
+                    style = "enhance"
                 client = HuggingFaceImageClient(api_token=settings.huggingface_token)
                 result = client.edit_image(
                     tmp_path,
                     prompt="Improve lighting, colors and contrast",
+                    style=style,
                 )
                 if not result.get("success"):
                     error_msg = result.get("error", "Erro ao processar imagem")
@@ -128,9 +135,9 @@ class PhotoService:
             is_watermark=True,
         )
 
-        # Gerar miniatura degradada com watermark leve (para grid)
+        # Gerar miniatura a partir da imagem final (original ou processada com IA)
         thumbnail_content = self.thumbnail_service.generate_thumbnail(
-            file_content, max_size=800, quality=60
+            processed_file_content, max_size=800, quality=60
         )
         thumbnail_file = BytesIO(thumbnail_content)
         thumbnail_path = self.storage.upload_photo(

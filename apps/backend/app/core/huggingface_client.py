@@ -1,7 +1,7 @@
 """
 Cliente para processamento de imagens com IA (substitui Gemini/Nano Banana).
-- Hugging Face Inference API (quando HUGGINGFACE_TOKEN configurado)
-- Fallback: Pillow (iluminação, contraste, cores) — sem cota, uso profissional.
+- Hugging Face Inference API (quando HUGGINGFACE_TOKEN configurado) — super-res
+- Pillow: melhoria (iluminação/contraste/cores) e estilos (P&B, sépia).
 """
 
 import io
@@ -18,11 +18,17 @@ logger = logging.getLogger(__name__)
 HF_MODEL_SUPER_RES = "caidas/real-esrgan"
 HF_INFERENCE_URL = "https://api-inference.huggingface.co/models"
 
+# Estilos disponíveis para tratamento com IA
+STYLE_ENHANCE = "enhance"   # Melhorar iluminação/contraste/cores (padrão)
+STYLE_GRAYSCALE = "grayscale"  # P&B
+STYLE_SEPIA = "sepia"
+VALID_STYLES = (STYLE_ENHANCE, STYLE_GRAYSCALE, STYLE_SEPIA)
+
 
 class HuggingFaceImageClient:
     """
     Processamento de imagens: tenta Hugging Face; em falha ou sem token usa Pillow.
-    Substitui o Gemini (15 req/dia) por opção sem limite restritivo.
+    Suporta estilos: enhance (padrão), grayscale (P&B), sepia.
     """
 
     def __init__(self, api_token: Optional[str] = None):
@@ -38,11 +44,18 @@ class HuggingFaceImageClient:
         self,
         image_path: str,
         prompt: str = "Improve lighting, colors and contrast",
+        style: str = STYLE_ENHANCE,
     ) -> Dict[str, Any]:
         """
-        Melhora a imagem: tenta HF (super-res); se falhar, usa Pillow (iluminação/contraste/cores).
-        Retorna sempre sucesso com imagem processada (HF ou Pillow).
+        Melhora ou aplica estilo na imagem.
+        - style=enhance: tenta HF (super-res); fallback Pillow (iluminação/contraste/cores).
+        - style=grayscale: P&B (Pillow).
+        - style=sepia: sépia (Pillow).
         """
+        style = (style or STYLE_ENHANCE).lower().strip()
+        if style not in VALID_STYLES:
+            style = STYLE_ENHANCE
+
         try:
             path = Path(image_path)
             if not path.exists():
@@ -59,15 +72,18 @@ class HuggingFaceImageClient:
         if img.width > max_size or img.height > max_size:
             img.thumbnail((max_size, max_size), PIL.Image.Resampling.LANCZOS)
 
-        # 1) Tentar Hugging Face (super-resolução) se token configurado
+        # P&B ou sépia: só Pillow (HF super-res não aplica estilo)
+        if style == STYLE_GRAYSCALE or style == STYLE_SEPIA:
+            return self._pillow_enhance(img, prompt, style=style)
+
+        # enhance: tentar HF super-res primeiro
         if self.has_auth:
             result = self._call_hf_super_resolution(image_bytes)
             if result.get("success") and result.get("edited_image_url"):
                 return result
             logger.info("HF indisponível ou falhou, usando Pillow: %s", result.get("error", ""))
 
-        # 2) Fallback: melhoria com Pillow (iluminação, contraste, cores)
-        return self._pillow_enhance(img, prompt)
+        return self._pillow_enhance(img, prompt, style=STYLE_ENHANCE)
 
     def _call_hf_super_resolution(self, image_bytes: bytes) -> Dict[str, Any]:
         url = f"{HF_INFERENCE_URL}/{HF_MODEL_SUPER_RES}"
@@ -93,17 +109,48 @@ class HuggingFaceImageClient:
             return {"success": False, "edited_image_url": None, "error": str(e)}
         return {"success": False, "edited_image_url": None, "error": "Resposta inválida."}
 
-    def _pillow_enhance(self, image: "PIL.Image.Image", prompt: str) -> Dict[str, Any]:
+    def _pillow_enhance(
+        self, image: "PIL.Image.Image", prompt: str, style: str = STYLE_ENHANCE
+    ) -> Dict[str, Any]:
         import PIL.ImageEnhance
-        prompt_lower = (prompt or "").lower()
-        # Melhorar iluminação, contraste, cores
+        # Melhorar iluminação, contraste, cores (para todos os estilos)
         enhancer = PIL.ImageEnhance.Brightness(image)
         image = enhancer.enhance(1.15)
         enhancer = PIL.ImageEnhance.Contrast(image)
         image = enhancer.enhance(1.15)
         enhancer = PIL.ImageEnhance.Color(image)
         image = enhancer.enhance(1.08)
+        # Aplicar estilo (P&B ou sépia) se solicitado
+        image = self._apply_style(image, style)
         with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
             image.save(tmp.name, quality=92, optimize=True)
-            logger.info("✅ Imagem melhorada com Pillow (processamento local)")
+            msg = {
+                STYLE_ENHANCE: "melhorada",
+                STYLE_GRAYSCALE: "P&B",
+                STYLE_SEPIA: "sépia",
+            }.get(style, "melhorada")
+            logger.info("✅ Imagem %s com Pillow (processamento local)", msg)
             return {"success": True, "edited_image_url": tmp.name, "error": None}
+
+    def _apply_style(self, image: "PIL.Image.Image", style: str) -> "PIL.Image.Image":
+        """Aplica estilo grayscale (P&B) ou sepia; enhance deixa como está."""
+        if style == STYLE_GRAYSCALE:
+            gray = image.convert("L")
+            return gray.convert("RGB")
+        if style == STYLE_SEPIA:
+            return self._sepia(image)
+        return image
+
+    def _sepia(self, image: "PIL.Image.Image") -> "PIL.Image.Image":
+        """Aplica tom sépia (matriz clássica). Usa getdata/putdata para ser rápido."""
+        import PIL.Image
+        data = list(image.getdata())
+        out_data = []
+        for r, g, b in data:
+            r2 = min(255, int(r * 0.393 + g * 0.769 + b * 0.189))
+            g2 = min(255, int(r * 0.349 + g * 0.686 + b * 0.168))
+            b2 = min(255, int(r * 0.272 + g * 0.534 + b * 0.131))
+            out_data.append((r2, g2, b2))
+        out = PIL.Image.new("RGB", image.size)
+        out.putdata(out_data)
+        return out

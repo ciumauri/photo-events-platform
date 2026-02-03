@@ -141,12 +141,15 @@ class WatermarkService:
         
         # Converter de volta para RGB (remover canal alpha para JPEG)
         if watermarked.mode == 'RGBA':
-            # Criar fundo branco para imagens com transparência
             rgb_image = Image.new('RGB', watermarked.size, (255, 255, 255))
-            rgb_image.paste(watermarked, mask=watermarked.split()[3])  # Usar canal alpha como máscara
+            rgb_image.paste(watermarked, mask=watermarked.split()[3])
             watermarked = rgb_image
         else:
             watermarked = watermarked.convert('RGB')
+        
+        # Burn-in estrutural: dificulta remoção por IA (inpainting)
+        from app.services.watermark_utils import anti_ai_burnin
+        watermarked = anti_ai_burnin(watermarked, watermark, strength=1)
         
         # Salvar em bytes
         output = BytesIO()
