@@ -207,6 +207,40 @@ def test_process_photo(
     }
 
 
+@router.post("/test-batch", include_in_schema=False)
+def test_batch_process():
+    """
+    [TEST ONLY] Testa o processamento em batch sem autenticação
+    Cria uma imagem de teste e processa ela
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    logger.error("🔴🔴🔴 TEST_BATCH_PROCESS CHAMADO 🔴🔴🔴")
+    
+    from app.core.nano_banana_client import NanoBananaClient
+    
+    # Criar cliente
+    client = NanoBananaClient(google_access_token=None)
+    logger.error("✅ Cliente criado")
+    
+    # Simular caminho S3
+    image_path = "s3://test/test.jpg"
+    logger.error(f"📁 Caminho: {image_path}")
+    
+    # Chamar edit_image
+    logger.error("🎬 Chamando edit_image...")
+    result = client.edit_image(image_path, prompt="Converta a imagem para preto e branco (grayscale)")
+    logger.error(f"✅ Resultado: {result}")
+    
+    return {
+        "success": True,
+        "test": "batch_process",
+        "result": result,
+        "logs": "Verifique os logs do backend para detalhes"
+    }
+
+
 @router.get("/", include_in_schema=False)
 def nano_banana_info():
     """Informações sobre Nano Banana"""
@@ -226,5 +260,6 @@ def nano_banana_info():
             "batch_process": "POST /api/nano-banana/albums/{album_id}/import-batch",
             "process_single": "POST /api/nano-banana/photos/{photo_id}/process",
             "test_process": "POST /api/nano-banana/test/process-photo/{photo_id}",
+            "test_batch": "POST /api/nano-banana/test-batch",
         }
     }
