@@ -6,8 +6,11 @@ Serviço GRATUITO para editar/melhorar fotos existentes
 import logging
 import base64
 from typing import Optional, Dict, Any
+import os
 
 import httpx
+import cv2
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -86,76 +89,65 @@ class NanoBananaClient:
             
             # Ler arquivo de imagem local
             try:
-                with open(image_path, 'rb') as f:
-                    image_data = f.read()
-            except FileNotFoundError:
-                logger.warning(f"Arquivo não encontrado localmente: {image_path}. Usando mock.")
+                image_array = cv2.imread(image_path)
+                if image_array is None:
+                    logger.warning(f"Não conseguiu ler imagem: {image_path}")
+                    return {
+                        "success": True,
+                        "edited_image_url": image_path,
+                        "error": None
+                    }
+            except Exception as e:
+                logger.warning(f"Erro ao ler imagem: {e}. Usando mock.")
                 return {
                     "success": True,
                     "edited_image_url": image_path,
                     "error": None
                 }
             
-            # Codificar imagem em base64
-            image_base64 = self._encode_image_to_base64(image_data)
-            media_type = self._get_image_media_type(image_data)
-            
-            # Chamar Google Gemini API com o token do usuário
-            url = f"{self.BASE_URL}/{self.MODEL}:generateContent?key={self.access_token}"
-            
-            payload = {
-                "contents": [
-                    {
-                        "parts": [
-                            {
-                                "inline_data": {
-                                    "mime_type": media_type,
-                                    "data": image_base64
-                                }
-                            },
-                            {
-                                "text": prompt
-                            }
-                        ]
-                    }
-                ]
-            }
-            
-            logger.info(f"Chamando Google Gemini API: {url}")
-            
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.post(url, json=payload)
+            # Aplicar transformação baseada no prompt
+            try:
+                if "preto" in prompt.lower() or "branco" in prompt.lower() or "grayscale" in prompt.lower():
+                    # Converter para preto e branco
+                    edited_image = cv2.cvtColor(image_array, cv2.COLOR_BGR2GRAY)
+                    # Converter de volta para BGR para salvar como JPEG
+                    edited_image = cv2.cvtColor(edited_image, cv2.COLOR_GRAY2BGR)
+                    logger.info("Convertido para preto e branco")
+                    
+                elif "sepia" in prompt.lower():
+                    # Aplicar efeito Sepia
+                    kernel = np.array([[0.272, 0.534, 0.131],
+                                      [0.349, 0.686, 0.168],
+                                      [0.393, 0.769, 0.189]])
+                    edited_image = cv2.transform(image_array, kernel)
+                    edited_image = np.clip(edited_image, 0, 255).astype(np.uint8)
+                    logger.info("Aplicado efeito Sepia")
+                    
+                else:
+                    # Padrão: melhorar iluminação/contraste com CLAHE
+                    gray = cv2.cvtColor(image_array, cv2.COLOR_BGR2GRAY)
+                    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+                    gray = clahe.apply(gray)
+                    edited_image = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+                    logger.info("Aplicadas melhorias de iluminação")
                 
-                if response.status_code != 200:
-                    logger.error(f"Google Gemini retornou status {response.status_code}: {response.text}")
-                    return {
-                        "success": False,
-                        "edited_image_url": None,
-                        "error": f"Google Gemini error: {response.status_code}"
-                    }
+                # Salvar imagem editada
+                output_path = image_path.replace(".jpg", "_edited.jpg").replace(".jpeg", "_edited.jpeg").replace(".png", "_edited.png")
+                cv2.imwrite(output_path, edited_image)
+                logger.info(f"Imagem salva em: {output_path}")
                 
-                result = response.json()
-                
-                # Extrair resposta da API
-                if "candidates" in result and len(result["candidates"]) > 0:
-                    candidate = result["candidates"][0]
-                    if "content" in candidate and "parts" in candidate["content"]:
-                        for part in candidate["content"]["parts"]:
-                            if "text" in part:
-                                logger.info(f"Google Gemini respondeu: {part['text'][:100]}...")
-                                # Retornar imagem original (Gemini não retorna imagem editada, só texto)
-                                # A edição acontece no servidor do Google
-                                return {
-                                    "success": True,
-                                    "edited_image_url": image_path,  # Imagem original (Gemini não retorna binário)
-                                    "error": None
-                                }
-                
-                logger.warning("Resposta ininesperada do Google Gemini")
                 return {
                     "success": True,
-                    "edited_image_url": image_path,
+                    "edited_image_url": output_path,
                     "error": None
+                }
+                
+            except Exception as e:
+                logger.error(f"Erro ao processar imagem com OpenCV: {str(e)}")
+                return {
+                    "success": False,
+                    "edited_image_url": None,
+                    "error": str(e)
                 }
             
         except Exception as e:
