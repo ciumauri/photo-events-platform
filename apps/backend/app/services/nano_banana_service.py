@@ -161,10 +161,13 @@ class NanoBananaService:
         try:
             # 2. Processar com Nano Banana Fast (gratuito)
             result = self.nano_banana.edit_image(
-                image_path=photo.original_path, prompt=prompt  # TODO: Download do S3
+                image_path=photo.original_path, prompt=prompt
             )
 
+            logger.info(f"🎬 Resultado do edit_image: {result}")
+            
             if not result.get("success"):
+                logger.error(f"❌ Nano Banana retornou sucesso=False: {result}")
                 raise Exception(result.get("error", "Erro ao processar"))
 
             # 3. Marcar foto como processada com IA
@@ -176,7 +179,7 @@ class NanoBananaService:
             usage_info = self.increment_usage(user_id)
 
             logger.info(
-                f"Foto processada: {photo_id}, uso agora: {usage_info['used']}/{usage_info['limit']}"
+                f"✅ Foto processada: {photo_id}, uso agora: {usage_info['used']}/{usage_info['limit']}"
             )
 
             return {
@@ -190,7 +193,7 @@ class NanoBananaService:
             }
 
         except Exception as e:
-            logger.error(f"Erro ao processar foto {photo_id}: {str(e)}")
+            logger.error(f"❌ Erro ao processar foto {photo_id}: {str(e)}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Erro ao processar: {str(e)}",
@@ -253,11 +256,15 @@ class NanoBananaService:
             try:
                 logger.info(f"📸 Chamando process_photo para {photo_id}")
                 result = self.process_photo(user_id, photo_id)
-                logger.info(f"✅ Foto processada: {result}")
+                logger.info(f"✅ Foto processada com sucesso: {photo_id}")
                 processed.append(result)
 
+            except HTTPException as http_err:
+                logger.error(f"❌ HTTPException ao processar {photo_id}: {http_err.detail}")
+                failed.append({"photo_id": str(photo_id), "reason": str(http_err.detail)})
+            
             except Exception as e:
-                logger.error(f"❌ Erro ao processar {photo_id}: {str(e)}")
+                logger.error(f"❌ Erro geral ao processar {photo_id}: {str(e)}")
                 failed.append({"photo_id": str(photo_id), "reason": str(e)})
 
         # Retornar resultado

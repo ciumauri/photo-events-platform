@@ -246,6 +246,38 @@ class StorageService:
             print(f"Erro ao gerar URL pública: {str(e)}")
             return None
 
+    def download_file(self, s3_path: str) -> bytes:
+        """
+        Faz download de um arquivo do S3
+
+        Args:
+            s3_path: Caminho S3 da foto (ex: s3://bucket/photos/...)
+
+        Returns:
+            Bytes do arquivo
+
+        Raises:
+            Exception se arquivo não encontrado ou erro ao fazer download
+        """
+        try:
+            # Extrair bucket e key
+            if s3_path.startswith("s3://"):
+                path_parts = s3_path.replace("s3://", "").split("/", 1)
+                bucket = path_parts[0]
+                key = path_parts[1] if len(path_parts) > 1 else ""
+            else:
+                bucket = self.bucket_name
+                key = s3_path
+
+            # Fazer download
+            response = self.s3_client.get_object(Bucket=bucket, Key=key)
+            return response['Body'].read()
+
+        except ClientError as e:
+            if e.response['Error']['Code'] == 'NoSuchKey':
+                raise FileNotFoundError(f"Arquivo não encontrado no S3: {s3_path}")
+            raise Exception(f"Erro ao fazer download do arquivo: {str(e)}")
+
     def delete_photo(self, s3_path: str) -> bool:
         """
         Deleta uma foto do storage

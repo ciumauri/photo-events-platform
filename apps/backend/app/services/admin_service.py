@@ -83,13 +83,13 @@ class AdminService:
         self.db.commit()
 
     def get_storage_stats(self) -> dict:
-        """Retorna estatísticas de armazenamento: total de usuários, álbuns, fotos; por fotógrafo."""
+        """Retorna estatísticas de armazenamento: total de usuários, eventos, fotos; por fotógrafo."""
         total_users = self.db.scalar(select(func.count()).select_from(User)) or 0
-        total_albums = self.db.scalar(select(func.count()).select_from(Album)) or 0
+        total_events = self.db.scalar(select(func.count()).select_from(Album)) or 0
         total_photos = self.db.scalar(select(func.count()).select_from(Photo)) or 0
         photographers = (
             self.db.execute(
-                select(User.id, User.email, User.slug, func.count(Album.id).label("albums_count"))
+                select(User.id, User.email, User.slug, func.count(Album.id).label("events_count"))
                 .outerjoin(Album, Album.photographer_id == User.id)
                 .where(User.role == UserRole.PHOTOGRAPHER)
                 .group_by(User.id, User.email, User.slug)
@@ -104,12 +104,12 @@ class AdminService:
                 "user_id": str(row[0]),
                 "email": row[1],
                 "slug": row[2],
-                "albums_count": row[3],
+                "events_count": row[3],
                 "photos_count": photo_count,
             })
         return {
             "total_users": total_users,
-            "total_albums": total_albums,
+            "total_events": total_events,
             "total_photos": total_photos,
             "by_photographer": by_photographer,
         }

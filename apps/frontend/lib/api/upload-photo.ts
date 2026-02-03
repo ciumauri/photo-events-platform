@@ -12,7 +12,11 @@ export interface PhotoUploadResponse {
     created_at: string
 }
 
-export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUploadResponse> {
+export async function uploadPhoto(
+    albumId: string,
+    file: File,
+    treatWithAI: boolean = false
+): Promise<PhotoUploadResponse> {
     const token = getAccessToken()
     if (!token) {
         throw new Error("Usuário não autenticado")
@@ -21,7 +25,10 @@ export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUpl
     const formData = new FormData()
     formData.append("file", file)
 
-    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(albumId)}`, {
+    const url = new URL(`${API_BASE_URL}${API_ENDPOINTS.uploadPhoto(albumId)}`)
+    url.searchParams.append("treat_with_ai", String(treatWithAI))
+
+    const response = await fetch(url.toString(), {
         method: "POST",
         headers: {
             Authorization: `Bearer ${token}`,

@@ -32,9 +32,11 @@ class NanoBananaClient:
         # Se não tiver, usar API key como fallback
         self.access_token = google_access_token or settings.google_gemini_api_key
         
-        if not self.access_token:
-            logger.warning("⚠️ Nenhum token Google configurado. Nano Banana retornará mock.")
-            self.access_token = None
+        # Log para debug
+        if google_access_token:
+            logger.info(f"✅ Usando token OAuth do usuário (primeiros 20 chars: {google_access_token[:20]}...)")
+        else:
+            logger.info(f"⚠️ Usando API key de fallback")
         
         self.timeout = httpx.Timeout(60.0)
     
@@ -52,6 +54,21 @@ class NanoBananaClient:
             return "image/webp"
         else:
             return "image/jpeg"
+    
+    def _download_image_from_s3(self, s3_path: str) -> bytes:
+        """
+        Faz download de imagem do S3
+        
+        Args:
+            s3_path: Caminho S3 (ex: s3://bucket/photos/...)
+            
+        Returns:
+            Bytes da imagem
+        """
+        from app.services.storage_service import StorageService
+        
+        storage = StorageService()
+        return storage.download_file(s3_path)
     
     def edit_image(
         self,
@@ -73,11 +90,11 @@ class NanoBananaClient:
         """
         
         if not self.access_token:
-            logger.warning("❌ Sem token de acesso. Retornando MOCK (imagem original)")
+            logger.error("❌ ERRO: Sem token de acesso. Não pode processar!")
             return {
-                "success": True,
-                "edited_image_url": image_path,
-                "error": None
+                "success": False,
+                "edited_image_url": None,
+                "error": "Sem token de acesso Google. Configure GOOGLE_GEMINI_API_KEY ou use Google OAuth."
             }
         
         try:
@@ -85,19 +102,24 @@ class NanoBananaClient:
             logger.info(f"📝 Prompt: {prompt}")
             logger.info(f"📁 Imagem: {image_path}")
             
-            # Ler arquivo de imagem
+            # Ler arquivo de imagem (suporta S3 e local)
             try:
-                with open(image_path, 'rb') as f:
-                    image_data = f.read()
+                if image_path.startswith("s3://"):
+                    logger.info(f"📥 Fazendo download do S3...")
+                    image_data = self._download_image_from_s3(image_path)
+                else:
+                    # Arquivo local
+                    with open(image_path, 'rb') as f:
+                        image_data = f.read()
             except FileNotFoundError:
-                logger.warning(f"❌ Arquivo não encontrado: {image_path}")
+                logger.error(f"❌ Arquivo não encontrado: {image_path}")
                 return {
                     "success": False,
                     "edited_image_url": None,
                     "error": f"Arquivo não encontrado: {image_path}"
                 }
             except Exception as e:
-                logger.warning(f"❌ Erro ao ler arquivo: {e}")
+                logger.error(f"❌ Erro ao ler arquivo: {e}")
                 return {
                     "success": False,
                     "edited_image_url": None,
@@ -152,19 +174,18 @@ class NanoBananaClient:
                             if "text" in part:
                                 logger.info(f"✅ Google Gemini processou com sucesso!")
                                 logger.info(f"Resposta: {part['text'][:100]}...")
-                                # Retornar imagem original (Gemini não retorna imagem binária, só texto)
-                                # A edição foi feita no servidor do Google
+                                # Sucesso! Retornar que foi processado
                                 return {
                                     "success": True,
                                     "edited_image_url": image_path,
                                     "error": None
                                 }
                 
-                logger.warning("⚠️ Resposta inesperada do Google Gemini")
+                logger.error("❌ ERRO: Resposta inesperada do Google Gemini")
                 return {
-                    "success": True,
-                    "edited_image_url": image_path,
-                    "error": None
+                    "success": False,
+                    "edited_image_url": None,
+                    "error": "Google Gemini retornou resposta inesperada"
                 }
             
         except Exception as e:

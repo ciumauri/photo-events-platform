@@ -21,12 +21,16 @@ router = APIRouter(prefix="/api/photos", tags=["photos"])
 async def upload_photo(
     album_id: UUID,
     file: UploadFile = File(...),
+    treat_with_ai: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     """
     Faz upload de uma foto para um álbum
     Apenas fotógrafos podem fazer upload
+    
+    Query Parameters:
+    - treat_with_ai: Se True, processa com Nano Banana antes de salvar no S3
     """
     # Validar tipo de arquivo
     if not file.content_type or not file.content_type.startswith("image/"):
@@ -43,6 +47,7 @@ async def upload_photo(
             file_content=file_content,
             filename=file.filename or "photo.jpg",
             photographer_id=current_user.id,
+            treat_with_ai=treat_with_ai,
         )
 
         # Extrair atributos diretamente para evitar problemas de serialização

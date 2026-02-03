@@ -67,7 +67,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       const uploadPromise = (async () => {
         try {
           setUploadProgress((fileIndex / files.length) * 100)
-          const uploadResponse = await uploadPhoto(albumId, file)
+          const uploadResponse = await uploadPhoto(albumId, file, treatWithAI)
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
@@ -87,17 +87,36 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
         description: `${successfulUploads.length} foto(s) foram enviadas.`,
       })
 
-      // Se marcou para tratar com IA, chamar processamento
-      console.log(`treatWithAI=${treatWithAI}, photoIds.length=${photoIds.length}, albumId=${albumId}`)
-      if (treatWithAI && photoIds.length > 0) {
-        try {
-          console.log(`✨ INICIANDO PROCESSAMENTO COM IA PARA ${photoIds.length} FOTOS!`)
-          console.log(`Photo IDs: ${photoIds.join(", ")}`)
-          await batchProcessAlbum(albumId, photoIds)
-          toast.success("Processamento com IA iniciado!", {
-            description: "As fotos serão processadas em breve.",
-          })
-        } catch (processError) {
+      // Se marcou para tratar com IA durante upload, NÃO chamar batch process novamente
+      // porque já foi processado durante o upload
+      if (!treatWithAI && photoIds.length > 0) {
+        // Apenas atualizar a lista de fotos
+        console.log(`Fotos salvas sem processamento de IA: ${photoIds.length}`)
+      } else if (treatWithAI && photoIds.length > 0) {
+        console.log(`✨ Fotos já foram processadas com IA durante o upload!`)
+        toast.success("Fotos processadas com IA!", {
+          description: "O processamento foi feito durante o upload.",
+        })
+      }
+      
+      // Aguardar um pouco e recarregar
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      if (onUploadSuccess) {
+        onUploadSuccess()
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Erro ao fazer upload"
+      setError(errorMessage)
+      toast.error("Erro ao fazer upload", {
+        description: errorMessage,
+      })
+    } finally {
+      setIsUploading(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
+    }
+  }
           console.error("Erro ao iniciar processamento com IA:", processError)
           // Não falhar o upload se a IA falhar
           toast.warning("Upload OK, mas houve erro ao iniciar processamento com IA", {

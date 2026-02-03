@@ -423,12 +423,12 @@ export default function AdminPage() {
                     <Card className="border-border bg-card">
                       <CardHeader className="flex flex-row items-center justify-between pb-2">
                         <CardTitle className="text-sm font-medium text-muted-foreground">
-                          Álbuns
+                          Eventos
                         </CardTitle>
                         <Camera className="h-4 w-4 text-muted-foreground" />
                       </CardHeader>
                       <CardContent>
-                        <p className="text-2xl font-bold">{storage.total_albums}</p>
+                        <p className="text-2xl font-bold">{storage.total_events}</p>
                       </CardContent>
                     </Card>
                     <Card className="border-border bg-card">
@@ -472,7 +472,7 @@ export default function AdminPage() {
                               <TableRow key={p.user_id} className="border-border">
                                 <TableCell className="font-medium">{p.email}</TableCell>
                                 <TableCell className="text-muted-foreground">{p.slug || "—"}</TableCell>
-                                <TableCell className="text-right">{p.albums_count}</TableCell>
+                                <TableCell className="text-right">{p.events_count}</TableCell>
                                 <TableCell className="text-right">{p.photos_count}</TableCell>
                               </TableRow>
                             ))

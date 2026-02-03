@@ -31,6 +31,7 @@ class PhotoService:
         file_content: bytes,
         filename: str,
         photographer_id: UUID,
+        treat_with_ai: bool = False,
     ) -> Photo:
         """
         Faz upload de uma foto para o álbum
@@ -40,6 +41,7 @@ class PhotoService:
             file_content: Conteúdo do arquivo em bytes
             filename: Nome do arquivo
             photographer_id: ID do fotógrafo (para validação)
+            treat_with_ai: Se True, processa com Nano Banana antes de salvar
 
         Returns:
             Foto criada
@@ -54,6 +56,38 @@ class PhotoService:
 
         # Criar ID da foto
         photo_id = uuid.uuid4()
+
+        # Se precisa processar com IA, fazer isso ANTES de salvar no S3
+        if treat_with_ai:
+            from app.core.nano_banana_client import NanoBananaClient
+            from app.core.config import settings
+            import tempfile
+            import os
+            
+            # Salvar arquivo temporário
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
+                tmp.write(file_content)
+                tmp_path = tmp.name
+            
+            try:
+                # Tentar processar com Nano Banana
+                client = NanoBananaClient(google_access_token=None)  # Usar token do usuário se tiver
+                result = client.edit_image(tmp_path)
+                
+                if not result.get("success"):
+                    raise ValueError(f"Nano Banana error: {result.get('error')}")
+                
+                # Sucesso! Arquivo foi processado
+                # Agora ler o arquivo novamente para upload
+                with open(tmp_path, 'rb') as f:
+                    file_content = f.read()
+            
+            finally:
+                # Limpar arquivo temporário
+                try:
+                    os.unlink(tmp_path)
+                except:
+                    pass
 
         # Fazer upload da foto original (privada)
         original_file = BytesIO(file_content)
@@ -111,6 +145,8 @@ class PhotoService:
             watermark_path=watermark_path,
             thumbnail_path=thumbnail_path,
             face_embedding=face_embedding,
+            treat_with_ai=treat_with_ai,
+            ai_processed=treat_with_ai,  # Se foi processado com IA, marcar como processado
         )
 
         created_photo = self.repository.create(photo)

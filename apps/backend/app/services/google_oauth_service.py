@@ -238,10 +238,49 @@ class GoogleOAuthService:
         Raises:
             HTTPException: Se não conseguir renovar
         """
-        # TODO: Implementar armazenamento de tokens no usuário
-        # Por enquanto, retornar None (será implementado na Fase 3.2)
+        # Se não tem token, retornar None
+        if not user.google_access_token:
+            logger.warning(f"Usuário {user.email} não tem token Google")
+            return None
         
-        return None
+        # Verificar se token expirou
+        if user.google_token_expires_at:
+            now = datetime.utcnow()
+            # Se expira em menos de 5 minutos, renovar
+            if user.google_token_expires_at <= now + timedelta(minutes=5):
+                logger.info(f"Token expirou ou vai expirar em breve. Renovando...")
+                
+                if not user.google_refresh_token:
+                    logger.error(f"Usuário {user.email} não tem refresh token")
+                    return None
+                
+                try:
+                    # Renovar token
+                    result = self.refresh_access_token(user.google_refresh_token)
+                    new_access_token = result.get("access_token")
+                    
+                    # Atualizar no banco
+                    user.google_access_token = new_access_token
+                    expires_in = result.get("expires_in", 3600)
+                    user.google_token_expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+                    
+                    # Se retornar novo refresh token, atualizar também
+                    if "refresh_token" in result:
+                        user.google_refresh_token = result.get("refresh_token")
+                    
+                    db.add(user)
+                    db.commit()
+                    
+                    logger.info(f"✅ Token renovado para {user.email}")
+                    return new_access_token
+                
+                except Exception as e:
+                    logger.error(f"Erro ao renovar token: {str(e)}")
+                    return None
+        
+        # Token válido
+        logger.info(f"✅ Token válido para {user.email}")
+        return user.google_access_token
 
 
 # Instância global
