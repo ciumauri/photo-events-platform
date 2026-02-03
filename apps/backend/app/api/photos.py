@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/photos", tags=["photos"])
 async def upload_photo(
     album_id: UUID,
     file: UploadFile = File(...),
-    treat_with_ai: bool = False,
+    treat_with_ai: str = "false",  # Receber como string
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
@@ -30,8 +30,18 @@ async def upload_photo(
     Apenas fotógrafos podem fazer upload
     
     Query Parameters:
-    - treat_with_ai: Se True, processa com Nano Banana antes de salvar no S3
+    - treat_with_ai: Se "true", processa com Nano Banana antes de salvar no S3
     """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    # Converter string para booleano
+    treat_with_ai_bool = treat_with_ai.lower() == "true"
+    
+    logger.info(f"🔥🔥🔥 UPLOAD ENDPOINT CHAMADO!")
+    logger.info(f"treat_with_ai={treat_with_ai} (string) -> {treat_with_ai_bool} (bool)")
+    logger.info(f"user: {current_user.email}")
+    
     # Validar tipo de arquivo
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Arquivo deve ser uma imagem")
@@ -47,7 +57,7 @@ async def upload_photo(
             file_content=file_content,
             filename=file.filename or "photo.jpg",
             photographer_id=current_user.id,
-            treat_with_ai=treat_with_ai,
+            treat_with_ai=treat_with_ai_bool,  # Passar como boolean
             google_access_token=current_user.google_access_token,
         )
 

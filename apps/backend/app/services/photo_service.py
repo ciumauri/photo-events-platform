@@ -69,6 +69,11 @@ class PhotoService:
             import tempfile
             import os
             
+            logger.info(f"🔥 TRATANDO COM IA!")
+            logger.info(f"google_access_token recebido: {google_access_token[:30] if google_access_token else 'NONE'}...")
+            logger.info(f"Token é None? {google_access_token is None}")
+            logger.info(f"Token é string vazia? {google_access_token == ''}")
+            
             # Salvar arquivo temporário
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
                 tmp.write(file_content)
