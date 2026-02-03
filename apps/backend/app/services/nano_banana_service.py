@@ -144,7 +144,7 @@ class NanoBananaService:
         self,
         user_id: UUID,
         photo_id: UUID,
-        prompt: str = "Melhore a iluminação, cores e contraste"
+        prompt: str = "Converta a imagem para preto e branco (grayscale)"
     ) -> dict:
         """
         Processa uma foto com Nano Banana Fast
