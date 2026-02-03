@@ -240,18 +240,24 @@ class NanoBananaService:
         failed = []
 
         # Fase 2: Processar fotos que passaram
+        logger.info(f"🔥 FASE 2: Processando {len(photos_to_process)} fotos")
         for photo_id in photos_to_process:
+            logger.info(f"🔄 Processando foto: {photo_id}")
             # Verificar se atingiu limite
             usage = self.db.query(NanoBananaUsage).filter_by(user_id=user_id).first()
             if usage.photos_processed_this_month >= usage.monthly_limit:
+                logger.warning(f"⛔ Limite atingido para foto {photo_id}")
                 failed.append({"photo_id": str(photo_id), "reason": "Limite mensal atingido"})
                 break
 
             try:
+                logger.info(f"📸 Chamando process_photo para {photo_id}")
                 result = self.process_photo(user_id, photo_id)
+                logger.info(f"✅ Foto processada: {result}")
                 processed.append(result)
 
             except Exception as e:
+                logger.error(f"❌ Erro ao processar {photo_id}: {str(e)}")
                 failed.append({"photo_id": str(photo_id), "reason": str(e)})
 
         # Retornar resultado
