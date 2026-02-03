@@ -117,7 +117,7 @@ export default function LoginPage() {
                 disabled={isLoading}
               >
                 <Mail className="mr-2 h-4 w-4" />
-                Entrar com Google (Nano Banana)
+                Entrar com Google
               </Button>
               
               {/* Divisor */}

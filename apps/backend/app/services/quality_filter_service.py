@@ -1,5 +1,5 @@
 """
-Serviço de pré-filtro de qualidade para Nano Banana
+Serviço de pré-filtro de qualidade para processamento com IA
 Detecta: desfoque, duplicatas, resolução, etc
 """
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class QualityFilterService:
-    """Serviço para verificar qualidade de imagens antes de processar com Nano Banana"""
+    """Serviço para verificar qualidade de imagens antes de processar com IA (Hugging Face/Pillow)"""
     
     # Thresholds
     MIN_BLUR_VARIANCE = 100  # Laplacian variance threshold

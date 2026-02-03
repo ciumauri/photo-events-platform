@@ -10,7 +10,7 @@ import {
   deleteGeminiApiKey,
   type GeminiApiKeyResponse,
 } from "@/lib/api/auth"
-import { validateApiKey as validateApiKeyRequest } from "@/lib/api/nano-banana"
+import { validateApiKey as validateApiKeyRequest } from "@/lib/api/photo-ai"
 import { toast } from "@/lib/utils/toast"
 
 interface UseGeminiApiKeyReturn {

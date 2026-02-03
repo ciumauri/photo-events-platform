@@ -1,5 +1,5 @@
 """
-Serviço de Google OAuth 2.0 para Nano Banana
+Serviço de Google OAuth 2.0
 Gerencia autenticação e tokens Google do usuário
 """
 

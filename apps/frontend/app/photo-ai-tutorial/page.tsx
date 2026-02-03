@@ -14,11 +14,10 @@ import {
   CheckCircle,
   AlertCircle,
   Zap,
-  Download,
   ArrowRight,
 } from "lucide-react"
 
-export default function NanoBananaTutorialPage() {
+export default function PhotoAITutorialPage() {
   const [expandedStep, setExpandedStep] = useState<number | null>(0)
 
   const steps = [
@@ -85,28 +84,26 @@ export default function NanoBananaTutorialPage() {
       <Header />
       <main className="min-h-screen bg-gradient-to-b from-background to-muted/20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          {/* Header */}
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-2 mb-4">
               <Sparkles className="h-8 w-8 text-purple-500" />
-              <h1 className="text-4xl font-bold">Nano Banana</h1>
+              <h1 className="text-4xl font-bold">Melhorar com IA</h1>
               <Sparkles className="h-8 w-8 text-purple-500" />
             </div>
             <p className="text-xl text-muted-foreground mb-2">Melhore suas fotos com IA em poucos cliques</p>
             <Badge className="bg-gradient-to-r from-purple-500 to-pink-500">Para Fotógrafos</Badge>
           </div>
 
-          {/* Importante Card */}
           <Card className="mb-8 border-blue-200 bg-blue-50">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-blue-900">
                 <AlertCircle className="h-5 w-5" />
-                O que é Nano Banana?
+                O que é Melhorar com IA?
               </CardTitle>
             </CardHeader>
             <CardContent className="text-blue-900">
               <p className="mb-3">
-                Nano Banana é um serviço que <strong>melhora suas fotos automaticamente usando IA</strong>. Ele ajusta:
+                Melhorar com IA é um recurso que <strong>melhora suas fotos automaticamente usando IA</strong> (Hugging Face ou processamento local). Ajusta:
               </p>
               <ul className="space-y-2 ml-4">
                 <li className="flex items-start gap-2">
@@ -134,7 +131,6 @@ export default function NanoBananaTutorialPage() {
             </CardContent>
           </Card>
 
-          {/* Passo a Passo */}
           <div className="space-y-3 mb-12">
             <h2 className="text-2xl font-bold mb-6">Passo a Passo</h2>
             {steps.map((step) => (
@@ -178,7 +174,6 @@ export default function NanoBananaTutorialPage() {
             ))}
           </div>
 
-          {/* Limite Card */}
           <Card className="mb-8 border-green-200 bg-green-50">
             <CardHeader>
               <CardTitle className="text-green-900">Limite Mensal de Fotos</CardTitle>
@@ -204,7 +199,6 @@ export default function NanoBananaTutorialPage() {
             </CardContent>
           </Card>
 
-          {/* Dicas Card */}
           <Card className="mb-8">
             <CardHeader>
               <CardTitle>💡 Dicas Importantes</CardTitle>
@@ -233,7 +227,7 @@ export default function NanoBananaTutorialPage() {
                 <div>
                   <p className="font-semibold text-sm mb-1">Sem Custo Extra</p>
                   <p className="text-sm text-muted-foreground">
-                    Nano Banana está incluído em sua assinatura mensual
+                    Melhorar com IA está incluído em sua assinatura mensal
                   </p>
                 </div>
               </div>
@@ -249,7 +243,6 @@ export default function NanoBananaTutorialPage() {
             </CardContent>
           </Card>
 
-          {/* CTA */}
           <div className="text-center">
             <h2 className="text-2xl font-bold mb-4">Pronto para começar?</h2>
             <Link href="/meus-albuns">

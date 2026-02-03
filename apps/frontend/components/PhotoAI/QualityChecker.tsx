@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { adminCheckPhotoQuality } from '@/lib/api/nano-banana'
+import { adminCheckPhotoQuality } from '@/lib/api/photo-ai'
 
 interface QualityCheckerProps {
   photoId: string
@@ -76,7 +76,7 @@ export function QualityChecker({ photoId, onProcessClick }: QualityCheckerProps)
 
       <div className={`p-3 rounded text-center mb-4 ${result.can_process ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>
         {result.can_process ? (
-          <p className="font-semibold">✅ Foto pode ser processada com Nano Banana</p>
+          <p className="font-semibold">✅ Foto pode ser processada com IA</p>
         ) : (
           <p className="font-semibold">❌ Foto não pode ser processada</p>
         )}

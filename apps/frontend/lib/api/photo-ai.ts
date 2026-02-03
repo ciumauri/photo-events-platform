@@ -1,12 +1,12 @@
 /**
- * API client para Nano Banana (Image Processing)
- * Modelo: Assinatura anual com limite mensal de fotos processadas
+ * API client para processamento de imagens com IA (Hugging Face / processamento local).
+ * Processamento no upload: use treat_with_ai em upload-photo.ts.
  */
 
 import { API_BASE_URL } from './config'
 import { getAccessToken } from './auth'
 
-const NANO_BANANA_API = `${API_BASE_URL}/api/nano-banana`
+const PHOTO_AI_API = `${API_BASE_URL}/api/photo-ai`
 
 interface UsageInfo {
   photos_processed_this_month: number
@@ -35,7 +35,7 @@ interface ProcessPhotoResponse {
   usage_remaining: number
 }
 
-async function nanoBananaFetch(
+async function photoAiFetch(
   path: string,
   options: RequestInit = {}
 ): Promise<any> {
@@ -44,7 +44,7 @@ async function nanoBananaFetch(
     throw new Error('Não autenticado')
   }
 
-  const response = await fetch(`${NANO_BANANA_API}${path}`, {
+  const response = await fetch(`${PHOTO_AI_API}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -71,18 +71,17 @@ async function nanoBananaFetch(
  * Obter informações de uso mensal do usuário
  */
 export async function getUsageInfo(): Promise<UsageInfo> {
-  return nanoBananaFetch('/usage')
+  return photoAiFetch('/usage')
 }
 
 /**
  * Processar um álbum inteiro em batch (main endpoint)
- * Este é o endpoint principal para o novo modelo
  */
 export async function batchProcessAlbum(
   albumId: string,
   photoIds: string[]
 ): Promise<BatchProcessResult> {
-  return nanoBananaFetch(`/albums/${albumId}/import-batch`, {
+  return photoAiFetch(`/albums/${albumId}/import-batch`, {
     method: 'POST',
     body: JSON.stringify({
       photo_ids: photoIds,
@@ -91,12 +90,12 @@ export async function batchProcessAlbum(
 }
 
 /**
- * Processar uma foto individual com Nano Banana
+ * Processar uma foto individual com IA
  */
 export async function processPhoto(
   photoId: string
 ): Promise<ProcessPhotoResponse> {
-  return nanoBananaFetch(`/photos/${photoId}/process`, {
+  return photoAiFetch(`/photos/${photoId}/process`, {
     method: 'POST',
     body: JSON.stringify({}),
   })
@@ -104,34 +103,30 @@ export async function processPhoto(
 
 interface EditImageRequest {
   prompt: string
-  original_image_b64: string // Imagem em base64 (com ou sem prefixo data:image/...)
+  original_image_b64: string
 }
 
 interface EditImageResponse {
   success: boolean
-  image_b64?: string // Imagem editada em base64 (formato: data:image/png;base64,...)
+  image_b64?: string
   message: string
 }
 
 /**
- * Valida uma API Key do Google Gemini sem fazer processamento de imagem
- * 
- * @param apiKey - API Key a ser validada
- * @returns Se a chave é válida e mensagem
+ * Valida uma API Key (BYOK - Gemini ou outro provedor)
  */
 export async function validateApiKey(apiKey: string): Promise<{ valid: boolean; message: string }> {
   const token = getAccessToken()
-  
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   }
-  
-  // Adicionar token se disponível (opcional para validação)
+
   if (token) {
     headers.Authorization = `Bearer ${token}`
   }
 
-  const response = await fetch(`${NANO_BANANA_API}/validate-api-key`, {
+  const response = await fetch(`${PHOTO_AI_API}/validate-api-key`, {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -157,15 +152,7 @@ export async function validateApiKey(apiKey: string): Promise<{ valid: boolean; 
 }
 
 /**
- * Edita uma imagem usando Nano Banana com a chave do usuário (BYOK)
- * 
- * Este endpoint permite que o usuário use sua própria API Key do Google Gemini,
- * passando-a no header 'user-key'. A imagem editada é retornada em base64.
- * 
- * @param prompt - Descrição do que editar na imagem
- * @param originalImageBase64 - Imagem original em base64 (com ou sem prefixo data:image/...)
- * @param userApiKey - API Key do Google Gemini do usuário (opcional se já cadastrada no banco)
- * @returns Imagem editada em base64
+ * Edita uma imagem com IA (BYOK ou chave do sistema).
  */
 export async function editImage(
   prompt: string,
@@ -182,12 +169,11 @@ export async function editImage(
     Authorization: `Bearer ${token}`,
   }
 
-  // Adicionar chave do usuário no header se fornecida
   if (userApiKey) {
     headers['user-key'] = userApiKey
   }
 
-  const response = await fetch(`${NANO_BANANA_API}/edit-image`, {
+  const response = await fetch(`${PHOTO_AI_API}/edit-image`, {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -210,15 +196,11 @@ export async function editImage(
   return response.json()
 }
 
-/**
- * Deprecated - Funções antigas para compatibilidade
- */
 export async function adminGetTokenBalance(): Promise<UsageInfo> {
   return getUsageInfo()
 }
 
 export async function adminCheckPhotoQuality(photoId: string): Promise<any> {
-  console.warn('adminCheckPhotoQuality is deprecated')
   return { photo_id: photoId, passed: true, can_process: true }
 }
 
@@ -227,11 +209,9 @@ export async function adminProcessPhoto(photoId: string): Promise<ProcessPhotoRe
 }
 
 export async function adminGetTransactions(): Promise<any[]> {
-  console.warn('adminGetTransactions is deprecated in new model')
   return []
 }
 
 export async function adminUpgradePlan(): Promise<any> {
-  console.warn('adminUpgradePlan is deprecated - handled by subscription')
   return { success: false }
 }

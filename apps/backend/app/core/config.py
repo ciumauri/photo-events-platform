@@ -54,10 +54,11 @@ class Settings(BaseSettings):
     sendgrid_from_email: str = "noreply@registraae.com"
     sendgrid_from_name: str = "Registraaê"
 
-    # Google Gemini (Nano Banana)
+    # Processamento com IA (Hugging Face ou Pillow local — substitui Gemini)
+    huggingface_token: str = ""  # Token em https://huggingface.co/settings/tokens (opcional; sem token usa Pillow)
+    ai_processing_enabled: bool = True
+    # Deprecated (não usado no upload; mantido para compatibilidade com rotas antigas)
     google_gemini_api_key: str = ""
-    nano_banana_enabled: bool = True
-    nano_banana_default_tokens_free: int = 50
 
     # Google OAuth 2.0
     google_oauth_client_id: str = ""

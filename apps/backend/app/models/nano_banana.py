@@ -1,5 +1,5 @@
 """
-Modelos para Nano Banana - Edição de Fotos com IA Gratuita
+Modelos para uso de IA (Hugging Face) - rastreio de uso mensal por fotógrafo
 """
 
 from sqlalchemy import Column, String, Integer, DateTime, UUID, ForeignKey, Boolean
@@ -11,7 +11,7 @@ from app.core.database import Base
 
 
 class NanoBananaUsage(Base):
-    """Rastreia uso mensal de Nano Banana por fotógrafo"""
+    """Rastreia uso mensal de processamento com IA por fotógrafo (tabela legada: nano_banana_usage)"""
     
     __tablename__ = "nano_banana_usage"
     

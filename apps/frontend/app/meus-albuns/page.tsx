@@ -24,7 +24,7 @@ import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { PhotoUpload } from '@/components/photo-upload';
 import { AlbumFormDialog } from '@/components/album-form-dialog';
-import { NanoBananaModal } from '@/components/NanoBanana/NanoBananaModal';
+import { PhotoAIModal } from '@/components/PhotoAI/PhotoAIModal';
 import {
   Dialog,
   DialogContent,
@@ -41,8 +41,8 @@ export default function MeusAlbunsPage() {
   const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false);
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null);
   const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null);
-  const [nanoBananaModalOpen, setNanoBananaModalOpen] = useState(false);
-  const [nanoBananaAlbumPhotos, setNanoBananaAlbumPhotos] = useState<any[]>([]);
+  const [photoAIModalOpen, setPhotoAIModalOpen] = useState(false);
+  const [photoAIAlbumPhotos, setPhotoAIAlbumPhotos] = useState<any[]>([]);
   const [currentAlbum, setCurrentAlbum] = useState<Album | null>(null);
 
   const loadAlbums = useCallback(async () => {
@@ -210,15 +210,15 @@ export default function MeusAlbunsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Nano Banana Modal */}
+      {/* Modal Melhorar com IA */}
       {currentAlbum && (
-        <NanoBananaModal
-          isOpen={nanoBananaModalOpen}
+        <PhotoAIModal
+          isOpen={photoAIModalOpen}
           onClose={() => {
-            setNanoBananaModalOpen(false);
+            setPhotoAIModalOpen(false);
             setCurrentAlbum(null);
           }}
-          photos={nanoBananaAlbumPhotos}
+          photos={photoAIAlbumPhotos}
           album={currentAlbum}
           onSuccess={async () => {
             await loadAlbums();

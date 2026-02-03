@@ -88,9 +88,9 @@ export function Header() {
               <Link href="/meus-albuns" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Meus álbuns
               </Link>
-              <Link href="/nano-banana-tutorial" className="text-sm text-muted-foreground transition-colors hover:text-foreground flex items-center gap-1">
+              <Link href="/photo-ai-tutorial" className="text-sm text-muted-foreground transition-colors hover:text-foreground flex items-center gap-1">
                 <Sparkles className="h-3.5 w-3.5 text-purple-500" />
-                Nano Banana
+                Melhorar com IA
               </Link>
               <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Dashboard
@@ -160,9 +160,9 @@ export function Header() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/nano-banana-tutorial" className="flex items-center">
+                      <Link href="/photo-ai-tutorial" className="flex items-center">
                         <Sparkles className="mr-2 h-4 w-4 text-purple-500" />
-                        Como Usar Nano Banana
+                        Melhorar fotos com IA
                       </Link>
                     </DropdownMenuItem>
                   </>

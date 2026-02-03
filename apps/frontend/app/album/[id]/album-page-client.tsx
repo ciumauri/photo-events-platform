@@ -10,7 +10,7 @@ import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotoUpload } from "@/components/photo-upload"
-import { NanoBananaModal } from "@/components/NanoBanana/NanoBananaModal"
+import { PhotoAIModal } from "@/components/PhotoAI/PhotoAIModal"
 import { ImageEditor } from "@/components/image-editor"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -46,7 +46,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
   const [facialSearchOpen, setFacialSearchOpen] = useState(false)
   const [facialSearchModalOpen, setFacialSearchModalOpen] = useState(false)
-  const [nanoBananaModalOpen, setNanoBananaModalOpen] = useState(false)
+  const [photoAIModalOpen, setPhotoAIModalOpen] = useState(false)
   const [imageEditorOpen, setImageEditorOpen] = useState(false)
   const [photoForEditing, setPhotoForEditing] = useState<Photo | null>(null)
   
@@ -872,7 +872,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
             isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
             allPhotos={albumPhotos}
             album={album}
-            onNanoBanana={(photo) => {
+            onImproveWithAI={(photo) => {
               setPhotoForEditing(photo)
               setImageEditorOpen(true)
             }}
@@ -1006,15 +1006,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
         variant="destructive"
       />
 
-      {/* Nano Banana Modal */}
+      {/* Modal Melhorar com IA */}
       {isOwner && album && (
-        <NanoBananaModal
-          isOpen={nanoBananaModalOpen}
-          onClose={() => setNanoBananaModalOpen(false)}
+        <PhotoAIModal
+          isOpen={photoAIModalOpen}
+          onClose={() => setPhotoAIModalOpen(false)}
           photos={albumPhotos}
           album={album}
           onSuccess={() => {
-            // Recarregar fotos após sucesso
             loadAlbumData()
           }}
         />

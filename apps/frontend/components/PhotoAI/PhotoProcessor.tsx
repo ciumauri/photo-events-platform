@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { processPhoto } from '@/lib/api/nano-banana'
+import { processPhoto } from '@/lib/api/photo-ai'
 import { Loader2, CheckCircle } from 'lucide-react'
 
 interface PhotoProcessorProps {

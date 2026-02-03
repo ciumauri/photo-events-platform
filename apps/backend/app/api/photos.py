@@ -30,7 +30,7 @@ async def upload_photo(
     Apenas fotógrafos podem fazer upload
     
     Query Parameters:
-    - treat_with_ai: Se "true", processa com Nano Banana antes de salvar no S3
+    - treat_with_ai: Se "true", processa com Hugging Face (super-res) ou Pillow (local) antes de salvar no S3
     """
     import logging
     logger = logging.getLogger(__name__)

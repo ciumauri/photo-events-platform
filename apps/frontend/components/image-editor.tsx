@@ -21,7 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { toast } from "@/lib/utils/toast"
-import { editImage } from "@/lib/api/nano-banana"
+import { editImage } from "@/lib/api/photo-ai"
 import { GeminiApiKeySettings } from "./gemini-api-key-settings"
 import { useGeminiApiKey } from "@/lib/hooks/use-gemini-api-key"
 import {

@@ -16,7 +16,7 @@ class Photo(Base):
     watermark_path = Column(String, nullable=False)  # PUBLIC - com watermark pesado (preview)
     thumbnail_path = Column(String, nullable=True)  # PUBLIC - miniatura degradada com watermark leve
     face_embedding = Column(BYTEA, nullable=True)  # Vector para reconhecimento facial
-    treat_with_ai = Column(Boolean, default=False, nullable=False)  # Se deve processar com Nano Banana
+    treat_with_ai = Column(Boolean, default=False, nullable=False)  # Se deve processar com IA (Hugging Face/Pillow)
     ai_processed = Column(Boolean, default=False, nullable=True)  # Marcado após processar com IA com sucesso
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

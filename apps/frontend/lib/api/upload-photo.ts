@@ -41,11 +41,18 @@ export async function uploadPhoto(
         let errorMessage = response.statusText
         try {
             const errorData = await response.json()
-            errorMessage = errorData.detail || errorData.message || errorMessage
+            const detail = errorData.detail ?? errorData.message
+            if (typeof detail === "string") {
+                errorMessage = detail
+            } else if (detail) {
+                errorMessage = String(detail)
+            }
         } catch {
-            // ignore
+            // response não é JSON
         }
-        throw new Error(`Failed to upload photo: ${errorMessage}`)
+        const err = new Error(errorMessage)
+        ;(err as Error & { status?: number }).status = response.status
+        throw err
     }
 
     return response.json()

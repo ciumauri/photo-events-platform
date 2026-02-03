@@ -29,7 +29,7 @@ interface PhotoModalProps {
   isInCart?: boolean // Se a foto está no carrinho
   allPhotos?: Photo[] // Todas as fotos do álbum para seleção múltipla
   album?: Album | null // Álbum para verificar allowFreeDownload e pricePerPhoto
-  onNanoBanana?: (photo: Photo) => void // Processar com IA
+  onImproveWithAI?: (photo: Photo) => void // Processar com IA
 }
 
 export function PhotoModal({
@@ -49,7 +49,7 @@ export function PhotoModal({
   isInCart = false,
   allPhotos = [],
   album = null,
-  onNanoBanana,
+  onImproveWithAI,
 }: PhotoModalProps) {
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
@@ -307,11 +307,11 @@ export function PhotoModal({
                   )}
                 </>
               )}
-              {/* Botão Nano Banana APENAS para o FOTÓGRAFO (proprietário) antes de publicar */}
+              {/* Botão Melhorar com IA - apenas para o FOTÓGRAFO (proprietário) antes de publicar */}
               {isOwner && !multiSelectMode && (
                 <Button 
                   size="sm" 
-                  onClick={() => onNanoBanana?.(photo)}
+                  onClick={() => onImproveWithAI?.(photo)}
                   className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
                 >
                   <Sparkles className="mr-2 h-4 w-4" />

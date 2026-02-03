@@ -1,5 +1,5 @@
 """
-Endpoints para Google OAuth 2.0 (Nano Banana)
+Endpoints para Google OAuth 2.0
 """
 
 import secrets

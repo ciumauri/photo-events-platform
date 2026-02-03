@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, Sparkles, AlertCircle, CheckCircle } from 'lucide-react'
-import { batchProcessAlbum } from '@/lib/api/nano-banana'
+import { batchProcessAlbum } from '@/lib/api/photo-ai'
 import { toast } from '@/lib/utils/toast'
 import type { Photo, Album } from '@/lib/types'
 
-interface NanoBananaModalProps {
+interface PhotoAIModalProps {
   isOpen: boolean
   onClose: () => void
   photos: Photo[]
@@ -18,13 +18,13 @@ interface NanoBananaModalProps {
   onSuccess?: () => void
 }
 
-export function NanoBananaModal({
+export function PhotoAIModal({
   isOpen,
   onClose,
   photos,
   album,
   onSuccess,
-}: NanoBananaModalProps) {
+}: PhotoAIModalProps) {
   const [isProcessing, setIsProcessing] = useState(false)
   const [processedCount, setProcessedCount] = useState(0)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set(photos.map(p => p.id)))
@@ -60,8 +60,7 @@ export function NanoBananaModal({
       setProcessedCount(0)
 
       const photoIds = Array.from(selectedPhotos)
-      
-      // Chamada para processar em batch
+
       const result = await batchProcessAlbum(album.id, photoIds)
 
       toast.success('Fotos processadas com sucesso!', {
@@ -90,7 +89,7 @@ export function NanoBananaModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-purple-500" />
-            Nano Banana - Melhorar Fotos com IA
+            Melhorar Fotos com IA
           </DialogTitle>
           <DialogDescription>
             Selecione as fotos que deseja melhorar. A IA ajustará iluminação, cores e contraste.
@@ -98,7 +97,6 @@ export function NanoBananaModal({
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Status Card */}
           <Card>
             <CardHeader>
               <CardTitle className="text-sm">Status do Serviço</CardTitle>
@@ -119,11 +117,10 @@ export function NanoBananaModal({
             </CardContent>
           </Card>
 
-          {/* Info Card */}
           <Card className="bg-blue-50 border-blue-200">
             <CardContent className="pt-4">
               <div className="flex gap-3">
-                <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
                 <div className="text-sm">
                   <p className="font-medium text-blue-900">Como funciona:</p>
                   <ul className="mt-2 space-y-1 text-blue-800">
@@ -136,7 +133,6 @@ export function NanoBananaModal({
             </CardContent>
           </Card>
 
-          {/* Photo Selection */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold">Selecionar Fotos ({selectedPhotos.size}/{photos.length})</h3>
@@ -185,7 +181,6 @@ export function NanoBananaModal({
             </div>
           </div>
 
-          {/* Processing Status */}
           {isProcessing && processedCount > 0 && (
             <Card className="bg-green-50 border-green-200">
               <CardContent className="pt-4">
@@ -200,7 +195,6 @@ export function NanoBananaModal({
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex gap-2 justify-end">
           <Button variant="outline" onClick={onClose} disabled={isProcessing}>
             Cancelar
@@ -208,7 +202,7 @@ export function NanoBananaModal({
           <Button
             onClick={handleProcess}
             disabled={isProcessing || selectedPhotos.size === 0}
-            className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
+            className="bg-linear-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
           >
             {isProcessing ? (
               <>

@@ -43,8 +43,7 @@ class PhotoService:
             file_content: Conteúdo do arquivo em bytes
             filename: Nome do arquivo
             photographer_id: ID do fotógrafo (para validação)
-            treat_with_ai: Se True, processa com Nano Banana antes de salvar
-            (usa API Key do usuário se disponível - BYOK, senão usa API Key do sistema)
+            treat_with_ai: Se True, processa com Hugging Face (super-res) ou Pillow (local) antes de salvar
 
         Returns:
             Foto criada
@@ -67,145 +66,43 @@ class PhotoService:
         processed_file_content = file_content
         ai_processed_successfully = False  # Flag para indicar se realmente processou com IA
 
-        # Se precisa processar com IA, fazer isso ANTES de salvar no S3
+        # Processamento com IA: Hugging Face (super-res) ou Pillow local — substitui Gemini
         if treat_with_ai:
-            from app.core.nano_banana_client import NanoBananaClient
-            import tempfile
             import os
-            
-            logger.info(f"🔥 TRATANDO COM IA!")
-            logger.info(f"Usando BYOK (API Key do usuário) ou API Key do sistema")
-            
-            # Salvar arquivo temporário
+            import tempfile
+            from app.core.config import settings
+            from app.core.huggingface_client import HuggingFaceImageClient
+
+            logger.info("🔥 Tratando com IA (Hugging Face ou Pillow)")
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
                 tmp.write(file_content)
                 tmp_path = tmp.name
-            
+            processed_image_path = None
             try:
-                logger.info(f"🎬 Processando com Nano Banana: {tmp_path}")
-                
-                # Buscar API Key do usuário (BYOK) se disponível
-                user_api_key = None
-                logger.info(f"🔍 Buscando API Key do usuário (photographer_id={photographer_id})")
-                if photographer_id:
-                    from app.models.user import User
-                    user = self.db.query(User).filter(User.id == photographer_id).first()
-                    if user:
-                        logger.info(f"👤 Usuário encontrado: {user.email}")
-                        if user.gemini_api_key_encrypted:
-                            logger.info(f"🔑 API Key criptografada encontrada no banco!")
-                            from app.services.encryption_service import decrypt_api_key
-                            try:
-                                user_api_key = decrypt_api_key(user.gemini_api_key_encrypted)
-                                if user_api_key and user_api_key.strip():
-                                    logger.info(f"✅ API Key do usuário decriptografada com sucesso (BYOK)! Tamanho: {len(user_api_key)} caracteres")
-                                else:
-                                    logger.warning(f"⚠️ API Key decriptografada está vazia")
-                            except Exception as e:
-                                logger.error(f"❌ Erro ao decriptografar API Key: {str(e)}")
-                        else:
-                            logger.warning(f"⚠️ Usuário não tem API Key cadastrada (gemini_api_key_encrypted é None)")
-                    else:
-                        logger.warning(f"⚠️ Usuário não encontrado com photographer_id={photographer_id}")
-                else:
-                    logger.warning(f"⚠️ photographer_id não fornecido")
-                
-                # Verificar se há autenticação disponível antes de tentar processar
-                from app.core.config import settings
-                # Verificar se há API Key válida (não vazia)
-                has_auth = (user_api_key and user_api_key.strip()) or (settings.google_gemini_api_key and settings.google_gemini_api_key.strip())
-                
-                if not has_auth:
-                    logger.warning(
-                        "⚠️ Tratamento com IA solicitado, mas nenhuma autenticação disponível. "
-                        "Continuando upload sem processamento de IA. "
-                        "Configure GOOGLE_GEMINI_API_KEY ou cadastre sua API Key em /api/auth/gemini-api-key"
-                    )
-                    # Não bloquear o upload, apenas continuar sem IA
-                    processed_file_content = file_content
-                    ai_processed_successfully = False
-                else:
-                    # Processar com Nano Banana
-                    # Prioridade: 1) API Key do usuário (BYOK), 2) API Key do sistema
-                    # OAuth foi removido porque requer escopos invasivos do Google Cloud Platform
-                    try:
-                        client = NanoBananaClient(
-                            user_api_key=user_api_key
-                        )
-                        
-                        # Verificar se cliente tem autenticação
-                        if not getattr(client, 'has_auth', True):
-                            error_msg = "Cliente Nano Banana criado sem autenticação. Configure uma API Key."
-                            logger.error(f"❌ {error_msg}")
-                            raise ValueError(error_msg)
-                        else:
-                            result = client.edit_image(
-                                tmp_path,
-                                prompt="Melhore a iluminação, cores e contraste da imagem"
-                            )
-                            
-                            logger.info(f"Resultado Nano Banana: {result}")
-                            
-                            if not result.get("success"):
-                                error_msg = result.get('error', 'Erro desconhecido')
-                                logger.error(f"❌ Nano Banana falhou: {error_msg}")
-                                
-                                # Se o erro for sobre modelo não disponível, não bloquear o upload
-                                # Apenas avisar que a IA não está disponível
-                                if "Nenhum modelo Imagen disponível" in error_msg or "modelo" in error_msg.lower():
-                                    logger.warning("⚠️ Modelo Imagen não disponível - continuando upload sem processamento de IA")
-                                    # Continuar sem processar com IA
-                                    processed_file_content = file_content
-                                    ai_processed_successfully = False
-                                else:
-                                    # Outros erros bloqueiam o upload quando IA é obrigatória
-                                    raise ValueError(f"Falha no processamento com IA: {error_msg}")
-                            else:
-                                logger.info(f"✅ Nano Banana processou com sucesso!")
-                                # Usar imagem processada
-                                processed_image_path = result.get("edited_image_url")
-                                if processed_image_path and os.path.exists(processed_image_path):
-                                    with open(processed_image_path, 'rb') as f:
-                                        processed_file_content = f.read()
-                                    logger.info(f"✅ Usando imagem processada pelo Nano Banana")
-                                    ai_processed_successfully = True  # Marcar como realmente processado
-                                else:
-                                    error_msg = "Imagem processada pelo Nano Banana não foi encontrada após processamento"
-                                    logger.error(f"❌ {error_msg}")
-                                    raise ValueError(error_msg)
-                    except ValueError as ve:
-                        # Se for erro de modelo não disponível, não bloquear
-                        error_msg = str(ve)
-                        if "Nenhum modelo Imagen disponível" in error_msg or "modelo" in error_msg.lower():
-                            logger.warning("⚠️ Modelo Imagen não disponível - continuando upload sem processamento de IA")
-                            processed_file_content = file_content
-                            ai_processed_successfully = False
-                        else:
-                            # Outros ValueError podem bloquear se necessário
-                            logger.error(f"❌ Erro no processamento com IA: {error_msg}")
-                            # Por enquanto, não bloquear - apenas continuar sem IA
-                            processed_file_content = file_content
-                            ai_processed_successfully = False
-                    except Exception as e:
-                        # Qualquer outro erro - não bloquear upload, apenas continuar sem IA
-                        error_msg = f"Erro inesperado no processamento com IA: {str(e)}"
-                        logger.error(f"❌ {error_msg}")
-                        logger.warning("⚠️ Continuando upload sem processamento de IA devido ao erro")
-                        processed_file_content = file_content
-                        ai_processed_successfully = False
-            
+                client = HuggingFaceImageClient(api_token=settings.huggingface_token)
+                result = client.edit_image(
+                    tmp_path,
+                    prompt="Improve lighting, colors and contrast",
+                )
+                if not result.get("success"):
+                    error_msg = result.get("error", "Erro ao processar imagem")
+                    raise ValueError(f"Falha no processamento com IA: {error_msg}")
+                processed_image_path = result.get("edited_image_url")
+                if not processed_image_path or not os.path.exists(processed_image_path):
+                    raise ValueError("Imagem processada não encontrada")
+                with open(processed_image_path, "rb") as f:
+                    processed_file_content = f.read()
+                ai_processed_successfully = True
             finally:
-                # Limpar arquivos temporários
                 try:
-                    if 'tmp_path' in locals():
+                    if os.path.exists(tmp_path):
                         os.unlink(tmp_path)
-                    # Limpar imagem processada se existir
-                    if 'processed_image_path' in locals() and processed_image_path and processed_image_path != tmp_path:
+                    if processed_image_path and processed_image_path != tmp_path and os.path.exists(processed_image_path):
                         try:
                             os.unlink(processed_image_path)
-                        except:
+                        except Exception:
                             pass
-                except:
+                except Exception:
                     pass
 
         # Fazer upload da foto (original ou processada com IA)
@@ -219,8 +116,8 @@ class PhotoService:
             is_watermark=False,
         )
 
-        # Aplicar marca d'água pesada na imagem (para preview)
-        watermarked_content = self.watermark_service.apply_watermark(file_content)
+        # Aplicar marca d'água na imagem (para preview; usar a que foi enviada)
+        watermarked_content = self.watermark_service.apply_watermark(processed_file_content)
         watermark_file = BytesIO(watermarked_content)
         watermark_path = self.storage.upload_photo(
             album_id=album_id,

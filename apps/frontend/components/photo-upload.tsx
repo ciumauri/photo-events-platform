@@ -11,8 +11,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { getGeminiApiKeyStatus } from "@/lib/api/auth"
-import { GeminiApiKeySettings } from "./gemini-api-key-settings"
 
 interface PhotoUploadProps {
   albumId: string
@@ -30,38 +28,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [treatWithAI, setTreatWithAI] = useState(false) // Por padrão DESMARCADO
   const [aiProcessedCount, setAiProcessedCount] = useState(0)
   const [aiSkippedCount, setAiSkippedCount] = useState(0)
-  const [hasApiKey, setHasApiKey] = useState<boolean | null>(null) // null = ainda verificando
-  const [isCheckingApiKey, setIsCheckingApiKey] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  // Verificar se usuário tem API Key cadastrada
-  useEffect(() => {
-    const checkApiKey = async () => {
-      if (!isAuthenticated || !user) {
-        setIsCheckingApiKey(false)
-        setHasApiKey(false)
-        return
-      }
-
-      try {
-        setIsCheckingApiKey(true)
-        const status = await getGeminiApiKeyStatus()
-        setHasApiKey(status.has_api_key)
-        // Se não tem API Key, garantir que está desmarcado
-        if (!status.has_api_key) {
-          setTreatWithAI(false)
-        }
-      } catch (err) {
-        console.error("Erro ao verificar API Key:", err)
-        setHasApiKey(false)
-        setTreatWithAI(false) // Desmarcar se erro
-      } finally {
-        setIsCheckingApiKey(false)
-      }
-    }
-
-    checkApiKey()
-  }, [isAuthenticated, user])
 
   if (!isAuthenticated || !user) {
     return (
@@ -117,8 +84,10 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
             skippedCount++
           }
         } catch (err) {
-          console.error(`Erro ao fazer upload de ${file.name}:`, err)
-          throw err
+          if (err instanceof Error) {
+            throw err
+          }
+          throw new Error("Erro ao fazer upload")
         }
       })()
 
@@ -138,7 +107,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
         })
       } else if (treatWithAI && skippedCount > 0) {
         toast.warning("Fotos enviadas (IA não disponível)", {
-          description: `${successfulUploads.length} foto(s) enviadas, mas não foi possível processar com IA. Configure uma API Key em /api/auth/gemini-api-key`,
+          description: `${successfulUploads.length} foto(s) enviadas, mas o processamento com IA não pôde ser aplicado.`,
         })
       } else {
         toast.success("Fotos enviadas com sucesso!", {
@@ -152,10 +121,26 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
         onUploadSuccess()
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Erro ao fazer upload"
-      setError(errorMessage)
-      toast.error("Erro ao fazer upload", {
-        description: errorMessage,
+      const rawMessage = err instanceof Error ? err.message : "Erro ao fazer upload"
+      const status = err instanceof Error && "status" in err ? (err as Error & { status?: number }).status : undefined
+
+      // Mensagens amigáveis para erros conhecidos (sem estourar no console)
+      let userTitle = "Erro ao fazer upload"
+      let userDescription = rawMessage
+
+      if (rawMessage.includes("cota") || rawMessage.toLowerCase().includes("quota")) {
+        userTitle = "Limite de cota atingido"
+        userDescription = "Verifique sua conta no Google AI Studio ou aguarde e tente novamente."
+      } else if (rawMessage.includes("API Key") || rawMessage.includes("inválida") || rawMessage.includes("expirada")) {
+        userTitle = "Chave da API inválida"
+        userDescription = "Verifique a configuração do servidor (HUGGINGFACE_TOKEN) ou tente novamente."
+      } else if (status === 400 && rawMessage.length > 80) {
+        userDescription = rawMessage
+      }
+
+      setError(userDescription)
+      toast.error(userTitle, {
+        description: userDescription,
       })
     } finally {
       setIsUploading(false)
@@ -167,56 +152,25 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
 
   return (
     <div className="space-y-4">
-      {/* Opção de Tratar com IA - ANTES do upload */}
-      {isCheckingApiKey ? (
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Verificando configuração de IA...
+      {/* Opção de Tratar com IA (Hugging Face ou processamento local — sem cota restritiva) */}
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
+        <Checkbox
+          id="treat-with-ai"
+          checked={treatWithAI}
+          onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
+        />
+        <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-purple-500" />
+            <div>
+              <p className="font-semibold text-sm">Tratar imagens com IA</p>
+              <p className="text-xs text-muted-foreground">
+                Melhoria automática (iluminação, cores, contraste) — sem limite de requisições
+              </p>
+            </div>
           </div>
-        </div>
-      ) : hasApiKey ? (
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
-          <Checkbox
-            id="treat-with-ai"
-            checked={treatWithAI}
-            onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
-          />
-          <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-500" />
-              <div>
-                <p className="font-semibold text-sm">Tratar imagens com IA</p>
-                <p className="text-xs text-muted-foreground">
-                  As fotos serão melhoradas automaticamente (iluminação, cores, contraste)
-                </p>
-              </div>
-            </div>
-          </Label>
-        </div>
-      ) : (
-        <Alert className="bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800">
-          <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-          <AlertDescription className="text-yellow-800 dark:text-yellow-200">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex-1">
-                <p className="font-semibold text-sm mb-1">
-                  Configure sua API Key do Google Gemini para usar IA
-                </p>
-                <p className="text-xs">
-                  Para melhorar suas fotos automaticamente com IA, você precisa configurar sua própria API Key do Google Gemini.
-                </p>
-              </div>
-              <GeminiApiKeySettings onApiKeySaved={() => {
-                // Recarregar status após salvar
-                getGeminiApiKeyStatus().then(status => {
-                  setHasApiKey(status.has_api_key)
-                })
-              }} />
-            </div>
-          </AlertDescription>
-        </Alert>
-      )}
+        </Label>
+      </div>
 
       {/* Botão de Upload */}
       <div className="flex items-center gap-4">
@@ -300,11 +254,11 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
                         </p>
                       ) : aiSkippedCount > 0 ? (
                         <p className="text-xs mt-1 text-yellow-700 dark:text-yellow-300">
-                          ⚠️ {aiSkippedCount} foto(s) enviada(s), mas IA não está disponível. Configure uma API Key em /api/auth/gemini-api-key
+                          ⚠️ {aiSkippedCount} foto(s) enviada(s), mas o processamento com IA não pôde ser aplicado
                         </p>
                       ) : (
                         <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
-                          Configure uma API Key em /api/auth/gemini-api-key para usar IA
+                          O servidor pode estar sem HUGGINGFACE_TOKEN ou o processamento local foi usado
                         </p>
                       )}
                     </>
