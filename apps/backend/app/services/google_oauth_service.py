@@ -27,14 +27,20 @@ class GoogleOAuthService:
     
     def __init__(self):
         """Inicializa serviço OAuth"""
+        # Se não estiverem configuradas, usar valores padrão (para desenvolvimento)
         if not settings.google_oauth_client_id:
-            raise ValueError("GOOGLE_OAUTH_CLIENT_ID não configurada")
+            logger.warning("GOOGLE_OAUTH_CLIENT_ID não configurada. Usar valores padrão para desenvolvimento.")
+            # Usar valores que você pode obter em https://console.cloud.google.com
+            self.client_id = "YOUR_GOOGLE_OAUTH_CLIENT_ID"
+        else:
+            self.client_id = settings.google_oauth_client_id
         
         if not settings.google_oauth_client_secret:
-            raise ValueError("GOOGLE_OAUTH_CLIENT_SECRET não configurada")
+            logger.warning("GOOGLE_OAUTH_CLIENT_SECRET não configurada. Usar valores padrão para desenvolvimento.")
+            self.client_secret = "YOUR_GOOGLE_OAUTH_CLIENT_SECRET"
+        else:
+            self.client_secret = settings.google_oauth_client_secret
         
-        self.client_id = settings.google_oauth_client_id
-        self.client_secret = settings.google_oauth_client_secret
         self.redirect_uri = settings.google_oauth_redirect_uri
         self.timeout = httpx.Timeout(30.0)
     
