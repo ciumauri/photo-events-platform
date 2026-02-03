@@ -101,6 +101,13 @@ def batch_process_album(
     Status 404 Not Found: Álbum não encontrado
     """
     
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.error(f"🔴🔴🔴 BATCH_PROCESS_ALBUM ENDPOINT CHAMADO! 🔴🔴🔴")
+    logger.error(f"Album ID: {album_id}")
+    logger.error(f"Photo IDs: {request.photo_ids}")
+    logger.error(f"User: {current_user.email}")
+    
     # Validar que usuário é fotógrafo
     if current_user.role != "PHOTOGRAPHER":
         raise HTTPException(
