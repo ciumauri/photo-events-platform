@@ -43,8 +43,9 @@ dlib>=19.24.0
 # Email (SendGrid)
 sendgrid>=6.11.0
 
-# Google Generative AI (Gemini)
-google-generativeai>=0.3.0
+# Google Generative AI (Gemini) - Nano Banana para edição de imagens
+google-genai>=0.2.0  # Nova biblioteca que suporta edição de imagens
+google-generativeai>=0.3.0  # Fallback para compatibilidade
 google-auth>=2.23.0
 
 # Testing

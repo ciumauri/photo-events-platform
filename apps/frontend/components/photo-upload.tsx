@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { getGeminiApiKeyStatus } from "@/lib/api/auth"
+import { GeminiApiKeySettings } from "./gemini-api-key-settings"
 
 interface PhotoUploadProps {
   albumId: string
@@ -25,10 +27,41 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([])
   const [uploadedPhotoIds, setUploadedPhotoIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [treatWithAI, setTreatWithAI] = useState(true)
+  const [treatWithAI, setTreatWithAI] = useState(false) // Por padrão DESMARCADO
   const [aiProcessedCount, setAiProcessedCount] = useState(0)
   const [aiSkippedCount, setAiSkippedCount] = useState(0)
+  const [hasApiKey, setHasApiKey] = useState<boolean | null>(null) // null = ainda verificando
+  const [isCheckingApiKey, setIsCheckingApiKey] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Verificar se usuário tem API Key cadastrada
+  useEffect(() => {
+    const checkApiKey = async () => {
+      if (!isAuthenticated || !user) {
+        setIsCheckingApiKey(false)
+        setHasApiKey(false)
+        return
+      }
+
+      try {
+        setIsCheckingApiKey(true)
+        const status = await getGeminiApiKeyStatus()
+        setHasApiKey(status.has_api_key)
+        // Se não tem API Key, garantir que está desmarcado
+        if (!status.has_api_key) {
+          setTreatWithAI(false)
+        }
+      } catch (err) {
+        console.error("Erro ao verificar API Key:", err)
+        setHasApiKey(false)
+        setTreatWithAI(false) // Desmarcar se erro
+      } finally {
+        setIsCheckingApiKey(false)
+      }
+    }
+
+    checkApiKey()
+  }, [isAuthenticated, user])
 
   if (!isAuthenticated || !user) {
     return (
@@ -135,24 +168,55 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   return (
     <div className="space-y-4">
       {/* Opção de Tratar com IA - ANTES do upload */}
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
-        <Checkbox
-          id="treat-with-ai"
-          checked={treatWithAI}
-          onCheckedChange={setTreatWithAI}
-        />
-        <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-purple-500" />
-            <div>
-              <p className="font-semibold text-sm">Tratar imagens com IA</p>
-              <p className="text-xs text-muted-foreground">
-                As fotos serão melhoradas automaticamente (iluminação, cores, contraste)
-              </p>
-            </div>
+      {isCheckingApiKey ? (
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Verificando configuração de IA...
           </div>
-        </Label>
-      </div>
+        </div>
+      ) : hasApiKey ? (
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
+          <Checkbox
+            id="treat-with-ai"
+            checked={treatWithAI}
+            onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
+          />
+          <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-purple-500" />
+              <div>
+                <p className="font-semibold text-sm">Tratar imagens com IA</p>
+                <p className="text-xs text-muted-foreground">
+                  As fotos serão melhoradas automaticamente (iluminação, cores, contraste)
+                </p>
+              </div>
+            </div>
+          </Label>
+        </div>
+      ) : (
+        <Alert className="bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800">
+          <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
+          <AlertDescription className="text-yellow-800 dark:text-yellow-200">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex-1">
+                <p className="font-semibold text-sm mb-1">
+                  Configure sua API Key do Google Gemini para usar IA
+                </p>
+                <p className="text-xs">
+                  Para melhorar suas fotos automaticamente com IA, você precisa configurar sua própria API Key do Google Gemini.
+                </p>
+              </div>
+              <GeminiApiKeySettings onApiKeySaved={() => {
+                // Recarregar status após salvar
+                getGeminiApiKeyStatus().then(status => {
+                  setHasApiKey(status.has_api_key)
+                })
+              }} />
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Botão de Upload */}
       <div className="flex items-center gap-4">

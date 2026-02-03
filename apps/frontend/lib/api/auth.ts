@@ -246,3 +246,88 @@ export async function updateMySlug(slug: string): Promise<User> {
   }
   return user
 }
+
+/**
+ * Interface para resposta da API Key do Gemini
+ */
+export interface GeminiApiKeyResponse {
+  has_api_key: boolean
+  message: string
+}
+
+/**
+ * Salva a API Key do Google Gemini do usuário (BYOK - Bring Your Own Key)
+ * A chave é criptografada antes de ser armazenada no banco.
+ */
+export async function saveGeminiApiKey(apiKey: string): Promise<GeminiApiKeyResponse> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  if (!apiKey || apiKey.trim().length < 10) {
+    throw new Error("API Key inválida. A chave deve ter pelo menos 10 caracteres.")
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/gemini-api-key`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ api_key: apiKey.trim() }),
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.detail || "Erro ao salvar API Key")
+  }
+
+  return await response.json()
+}
+
+/**
+ * Verifica se o usuário tem uma API Key cadastrada
+ * Não retorna a API Key por segurança, apenas indica se está cadastrada.
+ */
+export async function getGeminiApiKeyStatus(): Promise<GeminiApiKeyResponse> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/gemini-api-key`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.detail || "Erro ao verificar status da API Key")
+  }
+
+  return await response.json()
+}
+
+/**
+ * Remove a API Key do usuário
+ * Após remover, o sistema voltará a usar a API Key do sistema (se configurada).
+ */
+export async function deleteGeminiApiKey(): Promise<GeminiApiKeyResponse> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/gemini-api-key`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.detail || "Erro ao remover API Key")
+  }
+
+  return await response.json()
+}

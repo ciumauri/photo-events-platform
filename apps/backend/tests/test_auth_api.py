@@ -41,6 +41,42 @@ class TestAuthAPI:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "já cadastrado" in response.json()["detail"].lower()
 
+    def test_save_gemini_api_key_success(self, client, sample_user, auth_token):
+        """Testa salvar API Key do Gemini com sucesso"""
+        response = client.put(
+            "/api/auth/gemini-api-key",
+            json={"api_key": "test-api-key-1234567890"},
+            headers={"Authorization": f"Bearer {auth_token}"}
+        )
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert data["has_api_key"] is True
+        assert "sucesso" in data["message"].lower()
+    
+    def test_get_gemini_api_key_status(self, client, sample_user, auth_token):
+        """Testa obter status da API Key"""
+        response = client.get(
+            "/api/auth/gemini-api-key",
+            headers={"Authorization": f"Bearer {auth_token}"}
+        )
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert "has_api_key" in data
+        assert "message" in data
+    
+    def test_delete_gemini_api_key(self, client, sample_user, auth_token):
+        """Testa remover API Key"""
+        response = client.delete(
+            "/api/auth/gemini-api-key",
+            headers={"Authorization": f"Bearer {auth_token}"}
+        )
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert data["has_api_key"] is False
+
     def test_register_invalid_data(self, client):
         """Testa registro com dados inválidos"""
         response = client.post(

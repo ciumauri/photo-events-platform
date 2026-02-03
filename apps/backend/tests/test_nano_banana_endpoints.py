@@ -160,11 +160,11 @@ class TestEndpointDocumentation:
         schema = response.json()
         
         paths = schema.get("paths", {})
-        assert "/api/nano-banana/tokens" in paths
-        assert "/api/nano-banana/photos/{photo_id}/quality-check" in paths
+        # Endpoints antigos (podem estar deprecated)
         assert "/api/nano-banana/photos/{photo_id}/process" in paths
-        assert "/api/nano-banana/transactions" in paths
-        assert "/api/nano-banana/upgrade-plan" in paths
+        # Novos endpoints BYOK
+        assert "/api/nano-banana/validate-api-key" in paths
+        assert "/api/nano-banana/edit-image" in paths
     
     def test_nano_banana_endpoints_have_summaries(self):
         """Endpoints devem ter summaries"""

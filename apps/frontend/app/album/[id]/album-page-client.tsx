@@ -11,6 +11,7 @@ import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotoUpload } from "@/components/photo-upload"
 import { NanoBananaModal } from "@/components/NanoBanana/NanoBananaModal"
+import { ImageEditor } from "@/components/image-editor"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -46,6 +47,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [facialSearchOpen, setFacialSearchOpen] = useState(false)
   const [facialSearchModalOpen, setFacialSearchModalOpen] = useState(false)
   const [nanoBananaModalOpen, setNanoBananaModalOpen] = useState(false)
+  const [imageEditorOpen, setImageEditorOpen] = useState(false)
+  const [photoForEditing, setPhotoForEditing] = useState<Photo | null>(null)
   
   // Usar contexto do carrinho
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
@@ -869,7 +872,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
             isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
             allPhotos={albumPhotos}
             album={album}
-            onNanoBanana={() => setNanoBananaModalOpen(true)}
+            onNanoBanana={(photo) => {
+              setPhotoForEditing(photo)
+              setImageEditorOpen(true)
+            }}
           />
 
       <CartSidebar
@@ -882,6 +888,30 @@ export default function AlbumPageClient({ id }: { id: string }) {
           window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&album=${album?.id || ""}`
         }}
       />
+
+      {/* Image Editor Modal */}
+      {photoForEditing && (
+        <ImageEditor
+          photo={{
+            id: photoForEditing.id,
+            originalUrl: photoForEditing.originalUrl || photoForEditing.thumbnailUrl || "",
+            thumbnailUrl: photoForEditing.thumbnailUrl,
+          }}
+          isOpen={imageEditorOpen}
+          onClose={() => {
+            setImageEditorOpen(false)
+            setPhotoForEditing(null)
+          }}
+          onSuccess={(editedImageBase64) => {
+            // Aqui você pode fazer upload da imagem editada ou processar de outra forma
+            toast.success("Imagem editada com sucesso!", {
+              description: "A imagem editada foi processada.",
+            })
+            // Recarregar fotos do álbum
+            loadAlbumData()
+          }}
+        />
+      )}
 
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
       {!isOwner && selectedPhotosForCart.size > 0 && (

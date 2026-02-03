@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
 import {
   Calendar,
   ImageIcon,
@@ -45,6 +46,7 @@ import {
   Settings,
   Pencil,
   Globe,
+  Sparkles,
 } from "lucide-react"
 import { fetchAlbums, getCurrentUser, updateMySlug } from "@/lib/api"
 import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
@@ -52,6 +54,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2 } from "lucide-react"
 import { PhotoUpload } from "@/components/photo-upload"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
+import { GeminiApiKeySettings } from "@/components/gemini-api-key-settings"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -217,6 +220,7 @@ export default function DashboardPage() {
             <TabsTrigger value="overview">Visao Geral</TabsTrigger>
             <TabsTrigger value="albums">Meus álbuns</TabsTrigger>
             <TabsTrigger value="wallet">Carteira</TabsTrigger>
+            <TabsTrigger value="settings">Configurações</TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
@@ -266,6 +270,7 @@ export default function DashboardPage() {
                 </form>
               </CardContent>
             </Card>
+
 
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Recent Sales */}
@@ -418,6 +423,83 @@ export default function DashboardPage() {
                 )
               })}
             </div>
+          </TabsContent>
+
+          {/* Settings Tab */}
+          <TabsContent value="settings" className="space-y-6">
+            <Card className="border-border bg-card">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings className="h-5 w-5" />
+                  Configurações da Conta
+                </CardTitle>
+                <CardDescription>
+                  Gerencie suas configurações e preferências
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Seu link na plataforma (slug) */}
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                      <Globe className="h-4 w-4" />
+                      Seu link na plataforma
+                    </h3>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      Escolha o nick da sua página pública. Ex.: registraae.com/meu-nick — só letras minúsculas, números e hífens.
+                    </p>
+                    <form onSubmit={handleSaveSlug} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
+                      <div className="flex-1 space-y-2">
+                        <Label htmlFor="slug">Seu nick (slug)</Label>
+                        <Input
+                          id="slug"
+                          value={slugInput}
+                          onChange={(e) => {
+                            setSlugInput(e.target.value.replace(/\s+/g, "-").replace(/[^a-z0-9-]/gi, "").toLowerCase())
+                            setSlugError(null)
+                          }}
+                          placeholder="meu-nick"
+                          className="font-mono"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Prévia: {typeof window !== "undefined" ? window.location.origin : ""}/{slugInput || "meu-nick"}
+                        </p>
+                        {slugError && (
+                          <p className="text-sm text-destructive">{slugError}</p>
+                        )}
+                      </div>
+                      <Button type="submit" disabled={isSavingSlug}>
+                        {isSavingSlug ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Salvando...
+                          </>
+                        ) : (
+                          "Salvar link"
+                        )}
+                      </Button>
+                    </form>
+                  </div>
+
+                  <Separator />
+
+                  {/* API Key do Gemini */}
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-purple-500" />
+                        API Key do Google Gemini (BYOK)
+                      </h3>
+                      <p className="text-xs text-muted-foreground mb-3">
+                        Use sua própria API Key do Google Gemini para não gastar a cota do sistema. 
+                        A chave é criptografada e armazenada com segurança.
+                      </p>
+                      <GeminiApiKeySettings />
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Wallet Tab */}

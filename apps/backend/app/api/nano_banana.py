@@ -2,13 +2,16 @@
 Endpoints para Nano Banana - Image Processing via Google Gemini (Subscription-based)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
 from uuid import UUID
 from pydantic import BaseModel
+import base64
+import io
+from typing import Optional
 
 from app.core.database import get_db
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, OptionalUser
 from app.models.user import User
 from app.services.nano_banana_service import NanoBananaService
 from app.schemas.nano_banana import (
@@ -247,6 +250,267 @@ def test_batch_process():
     }
 
 
+class EditImageRequest(BaseModel):
+    """Request body para edição de imagem"""
+    prompt: str
+    original_image_b64: str  # Imagem em base64
+
+
+class EditImageResponse(BaseModel):
+    """Response para edição de imagem"""
+    success: bool
+    image_b64: Optional[str] = None  # Imagem editada em base64 (data:image/png;base64,...)
+    message: str
+
+
+class ValidateApiKeyRequest(BaseModel):
+    """Request para validação de API Key"""
+    api_key: str
+
+
+class ValidateApiKeyResponse(BaseModel):
+    """Response para validação de API Key"""
+    valid: bool
+    message: str
+
+
+@router.post("/validate-api-key", response_model=ValidateApiKeyResponse, summary="Validar API Key do Google Gemini")
+def validate_api_key_endpoint(
+    request: ValidateApiKeyRequest,
+):
+    """
+    Valida uma API Key do Google Gemini sem fazer processamento de imagem.
+    
+    Este endpoint faz uma validação leve da API Key, verificando apenas se ela é válida
+    sem gastar tokens processando imagens.
+    
+    **Parâmetros:**
+    - api_key: API Key do Google Gemini a ser validada
+    
+    **Retorna:**
+    - valid: Se a chave é válida
+    - message: Mensagem de sucesso ou erro
+    """
+    import logging
+    
+    logger = logging.getLogger(__name__)
+    
+    api_key = request.api_key.strip()
+    
+    if not api_key or len(api_key) < 10:
+        return ValidateApiKeyResponse(
+            valid=False,
+            message="API Key inválida: muito curta"
+        )
+    
+    try:
+        # Tentar usar o novo pacote google-genai primeiro
+        try:
+            from google import genai as genai_new
+            client = genai_new.Client(api_key=api_key)
+            # Tentar listar modelos (operação leve que valida a chave)
+            models = list(client.models.list())
+            logger.info(f"✅ API Key válida (google-genai) - {len(models)} modelos disponíveis")
+            return ValidateApiKeyResponse(
+                valid=True,
+                message="API Key válida"
+            )
+        except ImportError:
+            # Fallback para pacote antigo
+            import google.generativeai as genai_old
+            genai_old.configure(api_key=api_key)
+            models = list(genai_old.list_models())
+            logger.info(f"✅ API Key válida (google-generativeai) - {len(models)} modelos disponíveis")
+            return ValidateApiKeyResponse(
+                valid=True,
+                message="API Key válida"
+            )
+        except Exception as e:
+            error_str = str(e).lower()
+            if "401" in error_str or "unauthorized" in error_str or "invalid api key" in error_str:
+                logger.warning(f"❌ API Key inválida: {error_str}")
+                return ValidateApiKeyResponse(
+                    valid=False,
+                    message="API Key inválida ou expirada. Verifique no Google AI Studio."
+                )
+            else:
+                # Outros erros podem ser de rede, mas não necessariamente chave inválida
+                logger.warning(f"⚠️ Erro ao validar API Key (pode ser válida): {error_str}")
+                return ValidateApiKeyResponse(
+                    valid=False,
+                    message=f"Erro ao validar: {str(e)}. A chave pode estar correta."
+                )
+    except Exception as e:
+        logger.error(f"❌ Erro ao validar API Key: {str(e)}")
+        return ValidateApiKeyResponse(
+            valid=False,
+            message=f"Erro ao validar API Key: {str(e)}"
+        )
+
+
+@router.post("/edit-image", response_model=EditImageResponse, summary="Editar imagem com Nano Banana (BYOK)")
+def edit_image_endpoint(
+    request: EditImageRequest,
+    user_key: Optional[str] = Header(None, alias="user-key"),
+    current_user: Optional[User] = Depends(OptionalUser),
+    db: Session = Depends(get_db),
+):
+    """
+    Edita uma imagem usando Nano Banana com a chave do usuário (BYOK - Bring Your Own Key).
+    
+    Este endpoint permite que o usuário use sua própria API Key do Google Gemini,
+    passando-a no header 'user-key'. A imagem editada é retornada em base64.
+    
+    **Prioridade de autenticação:**
+    1. Header 'user-key' (BYOK) - MAIOR PRIORIDADE
+    2. API Key do usuário salva no banco (se autenticado)
+    3. API Key do sistema (fallback)
+    
+    **Parâmetros:**
+    - prompt: Descrição do que editar na imagem
+    - original_image_b64: Imagem original em base64 (com ou sem prefixo data:image/...)
+    - user-key (header): API Key do Google Gemini do usuário (opcional se já cadastrada)
+    
+    **Retorna:**
+    - success: Se a edição foi bem-sucedida
+    - image_b64: Imagem editada em base64 (formato: data:image/png;base64,...)
+    - message: Mensagem de sucesso ou erro
+    
+    **Erros comuns:**
+    - 400: API Key inválida ou imagem muito grande
+    - 401: API Key expirada ou sem permissão
+    - 402: Limite de cota atingido
+    - 500: Erro ao processar imagem
+    """
+    import logging
+    from PIL import Image
+    from app.core.nano_banana_client import NanoBananaClient
+    from app.services.encryption_service import decrypt_api_key
+    
+    logger = logging.getLogger(__name__)
+    
+    # Determinar qual API Key usar (prioridade: header > banco > sistema)
+    api_key_to_use = None
+    
+    if user_key:
+        logger.info("✅ Usando API Key do header (BYOK)")
+        api_key_to_use = user_key.strip()
+    elif current_user and current_user.gemini_api_key_encrypted:
+        logger.info("✅ Usando API Key do banco de dados (BYOK)")
+        api_key_to_use = decrypt_api_key(current_user.gemini_api_key_encrypted)
+    else:
+        from app.core.config import settings
+        if settings.google_gemini_api_key:
+            logger.warning("⚠️ Usando API Key do sistema (fallback)")
+            api_key_to_use = settings.google_gemini_api_key
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nenhuma API Key disponível. Configure uma API Key no header 'user-key' ou cadastre em /api/auth/gemini-api-key"
+            )
+    
+    if not api_key_to_use or len(api_key_to_use.strip()) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="API Key inválida. Verifique sua chave no Google AI Studio."
+        )
+    
+    try:
+        # Decodificar imagem base64
+        image_data = request.original_image_b64
+        # Remover prefixo data:image/... se existir
+        if "," in image_data:
+            image_data = image_data.split(",")[1]
+        
+        img_bytes = base64.b64decode(image_data)
+        img = Image.open(io.BytesIO(img_bytes))
+        
+        # Redimensionar se muito grande (economiza tokens e evita erros)
+        max_size = 1024
+        if max(img.size) > max_size:
+            logger.info(f"📐 Redimensionando imagem de {img.size} para máximo {max_size}x{max_size}")
+            img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+        
+        # Criar cliente Nano Banana com a chave do usuário
+        client = NanoBananaClient(user_api_key=api_key_to_use)
+        
+        # Salvar imagem temporária para processar
+        import tempfile
+        import os
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
+            tmp_path = tmp.name
+            img.save(tmp_path, quality=95)
+        
+        try:
+            # Processar com Nano Banana
+            result = client.edit_image(
+                image_path=tmp_path,
+                prompt=request.prompt
+            )
+            
+            if not result.get("success"):
+                error_msg = result.get("error", "Erro desconhecido ao processar imagem")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=error_msg
+                )
+            
+            # Ler imagem editada e converter para base64
+            edited_path = result.get("edited_image_url")
+            if not edited_path or not os.path.exists(edited_path):
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Imagem editada não foi encontrada após processamento"
+                )
+            
+            with open(edited_path, "rb") as f:
+                edited_bytes = f.read()
+            
+            # Converter para base64
+            encoded_image = base64.b64encode(edited_bytes).decode('utf-8')
+            
+            return EditImageResponse(
+                success=True,
+                image_b64=f"data:image/png;base64,{encoded_image}",
+                message="Imagem editada com sucesso usando sua cota do Gemini!"
+            )
+        
+        finally:
+            # Limpar arquivos temporários
+            try:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+                if 'edited_path' in locals() and edited_path and os.path.exists(edited_path):
+                    os.unlink(edited_path)
+            except:
+                pass
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ Erro ao editar imagem: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
+        
+        # Tratamento específico de erros
+        error_str = str(e).lower()
+        if "401" in error_str or "unauthorized" in error_str or "invalid api key" in error_str:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="API Key inválida ou expirada. Verifique sua chave no Google AI Studio."
+            )
+        elif "403" in error_str or "forbidden" in error_str or "quota" in error_str:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Limite de cota atingido ou acesso negado. Verifique sua conta no Google AI Studio."
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro ao processar imagem: {str(e)}"
+            )
+
+
 @router.get("/", include_in_schema=False)
 def nano_banana_info():
     """Informações sobre Nano Banana"""
@@ -265,6 +529,7 @@ def nano_banana_info():
             "usage": "GET /api/nano-banana/usage",
             "batch_process": "POST /api/nano-banana/albums/{album_id}/import-batch",
             "process_single": "POST /api/nano-banana/photos/{photo_id}/process",
+            "edit_image": "POST /api/nano-banana/edit-image (BYOK - aceita chave no header)",
             "test_process": "POST /api/nano-banana/test/process-photo/{photo_id}",
             "test_batch": "POST /api/nano-banana/test-batch",
         }
