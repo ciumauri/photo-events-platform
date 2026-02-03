@@ -11,7 +11,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { batchProcessAlbum } from "@/lib/api/nano-banana"
 
 interface PhotoUploadProps {
   albumId: string
@@ -115,38 +114,6 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       if (fileInputRef.current) {
         fileInputRef.current.value = ""
       }
-    }
-  }
-          console.error("Erro ao iniciar processamento com IA:", processError)
-          // Não falhar o upload se a IA falhar
-          toast.warning("Upload OK, mas houve erro ao iniciar processamento com IA", {
-            description: "As fotos foram salvas normalmente.",
-          })
-        }
-      }
-
-      setUploadedPhotoIds(photoIds)
-
-      setTimeout(() => {
-        setIsUploading(false)
-        setUploadProgress(0)
-        setUploadedFiles([])
-        setUploadedPhotoIds([])
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ""
-        }
-        if (onUploadSuccess) {
-          onUploadSuccess()
-        }
-      }, 1000)
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Erro ao fazer upload das fotos"
-      setError(errorMessage)
-      toast.error("Erro ao enviar fotos", {
-        description: errorMessage,
-      })
-      setIsUploading(false)
-      setUploadProgress(0)
     }
   }
 
