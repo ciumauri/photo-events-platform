@@ -92,6 +92,7 @@ class TestGoogleOAuthServiceExchangeCode:
     @patch("app.services.google_oauth_service.httpx.Client")
     def test_exchange_code_httperror_raises_400(self, mock_client_class, mock_settings):
         import httpx
+
         mock_settings.google_oauth_client_id = "c"
         mock_settings.google_oauth_client_secret = "s"
         mock_settings.google_oauth_redirect_uri = "http://localhost/cb"
@@ -143,6 +144,7 @@ class TestGoogleOAuthServiceGetUserInfo:
     @patch("app.services.google_oauth_service.httpx.Client")
     def test_get_user_info_httperror_raises_401(self, mock_client_class, mock_settings):
         import httpx
+
         mock_settings.google_oauth_client_id = "c"
         mock_settings.google_oauth_client_secret = "s"
         mock_settings.google_oauth_redirect_uri = "http://localhost/cb"
@@ -194,4 +196,5 @@ class TestGetOAuthService:
             assert isinstance(service, GoogleOAuthService)
         finally:
             import app.services.google_oauth_service as mod
+
             mod._oauth_service = None
