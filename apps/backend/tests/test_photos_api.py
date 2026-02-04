@@ -6,7 +6,7 @@ from fastapi import status
 from uuid import uuid4
 from io import BytesIO
 
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, UserPlan
 from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
 from app.models.order import Order, OrderItem, OrderStatus
@@ -122,6 +122,40 @@ class TestPhotosAPI:
         assert "imagem" in response.json()["detail"].lower()
 
     @patch("app.api.photos.StorageService")
+    @patch("app.services.photo_service.ThumbnailService")
+    @patch("app.services.photo_service.StorageService")
+    @patch("app.services.photo_service.WatermarkService")
+    def test_upload_photo_treat_with_ai_free_plan_forbidden(
+        self, mock_watermark, mock_storage_svc, mock_thumbnail, mock_storage_api,
+        client, db_session, sample_photographer, sample_album
+    ):
+        """Upload com treat_with_ai=true e plano FREE retorna 403."""
+        # sample_photographer tem plan=FREE por padrão
+        mock_storage_instance = Mock()
+        mock_storage_instance.upload_photo.side_effect = [
+            "s3://b/o.jpg", "s3://b/w.jpg", "s3://b/t.jpg"
+        ]
+        mock_storage_instance.get_presigned_url.return_value = "https://presigned.com/w.jpg"
+        mock_storage_svc.return_value = mock_storage_instance
+        mock_storage_api.return_value = mock_storage_instance
+        mock_watermark.return_value = Mock(apply_watermark=Mock(return_value=b"wm"))
+        mock_thumbnail.return_value = Mock(generate_thumbnail=Mock(return_value=b"thumb"))
+
+        token = create_access_token({
+            "sub": str(sample_photographer.id),
+            "email": sample_photographer.email,
+            "role": sample_photographer.role.value,
+        })
+        response = client.post(
+            f"/api/photos/upload/{sample_album.id}",
+            headers={"Authorization": f"Bearer {token}"},
+            files={"file": ("test.jpg", BytesIO(b"fake"), "image/jpeg")},
+            params={"treat_with_ai": "true"},
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert "IA" in response.json()["detail"] or "plano" in response.json()["detail"].lower()
+
+    @patch("app.api.photos.StorageService")
     def test_list_photos_by_album(self, mock_storage, client, db_session, sample_album):
         """Testa listagem de fotos de um albumo"""
         # Criar fotos
@@ -177,6 +211,48 @@ class TestPhotosAPI:
         response = client.get(f"/api/photos/{fake_id}")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @patch("app.api.photos.StorageService")
+    def test_get_photo_original_image_success(self, mock_storage, client, sample_photographer, sample_album, sample_photo):
+        """Fotógrafo dono do álbum obtém bytes da imagem original para editor."""
+        mock_storage_instance = Mock()
+        mock_storage_instance.download_file.return_value = b"image_bytes_content"
+        mock_storage.return_value = mock_storage_instance
+
+        token = create_access_token({
+            "sub": str(sample_photographer.id),
+            "email": sample_photographer.email,
+            "role": sample_photographer.role.value,
+        })
+        response = client.get(
+            f"/api/photos/{sample_photo.id}/image",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert response.content == b"image_bytes_content"
+        assert "image/" in response.headers.get("content-type", "")
+
+    @patch("app.api.photos.StorageService")
+    def test_get_photo_original_image_not_owner_403(self, mock_storage, client, db_session, sample_album, sample_user):
+        """Usuário que não é dono do álbum recebe 403 ao pedir imagem original."""
+        photo = Photo(
+            id=uuid4(),
+            album_id=sample_album.id,
+            original_path="s3://bucket/photo.jpg",
+            watermark_path="s3://bucket/w.jpg",
+        )
+        db_session.add(photo)
+        db_session.commit()
+        token = create_access_token({
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        })
+        response = client.get(
+            f"/api/photos/{photo.id}/image",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
 
     @patch("app.services.photo_service.StorageService")
     def test_delete_photo_success(self, mock_storage, client, db_session, sample_photographer):

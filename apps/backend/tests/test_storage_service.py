@@ -222,3 +222,120 @@ class TestStorageService:
 
             # Verificar que boto3.client foi chamado (não Session.resource)
             assert mock_boto3.client.called
+
+    @patch('app.services.storage_service.boto3')
+    def test_get_presigned_url_key_only(self, mock_boto3):
+        """get_presigned_url com path só key (sem s3://) usa bucket configurado."""
+        mock_client = Mock()
+        mock_client.generate_presigned_url.return_value = "https://presigned.com/photo"
+        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+
+        with patch('app.services.storage_service.settings') as mock_settings:
+            mock_settings.s3_bucket_name = "my-bucket"
+            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
+            mock_settings.s3_region = "us-east-1"
+            mock_settings.s3_access_key_id = "k"
+            mock_settings.s3_secret_access_key = "s"
+
+            service = StorageService()
+            result = service.get_presigned_url(
+                s3_path="photos/album/photo.jpg",
+                expiration=1800
+            )
+            assert result == "https://presigned.com/photo"
+            call_kw = mock_client.generate_presigned_url.call_args[1]
+            assert call_kw["Params"]["Bucket"] == "my-bucket"
+            assert call_kw["Params"]["Key"] == "photos/album/photo.jpg"
+
+    @patch('app.services.storage_service.boto3')
+    def test_get_public_url_tebi(self, mock_boto3):
+        """get_public_url com endpoint Tebi monta URL do endpoint."""
+        mock_boto3.Session.return_value.resource.return_value.meta.client = Mock()
+
+        with patch('app.services.storage_service.settings') as mock_settings:
+            mock_settings.s3_bucket_name = "bucket"
+            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
+            mock_settings.s3_region = "us-east-1"
+            mock_settings.s3_access_key_id = "k"
+            mock_settings.s3_secret_access_key = "s"
+
+            service = StorageService()
+            result = service.get_public_url("s3://bucket/photos/path.jpg")
+            assert result == "https://s3.tebi.io/bucket/photos/path.jpg"
+
+    @patch('app.services.storage_service.boto3')
+    def test_get_public_url_aws(self, mock_boto3):
+        """get_public_url sem endpoint (AWS) monta URL S3 padrão."""
+        mock_boto3.client.return_value = Mock()
+
+        with patch('app.services.storage_service.settings') as mock_settings:
+            mock_settings.s3_bucket_name = "my-bucket"
+            mock_settings.s3_endpoint_url = None
+            mock_settings.s3_region = "us-east-1"
+            mock_settings.s3_access_key_id = "k"
+            mock_settings.s3_secret_access_key = "s"
+
+            service = StorageService()
+            result = service.get_public_url("s3://my-bucket/photos/path.jpg")
+            assert "my-bucket" in result
+            assert "s3" in result and "amazonaws" in result
+
+    @patch('app.services.storage_service.boto3')
+    def test_download_file_success(self, mock_boto3):
+        """download_file retorna bytes do objeto S3."""
+        mock_client = Mock()
+        mock_client.get_object.return_value = {"Body": BytesIO(b"file_content")}
+        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+
+        with patch('app.services.storage_service.settings') as mock_settings:
+            mock_settings.s3_bucket_name = "bucket"
+            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
+            mock_settings.s3_region = "us-east-1"
+            mock_settings.s3_access_key_id = "k"
+            mock_settings.s3_secret_access_key = "s"
+
+            service = StorageService()
+            result = service.download_file("s3://bucket/photos/photo.jpg")
+            assert result == b"file_content"
+            mock_client.get_object.assert_called_once_with(Bucket="bucket", Key="photos/photo.jpg")
+
+    @patch('app.services.storage_service.boto3')
+    def test_download_file_no_such_key(self, mock_boto3):
+        """download_file lança FileNotFoundError quando objeto não existe."""
+        from botocore.exceptions import ClientError
+        err = ClientError({"Error": {"Code": "NoSuchKey", "Message": "Not found"}}, "GetObject")
+        mock_client = Mock()
+        mock_client.get_object.side_effect = err
+        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+
+        with patch('app.services.storage_service.settings') as mock_settings:
+            mock_settings.s3_bucket_name = "bucket"
+            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
+            mock_settings.s3_region = "us-east-1"
+            mock_settings.s3_access_key_id = "k"
+            mock_settings.s3_secret_access_key = "s"
+
+            service = StorageService()
+            with pytest.raises(FileNotFoundError, match="não encontrado"):
+                service.download_file("s3://bucket/missing.jpg")
+
+    @patch('app.services.storage_service.boto3')
+    def test_delete_photo_client_error_returns_false(self, mock_boto3):
+        """delete_photo retorna False em ClientError."""
+        from botocore.exceptions import ClientError
+        mock_client = Mock()
+        mock_client.delete_object.side_effect = ClientError(
+            {"Error": {"Code": "AccessDenied"}}, "DeleteObject"
+        )
+        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+
+        with patch('app.services.storage_service.settings') as mock_settings:
+            mock_settings.s3_bucket_name = "bucket"
+            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
+            mock_settings.s3_region = "us-east-1"
+            mock_settings.s3_access_key_id = "k"
+            mock_settings.s3_secret_access_key = "s"
+
+            service = StorageService()
+            result = service.delete_photo("s3://bucket/photos/photo.jpg")
+            assert result is False

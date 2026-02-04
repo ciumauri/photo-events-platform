@@ -236,3 +236,214 @@ class TestPhotoService:
 
         with pytest.raises(ValueError, match="não pertence ao fotógrafo"):
             service.delete_photo(photo.id, sample_photographer.id)
+
+    @patch('app.services.photo_service.FaceRecognitionService')
+    @patch('app.services.photo_service.ThumbnailService')
+    @patch('app.services.photo_service.StorageService')
+    @patch('app.services.photo_service.WatermarkService')
+    def test_upload_photo_with_face_embedding(
+        self, mock_watermark, mock_storage, mock_thumbnail, mock_face_service,
+        db_session, sample_photographer
+    ):
+        """Upload com serviço de face disponível preenche face_embedding quando há face."""
+        import pickle
+        import numpy as np
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Test Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.upload_photo.side_effect = [
+            "s3://bucket/original.jpg",
+            "s3://bucket/watermark.jpg",
+            "s3://bucket/thumbnail.jpg",
+        ]
+        mock_storage.return_value = mock_storage_instance
+        mock_watermark_instance = Mock()
+        mock_watermark_instance.apply_watermark.return_value = b"watermarked_image"
+        mock_watermark.return_value = mock_watermark_instance
+        mock_thumbnail_instance = Mock()
+        mock_thumbnail_instance.generate_thumbnail.return_value = b"thumbnail_content"
+        mock_thumbnail.return_value = mock_thumbnail_instance
+
+        embedding_bytes = pickle.dumps(np.array([0.1] * 128))
+        mock_face_instance = Mock()
+        mock_face_instance.extract_face_embedding.return_value = embedding_bytes
+        mock_face_service.return_value = mock_face_instance
+
+        service = PhotoService(db_session)
+        photo = service.upload_photo(
+            album_id=album.id,
+            file_content=b"fake_image_content",
+            filename="test.jpg",
+            photographer_id=sample_photographer.id,
+        )
+        assert photo.face_embedding is not None
+        assert photo.face_embedding == embedding_bytes
+
+    @patch('app.services.photo_service.FaceRecognitionService')
+    @patch('app.services.photo_service.ThumbnailService')
+    @patch('app.services.photo_service.StorageService')
+    @patch('app.services.photo_service.WatermarkService')
+    def test_upload_photo_face_embedding_exception_continues(
+        self, mock_watermark, mock_storage, mock_thumbnail, mock_face_service,
+        db_session, sample_photographer
+    ):
+        """Se extract_face_embedding falhar, foto é criada sem embedding."""
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Test Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.upload_photo.side_effect = [
+            "s3://bucket/original.jpg",
+            "s3://bucket/watermark.jpg",
+            "s3://bucket/thumbnail.jpg",
+        ]
+        mock_storage.return_value = mock_storage_instance
+        mock_watermark_instance = Mock()
+        mock_watermark_instance.apply_watermark.return_value = b"watermarked_image"
+        mock_watermark.return_value = mock_watermark_instance
+        mock_thumbnail_instance = Mock()
+        mock_thumbnail_instance.generate_thumbnail.return_value = b"thumbnail_content"
+        mock_thumbnail.return_value = mock_thumbnail_instance
+
+        mock_face_instance = Mock()
+        mock_face_instance.extract_face_embedding.side_effect = Exception("No face")
+        mock_face_service.return_value = mock_face_instance
+
+        service = PhotoService(db_session)
+        photo = service.upload_photo(
+            album_id=album.id,
+            file_content=b"fake_image_content",
+            filename="test.jpg",
+            photographer_id=sample_photographer.id,
+        )
+        assert photo.face_embedding is None
+        assert photo.id is not None
+
+    @patch('app.core.huggingface_client.HuggingFaceImageClient')
+    @patch('app.services.photo_service.FaceRecognitionService')
+    @patch('app.services.photo_service.ThumbnailService')
+    @patch('app.services.photo_service.StorageService')
+    @patch('app.services.photo_service.WatermarkService')
+    def test_upload_photo_treat_with_ai_success(
+        self, mock_watermark, mock_storage, mock_thumbnail, mock_face_service,
+        mock_hf_client, db_session, sample_photographer
+    ):
+        """Upload com treat_with_ai=True usa HuggingFace/Pillow e marca ai_processed quando sucesso."""
+        import tempfile
+        import os
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Test Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.upload_photo.side_effect = [
+            "s3://bucket/original.jpg",
+            "s3://bucket/watermark.jpg",
+            "s3://bucket/thumbnail.jpg",
+        ]
+        mock_storage.return_value = mock_storage_instance
+        mock_watermark_instance = Mock()
+        mock_watermark_instance.apply_watermark.return_value = b"watermarked_image"
+        mock_watermark.return_value = mock_watermark_instance
+        mock_thumbnail_instance = Mock()
+        mock_thumbnail_instance.generate_thumbnail.return_value = b"thumbnail_content"
+        mock_thumbnail.return_value = mock_thumbnail_instance
+        mock_face_service.return_value = None  # sem face recognition
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
+            tmp.write(b"processed_image_content")
+            processed_path = tmp.name
+        try:
+            mock_hf_instance = Mock()
+            mock_hf_instance.edit_image.return_value = {
+                "success": True,
+                "edited_image_url": processed_path,
+            }
+            mock_hf_client.return_value = mock_hf_instance
+
+            with patch("app.core.config.settings") as mock_settings:
+                mock_settings.huggingface_token = "test-token"
+                service = PhotoService(db_session)
+                photo = service.upload_photo(
+                    album_id=album.id,
+                    file_content=b"original_content",
+                    filename="test.jpg",
+                    photographer_id=sample_photographer.id,
+                    treat_with_ai=True,
+                    ai_style="enhance",
+                )
+            assert photo.ai_processed is True
+            assert photo.treat_with_ai is True
+        finally:
+            if os.path.exists(processed_path):
+                os.unlink(processed_path)
+
+    @patch('app.core.huggingface_client.HuggingFaceImageClient')
+    @patch('app.services.photo_service.FaceRecognitionService')
+    @patch('app.services.photo_service.ThumbnailService')
+    @patch('app.services.photo_service.StorageService')
+    @patch('app.services.photo_service.WatermarkService')
+    def test_upload_photo_treat_with_ai_failure_raises(
+        self, mock_watermark, mock_storage, mock_thumbnail, mock_face_service,
+        mock_hf_client, db_session, sample_photographer
+    ):
+        """Se processamento IA falhar (success=False), sobe ValueError."""
+        import tempfile
+        import os
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Test Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        mock_face_service.return_value = None
+        mock_hf_instance = Mock()
+        mock_hf_instance.edit_image.return_value = {
+            "success": False,
+            "error": "API error",
+        }
+        mock_hf_client.return_value = mock_hf_instance
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
+            tmp.write(b"x")
+            tmp_path = tmp.name
+        try:
+            with patch("app.core.config.settings") as mock_settings:
+                mock_settings.huggingface_token = "test-token"
+                service = PhotoService(db_session)
+                with pytest.raises(ValueError, match="Falha no processamento com IA"):
+                    service.upload_photo(
+                        album_id=album.id,
+                        file_content=b"original",
+                        filename="test.jpg",
+                        photographer_id=sample_photographer.id,
+                        treat_with_ai=True,
+                    )
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)

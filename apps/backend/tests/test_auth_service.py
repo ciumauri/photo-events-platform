@@ -129,3 +129,97 @@ class TestAuthService:
         user = service.get_user_by_id(uuid4())
 
         assert user is None
+
+    def test_authenticate_user_blocked(self, db_session):
+        """Usuário bloqueado recebe 403."""
+        service = AuthService(db_session)
+        user = User(
+            id=uuid4(),
+            email="blocked@example.com",
+            password_hash=get_password_hash("pass123"),
+            role=UserRole.CLIENT,
+            is_blocked=True,
+            block_reason="Pagamento pendente",
+        )
+        db_session.add(user)
+        db_session.commit()
+
+        with pytest.raises(HTTPException) as exc_info:
+            service.authenticate_user(UserLogin(email="blocked@example.com", password="pass123"))
+        assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
+        # Pode retornar block_reason ou mensagem genérica
+        assert "bloqueada" in exc_info.value.detail.lower() or "pagamento" in exc_info.value.detail.lower()
+
+    def test_authenticate_user_blocked_no_reason(self, db_session):
+        """Usuário bloqueado sem block_reason usa mensagem genérica."""
+        service = AuthService(db_session)
+        user = User(
+            id=uuid4(),
+            email="blocked2@example.com",
+            password_hash=get_password_hash("pass123"),
+            role=UserRole.CLIENT,
+            is_blocked=True,
+            block_reason=None,
+        )
+        db_session.add(user)
+        db_session.commit()
+
+        with pytest.raises(HTTPException) as exc_info:
+            service.authenticate_user(UserLogin(email="blocked2@example.com", password="pass123"))
+        assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
+        assert "Conta bloqueada" in exc_info.value.detail
+
+    def test_update_user_slug_success(self, db_session, sample_user):
+        """Atualiza slug do usuário com sucesso."""
+        service = AuthService(db_session)
+        updated = service.update_user_slug(sample_user.id, "  MeuNick  ")
+        assert updated.slug == "meunick"
+
+    def test_update_user_slug_not_found(self, db_session):
+        """Atualizar slug de usuário inexistente retorna 404."""
+        service = AuthService(db_session)
+        with pytest.raises(HTTPException) as exc_info:
+            service.update_user_slug(uuid4(), "nick")
+        assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
+        assert "não encontrado" in exc_info.value.detail.lower()
+
+    def test_update_user_slug_already_taken(self, db_session, sample_user):
+        """Slug já em uso por outro usuário retorna 400."""
+        other = User(
+            id=uuid4(),
+            email="other@example.com",
+            password_hash="hash",
+            role=UserRole.CLIENT,
+            slug="ocupado",
+        )
+        db_session.add(other)
+        db_session.commit()
+
+        service = AuthService(db_session)
+        with pytest.raises(HTTPException) as exc_info:
+            service.update_user_slug(sample_user.id, "ocupado")
+        assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
+        assert "nick" in exc_info.value.detail.lower() or "em uso" in exc_info.value.detail.lower()
+
+    def test_register_user_slug_collision_uses_fallback(self, db_session):
+        """Quando slug (nick do email) já existe, usa nick-uuid."""
+        service = AuthService(db_session)
+        first = User(
+            id=uuid4(),
+            email="nick@example.com",
+            password_hash="hash",
+            role=UserRole.CLIENT,
+            slug="nick",
+        )
+        db_session.add(first)
+        db_session.commit()
+
+        user_data = UserCreate(
+            email="nick@other.com",
+            password="password123",
+            role=UserRole.CLIENT,
+        )
+        user = service.register_user(user_data)
+        assert user.slug.startswith("nick-")
+        assert user.slug != "nick"
+        assert len(user.slug) > 6
