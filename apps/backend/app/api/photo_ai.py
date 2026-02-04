@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app.api.dependencies import get_current_user, require_role
 from app.core.config import settings
 from app.core.huggingface_client import HuggingFaceImageClient, STYLE_ENHANCE
-from app.models.user import User
+from app.models.user import User, UserPlan
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +37,13 @@ async def edit_image(
 ):
     """
     Edita uma imagem com IA (Hugging Face super-res ou Pillow local).
-    Não requer API Key do usuário; usa HUGGINGFACE_TOKEN do servidor ou fallback Pillow.
+    Apenas usuários com plano pago (PRO ou superior). FREE não tem acesso.
     """
+    if current_user.plan == UserPlan.FREE:
+        raise HTTPException(
+            status_code=403,
+            detail="Edição de imagem com IA é exclusiva para planos pagos. Faça upgrade para PRO ou superior.",
+        )
     raw_b64 = body.original_image_b64
     if raw_b64.startswith("data:"):
         raw_b64 = raw_b64.split(",", 1)[-1].strip()

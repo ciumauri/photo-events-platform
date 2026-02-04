@@ -12,7 +12,7 @@ from app.services.photo_service import PhotoService
 from app.services.storage_service import StorageService
 from app.schemas.photo import PhotoResponse, PhotoUploadResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
-from app.models.user import User
+from app.models.user import User, UserPlan
 from app.models.photo import Photo
 from app.models.order import OrderItem, Order, OrderStatus
 
@@ -41,10 +41,14 @@ async def upload_photo(
 
     treat_with_ai_bool = treat_with_ai.lower() == "true"
     logger.info("Upload: treat_with_ai=%s, ai_style=%s, user=%s", treat_with_ai_bool, ai_style, current_user.email)
-    
-    # OAuth foi removido - agora usamos apenas BYOK (API Key do usuário) ou API Key do sistema
-    # O sistema busca automaticamente a API Key do usuário se disponível
-    
+
+    # Upload com IA: apenas planos pagos (PRO ou superior)
+    if treat_with_ai_bool and current_user.plan == UserPlan.FREE:
+        raise HTTPException(
+            status_code=403,
+            detail="Recursos de IA (tratamento na upload) são exclusivos para planos pagos. Faça upgrade para PRO ou superior.",
+        )
+
     # Validar tipo de arquivo
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Arquivo deve ser uma imagem")

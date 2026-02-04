@@ -29,7 +29,8 @@ interface PhotoModalProps {
   isInCart?: boolean // Se a foto está no carrinho
   allPhotos?: Photo[] // Todas as fotos do álbum para seleção múltipla
   album?: Album | null // Álbum para verificar allowFreeDownload e pricePerPhoto
-  onImproveWithAI?: (photo: Photo) => void // Processar com IA
+  onImproveWithAI?: (photo: Photo) => void // Processar com IA (apenas planos pagos)
+  hasAiAccess?: boolean // Se o usuário tem plano PRO ou superior
 }
 
 export function PhotoModal({
@@ -50,6 +51,7 @@ export function PhotoModal({
   allPhotos = [],
   album = null,
   onImproveWithAI,
+  hasAiAccess = false,
 }: PhotoModalProps) {
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
@@ -307,8 +309,8 @@ export function PhotoModal({
                   )}
                 </>
               )}
-              {/* Botão Melhorar com IA - apenas para o FOTÓGRAFO (proprietário) antes de publicar */}
-              {isOwner && !multiSelectMode && (
+              {/* Botão Melhorar com IA - apenas dono do álbum e plano pago (PRO+) */}
+              {isOwner && hasAiAccess && !multiSelectMode && (
                 <Button 
                   size="sm" 
                   onClick={() => onImproveWithAI?.(photo)}

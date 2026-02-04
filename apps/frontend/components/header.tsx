@@ -30,6 +30,7 @@ export function Header() {
   const isLoggedIn = !!user
   const isPhotographer = user?.role === "PHOTOGRAPHER"
   const isAdmin = user?.role === "ADMIN"
+  const hasAiAccess = user?.plan != null && user.plan !== "FREE"
   const userName = user?.email?.split("@")[0] || ""
 
   const handleCheckout = () => {
@@ -84,15 +85,18 @@ export function Header() {
             <ImageIcon className="h-3.5 w-3.5 shrink-0" />
             Álbuns
           </Link>
+          <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-purple-500 transition-colors hover:text-purple-400">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
+            Melhorar com IA
+          </Link>
+          <Link href="/planos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Planos
+          </Link>
           {isPhotographer ? (
             <>
               <Link href="/meus-albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
                 <FolderOpen className="h-3.5 w-3.5 shrink-0" />
                 Meus álbuns
-              </Link>
-              <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-purple-500 transition-colors hover:text-purple-400">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
-                Melhorar com IA
               </Link>
               <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
                 <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
@@ -169,6 +173,11 @@ export function Header() {
                       <Link href="/photo-ai-tutorial" className="flex items-center text-purple-500">
                         <Sparkles className="mr-2 h-4 w-4 text-purple-500" />
                         Melhorar fotos com IA
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/planos" className="flex items-center">
+                        Planos
                       </Link>
                     </DropdownMenuItem>
                   </>
@@ -265,6 +274,21 @@ export function Header() {
               <ImageIcon className="h-3.5 w-3.5 shrink-0" />
               Álbuns
             </Link>
+            <Link
+              href="/photo-ai-tutorial"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-purple-500 hover:bg-purple-500/15 hover:text-purple-400"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
+              Melhorar com IA
+            </Link>
+            <Link
+              href="/planos"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Planos
+            </Link>
             {isPhotographer ? (
               <>
                 <Link
@@ -274,14 +298,6 @@ export function Header() {
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" />
                   Meus álbuns
-                </Link>
-                <Link
-                  href="/photo-ai-tutorial"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-purple-500 hover:bg-purple-500/15 hover:text-purple-400"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
-                  Melhorar com IA
                 </Link>
                 <Link
                   href="/dashboard"

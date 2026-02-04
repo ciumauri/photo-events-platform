@@ -126,8 +126,28 @@ export default function PhotoAITutorialPage() {
                 </li>
               </ul>
               <p className="mt-3 text-sm">
-                ℹ️ É <strong>incluído em sua assinatura</strong> - sem custos adicionais!
+                ℹ️ Disponível nos <strong>planos Pro e Pro Plus</strong>. No plano Free o recurso não está incluído.
               </p>
+            </CardContent>
+          </Card>
+
+          <Card className="mb-8 border-purple-200 bg-purple-50 dark:bg-purple-950/30 dark:border-purple-800">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-purple-900 dark:text-purple-100">
+                <Sparkles className="h-5 w-5 text-purple-500" />
+                Quer usar a IA? Escolha um plano
+              </CardTitle>
+              <CardDescription className="text-purple-800 dark:text-purple-200">
+                Planos Pro e Pro Plus incluem tratamento e melhoria de fotos com IA. Veja preços e assine.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/planos">
+                <Button size="lg" className="bg-purple-500 text-white hover:bg-purple-600 w-full sm:w-auto">
+                  Ver planos e preços
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </Link>
             </CardContent>
           </Card>
 
@@ -225,9 +245,9 @@ export default function PhotoAITutorialPage() {
               <div className="flex gap-3">
                 <CheckCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-sm mb-1">Sem Custo Extra</p>
+                  <p className="font-semibold text-sm mb-1">Incluído no plano</p>
                   <p className="text-sm text-muted-foreground">
-                    Melhorar com IA está incluído em sua assinatura mensal
+                    Nos planos Pro e Pro Plus, Melhorar com IA está incluído na assinatura
                   </p>
                 </div>
               </div>
@@ -243,15 +263,22 @@ export default function PhotoAITutorialPage() {
             </CardContent>
           </Card>
 
-          <div className="text-center">
+          <div className="text-center space-y-6">
             <h2 className="text-2xl font-bold mb-4">Pronto para começar?</h2>
-            <Link href="/meus-albuns">
-              <Button size="lg" className="bg-purple-500 text-white hover:bg-purple-600">
-                <Sparkles className="mr-2 h-5 w-5" />
-                Ir para Meus Álbuns
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </Link>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+              <Link href="/planos">
+                <Button size="lg" variant="outline" className="border-purple-500 text-purple-600 hover:bg-purple-500 hover:text-white">
+                  Ver planos e assinar
+                </Button>
+              </Link>
+              <Link href="/meus-albuns">
+                <Button size="lg" className="bg-purple-500 text-white hover:bg-purple-600">
+                  <Sparkles className="mr-2 h-5 w-5" />
+                  Ir para Meus Álbuns
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
       </main>

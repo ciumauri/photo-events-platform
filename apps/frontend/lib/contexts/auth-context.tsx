@@ -31,6 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: storedUser.id,
         email: storedUser.email,
         role: storedUser.role as User['role'],
+        plan: storedUser.plan as User['plan'],
+        slug: storedUser.slug ?? undefined,
         created_at: storedUser.created_at,
       }
       setUser(user)
@@ -42,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               id: currentUser.id,
               email: currentUser.email,
               role: currentUser.role as User['role'],
+              plan: currentUser.plan as User['plan'],
+              slug: currentUser.slug ?? undefined,
               created_at: currentUser.created_at,
             }
             setUser(mappedUser)
@@ -67,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: authResponse.user.id,
       email: authResponse.user.email,
       role: authResponse.user.role as User['role'],
+      plan: authResponse.user.plan as User['plan'],
       slug: authResponse.user.slug ?? undefined,
     }
     setUser(user)
@@ -94,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: currentUser.id,
         email: currentUser.email,
         role: currentUser.role as User['role'],
+        plan: currentUser.plan as User['plan'],
         created_at: currentUser.created_at,
         slug: currentUser.slug ?? undefined,
       }

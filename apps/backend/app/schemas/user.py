@@ -2,12 +2,13 @@ from pydantic import BaseModel, EmailStr, field_validator
 from datetime import datetime
 from uuid import UUID
 
-from app.models.user import UserRole
+from app.models.user import UserRole, UserPlan
 
 
 class UserBase(BaseModel):
     email: EmailStr
     role: UserRole = UserRole.CLIENT
+    plan: UserPlan = UserPlan.FREE
 
 
 class UserCreate(UserBase):
@@ -27,6 +28,7 @@ class UserCreate(UserBase):
 class UserResponse(UserBase):
     id: UUID
     slug: str | None = None  # nick para página: registraae.com/nick
+    plan: UserPlan = UserPlan.FREE
     created_at: datetime
 
     class Config:

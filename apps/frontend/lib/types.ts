@@ -1,9 +1,12 @@
+export type UserPlan = 'FREE' | 'PRO' | 'PRO_PLUS' | 'ENTERPRISE'
+
 export interface User {
   id: string
   name?: string
   email: string
   avatar?: string
   role: 'customer' | 'photographer' | 'CLIENT' | 'PHOTOGRAPHER' | 'ADMIN'
+  plan?: UserPlan
   slug?: string | null
   createdAt?: Date
   created_at?: string

@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { Header } from "@/components/header"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -13,14 +14,23 @@ import { Mail, MessageSquare, HelpCircle, FileText, Shield } from "lucide-react"
 import Link from "next/link"
 
 export default function SuportePage() {
+  const searchParams = useSearchParams()
+  const assuntoFromUrl = searchParams.get("assunto") ?? ""
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    subject: "",
+    subject: assuntoFromUrl,
     category: "",
     message: "",
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (assuntoFromUrl) {
+      setFormData((prev) => ({ ...prev, subject: assuntoFromUrl }))
+    }
+  }, [assuntoFromUrl])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

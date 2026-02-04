@@ -49,6 +49,8 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const hasAiAccess = user?.plan != null && user.plan !== "FREE"
+
   if (!isAuthenticated || !user) {
     return (
       <Alert variant="destructive">
@@ -181,48 +183,57 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Opção de Tratar com IA */}
-      <div className="space-y-3 sm:space-y-4 rounded-xl border border-border bg-card p-3 sm:p-4">
-        <div className="flex items-start gap-2 sm:gap-3">
-          <Checkbox
-            id="treat-with-ai"
-            checked={treatWithAI}
-            onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
-            className="mt-0.5 sm:mt-1 shrink-0"
-          />
-          <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0 min-w-0">
-            <div className="flex items-start gap-2">
-              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-purple-500 shrink-0" />
-              <div className="min-w-0">
-                <p className="font-semibold text-xs sm:text-sm">Tratar imagens com IA</p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground">
-                  Melhoria automática ou estilos P&B / sépia.
-                </p>
+      {/* Opção de Tratar com IA - apenas planos pagos (PRO ou superior) */}
+      {hasAiAccess ? (
+        <div className="space-y-3 sm:space-y-4 rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div className="flex items-start gap-2 sm:gap-3">
+            <Checkbox
+              id="treat-with-ai"
+              checked={treatWithAI}
+              onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
+              className="mt-0.5 sm:mt-1 shrink-0"
+            />
+            <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0 min-w-0">
+              <div className="flex items-start gap-2">
+                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-purple-500 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-xs sm:text-sm">Tratar imagens com IA</p>
+                  <p className="text-[11px] sm:text-xs text-muted-foreground">
+                    Melhoria automática ou estilos P&B / sépia.
+                  </p>
+                </div>
+              </div>
+            </Label>
+          </div>
+          {treatWithAI && (
+            <div className="space-y-2 pl-6 sm:pl-7">
+              <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Estilo do tratamento</p>
+              <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                {AI_STYLE_OPTIONS.map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    variant={aiStyle === option.value ? "default" : "outline"}
+                    size="sm"
+                    className="flex-1 min-w-0 text-[11px] sm:text-xs px-2 sm:px-3 py-1.5 h-auto"
+                    onClick={() => !isUploading && setAiStyle(option.value)}
+                    disabled={isUploading}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
               </div>
             </div>
-          </Label>
+          )}
         </div>
-        {treatWithAI && (
-          <div className="space-y-2 pl-6 sm:pl-7">
-            <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Estilo do tratamento</p>
-            <div className="flex flex-wrap gap-1.5 sm:gap-2">
-              {AI_STYLE_OPTIONS.map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  variant={aiStyle === option.value ? "default" : "outline"}
-                  size="sm"
-                  className="flex-1 min-w-0 text-[11px] sm:text-xs px-2 sm:px-3 py-1.5 h-auto"
-                  onClick={() => !isUploading && setAiStyle(option.value)}
-                  disabled={isUploading}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-muted/50 p-3 sm:p-4">
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            <Sparkles className="inline h-3.5 w-3.5 mr-1 text-purple-500" />
+            Tratamento com IA disponível em planos PRO. Faça upgrade para usar.
+          </p>
+        </div>
+      )}
 
       {/* Zona de arrastar e soltar + botão */}
       <div

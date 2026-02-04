@@ -14,6 +14,14 @@ class UserRole(str, enum.Enum):
     ADMIN = "ADMIN"
 
 
+class UserPlan(str, enum.Enum):
+    """Plano do usuário: FREE não tem acesso a recursos de IA (upload com IA, edição com IA, etc.)."""
+    FREE = "FREE"
+    PRO = "PRO"
+    PRO_PLUS = "PRO_PLUS"
+    ENTERPRISE = "ENTERPRISE"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -21,6 +29,7 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     role = Column(SQLEnum(UserRole), nullable=False, default=UserRole.CLIENT)
+    plan = Column(SQLEnum(UserPlan, name="userplan", create_type=False), nullable=False, default=UserPlan.FREE)
     slug = Column(String, unique=True, index=True, nullable=True)  # nick na URL: registraae.com/fotografo
     is_blocked = Column(Boolean, nullable=False, default=False)
     block_reason = Column(String(500), nullable=True)  # ex: "Falta de pagamento"

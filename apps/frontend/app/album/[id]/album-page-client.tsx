@@ -909,6 +909,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
             isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
             allPhotos={albumPhotos}
             album={album}
+            hasAiAccess={user?.plan != null && user.plan !== "FREE"}
             onImproveWithAI={(photo) => {
               setPhotoForEditing(photo)
               setImageEditorOpen(true)
