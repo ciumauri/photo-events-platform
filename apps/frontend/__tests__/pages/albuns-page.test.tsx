@@ -52,7 +52,7 @@ const mockAlbums = [
     name: 'Festa Junina',
     date: new Date('2024-06-24'),
     location: 'Minas Gerais, MG',
-    category: 'festa',
+    category: 'festas',
     photographer: { name: 'José Fotógrafo', slug: 'jose-fotografo' },
     coverUrl: 'https://example.com/cover3.jpg',
     photosCount: 100,

@@ -1,0 +1,260 @@
+/**
+ * Testes para lib/api/albums.ts
+ */
+import {
+  mapApiAlbumToAlbum,
+  fetchAlbums,
+  fetchMyAlbums,
+  fetchAlbumById,
+  createAlbum,
+  updateAlbum,
+  fetchEvents,
+  fetchEventById,
+  type ApiAlbum,
+  type CreateAlbumData,
+  type UpdateAlbumData,
+} from "@/lib/api/albums"
+
+// Mock config para controlar API_BASE_URL
+jest.mock("@/lib/api/config", () => ({
+  API_BASE_URL: "http://test.api",
+  API_ENDPOINTS: {
+    albums: "/api/albums/",
+    album: (id: string) => `/api/albums/${id}`,
+    albumsMine: "/api/albums/mine",
+  },
+}))
+
+const mockGetAccessToken = jest.fn()
+jest.mock("@/lib/api/auth", () => ({
+  getAccessToken: () => mockGetAccessToken(),
+}))
+
+describe("lib/api/albums", () => {
+  const originalFetch = global.fetch
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    global.fetch = jest.fn()
+  })
+
+  afterAll(() => {
+    global.fetch = originalFetch
+  })
+
+  describe("mapApiAlbumToAlbum", () => {
+    it("converte ApiAlbum para Album com todos os campos", () => {
+      const api: ApiAlbum = {
+        id: "uuid-1",
+        name: "Casamento Silva",
+        date: "2024-06-15",
+        status: "PUBLISHED",
+        photographer_id: "photographer-uuid",
+        photographer_slug: "joao-foto",
+        location: "São Paulo",
+        cover_image: "https://example.com/cover.jpg",
+        category: "CASAMENTO",
+        price_per_photo: "2.50",
+        allow_free_download: true,
+        allow_progressive_discount: false,
+        total_photos: 100,
+        created_at: "2024-01-01T00:00:00Z",
+      }
+      const result = mapApiAlbumToAlbum(api, "João Fotógrafo")
+      expect(result.id).toBe("uuid-1")
+      expect(result.name).toBe("Casamento Silva")
+      expect(result.date).toEqual(new Date("2024-06-15"))
+      expect(result.location).toBe("São Paulo")
+      expect(result.coverImage).toBe("https://example.com/cover.jpg")
+      expect(result.photographerId).toBe("photographer-uuid")
+      expect(result.photographerName).toBe("João Fotógrafo")
+      expect(result.photographerSlug).toBe("joao-foto")
+      expect(result.totalPhotos).toBe(100)
+      expect(result.pricePerPhoto).toBe(2.5)
+      expect(result.category).toBe("casamento")
+      expect(result.allowFreeDownload).toBe(true)
+      expect(result.allowProgressiveDiscount).toBe(false)
+    })
+
+    it("usa valores padrão quando campos opcionais são null/undefined", () => {
+      const api: ApiAlbum = {
+        id: "uuid-2",
+        name: "Álbum",
+        date: "2024-01-01",
+        status: "PUBLISHED",
+        photographer_id: "p1",
+        location: null,
+        cover_image: null,
+        category: null,
+        created_at: "2024-01-01T00:00:00Z",
+      }
+      const result = mapApiAlbumToAlbum(api)
+      expect(result.location).toBe("Local não informado")
+      expect(result.coverImage).toContain("unsplash.com")
+      expect(result.photographerName).toBe("Fotógrafo")
+      expect(result.photographerSlug).toBe("fotografo")
+      expect(result.totalPhotos).toBe(0)
+      expect(result.pricePerPhoto).toBe(0)
+      expect(result.category).toBe("outros")
+      expect(result.allowFreeDownload).toBe(false)
+      expect(result.allowProgressiveDiscount).toBe(false)
+    })
+
+    it("converte categorias do backend para slug (FESTA -> festas, OUTRO -> outros)", () => {
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FESTA" }).category).toBe("festas")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FORMATURA" }).category).toBe("formatura")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "CORPORATIVO" }).category).toBe("corporativo")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "OUTRO" }).category).toBe("outros")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FUTEBOL" }).category).toBe("futebol")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "XYZ" }).category).toBe("outros")
+    })
+  })
+
+  describe("fetchAlbums", () => {
+    it("retorna apenas álbuns publicados", async () => {
+      const apiAlbums: ApiAlbum[] = [
+        { ...minimalApiAlbum(), id: "1", name: "A", status: "PUBLISHED" },
+        { ...minimalApiAlbum(), id: "2", name: "B", status: "DRAFT" },
+        { ...minimalApiAlbum(), id: "3", name: "C", status: "PUBLISHED" },
+      ]
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(apiAlbums),
+      })
+      const result = await fetchAlbums()
+      expect(result).toHaveLength(2)
+      expect(result.map((a) => a.name)).toEqual(["A", "C"])
+    })
+
+    it("lança erro quando response não ok", async () => {
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, statusText: "Server Error" })
+      await expect(fetchAlbums()).rejects.toThrow("Failed to fetch albums")
+    })
+  })
+
+  describe("fetchMyAlbums", () => {
+    it("lança quando não há token", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      await expect(fetchMyAlbums()).rejects.toThrow("Usuário não autenticado")
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it("retorna álbuns mapeados quando há token", async () => {
+      mockGetAccessToken.mockReturnValue("token-123")
+      const apiAlbums: ApiAlbum[] = [{ ...minimalApiAlbum(), id: "1", name: "Meu Álbum" }]
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(apiAlbums),
+      })
+      const result = await fetchMyAlbums()
+      expect(result).toHaveLength(1)
+      expect(result[0].name).toBe("Meu Álbum")
+      expect(global.fetch).toHaveBeenCalledWith(
+        "http://test.api/api/albums/mine",
+        expect.objectContaining({
+          method: "GET",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer token-123" },
+        })
+      )
+    })
+
+    it("lança quando API retorna erro", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, statusText: "Forbidden" })
+      await expect(fetchMyAlbums()).rejects.toThrow("Falha ao carregar álbuns")
+    })
+  })
+
+  describe("fetchAlbumById", () => {
+    it("retorna null para 404", async () => {
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, status: 404 })
+      const result = await fetchAlbumById("album-1")
+      expect(result).toBeNull()
+    })
+
+    it("retorna álbum mapeado quando ok", async () => {
+      const api = { ...minimalApiAlbum(), id: "album-1", name: "Álbum Um" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(api) })
+      const result = await fetchAlbumById("album-1")
+      expect(result).not.toBeNull()
+      expect(result!.name).toBe("Álbum Um")
+    })
+
+    it("lança com mensagem do backend quando detail é string", async () => {
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        statusText: "Bad Request",
+        json: () => Promise.resolve({ detail: "Invalid ID" }),
+      })
+      await expect(fetchAlbumById("x")).rejects.toThrow("Invalid ID")
+    })
+  })
+
+  describe("createAlbum", () => {
+    it("lança quando não autenticado", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      await expect(createAlbum({ name: "A", date: "2024-01-01" })).rejects.toThrow("Usuário não autenticado")
+    })
+
+    it("envia categoria mapeada e retorna álbum", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const created: ApiAlbum = { ...minimalApiAlbum(), id: "new-1", name: "Novo" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(created) })
+      const data: CreateAlbumData = {
+        name: "Novo",
+        date: "2024-06-01",
+        location: "SP",
+        category: "festas",
+      }
+      const result = await createAlbum(data)
+      expect(result.name).toBe("Novo")
+      const call = (global.fetch as jest.Mock).mock.calls[0]
+      const body = JSON.parse(call[1].body)
+      expect(body.category).toBe("FESTA")
+    })
+  })
+
+  describe("updateAlbum", () => {
+    it("lança quando não autenticado", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      await expect(updateAlbum("id", { name: "X" })).rejects.toThrow("Usuário não autenticado")
+    })
+
+    it("envia PUT e retorna álbum atualizado", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const updated: ApiAlbum = { ...minimalApiAlbum(), id: "id-1", name: "Atualizado" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(updated) })
+      const data: UpdateAlbumData = { name: "Atualizado", price_per_photo: 3 }
+      const result = await updateAlbum("id-1", data)
+      expect(result.name).toBe("Atualizado")
+      expect(global.fetch).toHaveBeenCalledWith(
+        "http://test.api/api/albums/id-1",
+        expect.objectContaining({
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer token" },
+        })
+      )
+    })
+  })
+
+  describe("aliases deprecated", () => {
+    it("fetchEvents é fetchAlbums", () => {
+      expect(fetchEvents).toBe(fetchAlbums)
+    })
+    it("fetchEventById é fetchAlbumById", () => {
+      expect(fetchEventById).toBe(fetchAlbumById)
+    })
+  })
+})
+
+function minimalApiAlbum(): ApiAlbum {
+  return {
+    id: "id",
+    name: "Name",
+    date: "2024-01-01",
+    status: "PUBLISHED",
+    photographer_id: "pid",
+    created_at: "2024-01-01T00:00:00Z",
+  }
+}

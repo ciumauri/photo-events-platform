@@ -28,6 +28,11 @@ jest.mock('@/components/header', () => ({
   Header: () => <div data-testid="header">Header</div>,
 }));
 
+// Mock config para Google OAuth
+jest.mock('@/lib/api/config', () => ({
+  getApiBaseUrl: jest.fn(() => 'http://test.api'),
+}));
+
 describe('LoginPage', () => {
   const mockPush = jest.fn();
   const mockSearchParams = { get: jest.fn() };
@@ -237,5 +242,86 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Erro ao fazer login. Tente novamente.')).toBeInTheDocument();
     });
+  });
+
+  it('renders Entrar com Google button', () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      login: jest.fn(),
+      isAuthenticated: false,
+      isLoading: false,
+    });
+
+    render(<LoginPage />);
+
+    expect(screen.getByRole('button', { name: /Entrar com Google/i })).toBeInTheDocument();
+  });
+
+  it('calls API to get Google OAuth URL when Entrar com Google is clicked', async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      login: jest.fn(),
+      isAuthenticated: false,
+      isLoading: false,
+    });
+    mockSearchParams.get.mockReturnValue(null);
+
+    // Retornar sem authorization_url para não executar window.location.href (não implementado no jsdom)
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+
+    render(<LoginPage />);
+
+    const googleButton = screen.getByRole('button', { name: /Entrar com Google/i });
+    fireEvent.click(googleButton);
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith('http://test.api/api/auth/google/authorization-url');
+    });
+  });
+
+  it('shows error and toast when Google OAuth fails', async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      login: jest.fn(),
+      isAuthenticated: false,
+      isLoading: false,
+    });
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}), // sem authorization_url
+    });
+
+    render(<LoginPage />);
+
+    const googleButton = screen.getByRole('button', { name: /Entrar com Google/i });
+    fireEvent.click(googleButton);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Não foi possível obter a URL de autorização do Google/)).toBeInTheDocument();
+    });
+
+    expect(toast.error).toHaveBeenCalledWith('Erro ao fazer login com Google', expect.any(Object));
+  });
+
+  it('shows error when fetch for Google OAuth throws', async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      login: jest.fn(),
+      isAuthenticated: false,
+      isLoading: false,
+    });
+
+    global.fetch = jest.fn().mockRejectedValue(new Error('Network error'));
+
+    render(<LoginPage />);
+
+    const googleButton = screen.getByRole('button', { name: /Entrar com Google/i });
+    fireEvent.click(googleButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('Network error')).toBeInTheDocument();
+    });
+
+    expect(toast.error).toHaveBeenCalledWith('Erro ao fazer login com Google', expect.any(Object));
   });
 });

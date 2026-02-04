@@ -175,4 +175,44 @@ describe('Header Component - Cart Items', () => {
 
     expect(screen.getByText('3')).toBeInTheDocument();
   });
+
+  it('shows checkout button in sidebar when cart is open with items', () => {
+    const mockSetCartOpen = jest.fn();
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [
+        {
+          photo: {
+            id: 'p1',
+            albumId: 'a1',
+            thumbnailUrl: '/thumb.jpg',
+            price: 10,
+            isPurchased: false,
+          },
+          album: {
+            id: 'a1',
+            name: 'Álbum Teste',
+            date: new Date(),
+            location: '',
+            coverImage: '',
+            photographerId: '',
+            photographerName: '',
+            photographerSlug: '',
+            totalPhotos: 0,
+            pricePerPhoto: 10,
+            category: 'outros',
+          },
+        },
+      ],
+      cartOpen: true,
+      setCartOpen: mockSetCartOpen,
+      cartCount: 1,
+      removeFromCart: jest.fn(),
+      cartTotal: 10,
+    });
+
+    render(<Header />);
+
+    expect(screen.getByRole('button', { name: /Finalizar compra/i })).toBeInTheDocument();
+    expect(screen.getByText('Álbum Teste')).toBeInTheDocument();
+  });
 });
