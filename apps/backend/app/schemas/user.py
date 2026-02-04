@@ -59,10 +59,11 @@ class UserLogin(BaseModel):
 
 
 class AdminUserResponse(BaseModel):
-    """Resposta de usuário para painel admin (inclui bloqueio)."""
+    """Resposta de usuário para painel admin (inclui bloqueio e plano)."""
     id: UUID
     email: str
     role: UserRole
+    plan: UserPlan = UserPlan.FREE
     slug: str | None = None
     is_blocked: bool = False
     block_reason: str | None = None
@@ -73,6 +74,7 @@ class AdminUserResponse(BaseModel):
 
 
 class AdminUserUpdate(BaseModel):
-    """Atualização de usuário pelo admin (bloquear/desbloquear)."""
+    """Atualização de usuário pelo admin (bloquear/desbloquear, alterar plano)."""
     is_blocked: bool | None = None
     block_reason: str | None = None
+    plan: UserPlan | None = None

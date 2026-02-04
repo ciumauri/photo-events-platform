@@ -57,12 +57,20 @@ import {
   type AdminStorageStats,
   type AdminUserRole,
 } from "@/lib/api/admin"
+import type { UserPlan } from "@/lib/types"
 
 const ROLE_LABELS: Record<AdminUserRole, string> = {
   CLIENT: "Cliente",
   PHOTOGRAPHER: "Fotógrafo",
   ADMIN: "Administrador",
 }
+
+const PLAN_OPTIONS: { value: UserPlan; label: string }[] = [
+  { value: "FREE", label: "Free" },
+  { value: "PRO", label: "Pro" },
+  { value: "PRO_PLUS", label: "Pro Plus" },
+  { value: "ENTERPRISE", label: "Enterprise" },
+]
 
 export default function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -78,6 +86,7 @@ export default function AdminPage() {
   const [storageLoading, setStorageLoading] = useState(false)
 
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [planUpdating, setPlanUpdating] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null)
   const [blockReasonOpen, setBlockReasonOpen] = useState<AdminUser | null>(null)
   const [blockReasonValue, setBlockReasonValue] = useState("")
@@ -149,6 +158,24 @@ export default function AdminPage() {
     }
   }
 
+  const handlePlanChange = async (user: AdminUser, newPlan: UserPlan) => {
+    if (user.plan === newPlan) return
+    setPlanUpdating(user.id)
+    try {
+      await adminUpdateUserBlock(user.id, { plan: newPlan })
+      toast.success("Plano atualizado", {
+        description: `${user.email} agora está no plano ${PLAN_OPTIONS.find((p) => p.value === newPlan)?.label ?? newPlan}.`,
+      })
+      await loadUsers()
+    } catch (err) {
+      toast.error("Erro ao alterar plano", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setPlanUpdating(null)
+    }
+  }
+
   const handleDelete = async (user: AdminUser) => {
     setActionLoading(user.id)
     try {
@@ -168,13 +195,11 @@ export default function AdminPage() {
   }
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString("pt-BR", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
+    const d = new Date(dateStr)
+    const day = String(d.getDate()).padStart(2, "0")
+    const month = String(d.getMonth() + 1).padStart(2, "0")
+    const year = String(d.getFullYear()).slice(-2)
+    return `${day}/${month}/${year}`
   }
 
   const totalPages = Math.ceil(totalUsers / limit)
@@ -260,38 +285,68 @@ export default function AdminPage() {
                     </div>
                   ) : (
                     <>
-                      <div className="rounded-md border border-border">
-                        <Table>
+                      <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 rounded-md border border-border">
+                        <Table className="min-w-[680px]">
                           <TableHeader>
                             <TableRow className="border-border">
-                              <TableHead>Email</TableHead>
-                              <TableHead>Papel</TableHead>
-                              <TableHead>Nick</TableHead>
-                              <TableHead>Status</TableHead>
-                              <TableHead>Cadastro</TableHead>
-                              <TableHead className="text-right">Ações</TableHead>
+                              <TableHead className="py-2 text-xs sm:text-sm">Email</TableHead>
+                              <TableHead className="py-2 text-xs sm:text-sm whitespace-nowrap">Papel</TableHead>
+                              <TableHead className="py-2 text-xs sm:text-sm whitespace-nowrap w-[90px] sm:w-[100px]">Plano</TableHead>
+                              <TableHead className="py-2 text-xs sm:text-sm whitespace-nowrap">Nick</TableHead>
+                              <TableHead className="py-2 text-xs sm:text-sm whitespace-nowrap">Status</TableHead>
+                              <TableHead className="py-2 text-xs sm:text-sm whitespace-nowrap">Cadastro</TableHead>
+                              <TableHead className="text-right py-2 text-xs sm:text-sm whitespace-nowrap">Ações</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {users.length === 0 ? (
                               <TableRow className="border-border">
-                                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                                   Nenhum usuário encontrado.
                                 </TableCell>
                               </TableRow>
                             ) : (
                               users.map((user) => (
                                 <TableRow key={user.id} className="border-border">
-                                  <TableCell className="font-medium">{user.email}</TableCell>
-                                  <TableCell>
-                                    <Badge variant={user.role === "ADMIN" ? "default" : "secondary"}>
+                                  <TableCell className="font-medium py-1.5 sm:py-2 px-2 sm:px-4 text-xs sm:text-sm max-w-[120px] sm:max-w-none truncate" title={user.email}>{user.email}</TableCell>
+                                  <TableCell className="py-1.5 sm:py-2 px-2 sm:px-4">
+                                    <Badge variant={user.role === "ADMIN" ? "default" : "secondary"} className="text-[10px] sm:text-xs">
                                       {ROLE_LABELS[user.role]}
                                     </Badge>
                                   </TableCell>
-                                  <TableCell className="text-muted-foreground">
+                                  <TableCell className="py-1.5 sm:py-2 px-2 sm:px-4 w-[90px] sm:w-[100px]">
+                                    {user.role === "ADMIN" ? (
+                                      <span className="text-muted-foreground text-xs">—</span>
+                                    ) : (
+                                      <Select
+                                        value={user.plan ?? "FREE"}
+                                        onValueChange={(value) => handlePlanChange(user, value as UserPlan)}
+                                        disabled={!!planUpdating}
+                                      >
+                                        <SelectTrigger className="h-7 w-[90px] min-w-[90px] text-xs font-normal [&>span]:truncate">
+                                          {planUpdating === user.id ? (
+                                            <span className="flex items-center gap-1">
+                                              <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                                              <SelectValue />
+                                            </span>
+                                          ) : (
+                                            <SelectValue />
+                                          )}
+                                        </SelectTrigger>
+                                        <SelectContent className="min-w-[7.5rem] max-w-[12rem]" align="start" position="popper">
+                                          {PLAN_OPTIONS.map((opt) => (
+                                            <SelectItem key={opt.value} value={opt.value} className="text-xs whitespace-nowrap">
+                                              {opt.label}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="text-muted-foreground py-1.5 sm:py-2 px-2 sm:px-4 text-xs sm:text-sm max-w-[80px] truncate" title={user.slug || undefined}>
                                     {user.slug || "—"}
                                   </TableCell>
-                                  <TableCell>
+                                  <TableCell className="py-1.5 sm:py-2 px-2 sm:px-4">
                                     {user.is_blocked ? (
                                       <Badge variant="destructive">Bloqueado</Badge>
                                     ) : (
@@ -300,30 +355,31 @@ export default function AdminPage() {
                                       </Badge>
                                     )}
                                     {user.block_reason && (
-                                      <p className="mt-1 max-w-[200px] truncate text-xs text-muted-foreground" title={user.block_reason}>
+                                      <p className="mt-0.5 max-w-[140px] sm:max-w-[200px] truncate text-[10px] sm:text-xs text-muted-foreground" title={user.block_reason}>
                                         {user.block_reason}
                                       </p>
                                     )}
                                   </TableCell>
-                                  <TableCell className="text-muted-foreground text-sm">
+                                  <TableCell className="text-muted-foreground text-xs sm:text-sm py-1.5 sm:py-2 px-2 sm:px-4 whitespace-nowrap">
                                     {user.created_at ? formatDate(user.created_at) : "-"}
                                   </TableCell>
-                                  <TableCell className="text-right">
+                                  <TableCell className="text-right py-1.5 sm:py-2 px-2 sm:px-4">
                                     {user.role !== "ADMIN" && (
-                                      <div className="flex justify-end gap-1">
+                                      <div className="flex justify-end gap-1 flex-wrap">
                                         {user.is_blocked ? (
                                           <Button
                                             variant="outline"
                                             size="sm"
+                                            className="h-7 px-2 text-xs sm:px-3 sm:text-sm"
                                             onClick={() => handleBlock(user, false)}
                                             disabled={!!actionLoading}
                                           >
                                             {actionLoading === user.id ? (
-                                              <Loader2 className="h-4 w-4 animate-spin" />
+                                              <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
                                             ) : (
                                               <>
-                                                <CheckCircle className="mr-1 h-4 w-4" />
-                                                Desbloquear
+                                                <CheckCircle className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                                                <span className="hidden sm:inline">Desbloquear</span>
                                               </>
                                             )}
                                           </Button>
@@ -331,21 +387,22 @@ export default function AdminPage() {
                                           <Button
                                             variant="outline"
                                             size="sm"
+                                            className="h-7 px-2 text-xs sm:px-3 sm:text-sm"
                                             onClick={() => setBlockReasonOpen(user)}
                                             disabled={!!actionLoading}
                                           >
-                                            <Ban className="mr-1 h-4 w-4" />
-                                            Bloquear
+                                            <Ban className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                                            <span className="hidden sm:inline">Bloquear</span>
                                           </Button>
                                         )}
                                         <Button
                                           variant="outline"
                                           size="sm"
-                                          className="text-destructive hover:text-destructive"
+                                          className="h-7 w-7 p-0 text-destructive hover:text-destructive shrink-0"
                                           onClick={() => setDeleteConfirm(user)}
                                           disabled={!!actionLoading}
                                         >
-                                          <Trash2 className="h-4 w-4" />
+                                          <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                                         </Button>
                                       </div>
                                     )}

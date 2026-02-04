@@ -5,12 +5,13 @@
 
 import { API_BASE_URL } from "./config"
 import { getAccessToken } from "./auth"
-import type { User } from "../types"
+import type { User, UserPlan } from "../types"
 
 export type AdminUserRole = "CLIENT" | "PHOTOGRAPHER" | "ADMIN"
 
 export interface AdminUser extends User {
   role: AdminUserRole
+  plan?: UserPlan
   is_blocked: boolean
   block_reason: string | null
 }
@@ -18,6 +19,7 @@ export interface AdminUser extends User {
 export interface AdminUserUpdate {
   is_blocked?: boolean
   block_reason?: string | null
+  plan?: UserPlan
 }
 
 export interface AdminUsersResponse {

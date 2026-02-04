@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 
 from app.repositories.user_repository import UserRepository
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, UserPlan
 from app.models.album import Album
 from app.models.photo import Photo
 from app.models.order import Order, OrderItem
@@ -49,7 +49,9 @@ class AdminService:
         if data.is_blocked is not None:
             user.is_blocked = data.is_blocked
         if data.block_reason is not None:
-            user.block_reason = data.block_reason if data.block_reason.strip() else None
+            user.block_reason = data.block_reason.strip() or None
+        if data.plan is not None:
+            user.plan = data.plan
         return self.user_repo.update(user)
 
     def delete_user(self, user_id: UUID, admin_id: UUID) -> None:
