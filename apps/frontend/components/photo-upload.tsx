@@ -12,6 +12,8 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 
+const ACCEPTED_TYPES = "image/jpeg,image/png,image/heic,image/webp"
+
 interface PhotoUploadProps {
   albumId: string
   onUploadSuccess?: () => void
@@ -44,6 +46,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const [aiStyle, setAiStyle] = useState<AIUploadStyle>("enhance")
   const [aiProcessedCount, setAiProcessedCount] = useState(0)
   const [aiSkippedCount, setAiSkippedCount] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!isAuthenticated || !user) {
@@ -64,9 +67,9 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
     )
   }
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
+  const processFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"))
+    if (files.length === 0) return
 
     setError(null)
     setIsUploading(true)
@@ -92,17 +95,13 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
-          
-          // Contar quantas foram realmente processadas com IA
           if (uploadResponse.ai_processed) {
             processedCount++
           } else if (treatWithAI) {
             skippedCount++
           }
         } catch (err) {
-          if (err instanceof Error) {
-            throw err
-          }
+          if (err instanceof Error) throw err
           throw new Error("Erro ao fazer upload")
         }
       })()
@@ -115,8 +114,7 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       setUploadProgress(100)
       setAiProcessedCount(processedCount)
       setAiSkippedCount(skippedCount)
-      
-      // Mensagem via toast (notificação que some)
+
       const styleLabel = AI_STYLE_OPTIONS.find((o) => o.value === aiStyle)?.label ?? aiStyle
       if (treatWithAI && processedCount > 0) {
         toast.success(`${successfulUploads.length} foto(s) enviadas e processadas com IA (${styleLabel})`, {
@@ -129,20 +127,14 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       } else {
         toast.success(`${successfulUploads.length} foto(s) enviadas com sucesso!`)
       }
-      
-      // Aguardar um pouco e recarregar
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      if (onUploadSuccess) {
-        onUploadSuccess()
-      }
+
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      onUploadSuccess?.()
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : "Erro ao fazer upload"
       const status = err instanceof Error && "status" in err ? (err as Error & { status?: number }).status : undefined
-
-      // Mensagens amigáveis para erros conhecidos (sem estourar no console)
       let userTitle = "Erro ao fazer upload"
       let userDescription = rawMessage
-
       if (rawMessage.includes("cota") || rawMessage.toLowerCase().includes("quota")) {
         userTitle = "Limite de cota atingido"
         userDescription = "Verifique sua conta no Google AI Studio ou aguarde e tente novamente."
@@ -152,17 +144,39 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       } else if (status === 400 && rawMessage.length > 80) {
         userDescription = rawMessage
       }
-
       setError(userDescription)
-      toast.error(userTitle, {
-        description: userDescription,
-      })
+      toast.error(userTitle, { description: userDescription })
     } finally {
       setIsUploading(false)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
+      if (fileInputRef.current) fileInputRef.current.value = ""
     }
+  }
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+    processFiles(files)
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isUploading) setIsDragging(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+    if (isUploading) return
+    const files = e.dataTransfer.files
+    if (files.length > 0) processFiles(files)
   }
 
   return (
@@ -210,40 +224,63 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
         )}
       </div>
 
-      {/* Botão de Upload */}
-      <div className="rounded-xl border border-border p-3 sm:p-4 space-y-2 sm:space-y-3">
-        <div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={handleFileSelect}
-            disabled={isUploading}
-            className="hidden"
-            id="photo-upload-input"
-          />
-          <Button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading}
-            className="w-full text-xs sm:text-sm h-9 sm:h-10"
-          >
-            {isUploading ? (
-              <>
-                <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
-                Enviando... {Math.round(uploadProgress)}%
-              </>
-            ) : (
-              <>
-                <Upload className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="hidden sm:inline">Selecionar e Enviar Fotos</span>
-                <span className="sm:hidden">Enviar Fotos</span>
-              </>
-            )}
-          </Button>
+      {/* Zona de arrastar e soltar + botão */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => !isUploading && fileInputRef.current?.click()}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            if (!isUploading) fileInputRef.current?.click()
+          }
+        }}
+        className={`rounded-xl border-2 border-dashed p-4 sm:p-6 space-y-3 sm:space-y-4 transition-colors ${
+          isDragging
+            ? "border-purple-500 bg-purple-500/10"
+            : "border-border hover:border-muted-foreground/40"
+        } ${isUploading ? "pointer-events-none opacity-90" : "cursor-pointer"}`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPTED_TYPES}
+          multiple
+          onChange={handleFileSelect}
+          disabled={isUploading}
+          className="hidden"
+          id="photo-upload-input"
+          aria-label="Selecionar fotos"
+        />
+        <div className="flex flex-col items-center justify-center gap-2 text-center">
+          {isUploading ? (
+            <>
+              <Loader2 className="h-10 w-10 text-purple-500 animate-spin" />
+              <p className="text-sm font-medium">Enviando... {Math.round(uploadProgress)}%</p>
+            </>
+          ) : (
+            <>
+              <Upload className="h-10 w-10 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                Arraste aqui ou{" "}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    fileInputRef.current?.click()
+                  }}
+                  className="font-medium text-purple-500 underline underline-offset-2 hover:text-purple-600"
+                >
+                  selecione as fotos
+                </button>
+              </p>
+            </>
+          )}
         </div>
-        <p className="text-[11px] sm:text-xs text-muted-foreground">JPG, PNG, HEIC (até 50MB)</p>
+        <p className="text-[11px] sm:text-xs text-muted-foreground text-center">JPG, PNG, HEIC (até 50MB)</p>
       </div>
 
       {isUploading && (

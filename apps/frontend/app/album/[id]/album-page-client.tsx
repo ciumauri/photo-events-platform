@@ -16,6 +16,13 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import {
   ChevronLeft,
   Calendar,
   MapPin,
@@ -28,6 +35,7 @@ import {
   Copy,
   ScanFace,
   Trash2,
+  Settings2,
 } from "lucide-react"
 import { fetchAlbumById, fetchPhotosByAlbumId, deletePhoto } from "@/lib/api"
 import { searchFacesInAlbum } from "@/lib/api/facial-search"
@@ -64,6 +72,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [selectedPhotosForDelete, setSelectedPhotosForDelete] = useState<Set<string>>(new Set()) // Fotos selecionadas para deletar
   const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
+  const [managePhotosModalOpen, setManagePhotosModalOpen] = useState(false)
 
   // Verificar se o usuário é o fotógrafo dono do álbum
   const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
@@ -599,80 +608,96 @@ export default function AlbumPageClient({ id }: { id: string }) {
       </div>
 
       <main className="mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8">
-        {/* Upload de fotos - apenas para fotógrafo dono */}
+        {/* Botão para abrir modal Gerenciar Fotos - apenas para fotógrafo dono */}
         {isOwner && (
-          <div className="mb-4 sm:mb-6 rounded-lg border border-border bg-card p-3 sm:p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="text-base sm:text-lg font-semibold">Gerenciar Fotos</h3>
-              <Badge variant="secondary" className="text-xs sm:text-sm shrink-0">
-                {albumPhotos.length} foto{albumPhotos.length !== 1 ? "s" : ""} no álbum
+          <div className="mb-4 sm:mb-6">
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto border-border bg-card hover:bg-secondary"
+              onClick={() => setManagePhotosModalOpen(true)}
+            >
+              <Settings2 className="mr-2 h-4 w-4 shrink-0" />
+              Gerenciar Fotos
+              <Badge variant="secondary" className="ml-2 shrink-0">
+                {albumPhotos.length} no álbum
               </Badge>
-            </div>
-            <PhotoUpload
-              albumId={id}
-              onUploadSuccess={async () => {
-                // Recarregar fotos após upload bem-sucedido
-                try {
-                  if (album) {
-                    const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
-                    setAlbumPhotos(photos)
-                  }
-                } catch (error) {
-                  console.error("Error reloading photos:", error)
-                }
-              }}
-            />
-            {/* Botões de seleção em massa */}
-            {albumPhotos.length > 0 && (
-              <div className="mt-3 sm:mt-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 border-t border-border pt-3 sm:pt-4">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
-                    onClick={handleSelectAllPhotos}
-                    disabled={selectedPhotosForDelete.size === albumPhotos.length}
-                  >
-                    Selecionar Todas
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
-                    onClick={handleDeselectAllPhotos}
-                    disabled={selectedPhotosForDelete.size === 0}
-                  >
-                    Desmarcar Todas
-                  </Button>
-                  {selectedPhotosForDelete.size > 0 && (
-                    <Badge variant="secondary" className="text-xs shrink-0">
-                      {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
-                    </Badge>
+            </Button>
+
+            <Dialog open={managePhotosModalOpen} onOpenChange={setManagePhotosModalOpen}>
+              <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg">
+                <DialogHeader>
+                  <DialogTitle>Gerenciar Fotos</DialogTitle>
+                  <DialogDescription>
+                    Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 pt-2">
+                  <PhotoUpload
+                    albumId={id}
+                    onUploadSuccess={async () => {
+                      try {
+                        if (album) {
+                          const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
+                          setAlbumPhotos(photos)
+                        }
+                      } catch (error) {
+                        console.error("Error reloading photos:", error)
+                      }
+                    }}
+                  />
+                  {albumPhotos.length > 0 && (
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 border-t border-border pt-4">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
+                          onClick={handleSelectAllPhotos}
+                          disabled={selectedPhotosForDelete.size === albumPhotos.length}
+                        >
+                          Selecionar Todas
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
+                          onClick={handleDeselectAllPhotos}
+                          disabled={selectedPhotosForDelete.size === 0}
+                        >
+                          Desmarcar Todas
+                        </Button>
+                        {selectedPhotosForDelete.size > 0 && (
+                          <Badge variant="secondary" className="text-xs shrink-0">
+                            {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
+                          </Badge>
+                        )}
+                      </div>
+                      {selectedPhotosForDelete.size > 0 && (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="text-xs sm:text-sm h-8 sm:h-9 px-3 sm:px-4 w-full sm:w-auto"
+                          onClick={handleDeleteAllSelected}
+                          disabled={isDeleting !== null}
+                        >
+                          {isDeleting !== null ? (
+                            <>
+                              <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
+                              Deletando...
+                            </>
+                          ) : (
+                            <>
+                              <Trash2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                              Apagar Selecionadas ({selectedPhotosForDelete.size})
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </div>
-                {selectedPhotosForDelete.size > 0 && (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    className="text-xs sm:text-sm h-8 sm:h-9 px-3 sm:px-4 w-full sm:w-auto"
-                    onClick={handleDeleteAllSelected}
-                    disabled={isDeleting !== null}
-                  >
-                    {isDeleting !== null ? (
-                      <>
-                        <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
-                        Deletando...
-                      </>
-                    ) : (
-                      <>
-                        <Trash2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                        Apagar Selecionadas ({selectedPhotosForDelete.size})
-                      </>
-                    )}
-                  </Button>
-                )}
-              </div>
-            )}
+              </DialogContent>
+            </Dialog>
           </div>
         )}
 
@@ -753,51 +778,53 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </>
         )}
 
-        <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
-          {/* Badges de informações - à esquerda no desktop, acima no mobile */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-              <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
-              {displayPhotos.length} fotos
-            </Badge>
-            {!isOwner && (
+        {/* Área da galeria com altura mínima fixa para não escalar com 0 vs N fotos */}
+        <div className="min-h-[320px] md:min-h-[400px] flex flex-col">
+          <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+            {/* Badges de informações - à esquerda no desktop, acima no mobile */}
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-                R$ {album.pricePerPhoto.toFixed(2)}/foto
+                <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                {displayPhotos.length} fotos
               </Badge>
-            )}
+              {!isOwner && (
+                <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
+                  R$ {album.pricePerPhoto.toFixed(2)}/foto
+                </Badge>
+              )}
+            </div>
+            
+            {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
+                onClick={handleShareWhatsapp}
+              >
+                <Share2 className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <span className="truncate">WhatsApp</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
+                onClick={handleCopyLink}
+              >
+                <Copy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <span className="truncate">Copiar</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-purple-500 text-white hover:bg-purple-500/90" : "bg-transparent"}`}
+                onClick={() => setShowShareQr((prev) => !prev)}
+              >
+                <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <span className="truncate">QR Code</span>
+              </Button>
+            </div>
           </div>
-          
-          {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-              onClick={handleShareWhatsapp}
-            >
-              <Share2 className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span className="truncate">WhatsApp</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-              onClick={handleCopyLink}
-            >
-              <Copy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span className="truncate">Copiar</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-purple-500 text-white hover:bg-purple-500/90" : "bg-transparent"}`}
-              onClick={() => setShowShareQr((prev) => !prev)}
-            >
-              <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span className="truncate">QR Code</span>
-            </Button>
-          </div>
-        </div>
 
         {showShareQr && (
           <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
@@ -855,7 +882,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         </div>
 
         {displayPhotos.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
             <ImageIcon className="h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -863,6 +890,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
             </p>
           </div>
         )}
+        </div>
       </main>
 
           <PhotoModal
