@@ -5,6 +5,7 @@ import {
   mapApiPhotoToPhoto,
   fetchPhotoOriginalImage,
   fetchPhotosByAlbumId,
+  uploadPhoto,
   downloadPhoto,
   deletePhoto,
   type ApiPhoto,
@@ -16,6 +17,7 @@ jest.mock("@/lib/api/config", () => ({
     photosByAlbum: (id: string) => `/api/photos/album/${id}`,
     photo: (id: string) => `/api/photos/${id}`,
     photoDownload: (id: string) => `/api/photos/${id}/download`,
+    uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
   },
 }))
 
@@ -130,6 +132,37 @@ describe("lib/api/photos", () => {
     })
   })
 
+  describe("uploadPhoto", () => {
+    it("lança quando não autenticado", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      const file = new File(["content"], "photo.jpg", { type: "image/jpeg" })
+      await expect(uploadPhoto("album-1", file)).rejects.toThrow("Usuário não autenticado")
+    })
+
+    it("envia FormData e retorna PhotoUploadResponse quando ok", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const file = new File(["content"], "photo.jpg", { type: "image/jpeg" })
+      const response = { id: "p1", album_id: "a1", watermark_url: "https://w.jpg", created_at: "2024-01-01" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(response) })
+      const result = await uploadPhoto("album-1", file)
+      expect(result).toEqual(response)
+      const call = (global.fetch as jest.Mock).mock.calls[0]
+      expect(call[0]).toBe("http://test.api/api/photos/upload/album-1")
+      expect(call[1].method).toBe("POST")
+      expect(call[1].body).toBeInstanceOf(FormData)
+    })
+
+    it("lança com mensagem do backend quando não ok", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Error",
+        json: () => Promise.resolve({ detail: "Arquivo inválido" }),
+      })
+      await expect(uploadPhoto("a1", new File([], "x.jpg"))).rejects.toThrow("Failed to upload photo: Arquivo inválido")
+    })
+  })
+
   describe("downloadPhoto", () => {
     it("chama endpoint de download", async () => {
       ;(global.fetch as jest.Mock)
@@ -196,6 +229,22 @@ describe("lib/api/photos", () => {
         json: () => Promise.resolve({ detail: "Token inválido ou expirado" }),
       })
       await expect(deletePhoto("p1")).rejects.toThrow("sessão expirou")
+    })
+
+    it("lança mensagem amigável para status 500", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: () => Promise.reject(new Error("parse error")),
+      })
+      await expect(deletePhoto("p1")).rejects.toThrow("Erro interno do servidor")
+    })
+
+    it("lança erro de conexão para erro não-Error", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockRejectedValueOnce("string error")
+      await expect(deletePhoto("p1")).rejects.toThrow("Erro de conexão")
     })
   })
 })

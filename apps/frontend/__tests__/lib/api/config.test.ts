@@ -46,6 +46,38 @@ describe("lib/api/config", () => {
       expect(getApiBaseUrl()).toBe("http://localhost:8000")
     })
 
+    it("no cliente com hostname não local retorna api.registraae.com", () => {
+      const { getApiBaseUrlFromEnv } = require("@/lib/api/config")
+      const win = { location: { hostname: "app.registraae.com" } } as Window
+      const env = {}
+      expect(getApiBaseUrlFromEnv(env, win)).toBe("https://api.registraae.com")
+    })
+
+    it("no cliente com hostname localhost retorna localhost:8000", () => {
+      const { getApiBaseUrlFromEnv } = require("@/lib/api/config")
+      const win = { location: { hostname: "localhost" } } as Window
+      const env = {}
+      expect(getApiBaseUrlFromEnv(env, win)).toBe("http://localhost:8000")
+    })
+
+    it("no servidor com VERCEL retorna api.registraae.com", () => {
+      const { getApiBaseUrlFromEnv } = require("@/lib/api/config")
+      expect(getApiBaseUrlFromEnv({ VERCEL: "1" }, undefined)).toBe("https://api.registraae.com")
+    })
+
+    it("no servidor com NEXT_PUBLIC_VERCEL_URL retorna api.registraae.com", () => {
+      const { getApiBaseUrlFromEnv } = require("@/lib/api/config")
+      expect(
+        getApiBaseUrlFromEnv({ NEXT_PUBLIC_VERCEL_URL: "my-app.vercel.app" }, undefined)
+      ).toBe("https://api.registraae.com")
+    })
+
+    it("no servidor com NODE_ENV=production retorna api.registraae.com", () => {
+      const { getApiBaseUrlFromEnv } = require("@/lib/api/config")
+      expect(getApiBaseUrlFromEnv({ NODE_ENV: "production" }, undefined)).toBe(
+        "https://api.registraae.com"
+      )
+    })
   })
 
   describe("API_ENDPOINTS", () => {

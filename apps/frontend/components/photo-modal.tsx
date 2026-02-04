@@ -167,6 +167,7 @@ export function PhotoModal({
             {/* Checkbox de seleção múltipla (apenas para dono) */}
             {isOwner && multiSelectMode && (
               <div
+                data-testid="photo-modal-multiselect-checkbox"
                 className={cn(
                   "absolute top-4 left-4 flex h-8 w-8 items-center justify-center rounded border-2 transition-all cursor-pointer z-20 shadow-lg",
                   selectedPhotos.has(photo.id)

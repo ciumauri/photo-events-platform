@@ -39,6 +39,14 @@ jest.mock('@/lib/utils/toast', () => ({
   },
 }));
 
+// Mock da API de álbuns
+const mockCreateAlbum = jest.fn();
+const mockUpdateAlbum = jest.fn();
+jest.mock('@/lib/api', () => ({
+  createAlbum: (...args: unknown[]) => mockCreateAlbum(...args),
+  updateAlbum: (...args: unknown[]) => mockUpdateAlbum(...args),
+}));
+
 const mockAlbum: Album = {
   id: '1',
   name: 'Casamento João e Maria',
@@ -142,6 +150,92 @@ describe('AlbumFormDialog Component', () => {
     );
 
     expect(screen.getAllByDisplayValue('')).toHaveLength(6);
+  });
+
+  it('calls createAlbum and onSuccess when creating new album', async () => {
+    const onSuccess = jest.fn();
+    const onOpenChange = jest.fn();
+    const newAlbum = {
+      id: 'new-1',
+      name: 'Novo Álbum',
+      date: new Date('2024-06-01'),
+      location: '',
+      coverImage: '',
+      photographerId: '',
+      photographerName: '',
+      photographerSlug: '',
+      totalPhotos: 0,
+      pricePerPhoto: 0,
+      category: 'outros',
+    };
+    mockCreateAlbum.mockResolvedValueOnce(newAlbum);
+
+    render(
+      <AlbumFormDialog
+        open={true}
+        editingAlbum={null}
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/nome do álbum/i), { target: { value: 'Novo Álbum' } });
+    fireEvent.change(screen.getByLabelText(/data do álbum/i), { target: { value: '2024-06-01' } });
+    fireEvent.change(screen.getByLabelText(/hora do álbum/i), { target: { value: '14:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /criar álbum/i }));
+
+    await waitFor(() => {
+      expect(mockCreateAlbum).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith(newAlbum);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+  });
+
+  it('calls updateAlbum when editing existing album', async () => {
+    const onSuccess = jest.fn();
+    const updatedAlbum = { ...mockAlbum, name: 'Nome Atualizado' };
+    mockUpdateAlbum.mockResolvedValueOnce(updatedAlbum);
+
+    render(
+      <AlbumFormDialog
+        open={true}
+        editingAlbum={mockAlbum}
+        onOpenChange={() => {}}
+        onSuccess={onSuccess}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/nome do álbum/i), { target: { value: 'Nome Atualizado' } });
+    fireEvent.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateAlbum).toHaveBeenCalledWith(
+        '1',
+        expect.objectContaining({ name: 'Nome Atualizado' })
+      );
+    });
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith(updatedAlbum);
+    });
+  });
+
+  it('shows error and toast when createAlbum fails', async () => {
+    mockCreateAlbum.mockRejectedValueOnce(new Error('Erro de rede'));
+
+    render(
+      <AlbumFormDialog open={true} editingAlbum={null} onOpenChange={() => {}} onSuccess={() => {}} />
+    );
+
+    fireEvent.change(screen.getByLabelText(/nome do álbum/i), { target: { value: 'Teste' } });
+    fireEvent.change(screen.getByLabelText(/data do álbum/i), { target: { value: '2024-06-01' } });
+    fireEvent.change(screen.getByLabelText(/hora do álbum/i), { target: { value: '14:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /criar álbum/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Erro de rede')).toBeInTheDocument();
+    });
   });
 
   it('handles image upload', () => {
