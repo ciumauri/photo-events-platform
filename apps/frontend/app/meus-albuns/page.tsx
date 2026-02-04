@@ -24,7 +24,7 @@ import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { PhotoUpload } from '@/components/photo-upload';
 import { AlbumFormDialog } from '@/components/album-form-dialog';
-import { PhotoAIModal } from '@/components/PhotoAI/PhotoAIModal';
+import { PhotoAIModal } from '@/components/photo-ai/photo-ai-modal';
 import {
   Dialog,
   DialogContent,

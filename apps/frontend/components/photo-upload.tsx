@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { Upload, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react"
+import { Upload, AlertCircle, Loader2, Sparkles } from "lucide-react"
 import { uploadPhoto, type AIUploadStyle } from "../lib/api/upload-photo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
@@ -16,6 +16,21 @@ interface PhotoUploadProps {
   albumId: string
   onUploadSuccess?: () => void
 }
+
+const AI_STYLE_OPTIONS: { value: AIUploadStyle; label: string }[] = [
+  {
+    value: "enhance",
+    label: "Realce automático",
+  },
+  {
+    value: "grayscale",
+    label: "P&B",
+  },
+  {
+    value: "sepia",
+    label: "Sépia",
+  },
+]
 
 export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   const { user, isAuthenticated } = useAuth()
@@ -101,19 +116,18 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
       setAiProcessedCount(processedCount)
       setAiSkippedCount(skippedCount)
       
-      // Mensagem baseada no resultado real do processamento
+      // Mensagem via toast (notificação que some)
+      const styleLabel = AI_STYLE_OPTIONS.find((o) => o.value === aiStyle)?.label ?? aiStyle
       if (treatWithAI && processedCount > 0) {
-        toast.success("Fotos enviadas e processadas com IA!", {
-          description: `${successfulUploads.length} foto(s) enviadas, ${processedCount} processada(s) com IA.`,
+        toast.success(`${successfulUploads.length} foto(s) enviadas e processadas com IA (${styleLabel})`, {
+          description: `${processedCount} processada(s) com sucesso.`,
         })
       } else if (treatWithAI && skippedCount > 0) {
         toast.warning("Fotos enviadas (IA não disponível)", {
-          description: `${successfulUploads.length} foto(s) enviadas, mas o processamento com IA não pôde ser aplicado.`,
+          description: `${successfulUploads.length} enviadas, mas o processamento com IA não pôde ser aplicado.`,
         })
       } else {
-        toast.success("Fotos enviadas com sucesso!", {
-          description: `${successfulUploads.length} foto(s) foram enviadas.`,
-        })
+        toast.success(`${successfulUploads.length} foto(s) enviadas com sucesso!`)
       }
       
       // Aguardar um pouco e recarregar
@@ -152,94 +166,84 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Opção de Tratar com IA */}
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="flex items-center gap-3">
+      <div className="space-y-3 sm:space-y-4 rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="flex items-start gap-2 sm:gap-3">
           <Checkbox
             id="treat-with-ai"
             checked={treatWithAI}
             onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
+            className="mt-0.5 sm:mt-1 shrink-0"
           />
-          <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-500" />
-              <div>
-                <p className="font-semibold text-sm">Tratar imagens com IA</p>
-                <p className="text-xs text-muted-foreground">
-                  Melhoria automática ou estilo (P&B, sépia) — sem limite de requisições
+          <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0 min-w-0">
+            <div className="flex items-start gap-2">
+              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-purple-500 shrink-0" />
+              <div className="min-w-0">
+                <p className="font-semibold text-xs sm:text-sm">Tratar imagens com IA</p>
+                <p className="text-[11px] sm:text-xs text-muted-foreground">
+                  Melhoria automática ou estilos P&B / sépia.
                 </p>
               </div>
             </div>
           </Label>
         </div>
         {treatWithAI && (
-          <div className="pl-7 space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">Estilo do tratamento:</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant={aiStyle === "enhance" ? "default" : "outline"}
-                size="sm"
-                onClick={() => !isUploading && setAiStyle("enhance")}
-                disabled={isUploading}
-              >
-                Normal (melhorar)
-              </Button>
-              <Button
-                type="button"
-                variant={aiStyle === "grayscale" ? "default" : "outline"}
-                size="sm"
-                onClick={() => !isUploading && setAiStyle("grayscale")}
-                disabled={isUploading}
-              >
-                P&B
-              </Button>
-              <Button
-                type="button"
-                variant={aiStyle === "sepia" ? "default" : "outline"}
-                size="sm"
-                onClick={() => !isUploading && setAiStyle("sepia")}
-                disabled={isUploading}
-              >
-                Sépia
-              </Button>
+          <div className="space-y-2 pl-6 sm:pl-7">
+            <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Estilo do tratamento</p>
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              {AI_STYLE_OPTIONS.map((option) => (
+                <Button
+                  key={option.value}
+                  type="button"
+                  variant={aiStyle === option.value ? "default" : "outline"}
+                  size="sm"
+                  className="flex-1 min-w-0 text-[11px] sm:text-xs px-2 sm:px-3 py-1.5 h-auto"
+                  onClick={() => !isUploading && setAiStyle(option.value)}
+                  disabled={isUploading}
+                >
+                  {option.label}
+                </Button>
+              ))}
             </div>
           </div>
         )}
       </div>
 
       {/* Botão de Upload */}
-      <div className="flex items-center gap-4">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={handleFileSelect}
-          disabled={isUploading}
-          className="hidden"
-          id="photo-upload-input"
-        />
-        <Button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={isUploading}
-          variant="default"
-          className="flex-1"
-        >
-          {isUploading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Enviando... {Math.round(uploadProgress)}%
-            </>
-          ) : (
-            <>
-              <Upload className="mr-2 h-4 w-4" />
-              Selecionar e Enviar Fotos
-            </>
-          )}
-        </Button>
+      <div className="rounded-xl border border-border p-3 sm:p-4 space-y-2 sm:space-y-3">
+        <div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleFileSelect}
+            disabled={isUploading}
+            className="hidden"
+            id="photo-upload-input"
+          />
+          <Button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            className="w-full text-xs sm:text-sm h-9 sm:h-10"
+          >
+            {isUploading ? (
+              <>
+                <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
+                Enviando... {Math.round(uploadProgress)}%
+              </>
+            ) : (
+              <>
+                <Upload className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Selecionar e Enviar Fotos</span>
+                <span className="sm:hidden">Enviar Fotos</span>
+              </>
+            )}
+          </Button>
+        </div>
+        <p className="text-[11px] sm:text-xs text-muted-foreground">JPG, PNG, HEIC (até 50MB)</p>
       </div>
 
       {isUploading && (
@@ -253,70 +257,6 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      )}
-
-      {uploadedFiles.length > 0 && !isUploading && (
-        <div className="space-y-3">
-          {/* Sucesso do upload */}
-          <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-4 border border-green-200 dark:border-green-800">
-            <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-              <CheckCircle2 className="h-5 w-5" />
-              <div>
-                <p className="font-semibold">{uploadedFiles.length} foto(s) enviadas com sucesso!</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Status do processamento com IA */}
-          {treatWithAI ? (
-            <div className="rounded-lg bg-purple-50 dark:bg-purple-900/20 p-4 border border-purple-200 dark:border-purple-800">
-              <div className="flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-purple-600 dark:text-purple-400 mt-0.5 shrink-0" />
-                <div className="text-sm text-purple-900 dark:text-purple-100">
-                  <p className="font-semibold">Tratamento com IA ativado ✓</p>
-                  {isUploading ? (
-                    <>
-                      <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
-                        As fotos serão processadas automaticamente no servidor
-                      </p>
-                      <p className="text-xs mt-2 font-mono bg-purple-100 dark:bg-purple-900/40 p-2 rounded">
-                        Status: {uploadProgress < 100 ? "Enviando e processando..." : "Concluído"}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      {aiProcessedCount > 0 ? (
-                        <p className="text-xs mt-1 text-green-700 dark:text-green-300">
-                          ✅ {aiProcessedCount} foto(s) processada(s) com IA com sucesso!
-                        </p>
-                      ) : aiSkippedCount > 0 ? (
-                        <p className="text-xs mt-1 text-yellow-700 dark:text-yellow-300">
-                          ⚠️ {aiSkippedCount} foto(s) enviada(s), mas o processamento com IA não pôde ser aplicado
-                        </p>
-                      ) : (
-                        <p className="text-xs mt-1 text-purple-700 dark:text-purple-300">
-                          O servidor pode estar sem HUGGINGFACE_TOKEN ou o processamento local foi usado
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
-              <div className="flex items-start gap-3">
-                <Upload className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-                <div className="text-sm text-blue-900 dark:text-blue-100">
-                  <p className="font-semibold">Apenas upload (sem IA)</p>
-                  <p className="text-xs mt-1 text-blue-700 dark:text-blue-300">
-                    Fotos importadas sem processamento de IA
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       )}
     </div>
   )

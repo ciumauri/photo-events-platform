@@ -10,7 +10,7 @@ import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotoUpload } from "@/components/photo-upload"
-import { PhotoAIModal } from "@/components/PhotoAI/PhotoAIModal"
+import { PhotoAIModal } from "@/components/photo-ai/photo-ai-modal"
 import { ImageEditor } from "@/components/image-editor"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -67,6 +67,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   // Verificar se o usuário é o fotógrafo dono do álbum
   const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
+  // Reconhecimento facial: apenas para cliente, não para fotógrafo/admin
+  const isClient = !user || (user.role !== "PHOTOGRAPHER" && user.role !== "ADMIN")
 
   const loadAlbumData = async () => {
     try {
@@ -599,10 +601,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
       <main className="mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8">
         {/* Upload de fotos - apenas para fotógrafo dono */}
         {isOwner && (
-          <div className="mb-6 rounded-lg border border-border bg-card p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">Gerenciar Fotos</h3>
-              <Badge variant="secondary" className="text-sm">
+          <div className="mb-4 sm:mb-6 rounded-lg border border-border bg-card p-3 sm:p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="text-base sm:text-lg font-semibold">Gerenciar Fotos</h3>
+              <Badge variant="secondary" className="text-xs sm:text-sm shrink-0">
                 {albumPhotos.length} foto{albumPhotos.length !== 1 ? "s" : ""} no álbum
               </Badge>
             </div>
@@ -622,11 +624,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
             />
             {/* Botões de seleção em massa */}
             {albumPhotos.length > 0 && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                <div className="flex items-center gap-2">
+              <div className="mt-3 sm:mt-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 border-t border-border pt-3 sm:pt-4">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <Button
                     variant="outline"
                     size="sm"
+                    className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
                     onClick={handleSelectAllPhotos}
                     disabled={selectedPhotosForDelete.size === albumPhotos.length}
                   >
@@ -635,13 +638,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
                     onClick={handleDeselectAllPhotos}
                     disabled={selectedPhotosForDelete.size === 0}
                   >
                     Desmarcar Todas
                   </Button>
                   {selectedPhotosForDelete.size > 0 && (
-                    <Badge variant="secondary" className="text-sm">
+                    <Badge variant="secondary" className="text-xs shrink-0">
                       {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
                     </Badge>
                   )}
@@ -650,17 +654,18 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   <Button
                     variant="destructive"
                     size="sm"
+                    className="text-xs sm:text-sm h-8 sm:h-9 px-3 sm:px-4 w-full sm:w-auto"
                     onClick={handleDeleteAllSelected}
                     disabled={isDeleting !== null}
                   >
                     {isDeleting !== null ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
                         Deletando...
                       </>
                     ) : (
                       <>
-                        <Trash2 className="mr-2 h-4 w-4" />
+                        <Trash2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                         Apagar Selecionadas ({selectedPhotosForDelete.size})
                       </>
                     )}
@@ -671,77 +676,81 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </div>
         )}
 
-        {/* Card de reconhecimento facial - estilo concorrente */}
-        <div className="mb-4 sm:mb-6 flex justify-center">
-          <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
-            <CardContent className="p-3 sm:p-4 md:p-4">
-              {/* Mobile igual concorrente: ícone ao lado do texto + botão embaixo */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                <div className="flex items-center gap-3">
-                  {/* Ícone circular azul/claro */}
-                  <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
-                    <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-accent" />
+        {/* Card de reconhecimento facial - apenas para cliente (não fotógrafo/admin) */}
+        {isClient && (
+          <>
+            <div className="mb-4 sm:mb-6 flex justify-center">
+              <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
+                <CardContent className="p-3 sm:p-4 md:p-4">
+                  {/* Mobile igual concorrente: ícone ao lado do texto + botão embaixo */}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="flex items-center gap-3">
+                      {/* Ícone circular azul/claro */}
+                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
+                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-accent" />
+                      </div>
+
+                      {/* Texto */}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-sm sm:text-base md:text-lg font-bold text-gray-900 dark:text-foreground">
+                          Encontre suas fotos com reconhecimento facial!
+                        </h3>
+                        <p className="text-xs sm:text-sm text-gray-600 dark:text-muted-foreground">
+                          Envie uma selfie ou uma foto sua!
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Botão: embaixo no mobile, à direita no desktop */}
+                    <div className="flex sm:block">
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm h-10 px-5"
+                        onClick={() => setFacialSearchModalOpen(true)}
+                      >
+                        Encontrar
+                      </Button>
+                    </div>
                   </div>
-
-                  {/* Texto */}
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-sm sm:text-base md:text-lg font-bold text-gray-900 dark:text-foreground">
-                      Encontre suas fotos com reconhecimento facial!
-                    </h3>
-                    <p className="text-xs sm:text-sm text-gray-600 dark:text-muted-foreground">
-                      Envie uma selfie ou uma foto sua!
-                    </p>
-                  </div>
-                </div>
-
-                {/* Botão: embaixo no mobile, à direita no desktop */}
-                <div className="flex sm:block">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm h-10 px-5"
-                    onClick={() => setFacialSearchModalOpen(true)}
-                  >
-                    Encontrar
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Modal de reconhecimento facial */}
-        <FacialSearch
-          isOpen={facialSearchModalOpen}
-          onOpenChange={setFacialSearchModalOpen}
-          onSearch={handleFacialSearch}
-          isSearching={isSearching}
-          searchProgress={searchProgress}
-        />
-
-        {facialResults.length > 0 && (
-          <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg bg-accent/10 p-3 sm:p-4">
-            <div className="flex-1">
-              <p className="font-medium text-accent text-sm sm:text-base">
-                {displayPhotos.length} foto{displayPhotos.length !== 1 ? "s" : ""} encontrada
-                {displayPhotos.length !== 1 ? "s" : ""} com seu rosto
-              </p>
-              <p className="text-xs sm:text-sm text-muted-foreground">
-                Baseado no reconhecimento facial da sua selfie
-              </p>
+                </CardContent>
+              </Card>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs sm:text-sm shrink-0"
-              onClick={() => {
-                setFacialResults([])
-                setFacialSearchOpen(false)
-              }}
-            >
-              Ver todas as fotos
-            </Button>
-          </div>
+
+            {/* Modal de reconhecimento facial */}
+            <FacialSearch
+              isOpen={facialSearchModalOpen}
+              onOpenChange={setFacialSearchModalOpen}
+              onSearch={handleFacialSearch}
+              isSearching={isSearching}
+              searchProgress={searchProgress}
+            />
+
+            {facialResults.length > 0 && (
+              <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg bg-accent/10 p-3 sm:p-4">
+                <div className="flex-1">
+                  <p className="font-medium text-accent text-sm sm:text-base">
+                    {displayPhotos.length} foto{displayPhotos.length !== 1 ? "s" : ""} encontrada
+                    {displayPhotos.length !== 1 ? "s" : ""} com seu rosto
+                  </p>
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    Baseado no reconhecimento facial da sua selfie
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs sm:text-sm shrink-0"
+                  onClick={() => {
+                    setFacialResults([])
+                    setFacialSearchOpen(false)
+                  }}
+                >
+                  Ver todas as fotos
+                </Button>
+              </div>
+            )}
+          </>
         )}
 
         <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
