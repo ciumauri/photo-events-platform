@@ -168,15 +168,15 @@ export function PhotoModal({
                 className={cn(
                   "absolute top-4 left-4 flex h-8 w-8 items-center justify-center rounded border-2 transition-all cursor-pointer z-20 shadow-lg",
                   selectedPhotos.has(photo.id)
-                    ? "bg-accent border-accent"
-                    : "bg-background/95 border-border hover:border-accent/50"
+                    ? "bg-purple-500 border-purple-500"
+                    : "bg-background/95 border-border hover:border-purple-500/50"
                 )}
                 onClick={(e) => {
                   e.stopPropagation()
                   togglePhotoSelection(photo.id)
                 }}
               >
-                {selectedPhotos.has(photo.id) && <Check className="h-5 w-5 text-accent-foreground font-bold" />}
+                {selectedPhotos.has(photo.id) && <Check className="h-5 w-5 text-white font-bold" />}
               </div>
             )}
 
@@ -185,7 +185,7 @@ export function PhotoModal({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute left-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-accent/40 hover:bg-accent/70 text-accent-foreground shadow-lg"
+                className="absolute left-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-purple-500/40 hover:bg-purple-500/70 text-white shadow-lg"
                 onClick={onPrevious}
               >
                 <ChevronLeft className="h-6 w-6" />
@@ -195,7 +195,7 @@ export function PhotoModal({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute right-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-accent/40 hover:bg-accent/70 text-accent-foreground shadow-lg"
+                className="absolute right-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-purple-500/40 hover:bg-purple-500/70 text-white shadow-lg"
                 onClick={onNext}
               >
                 <ChevronRight className="h-6 w-6" />
@@ -312,7 +312,7 @@ export function PhotoModal({
                 <Button 
                   size="sm" 
                   onClick={() => onImproveWithAI?.(photo)}
-                  className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
+                  className="bg-purple-500 text-white hover:bg-purple-600"
                 >
                   <Sparkles className="mr-2 h-4 w-4" />
                   Melhorar com IA

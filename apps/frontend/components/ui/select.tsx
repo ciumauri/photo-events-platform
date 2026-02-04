@@ -43,7 +43,7 @@ export function SelectTrigger({
 				typeof className === "function"
 					? className
 					: twMerge(
-							"flex h-10 min-w-40 items-center justify-between gap-3 rounded-md border border-input bg-background px-3.5 pr-3 text-base text-foreground select-none hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-[popup-open]:bg-accent data-[placeholder]:opacity-60 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+							"flex h-10 min-w-40 items-center justify-between gap-3 rounded-md border border-input bg-background px-3.5 pr-3 text-base text-foreground select-none hover:bg-purple-500/15 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-[popup-open]:bg-purple-500/15 data-[placeholder]:opacity-60 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
 							className
 						)
 			}
@@ -169,7 +169,7 @@ export function SelectItem({
 				typeof className === "function"
 					? className
 					: twMerge(
-							"grid cursor-default grid-cols-[0.75rem_1fr] items-center gap-2 py-2 pr-4 pl-2.5 text-sm leading-4 outline-none select-none group-data-[side=none]:pr-12 group-data-[side=none]:text-base group-data-[side=none]:leading-4 data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-accent-foreground data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-1 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:rounded-sm data-[highlighted]:before:bg-accent pointer-coarse:py-2.5 pointer-coarse:text-[0.925rem] data-disabled:pointer-events-none data-disabled:opacity-50",
+							"grid cursor-default grid-cols-[0.75rem_1fr] items-center gap-2 py-2 pr-4 pl-2.5 text-sm leading-4 outline-none select-none group-data-[side=none]:pr-12 group-data-[side=none]:text-base group-data-[side=none]:leading-4 data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-purple-500 data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-1 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:rounded-sm data-[highlighted]:before:bg-purple-500/15 pointer-coarse:py-2.5 pointer-coarse:text-[0.925rem] data-disabled:pointer-events-none data-disabled:opacity-50",
 							className
 						)
 			}

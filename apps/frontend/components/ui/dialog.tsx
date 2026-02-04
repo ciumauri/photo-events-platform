@@ -79,7 +79,7 @@ export function DialogContent({ className, children, showClose = true, ...props 
 				{showClose && (
 					<DialogPrimitive.Close
 						aria-label="Fechar"
-						className="absolute right-4 top-4 z-50 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-accent/30 text-accent-foreground ring-offset-background transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none"
+						className="absolute right-4 top-4 z-50 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-purple-500/30 text-white ring-offset-background transition-colors hover:bg-purple-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none"
 					>
 						<X className="size-5" />
 						<span className="sr-only">Fechar</span>

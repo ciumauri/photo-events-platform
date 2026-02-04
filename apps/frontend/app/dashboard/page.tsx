@@ -177,10 +177,6 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm">
-              <Settings className="mr-2 h-4 w-4" />
-              Configuracoes
-            </Button>
             <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Novo álbum
@@ -217,61 +213,34 @@ export default function DashboardPage() {
 
         <Tabs defaultValue="overview" className="space-y-6">
           <TabsList className="bg-secondary">
-            <TabsTrigger value="overview">Visao Geral</TabsTrigger>
-            <TabsTrigger value="albums">Meus álbuns</TabsTrigger>
-            <TabsTrigger value="wallet">Carteira</TabsTrigger>
-            <TabsTrigger value="settings">Configurações</TabsTrigger>
+            <TabsTrigger
+              value="overview"
+              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+            >
+              Visao Geral
+            </TabsTrigger>
+            <TabsTrigger
+              value="albums"
+              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+            >
+              Meus álbuns
+            </TabsTrigger>
+            <TabsTrigger
+              value="wallet"
+              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+            >
+              Carteira
+            </TabsTrigger>
+            <TabsTrigger
+              value="settings"
+              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+            >
+              Configurações
+            </TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
-            {/* Seu link na plataforma (slug) */}
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Globe className="h-5 w-5" />
-                  Seu link na plataforma
-                </CardTitle>
-                <CardDescription>
-                  Escolha o nick da sua página pública. Ex.: registraae.com/meu-nick — só letras minúsculas, números e hífens.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSaveSlug} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
-                  <div className="flex-1 space-y-2">
-                    <Label htmlFor="slug">Seu nick (slug)</Label>
-                    <Input
-                      id="slug"
-                      value={slugInput}
-                      onChange={(e) => {
-                        setSlugInput(e.target.value.replace(/\s+/g, "-").replace(/[^a-z0-9-]/gi, "").toLowerCase())
-                        setSlugError(null)
-                      }}
-                      placeholder="meu-nick"
-                      className="font-mono"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Prévia: {typeof window !== "undefined" ? window.location.origin : ""}/{slugInput || "meu-nick"}
-                    </p>
-                    {slugError && (
-                      <p className="text-sm text-destructive">{slugError}</p>
-                    )}
-                  </div>
-                  <Button type="submit" disabled={isSavingSlug}>
-                    {isSavingSlug ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Salvando...
-                      </>
-                    ) : (
-                      "Salvar link"
-                    )}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-
-
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Recent Sales */}
               <Card className="border-border bg-card">
@@ -284,15 +253,15 @@ export default function DashboardPage() {
                     {stats.recentSales.map((sale) => (
                       <div key={sale.id} className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
-                            <ImageIcon className="h-5 w-5 text-accent" />
+                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
+                            <ImageIcon className="h-5 w-5 text-purple-500" />
                           </div>
                           <div>
                             <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
                             <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
                           </div>
                         </div>
-                        <span className="font-medium text-accent">
+                        <span className="font-medium text-purple-500">
                           +{formatCurrency(sale.amount)}
                         </span>
                       </div>
@@ -312,9 +281,9 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent className="space-y-6">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-lg bg-accent/10 p-4">
+                    <div className="rounded-lg bg-purple-500/10 p-4">
                       <p className="text-sm text-muted-foreground">Disponivel para saque</p>
-                      <p className="mt-1 text-2xl font-bold text-accent">
+                      <p className="mt-1 text-2xl font-bold text-purple-500">
                         {formatCurrency(wallet.availableBalance)}
                       </p>
                     </div>
@@ -357,7 +326,7 @@ export default function DashboardPage() {
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />
                       <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
-                      <Badge className="absolute right-2 top-2 bg-accent text-accent-foreground">
+                      <Badge className="absolute right-2 top-2 bg-purple-500 text-white">
                         {album.totalPhotos} fotos
                       </Badge>
                     </div>
@@ -561,9 +530,9 @@ export default function DashboardPage() {
                                 </DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 py-4">
-                                <div className="rounded-lg bg-accent/10 p-4">
+                                <div className="rounded-lg bg-purple-500/10 p-4">
                                   <p className="text-sm text-muted-foreground">Disponivel para saque</p>
-                                  <p className="text-2xl font-bold text-accent">
+                                  <p className="text-2xl font-bold text-purple-500">
                                     {formatCurrency(albumBalance.availableAmount)}
                                   </p>
                                 </div>
@@ -605,7 +574,7 @@ export default function DashboardPage() {
               <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
                 <div>
                   <p className="text-sm text-muted-foreground">Saldo total disponivel</p>
-                  <p className="text-3xl font-bold text-accent">
+                  <p className="text-3xl font-bold text-purple-500">
                     {formatCurrency(wallet.availableBalance)}
                   </p>
                 </div>

@@ -69,9 +69,9 @@ describe('PhotoCard Component', () => {
   it('shows selected state when selected', () => {
     render(<PhotoCard photo={mockPhoto} isSelected={true} />);
 
-    // Verifica se tem o ring de seleção (classe ring-2 ring-accent)
+    // Verifica se tem o ring de seleção (classe ring-2 ring-purple-500)
     const photoContainer = screen.getByRole('img').closest('div');
-    expect(photoContainer?.parentElement).toHaveClass('ring-2', 'ring-accent');
+    expect(photoContainer?.parentElement).toHaveClass('ring-2', 'ring-purple-500');
   });
 
   it('shows action buttons on hover when isOwner is true', () => {

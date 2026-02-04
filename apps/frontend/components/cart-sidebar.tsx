@@ -63,7 +63,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
                       <p className="text-sm text-muted-foreground">Foto #{item.photo.id}</p>
-                      <p className="mt-1 font-medium text-accent">
+                      <p className="mt-1 font-medium text-purple-500">
                         R$ {item.photo.price.toFixed(2)}
                       </p>
                     </div>
@@ -95,7 +95,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                 )}
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Total</span>
-                  <span className="text-lg font-semibold text-accent">R$ {total.toFixed(2)}</span>
+                  <span className="text-lg font-semibold text-purple-500">R$ {total.toFixed(2)}</span>
                 </div>
               </div>
               <SheetFooter className="flex-col gap-2 sm:flex-col">

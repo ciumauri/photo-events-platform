@@ -538,7 +538,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-accent" />
+        <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
         <p className="mt-4 text-muted-foreground">Carregando álbum...</p>
       </div>
     )
@@ -686,8 +686,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="flex items-center gap-3">
                       {/* Ícone circular azul/claro */}
-                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/20">
-                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-accent" />
+                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-purple-500/20">
+                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-purple-500" />
                       </div>
 
                       {/* Texto */}
@@ -706,7 +706,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                       <Button
                         variant="default"
                         size="sm"
-                        className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm h-10 px-5"
+                        className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-purple-500 dark:hover:bg-purple-500/90 dark:text-white dark:hover:text-white text-sm h-10 px-5"
                         onClick={() => setFacialSearchModalOpen(true)}
                       >
                         Encontrar
@@ -727,9 +727,9 @@ export default function AlbumPageClient({ id }: { id: string }) {
             />
 
             {facialResults.length > 0 && (
-              <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg bg-accent/10 p-3 sm:p-4">
+              <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg bg-purple-500/10 p-3 sm:p-4">
                 <div className="flex-1">
-                  <p className="font-medium text-accent text-sm sm:text-base">
+                  <p className="font-medium text-purple-500 text-sm sm:text-base">
                     {displayPhotos.length} foto{displayPhotos.length !== 1 ? "s" : ""} encontrada
                     {displayPhotos.length !== 1 ? "s" : ""} com seu rosto
                   </p>
@@ -790,7 +790,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
             <Button
               variant="outline"
               size="sm"
-              className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-accent text-accent-foreground hover:bg-accent/90" : "bg-transparent"}`}
+              className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-purple-500 text-white hover:bg-purple-500/90" : "bg-transparent"}`}
               onClick={() => setShowShareQr((prev) => !prev)}
             >
               <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
@@ -934,7 +934,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </span>
                 <button
                   onClick={handleDeselectAllForCart}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-accent dark:hover:text-accent/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-purple-500 dark:hover:text-purple-500/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -943,7 +943,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               {/* Botão adicionar ao carrinho - à direita */}
               <Button
                 size="sm"
-                className="bg-blue-600 hover:bg-blue-700 text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                className="bg-blue-600 hover:bg-blue-700 text-white dark:bg-purple-500 dark:hover:bg-purple-500/90 dark:text-white px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
                 onClick={handleAddSelectedToCart}
               >
                 <ShoppingCart className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
@@ -967,7 +967,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </span>
                 <button
                   onClick={handleDeselectAllForCart}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-accent dark:hover:text-accent/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-purple-500 dark:hover:text-purple-500/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -994,7 +994,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
           <Button
             size="lg"
-            className="shadow-lg bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground px-5"
+            className="shadow-lg bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-purple-500 dark:hover:bg-purple-500/90 dark:text-white dark:hover:text-white px-5"
             onClick={() => setCartOpen(true)}
           >
             <ShoppingCart className="mr-2 h-4 w-4" />

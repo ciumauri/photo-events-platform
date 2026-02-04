@@ -147,7 +147,7 @@ export default function RegisterPage() {
               </Button>
               <div className="text-center text-sm text-muted-foreground">
                 Já tem uma conta?{" "}
-                <Link href="/login" className="text-accent hover:underline">
+                <Link href="/login" className="text-purple-500 hover:underline">
                   Entrar
                 </Link>
               </div>

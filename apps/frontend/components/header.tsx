@@ -74,7 +74,7 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href={isPhotographer ? "/meus-albuns" : "/albuns"} className="flex items-center gap-2">
-          <Camera className="h-7 w-7 text-accent" />
+          <Camera className="h-7 w-7 text-purple-500" />
           <span className="text-xl font-semibold tracking-tight">Registraaê</span>
         </Link>
 
@@ -90,7 +90,7 @@ export function Header() {
                 <FolderOpen className="h-3.5 w-3.5 shrink-0" />
                 Meus álbuns
               </Link>
-              <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-purple-500 transition-colors hover:text-purple-400">
                 <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
                 Melhorar com IA
               </Link>
@@ -131,7 +131,7 @@ export function Header() {
             <span className="hidden sm:inline">Carrinho</span>
             {cartCount > 0 && (
               <Badge
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-foreground p-0 text-xs"
+                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-purple-500 text-white p-0 text-xs"
               >
                 {cartCount}
               </Badge>
@@ -144,7 +144,7 @@ export function Header() {
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
                     <AvatarImage src="/placeholder.svg" alt={userName} />
-                    <AvatarFallback className="bg-accent text-accent-foreground">
+                    <AvatarFallback className="bg-purple-500 text-white">
                       {userName.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -166,7 +166,7 @@ export function Header() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/photo-ai-tutorial" className="flex items-center">
+                      <Link href="/photo-ai-tutorial" className="flex items-center text-purple-500">
                         <Sparkles className="mr-2 h-4 w-4 text-purple-500" />
                         Melhorar fotos com IA
                       </Link>
@@ -251,7 +251,7 @@ export function Header() {
               <ShoppingCart className="mr-2 h-3.5 w-3.5 shrink-0" />
               Carrinho
               {cartCount > 0 && (
-                <Badge className="ml-2 bg-accent text-accent-foreground text-[10px] px-1.5">
+                <Badge className="ml-2 bg-purple-500 text-white text-[10px] px-1.5">
                   {cartCount}
                 </Badge>
               )}
@@ -277,7 +277,7 @@ export function Header() {
                 </Link>
                 <Link
                   href="/photo-ai-tutorial"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-purple-500 hover:bg-purple-500/15 hover:text-purple-400"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />

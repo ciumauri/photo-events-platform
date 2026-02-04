@@ -94,8 +94,8 @@ export function PhotoCard({
   return (
     <div
       className={`group relative cursor-pointer overflow-hidden transition-all ${
-        isSelected && !isInCart ? "ring-2 ring-accent" : ""
-      } ${isInCart ? "ring-2 ring-orange-500/50" : ""} sm:border sm:border-border sm:bg-card sm:rounded-lg sm:min-h-[200px]`}
+        isSelected && !isInCart ? "ring-2 ring-purple-500" : ""
+      } ${isInCart ? "ring-2 ring-purple-500/50" : ""} sm:border sm:border-border sm:bg-card sm:rounded-lg sm:min-h-[200px]`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleClick}
@@ -123,9 +123,9 @@ export function PhotoCard({
           unoptimized={imageSrc.startsWith("http") && !imageSrc.includes("localhost")}
         />
         
-        {/* Overlay alaranjado quando está no carrinho */}
+        {/* Overlay quando está no carrinho */}
         {isInCart && (
-          <div className="absolute inset-0 bg-orange-500/20 pointer-events-none" />
+          <div className="absolute inset-0 bg-purple-500/20 pointer-events-none" />
         )}
 
         {/* Checkbox para seleção - sempre visível e clicável */}
@@ -135,11 +135,11 @@ export function PhotoCard({
               "absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded border-2 transition-all z-10 shadow-sm cursor-pointer",
               isInCart
                 ? isSelected
-                  ? "bg-orange-500 border-orange-500"
-                  : "bg-background/95 border-border hover:border-orange-500/50"
+                  ? "bg-purple-500 border-purple-500"
+                  : "bg-background/95 border-border hover:border-purple-500/50"
                 : isSelected
-                ? "bg-accent border-accent"
-                : "bg-background/95 border-border hover:border-accent/50"
+                ? "bg-purple-500 border-purple-500"
+                : "bg-background/95 border-border hover:border-purple-500/50"
             )}
             onClick={handleSelect}
             onContextMenu={(e) => e.stopPropagation()}
@@ -148,7 +148,7 @@ export function PhotoCard({
             {isSelected && (
               <Check className={cn(
                 "h-4 w-4 font-bold",
-                isInCart ? "text-white" : "text-accent-foreground"
+                isInCart ? "text-white" : "text-white"
               )} />
             )}
           </div>
@@ -163,7 +163,7 @@ export function PhotoCard({
 
         {/* AI Processed badge */}
         {photo.ai_processed && (
-          <Badge className="absolute right-2 top-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center gap-1">
+          <Badge className="absolute right-2 top-2 bg-purple-500 text-white flex items-center gap-1">
             <Sparkles className="h-3 w-3" />
             IA
           </Badge>

@@ -109,8 +109,8 @@ export default function MyPhotosPage() {
         <div className="mb-8 grid gap-4 sm:grid-cols-3">
           <Card className="border-border bg-card">
             <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-lg bg-accent/10 p-3">
-                <ImageIcon className="h-5 w-5 text-accent" />
+              <div className="rounded-lg bg-purple-500/10 p-3">
+                <ImageIcon className="h-5 w-5 text-purple-500" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{purchasedPhotos.length}</p>
@@ -120,8 +120,8 @@ export default function MyPhotosPage() {
           </Card>
           <Card className="border-border bg-card">
             <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-lg bg-accent/10 p-3">
-                <Calendar className="h-5 w-5 text-accent" />
+              <div className="rounded-lg bg-purple-500/10 p-3">
+                <Calendar className="h-5 w-5 text-purple-500" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{albums.length}</p>
@@ -131,8 +131,8 @@ export default function MyPhotosPage() {
           </Card>
           <Card className="border-border bg-card">
             <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-lg bg-accent/10 p-3">
-                <Download className="h-5 w-5 text-accent" />
+              <div className="rounded-lg bg-purple-500/10 p-3">
+                <Download className="h-5 w-5 text-purple-500" />
               </div>
               <div>
                 <Button size="sm" variant="outline">

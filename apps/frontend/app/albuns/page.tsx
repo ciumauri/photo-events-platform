@@ -35,7 +35,7 @@ export default function AlbunsPage() {
         setAlbums(data)
       } catch (err) {
         console.error("Error loading albums:", err)
-        setError("Erro ao carregar álbuns. Tente novamente mais tarde.")
+        setError("Erro ao carregar รกlbuns. Tente novamente mais tarde.")
       } finally {
         setIsLoading(false)
       }
@@ -96,10 +96,10 @@ export default function AlbunsPage() {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-              Encontre suas fotos de álbuns
+              Encontre suas fotos de รกlbuns
             </h1>
             <p className="mt-4 text-pretty text-lg text-muted-foreground">
-              Busque pelo álbum, encontre suas melhores fotos e faça download instantâneo após o
+              Busque pelo รกlbum, encontre suas melhores fotos e faรงa download instantรขneo apรณs o
               pagamento.
             </p>
           </div>
@@ -111,7 +111,7 @@ export default function AlbunsPage() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={searchInputRef}
-                  placeholder="Buscar álbuns por nome ou local..."
+                  placeholder="Buscar รกlbuns por nome ou local..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="bg-secondary pl-10"
@@ -132,7 +132,7 @@ export default function AlbunsPage() {
                     Filtrar por categoria
                   </DialogTitle>
                   <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-                    Selecione uma ou mais categorias para filtrar os álbuns.
+                    Selecione uma ou mais categorias para filtrar os รกlbuns.
                   </p>
 
                   <div className="mt-3">
@@ -192,7 +192,7 @@ export default function AlbunsPage() {
                     variant={isChipActive(category.value) ? "default" : "outline"}
                     className={`cursor-pointer transition-colors ${
                       isChipActive(category.value)
-                        ? "bg-accent text-accent-foreground hover:bg-accent/90"
+                        ? "bg-purple-500 text-white hover:bg-purple-500/90"
                         : "hover:bg-secondary"
                     }`}
                     onClick={() => handleChipClick(category.value)}
@@ -211,12 +211,12 @@ export default function AlbunsPage() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
             {isLoading ? (
-              "Carregando álbuns..."
+              "Carregando รกlbuns..."
             ) : error ? (
-              "Erro ao carregar álbuns"
+              "Erro ao carregar รกlbuns"
             ) : (
               <>
-                {filteredAlbums.length} álbum{filteredAlbums.length !== 1 ? "s" : ""} encontrado
+                {filteredAlbums.length} รกlbum{filteredAlbums.length !== 1 ? "s" : ""} encontrado
                 {filteredAlbums.length !== 1 ? "s" : ""}
               </>
             )}
@@ -225,14 +225,14 @@ export default function AlbunsPage() {
 
         {isLoading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 animate-spin text-accent" />
+            <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="rounded-full bg-destructive/10 p-4">
               <Search className="h-8 w-8 text-destructive" />
             </div>
-            <h3 className="mt-4 font-medium">Erro ao carregar álbuns</h3>
+            <h3 className="mt-4 font-medium">Erro ao carregar รกlbuns</h3>
             <p className="mt-1 text-sm text-muted-foreground">{error}</p>
             <Button
               variant="outline"
@@ -253,7 +253,7 @@ export default function AlbunsPage() {
             <div className="rounded-full bg-secondary p-4">
               <Search className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="mt-4 font-medium">Nenhum álbum encontrado</h3>
+            <h3 className="mt-4 font-medium">Nenhum รกlbum encontrado</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Tente ajustar sua busca ou filtros
             </p>

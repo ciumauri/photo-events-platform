@@ -246,8 +246,8 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
         <div className="space-y-3 sm:space-y-5 md:space-y-6">
           {/* Header */}
           <div className="text-center">
-            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-accent/10">
-              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-accent" />
+            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-purple-500/10">
+              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-purple-500" />
             </div>
             <h2 className="text-base sm:text-xl md:text-2xl font-semibold">Reconhecimento Facial</h2>
             {/* No modo câmera, encurtar texto para caber em telas menores */}
@@ -291,7 +291,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                   <Button
                     variant="default"
                     size="lg"
-                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-accent dark:hover:bg-accent/90 dark:text-accent-foreground dark:hover:text-accent-foreground text-sm sm:text-base h-11 sm:h-12"
+                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-purple-500 dark:hover:bg-purple-500/90 dark:text-white dark:hover:text-white text-sm sm:text-base h-11 sm:h-12"
                     onClick={startCamera}
                   >
                     Tirar foto
@@ -369,7 +369,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                     <Button variant="outline" onClick={clearPreview}>
                       Trocar Foto
                     </Button>
-                    <Button onClick={handleSearch} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                    <Button onClick={handleSearch} className="bg-purple-500 text-white hover:bg-purple-500/90">
                       <ScanFace className="mr-2 h-4 w-4" />
                       Encontrar
                     </Button>

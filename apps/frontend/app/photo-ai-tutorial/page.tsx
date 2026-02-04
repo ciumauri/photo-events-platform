@@ -91,7 +91,7 @@ export default function PhotoAITutorialPage() {
               <Sparkles className="h-8 w-8 text-purple-500" />
             </div>
             <p className="text-xl text-muted-foreground mb-2">Melhore suas fotos com IA em poucos cliques</p>
-            <Badge className="bg-gradient-to-r from-purple-500 to-pink-500">Para Fotógrafos</Badge>
+            <Badge className="bg-purple-500 text-white">Para Fotógrafos</Badge>
           </div>
 
           <Card className="mb-8 border-blue-200 bg-blue-50">
@@ -143,7 +143,7 @@ export default function PhotoAITutorialPage() {
               >
                 <div className="p-4 sm:p-6 flex items-start gap-4">
                   <div className="flex-shrink-0 mt-1">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 text-white font-bold">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500 text-white font-bold">
                       {step.number}
                     </div>
                   </div>
@@ -246,7 +246,7 @@ export default function PhotoAITutorialPage() {
           <div className="text-center">
             <h2 className="text-2xl font-bold mb-4">Pronto para começar?</h2>
             <Link href="/meus-albuns">
-              <Button size="lg" className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600">
+              <Button size="lg" className="bg-purple-500 text-white hover:bg-purple-600">
                 <Sparkles className="mr-2 h-5 w-5" />
                 Ir para Meus Álbuns
                 <ArrowRight className="ml-2 h-5 w-5" />

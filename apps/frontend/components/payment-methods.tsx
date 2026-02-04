@@ -69,9 +69,9 @@ export function PaymentMethods({ total, onPaymentComplete, isProcessing: externa
               <RadioGroupItem value="pix" id="pix" className="peer sr-only" />
               <Label
                 htmlFor="pix"
-                className="flex cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-border bg-secondary/50 p-4 transition-colors hover:bg-secondary peer-data-[state=checked]:border-accent peer-data-[state=checked]:bg-accent/10"
+                className="flex cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-border bg-secondary/50 p-4 transition-colors hover:bg-secondary peer-data-[state=checked]:border-purple-500 peer-data-[state=checked]:bg-purple-500/10"
               >
-                <QrCode className="mb-3 h-8 w-8 text-accent" />
+                <QrCode className="mb-3 h-8 w-8 text-purple-500" />
                 <span className="font-medium">PIX</span>
                 <span className="text-xs text-muted-foreground">Aprovacao instantanea</span>
               </Label>
@@ -80,9 +80,9 @@ export function PaymentMethods({ total, onPaymentComplete, isProcessing: externa
               <RadioGroupItem value="card" id="card" className="peer sr-only" />
               <Label
                 htmlFor="card"
-                className="flex cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-border bg-secondary/50 p-4 transition-colors hover:bg-secondary peer-data-[state=checked]:border-accent peer-data-[state=checked]:bg-accent/10"
+                className="flex cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-border bg-secondary/50 p-4 transition-colors hover:bg-secondary peer-data-[state=checked]:border-purple-500 peer-data-[state=checked]:bg-purple-500/10"
               >
-                <CreditCard className="mb-3 h-8 w-8 text-accent" />
+                <CreditCard className="mb-3 h-8 w-8 text-purple-500" />
                 <span className="font-medium">Cartao</span>
                 <span className="text-xs text-muted-foreground">Credito ou debito</span>
               </Label>
@@ -95,7 +95,7 @@ export function PaymentMethods({ total, onPaymentComplete, isProcessing: externa
         <Card className="border-border bg-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-accent" />
+              <QrCode className="h-5 w-5 text-purple-500" />
               Pagamento via PIX
             </CardTitle>
             <CardDescription>
@@ -150,7 +150,7 @@ export function PaymentMethods({ total, onPaymentComplete, isProcessing: externa
         <Card className="border-border bg-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-accent" />
+              <CreditCard className="h-5 w-5 text-purple-500" />
               Pagamento com Cartao
             </CardTitle>
           </CardHeader>
