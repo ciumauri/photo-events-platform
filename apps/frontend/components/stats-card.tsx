@@ -18,8 +18,8 @@ export function StatsCard({ title, value, icon: Icon, description, trend }: Stat
   return (
     <Card className="border-border bg-card">
       <CardContent className="p-6">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1 min-w-0 flex-1">
             <p className="text-sm text-muted-foreground">{title}</p>
             <p className="text-2xl font-bold">{value}</p>
             {description && (
@@ -31,7 +31,7 @@ export function StatsCard({ title, value, icon: Icon, description, trend }: Stat
               </p>
             )}
           </div>
-          <div className="rounded-lg bg-purple-500/10 p-3">
+          <div className="shrink-0 rounded-lg bg-purple-500/10 p-3">
             <Icon className="h-5 w-5 text-purple-500" />
           </div>
         </div>

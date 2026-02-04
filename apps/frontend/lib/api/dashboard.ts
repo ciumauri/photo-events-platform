@@ -1,0 +1,116 @@
+/**
+ * API do dashboard do fotógrafo (stats e wallet reais do backend).
+ */
+import { API_BASE_URL, API_ENDPOINTS } from "./config"
+import { getAccessToken } from "./auth"
+import type { DashboardStats, Wallet, RecentSale, AlbumBalance } from "../types"
+
+interface DashboardStatsDto {
+  total_albums: number
+  total_photos: number
+  total_sales: number
+  total_revenue: string
+  pending_withdrawal: string
+  recent_sales: {
+    id: string
+    photo_id?: string
+    album_name: string
+    amount: string
+    date: string
+    customer_name?: string
+  }[]
+}
+
+interface DashboardWalletDto {
+  photographer_id: string
+  total_balance: string
+  available_balance: string
+  pending_balance: string
+  albums: {
+    album_id: string
+    album_name: string
+    total_sales: string
+    pending_amount: string
+    available_amount: string
+    withdrawn_amount: string
+  }[]
+}
+
+function mapStats(dto: DashboardStatsDto): DashboardStats {
+  return {
+    totalAlbums: dto.total_albums,
+    totalPhotos: dto.total_photos,
+    totalSales: dto.total_sales,
+    totalRevenue: parseFloat(dto.total_revenue) || 0,
+    pendingWithdrawal: parseFloat(dto.pending_withdrawal) || 0,
+    recentSales: (dto.recent_sales || []).map(
+      (s): RecentSale => ({
+        id: s.id,
+        photoId: s.photo_id ?? "",
+        albumName: s.album_name,
+        amount: parseFloat(s.amount) || 0,
+        date: new Date(s.date),
+        customerName: s.customer_name,
+      })
+    ),
+  }
+}
+
+function mapWallet(dto: DashboardWalletDto): Wallet {
+  return {
+    photographerId: dto.photographer_id,
+    totalBalance: parseFloat(dto.total_balance) || 0,
+    availableBalance: parseFloat(dto.available_balance) || 0,
+    pendingBalance: parseFloat(dto.pending_balance) || 0,
+    albums: (dto.albums || []).map(
+      (a): AlbumBalance => ({
+        albumId: a.album_id,
+        albumName: a.album_name,
+        totalSales: parseFloat(a.total_sales) || 0,
+        pendingAmount: parseFloat(a.pending_amount) || 0,
+        availableAmount: parseFloat(a.available_amount) || 0,
+        withdrawnAmount: parseFloat(a.withdrawn_amount) || 0,
+      })
+    ),
+  }
+}
+
+export async function fetchDashboardStats(): Promise<DashboardStats> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Não autenticado")
+
+  const res = await fetch(`${API_BASE_URL}${API_ENDPOINTS.dashboardStats}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    cache: "no-store",
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error((err.detail as string) || res.statusText)
+  }
+  const dto: DashboardStatsDto = await res.json()
+  return mapStats(dto)
+}
+
+export async function fetchDashboardWallet(): Promise<Wallet> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Não autenticado")
+
+  const res = await fetch(`${API_BASE_URL}${API_ENDPOINTS.dashboardWallet}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    cache: "no-store",
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error((err.detail as string) || res.statusText)
+  }
+  const dto: DashboardWalletDto = await res.json()
+  return mapWallet(dto)
+}

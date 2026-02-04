@@ -30,6 +30,10 @@ class AlbumService:
         """Lista apenas álbuns publicados de um fotógrafo (para página pública)."""
         return self.repository.get_published_by_photographer(photographer_id)
 
+    def list_all_by_photographer(self, photographer_id: UUID) -> list[Album]:
+        """Lista todos os álbuns do fotógrafo (qualquer status). Para dashboard."""
+        return self.repository.get_by_photographer(photographer_id)
+
     def create_album(self, album_data: AlbumCreate, photographer_id: UUID) -> Album:
         """Cria um novo álbum"""
         album = Album(

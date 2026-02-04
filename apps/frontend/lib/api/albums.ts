@@ -63,6 +63,29 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
 }
 
 /**
+ * Busca apenas os álbuns do fotógrafo logado (qualquer status). Para dashboard.
+ */
+export async function fetchMyAlbums(): Promise<Album[]> {
+    const token = getAccessToken()
+    if (!token) {
+        throw new Error("Usuário não autenticado")
+    }
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albumsMine}`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+    })
+    if (!response.ok) {
+        throw new Error(`Falha ao carregar álbuns: ${response.statusText}`)
+    }
+    const data: ApiAlbum[] = await response.json()
+    return data.map((album) => mapApiAlbumToAlbum(album))
+}
+
+/**
  * Busca todos os álbuns
  */
 export async function fetchAlbums(): Promise<Album[]> {

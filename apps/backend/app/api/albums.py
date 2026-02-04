@@ -12,6 +12,37 @@ from app.repositories.album_repository import _photographer_slug
 router = APIRouter(prefix="/api/albums", tags=["albums"])
 
 
+@router.get("/mine", response_model=list[AlbumResponse])
+def list_my_albums(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """Lista álbuns do fotógrafo logado (qualquer status). Para dashboard."""
+    service = AlbumService(db)
+    albums = service.list_all_by_photographer(current_user.id)
+    result = []
+    for album in albums:
+        result.append(
+            AlbumResponse(
+                id=album.id,
+                photographer_id=album.photographer_id,
+                photographer_slug=_photographer_slug(album.photographer),
+                name=album.name,
+                date=album.date,
+                status=album.status,
+                location=album.location,
+                cover_image=album.cover_image,
+                category=album.category,
+                price_per_photo=album.price_per_photo,
+                allow_free_download=album.allow_free_download,
+                allow_progressive_discount=album.allow_progressive_discount,
+                created_at=album.created_at,
+                total_photos=service._get_photo_count(album.id),
+            )
+        )
+    return result
+
+
 @router.get("/", response_model=list[AlbumResponse])
 def list_albums(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """Lista todos os álbuns"""

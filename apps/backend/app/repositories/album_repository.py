@@ -24,7 +24,7 @@ class AlbumRepository:
         return list(self.db.scalars(stmt).all())
 
     def get_by_photographer(self, photographer_id: UUID) -> list[Album]:
-        stmt = select(Album).where(Album.photographer_id == photographer_id)
+        stmt = select(Album).options(joinedload(Album.photographer)).where(Album.photographer_id == photographer_id)
         return list(self.db.scalars(stmt).all())
 
     def get_published_by_photographer(self, photographer_id: UUID) -> list[Album]:

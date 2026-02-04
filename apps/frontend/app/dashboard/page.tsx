@@ -48,7 +48,7 @@ import {
   Globe,
   Sparkles,
 } from "lucide-react"
-import { fetchAlbums, getCurrentUser, updateMySlug } from "@/lib/api"
+import { fetchMyAlbums, fetchDashboardStats, fetchDashboardWallet, updateMySlug } from "@/lib/api"
 import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2 } from "lucide-react"
@@ -67,31 +67,14 @@ export default function DashboardPage() {
   const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false)
   const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null)
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
-  
-  // TODO: Implementar endpoints para stats e wallet
-  const recentSales: RecentSale[] = []
-  const stats: DashboardStats = {
-    totalAlbums: photographerAlbums.length,
-    totalPhotos: 0,
-    totalSales: 0,
-    totalRevenue: 0,
-    pendingWithdrawal: 0,
-    recentSales,
-  }
-  const walletAlbums: AlbumBalance[] = []
-  const wallet: Wallet = {
-    photographerId: "",
-    totalBalance: 0,
-    availableBalance: 0,
-    pendingBalance: 0,
-    albums: walletAlbums,
-  }
+  const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [wallet, setWallet] = useState<Wallet | null>(null)
+  const [statsLoading, setStatsLoading] = useState(true)
 
   const loadAlbums = async () => {
     try {
       setIsLoading(true)
-      const albums = await fetchAlbums()
-      // TODO: Filtrar apenas álbuns do fotógrafo logado
+      const albums = await fetchMyAlbums()
       setPhotographerAlbums(albums)
     } catch (error) {
       console.error("Error loading albums:", error)
@@ -100,8 +83,25 @@ export default function DashboardPage() {
     }
   }
 
+  const loadDashboardData = async () => {
+    try {
+      setStatsLoading(true)
+      const [statsRes, walletRes] = await Promise.all([
+        fetchDashboardStats(),
+        fetchDashboardWallet(),
+      ])
+      setStats(statsRes)
+      setWallet(walletRes)
+    } catch (error) {
+      console.error("Error loading dashboard:", error)
+    } finally {
+      setStatsLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadAlbums()
+    loadDashboardData()
   }, [])
 
   useEffect(() => {
@@ -136,14 +136,13 @@ export default function DashboardPage() {
 
   const handleAlbumSuccess = (album: Album) => {
     if (editingAlbum) {
-      // Atualizar álbum na lista
       setPhotographerAlbums(photographerAlbums.map(a => a.id === album.id ? album : a))
       setEditingAlbum(null)
     } else {
-      // Adicionar novo álbum à lista
       setPhotographerAlbums([...photographerAlbums, album])
     }
     loadAlbums()
+    loadDashboardData()
   }
 
   const formatCurrency = (value: number) => {
@@ -188,26 +187,24 @@ export default function DashboardPage() {
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatsCard
             title="Total de Álbuns"
-            value={stats.totalAlbums}
+            value={stats?.totalAlbums ?? photographerAlbums.length}
             icon={Calendar}
-            trend={{ value: 12, isPositive: true }}
           />
           <StatsCard
             title="Fotos Enviadas"
-            value={stats.totalPhotos.toLocaleString()}
+            value={(stats?.totalPhotos ?? 0).toLocaleString()}
             icon={ImageIcon}
           />
           <StatsCard
             title="Vendas Totais"
-            value={stats.totalSales}
+            value={stats?.totalSales ?? 0}
             icon={TrendingUp}
-            trend={{ value: 8, isPositive: true }}
           />
           <StatsCard
             title="Receita Total"
-            value={formatCurrency(stats.totalRevenue)}
+            value={formatCurrency(stats?.totalRevenue ?? 0)}
             icon={DollarSign}
-            description={`${formatCurrency(stats.pendingWithdrawal)} pendente`}
+            description={stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0 ? `${formatCurrency(stats.pendingWithdrawal)} pendente` : undefined}
           />
         </div>
 
@@ -250,7 +247,10 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {stats.recentSales.map((sale) => (
+                    {(stats?.recentSales ?? []).length === 0 && !statsLoading && (
+                      <p className="text-sm text-muted-foreground">Nenhuma venda recente</p>
+                    )}
+                    {(stats?.recentSales ?? []).map((sale) => (
                       <div key={sale.id} className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
@@ -282,29 +282,31 @@ export default function DashboardPage() {
                 <CardContent className="space-y-6">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="rounded-lg bg-purple-500/10 p-4">
-                      <p className="text-sm text-muted-foreground">Disponivel para saque</p>
+                      <p className="text-sm text-muted-foreground">Disponível para saque</p>
                       <p className="mt-1 text-2xl font-bold text-purple-500">
-                        {formatCurrency(wallet.availableBalance)}
+                        {formatCurrency(wallet?.availableBalance ?? 0)}
                       </p>
                     </div>
                     <div className="rounded-lg bg-secondary p-4">
                       <p className="text-sm text-muted-foreground">Pendente</p>
                       <p className="mt-1 text-2xl font-bold">
-                        {formatCurrency(wallet.pendingBalance)}
+                        {formatCurrency(wallet?.pendingBalance ?? 0)}
                       </p>
                     </div>
                   </div>
                   <div>
                     <div className="mb-2 flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">Saldo Total</span>
-                      <span className="font-medium">{formatCurrency(wallet.totalBalance)}</span>
+                      <span className="font-medium">{formatCurrency(wallet?.totalBalance ?? 0)}</span>
                     </div>
                     <Progress
-                      value={(wallet.availableBalance / wallet.totalBalance) * 100}
+                      value={wallet?.totalBalance && wallet.totalBalance > 0
+                        ? ((wallet.availableBalance ?? 0) / wallet.totalBalance) * 100
+                        : 0}
                       className="h-2"
                     />
                   </div>
-                  <Button className="w-full">Solicitar Saque</Button>
+                  <Button className="w-full" disabled={(wallet?.availableBalance ?? 0) <= 0}>Solicitar Saque</Button>
                 </CardContent>
               </Card>
             </div>
@@ -314,7 +316,7 @@ export default function DashboardPage() {
           <TabsContent value="albums" className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {photographerAlbums.map((album) => {
-                const albumWallet = wallet.albums.find((a) => a.albumId === album.id)
+                const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
                 return (
                   <Card key={album.id} className="border-border bg-card">
                     <div className="relative aspect-video overflow-hidden rounded-t-lg">
@@ -493,7 +495,14 @@ export default function DashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {wallet.albums.map((albumBalance) => (
+                    {(wallet?.albums ?? []).length === 0 && !statsLoading && (
+                      <TableRow className="border-border">
+                        <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                          Nenhum álbum com vendas ainda
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {(wallet?.albums ?? []).map((albumBalance) => (
                       <TableRow key={albumBalance.albumId} className="border-border">
                         <TableCell className="font-medium">{albumBalance.albumName}</TableCell>
                         <TableCell className="text-right">
@@ -573,12 +582,12 @@ export default function DashboardPage() {
             <Card className="border-border bg-card">
               <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
                 <div>
-                  <p className="text-sm text-muted-foreground">Saldo total disponivel</p>
+                  <p className="text-sm text-muted-foreground">Saldo total disponível</p>
                   <p className="text-3xl font-bold text-purple-500">
-                    {formatCurrency(wallet.availableBalance)}
+                    {formatCurrency(wallet?.availableBalance ?? 0)}
                   </p>
                 </div>
-                <Button size="lg">
+                <Button size="lg" disabled={(wallet?.availableBalance ?? 0) <= 0}>
                   <WalletIcon className="mr-2 h-4 w-4" />
                   Sacar Tudo
                 </Button>
@@ -616,8 +625,8 @@ export default function DashboardPage() {
               albumId={uploadAlbumId}
               onUploadSuccess={async () => {
                 setUploadAlbumId(null)
-                // Recarregar álbuns para atualizar contagem de fotos
                 await loadAlbums()
+                await loadDashboardData()
               }}
             />
           )}
