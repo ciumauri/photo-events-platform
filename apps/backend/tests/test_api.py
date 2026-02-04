@@ -451,10 +451,10 @@ class TestAdminEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "total_users" in data
-        assert "total_albums" in data
+        assert "total_events" in data
         assert "total_photos" in data
         assert "by_photographer" in data
         assert data["total_users"] >= 2
-        assert data["total_albums"] >= 1
+        assert data["total_events"] >= 1
         assert data["total_photos"] >= 1
         assert isinstance(data["by_photographer"], list)

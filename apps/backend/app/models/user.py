@@ -1,11 +1,17 @@
 from sqlalchemy import Column, String, DateTime, Boolean, Enum as SQLEnum
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 import uuid
 import enum
+import os
 
 from app.core.database import Base
+from app.core.db_compat import CompatUUID
+
+
+def _use_sqlite():
+    return "sqlite" in (os.environ.get("DATABASE_URL") or "").lower()
 
 
 class UserRole(str, enum.Enum):
@@ -25,11 +31,19 @@ class UserPlan(str, enum.Enum):
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(
+        PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     role = Column(SQLEnum(UserRole), nullable=False, default=UserRole.CLIENT)
-    plan = Column(SQLEnum(UserPlan, name="userplan", create_type=False), nullable=False, default=UserPlan.FREE)
+    plan = Column(
+        SQLEnum(UserPlan, name="userplan", create_type=True) if _use_sqlite() else SQLEnum(UserPlan, name="userplan", create_type=False),
+        nullable=False,
+        default=UserPlan.FREE,
+    )
     slug = Column(String, unique=True, index=True, nullable=True)  # nick na URL: registraae.com/fotografo
     is_blocked = Column(Boolean, nullable=False, default=False)
     block_reason = Column(String(500), nullable=True)  # ex: "Falta de pagamento"
@@ -43,6 +57,3 @@ class User(Base):
     gemini_api_key_encrypted = Column(String, nullable=True)  # API Key criptografada do usuário
     
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    
-    # Relacionamentos
-    nano_banana_usage = relationship("NanoBananaUsage", back_populates="user", uselist=False)

@@ -72,7 +72,7 @@ class TestPhotoService:
         service = PhotoService(db_session)
         fake_album_id = uuid4()
 
-        with pytest.raises(ValueError, match="Evento não encontrado"):
+        with pytest.raises(ValueError, match="Álbum não encontrado"):
             service.upload_photo(
                 album_id=fake_album_id,
                 file_content=b"content",

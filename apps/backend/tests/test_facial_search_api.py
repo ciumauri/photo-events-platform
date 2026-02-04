@@ -59,7 +59,7 @@ class TestFacialSearchAPI:
 
         # Mock do PhotoService
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_event.return_value = [photo1, photo2]
+        mock_photo_instance.list_photos_by_album.return_value = [photo1, photo2]
         mock_photo_service.return_value = mock_photo_instance
 
         # Mock do StorageService
@@ -108,8 +108,11 @@ class TestFacialSearchAPI:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "Nenhuma face detectada" in response.json()["detail"]
 
-    def test_search_faces_invalid_file_type(self, client: TestClient, sample_album: Album):
+    @patch('app.api.facial_search.FaceRecognitionService')
+    def test_search_faces_invalid_file_type(self, mock_face_service, client: TestClient, sample_album: Album):
         """Testa busca com tipo de arquivo inválido"""
+        # Garante que o serviço existe (evita 503) para chegar na validação de tipo
+        mock_face_service.return_value = Mock()
         text_file = BytesIO(b"not an image")
         text_file.name = "test.txt"
 
@@ -132,7 +135,7 @@ class TestFacialSearchAPI:
         """Testa busca quando evento não tem fotos"""
         # Mock do PhotoService retornando lista vazia
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_event.return_value = []
+        mock_photo_instance.list_photos_by_album.return_value = []
         mock_photo_service.return_value = mock_photo_instance
 
         # Mock do FaceRecognitionService
@@ -183,7 +186,7 @@ class TestFacialSearchAPI:
 
         # Mock do PhotoService
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_event.return_value = [photo]
+        mock_photo_instance.list_photos_by_album.return_value = [photo]
         mock_photo_service.return_value = mock_photo_instance
 
         image_file = BytesIO(b"fake_image_content")
@@ -252,7 +255,7 @@ class TestFacialSearchAPI:
 
         # Mock do PhotoService
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_event.return_value = [photo]
+        mock_photo_instance.list_photos_by_album.return_value = [photo]
         mock_photo_service.return_value = mock_photo_instance
 
         # Mock do StorageService

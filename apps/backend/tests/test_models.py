@@ -23,7 +23,7 @@ class TestUser:
             role=UserRole.CLIENT,
         )
         db_session.add(user)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(user)
 
         assert user.id is not None
@@ -40,7 +40,7 @@ class TestUser:
             role=UserRole.CLIENT,
         )
         db_session.add(user1)
-        db_session.commit()
+        db_session.flush()
 
         user2 = User(
             id=uuid4(),
@@ -51,7 +51,7 @@ class TestUser:
         db_session.add(user2)
 
         with pytest.raises(Exception):  # IntegrityError
-            db_session.commit()
+            db_session.flush()
 
     def test_user_default_role(self, db_session):
         """Testa que role padrão é CLIENT"""
@@ -61,7 +61,7 @@ class TestUser:
             password_hash="hash",
         )
         db_session.add(user)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(user)
 
         assert user.role == UserRole.CLIENT
@@ -80,7 +80,7 @@ class TestAlbum:
             status=AlbumStatus.PUBLISHED,
         )
         db_session.add(album)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(album)
 
         assert album.id is not None
@@ -98,7 +98,7 @@ class TestAlbum:
             date=datetime.now(),
         )
         db_session.add(album)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(album)
 
         assert album.status == AlbumStatus.DRAFT
@@ -112,7 +112,7 @@ class TestAlbum:
             date=datetime.now(),
         )
         db_session.add(album)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(album)
 
         assert album.photographer.id == sample_photographer.id
@@ -131,7 +131,7 @@ class TestPhoto:
             watermark_path="s3://bucket/watermark.jpg",
         )
         db_session.add(photo)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(photo)
 
         assert photo.id is not None
@@ -149,7 +149,7 @@ class TestPhoto:
             watermark_path="s3://bucket/watermark.jpg",
         )
         db_session.add(photo)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(photo)
 
         assert photo.album.id == sample_album.id
@@ -169,7 +169,7 @@ class TestOrder:
             status=OrderStatus.PENDING,
         )
         db_session.add(order)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(order)
 
         assert order.id is not None
@@ -188,7 +188,7 @@ class TestOrder:
             total_amount=50.00,
         )
         db_session.add(order)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(order)
 
         assert order.status == OrderStatus.PENDING
@@ -211,7 +211,7 @@ class TestOrder:
             price=50.00,
         )
         db_session.add(order_item)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(order)
 
         assert len(order.items) == 1
@@ -229,7 +229,7 @@ class TestWallet:
             owner_id=sample_user.id,
         )
         db_session.add(wallet)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(wallet)
 
         assert wallet.id is not None
@@ -242,7 +242,7 @@ class TestWallet:
             owner_id=sample_user.id,
         )
         db_session.add(wallet1)
-        db_session.commit()
+        db_session.flush()
 
         wallet2 = Wallet(
             id=uuid4(),
@@ -251,4 +251,4 @@ class TestWallet:
         db_session.add(wallet2)
 
         with pytest.raises(Exception):  # IntegrityError
-            db_session.commit()
+            db_session.flush()

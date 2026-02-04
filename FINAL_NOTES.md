@@ -58,7 +58,6 @@ opencv-python==4.8.1.78  ← NOVO
 OpenCV é necessário para:
 - Detecção de desfoque (Laplacian variance)
 - Processamento de imagens
-- Pré-filtro de qualidade do Nano Banana
 
 ---
 

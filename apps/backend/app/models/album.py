@@ -1,11 +1,17 @@
 from sqlalchemy import Column, String, DateTime, ForeignKey, Numeric, Boolean
-from sqlalchemy.dialects.postgresql import UUID, ENUM
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID, ENUM as PG_ENUM
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import uuid
 import enum
+import os
 
 from app.core.database import Base
+from app.core.db_compat import CompatUUID
+
+
+def _use_sqlite():
+    return "sqlite" in (os.environ.get("DATABASE_URL") or "").lower()
 
 
 class AlbumStatus(str, enum.Enum):
@@ -31,19 +37,31 @@ class AlbumCategory(str, enum.Enum):
 class Album(Base):
     __tablename__ = "albums"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    photographer_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    id = Column(
+        PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    photographer_id = Column(
+        PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
+        ForeignKey("users.id"),
+        nullable=False,
+    )
     name = Column(String, nullable=False)
     date = Column(DateTime(timezone=True), nullable=False)
-    status = Column(ENUM("DRAFT", "PUBLISHED", "ARCHIVED", name="eventstatus", create_type=False), nullable=False, default=AlbumStatus.DRAFT)
+    status = Column(
+        PG_ENUM("DRAFT", "PUBLISHED", "ARCHIVED", name="eventstatus", create_type=False) if not _use_sqlite() else String(20),
+        nullable=False,
+        default=AlbumStatus.DRAFT,
+    )
     location = Column(String, nullable=True)
     cover_image = Column(String, nullable=True)  # URL da imagem de capa
     category = Column(
-        ENUM(
+        PG_ENUM(
             "CASAMENTO", "FORMATURA", "FESTA", "FESTIVAL", "CORPORATIVO",
             "FUTEBOL", "CORRIDA", "CROSSFIT", "ACADEMIA", "OUTRO",
-            name="eventcategory", create_type=False
-        ),
+            name="eventcategory", create_type=False,
+        ) if not _use_sqlite() else String(30),
         nullable=True,
     )
     price_per_photo = Column(Numeric(10, 2), nullable=True)  # Preço por foto em reais
