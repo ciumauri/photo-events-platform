@@ -58,6 +58,36 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
 }
 
 /**
+ * Busca os bytes da foto original (sem marca d'água) para o editor de imagem.
+ * Usa o backend como proxy para evitar CORS ao acessar o storage (S3/Tebi).
+ * Apenas fotógrafo dono do álbum pode chamar (validado no backend).
+ */
+export async function fetchPhotoOriginalImage(photoId: string): Promise<Blob> {
+    const token = getAccessToken()
+    if (!token) {
+        throw new Error("Não autenticado")
+    }
+    const response = await fetch(`${API_BASE_URL}/api/photos/${photoId}/image`, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    })
+    if (!response.ok) {
+        const text = await response.text()
+        let detail = response.statusText
+        try {
+            const data = JSON.parse(text)
+            detail = data.detail || detail
+        } catch {
+            if (text) detail = text
+        }
+        throw new Error(detail)
+    }
+    return response.blob()
+}
+
+/**
  * Busca fotos de um álbum
  */
 export async function fetchPhotosByAlbumId(albumId: string, pricePerPhoto: number = 0): Promise<Photo[]> {

@@ -152,30 +152,24 @@ export async function validateApiKey(apiKey: string): Promise<{ valid: boolean; 
 }
 
 /**
- * Edita uma imagem com IA (BYOK ou chave do sistema).
+ * Edita uma imagem com IA (Hugging Face ou Pillow no servidor).
+ * Não requer API Key do usuário.
  */
 export async function editImage(
   prompt: string,
-  originalImageBase64: string,
-  userApiKey?: string
+  originalImageBase64: string
 ): Promise<EditImageResponse> {
   const token = getAccessToken()
   if (!token) {
     throw new Error('Não autenticado')
   }
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
-  }
-
-  if (userApiKey) {
-    headers['user-key'] = userApiKey
-  }
-
   const response = await fetch(`${PHOTO_AI_API}/edit-image`, {
     method: 'POST',
-    headers,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
       prompt,
       original_image_b64: originalImageBase64,

@@ -215,25 +215,25 @@ export default function DashboardPage() {
           <TabsList className="bg-secondary">
             <TabsTrigger
               value="overview"
-              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
             >
               Visao Geral
             </TabsTrigger>
             <TabsTrigger
               value="albums"
-              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
             >
               Meus álbuns
             </TabsTrigger>
             <TabsTrigger
               value="wallet"
-              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
             >
               Carteira
             </TabsTrigger>
             <TabsTrigger
               value="settings"
-              className="hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
             >
               Configurações
             </TabsTrigger>

@@ -22,8 +22,7 @@ import {
 } from "@/components/ui/card"
 import { toast } from "@/lib/utils/toast"
 import { editImage } from "@/lib/api/photo-ai"
-import { GeminiApiKeySettings } from "./gemini-api-key-settings"
-import { useGeminiApiKey } from "@/lib/hooks/use-gemini-api-key"
+import { fetchPhotoOriginalImage } from "@/lib/api/photos"
 import {
   Sparkles,
   Loader2,
@@ -74,16 +73,12 @@ export function ImageEditor({
   const [progress, setProgress] = useState(0)
   const imageRef = useRef<HTMLImageElement>(null)
 
-  // Usar hook para gerenciar API Key
-  const { hasApiKey, isChecking: isCheckingApiKey, checkStatus } = useGeminiApiKey()
-
-  // Carregar imagem original em base64 quando modal abre
+  // Carregar imagem original (sem marca d'água) em base64 quando modal abre
   useEffect(() => {
-    if (isOpen && photo.originalUrl) {
-      loadImageAsBase64(photo.originalUrl)
-      checkStatus()
+    if (isOpen && (photo.id || photo.originalUrl)) {
+      loadImageAsBase64(photo)
     }
-  }, [isOpen, photo.originalUrl, checkStatus])
+  }, [isOpen, photo.id, photo.originalUrl])
 
   // Reset quando fecha
   useEffect(() => {
@@ -96,10 +91,23 @@ export function ImageEditor({
     }
   }, [isOpen])
 
-  const loadImageAsBase64 = async (imageUrl: string) => {
+  const loadImageAsBase64 = async (
+    p: { id: string; originalUrl: string; thumbnailUrl?: string }
+  ) => {
+    setError(null)
     try {
-      const response = await fetch(imageUrl)
-      const blob = await response.blob()
+      let blob: Blob
+      if (p.id) {
+        // Carregar original (sem watermark) via backend — evita CORS e garante a imagem certa
+        blob = await fetchPhotoOriginalImage(p.id)
+      } else if (p.originalUrl) {
+        const response = await fetch(p.originalUrl)
+        if (!response.ok) throw new Error(response.statusText)
+        blob = await response.blob()
+      } else {
+        setError("Nenhuma imagem disponível")
+        return
+      }
       const reader = new FileReader()
       reader.onloadend = () => {
         setOriginalImageBase64(reader.result as string)
@@ -107,7 +115,7 @@ export function ImageEditor({
       reader.readAsDataURL(blob)
     } catch (err) {
       console.error("Erro ao carregar imagem:", err)
-      setError("Erro ao carregar imagem")
+      setError(err instanceof Error ? err.message : "Erro ao carregar imagem")
     }
   }
 
@@ -149,7 +157,7 @@ export function ImageEditor({
       if (result.success && result.image_b64) {
         setEditedImageBase64(result.image_b64)
         toast.success("Imagem editada com sucesso!", {
-          description: "A edição foi aplicada usando sua API Key do Google Gemini.",
+          description: "A edição foi aplicada com IA (Hugging Face ou processamento local).",
         })
       } else {
         throw new Error(result.message || "Erro ao editar imagem")
@@ -205,41 +213,12 @@ export function ImageEditor({
             Editor de Imagem com IA
           </DialogTitle>
           <DialogDescription>
-            Use o Google Gemini para melhorar suas fotos. Você usa sua própria
-            cota da API.
+            Use Hugging Face ou processamento local para melhorar suas fotos.
+            Não é necessário configurar API Key — o servidor usa o token do sistema ou Pillow.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
-          {/* Status da API Key */}
-          {isCheckingApiKey ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Verificando API Key...
-            </div>
-          ) : !hasApiKey ? (
-            <Alert variant="default" className="bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800">
-              <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-              <AlertDescription className="text-yellow-800 dark:text-yellow-200">
-                <div className="flex items-center justify-between">
-                  <span>
-                    Você precisa configurar uma API Key do Google Gemini para
-                    usar o editor.
-                  </span>
-                  <GeminiApiKeySettings />
-                </div>
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <Alert className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
-              <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-              <AlertDescription className="text-green-800 dark:text-green-200">
-                ✅ API Key configurada. Você está usando sua própria cota do
-                Google Gemini.
-              </AlertDescription>
-            </Alert>
-          )}
-
           {/* Preview das imagens */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Imagem Original */}
@@ -359,7 +338,7 @@ export function ImageEditor({
             <div className="flex gap-2 flex-wrap">
               <Button
                 onClick={handleEdit}
-                disabled={isProcessing || !hasApiKey || !originalImageBase64}
+                disabled={isProcessing || !originalImageBase64}
                 className="flex-1 min-w-[120px]"
               >
                 {isProcessing ? (

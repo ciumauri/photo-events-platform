@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from uuid import UUID
 from decimal import Decimal
 from typing import Optional
+import os
 
 from app.core.database import get_db
 from app.services.photo_service import PhotoService
@@ -194,6 +196,56 @@ def get_photo(
         ai_processed=photo.ai_processed or False,
         created_at=photo.created_at,
     )
+
+
+@router.get("/{photo_id}/image")
+def get_photo_original_image(
+    photo_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """
+    Retorna os bytes da foto original (sem marca d'água) para uso no editor de imagem.
+    Apenas o fotógrafo dono do álbum (ou admin) pode acessar.
+    Evita CORS ao carregar a imagem pelo backend em vez de URL pré-assinada do S3.
+    """
+    service = PhotoService(db)
+    storage = StorageService()
+
+    photo = service.get_photo(photo_id)
+    if not photo:
+        raise HTTPException(status_code=404, detail="Foto não encontrada")
+
+    from app.repositories.album_repository import AlbumRepository
+
+    album_repo = AlbumRepository(db)
+    album = album_repo.get_by_id(photo.album_id)
+    if not album:
+        raise HTTPException(status_code=404, detail="Álbum não encontrado")
+
+    # Apenas dono do álbum (fotógrafo) ou admin
+    if current_user.role != "ADMIN" and str(album.photographer_id) != str(current_user.id):
+        raise HTTPException(
+            status_code=403,
+            detail="Apenas o fotógrafo dono do álbum pode acessar a imagem original para edição.",
+        )
+
+    try:
+        content = storage.download_file(photo.original_path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Arquivo da foto não encontrado no storage")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao obter imagem: {str(e)}")
+
+    # Tipo MIME a partir da extensão do path
+    ext = os.path.splitext(photo.original_path)[-1].lower()
+    media_type = "image/jpeg"
+    if ext in (".png",):
+        media_type = "image/png"
+    elif ext in (".webp",):
+        media_type = "image/webp"
+
+    return Response(content=content, media_type=media_type)
 
 
 @router.get("/{photo_id}/download")
