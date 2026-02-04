@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.config import settings
 from app.api.dependencies import get_current_user
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.google_oauth_service import get_oauth_service
 
 router = APIRouter(prefix="/api/auth/google", tags=["google-oauth"])
@@ -113,7 +113,7 @@ def handle_google_callback(
             user = User(
                 email=email,
                 password_hash="",  # Usuários Google não têm senha local
-                role="PHOTOGRAPHER"
+                role=UserRole.PHOTOGRAPHER,
             )
             db.add(user)
         
