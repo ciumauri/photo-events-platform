@@ -27,20 +27,24 @@ import type { Album } from '@/lib/types';
 import { ALBUM_CATEGORIES } from '@/lib/album-categories';
 
 /**
- * Converte categoria do backend (CASAMENTO, FESTA, etc.) para slug do frontend
+ * Converte categoria do backend para slug do frontend (deve bater com lib/api/albums.ts)
  */
 function backendCategoryToSlug(backendCategory?: string | null): string {
   if (!backendCategory) return 'outros';
-
+  const u = backendCategory.toUpperCase();
   const categoryMap: Record<string, string> = {
     CASAMENTO: 'casamento',
     FORMATURA: 'formatura',
     FESTA: 'festas',
+    FESTIVAL: 'festival',
     CORPORATIVO: 'corporativo',
+    FUTEBOL: 'futebol',
+    CORRIDA: 'corrida',
+    CROSSFIT: 'crossfit',
+    ACADEMIA: 'academia',
     OUTRO: 'outros',
   };
-
-  return categoryMap[backendCategory.toUpperCase()] || 'outros';
+  return categoryMap[u] ?? 'outros';
 }
 
 interface AlbumFormDialogProps {

@@ -120,9 +120,10 @@ export const ALBUM_CATEGORIES: AlbumCategoryOption[] = CATEGORY_LABELS.map((labe
     value: slugify(label),
 }))
 
+// Valores devem coincidir com backendCategoryToSlug em lib/api/albums.ts quando houver correspondência (ex.: festas <-> FESTA)
 export const MAIN_HOME_CATEGORIES: AlbumCategoryOption[] = [
     { value: "all", label: "Todos" },
-    { value: "festa", label: "Festas" },
+    { value: "festas", label: "Festas" },
     { value: "festival", label: "Festivais" },
     { value: "corrida", label: "Corrida" },
     { value: "crossfit", label: "Crossfit" },

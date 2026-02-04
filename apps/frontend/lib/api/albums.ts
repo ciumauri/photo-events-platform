@@ -27,20 +27,24 @@ export interface ApiAlbum {
  * Converte álbum da API para o tipo do frontend (exportado para uso na página do fotógrafo)
  */
 /**
- * Converte categoria do backend (CASAMENTO, FESTA, etc.) para slug do frontend
+ * Converte categoria do backend (CASAMENTO, FESTA, FUTEBOL, etc.) para slug do frontend
  */
 function backendCategoryToSlug(backendCategory?: string | null): string {
     if (!backendCategory) return "outros"
-    
+    const u = backendCategory.toUpperCase()
     const categoryMap: Record<string, string> = {
-        'CASAMENTO': 'casamento',
-        'FORMATURA': 'formatura',
-        'FESTA': 'festas',
-        'CORPORATIVO': 'corporativo',
-        'OUTRO': 'outros',
+        CASAMENTO: "casamento",
+        FORMATURA: "formatura",
+        FESTA: "festas",
+        FESTIVAL: "festival",
+        CORPORATIVO: "corporativo",
+        FUTEBOL: "futebol",
+        CORRIDA: "corrida",
+        CROSSFIT: "crossfit",
+        ACADEMIA: "academia",
+        OUTRO: "outros",
     }
-    
-    return categoryMap[backendCategory.toUpperCase()] || 'outros'
+    return categoryMap[u] ?? "outros"
 }
 
 export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string): Album {
@@ -162,42 +166,55 @@ export async function fetchAlbumById(id: string): Promise<Album | null> {
 }
 
 /**
- * Mapeia categoria do frontend (slug) para categoria do backend (enum)
- * Backend aceita apenas: CASAMENTO, FORMATURA, FESTA, CORPORATIVO, OUTRO
+ * Mapeia categoria do frontend (slug) para categoria do backend (enum).
+ * Backend: CASAMENTO, FORMATURA, FESTA, FESTIVAL, CORPORATIVO, FUTEBOL, CORRIDA, CROSSFIT, ACADEMIA, OUTRO
  */
 function mapCategoryToBackend(category?: string): string | undefined {
     if (!category) return undefined
-    
-    // Normalizar categoria (lowercase, trim)
     const normalized = category.toLowerCase().trim()
-    
-    // Mapeamento de valores slugificados para valores esperados pelo backend
-    // Casamento
-    if (normalized.includes('casamento') || normalized.includes('batismo') || normalized.includes('eucaristia')) {
-        return 'CASAMENTO'
+
+    // Correspondência exata para slugs usados nos chips e no formulário
+    const slugToBackend: Record<string, string> = {
+        casamento: "CASAMENTO",
+        formatura: "FORMATURA",
+        festas: "FESTA",
+        festival: "FESTIVAL",
+        corporativo: "CORPORATIVO",
+        futebol: "FUTEBOL",
+        corrida: "CORRIDA",
+        crossfit: "CROSSFIT",
+        academia: "ACADEMIA",
+        outros: "OUTRO",
     }
-    
-    // Formatura
-    if (normalized.includes('formatura') || normalized.includes('ensaios') || normalized.includes('escolar')) {
-        return 'FORMATURA'
-    }
-    
-    // Festa
-    if (normalized.includes('festa') || normalized.includes('festival') || 
-        normalized.includes('show') || normalized.includes('concerto') ||
-        normalized.includes('carnaval') || normalized.includes('desfile')) {
-        return 'FESTA'
-    }
-    
-    // Corporativo
-    if (normalized.includes('corporativo') || normalized.includes('congresso') ||
-        normalized.includes('workshop') || normalized.includes('feiras') ||
-        normalized.includes('produtos')) {
-        return 'CORPORATIVO'
-    }
-    
-    // Padrão: OUTRO
-    return 'OUTRO'
+    if (slugToBackend[normalized]) return slugToBackend[normalized]
+
+    // Fallback por prefixo para outras opções do ALBUM_CATEGORIES
+    if (normalized.includes("casamento") || normalized.includes("batismo") || normalized.includes("eucaristia"))
+        return "CASAMENTO"
+    if (normalized.includes("formatura") || normalized.includes("ensaios") || normalized.includes("escolar"))
+        return "FORMATURA"
+    if (
+        normalized.includes("festa") ||
+        normalized.includes("show") ||
+        normalized.includes("concerto") ||
+        normalized.includes("carnaval") ||
+        normalized.includes("desfile")
+    )
+        return "FESTA"
+    if (normalized.includes("corporativo") || normalized.includes("congresso") || normalized.includes("workshop") || normalized.includes("feiras") || normalized.includes("produtos"))
+        return "CORPORATIVO"
+    if (normalized.includes("futebol") || normalized.includes("futsal") || normalized.includes("society"))
+        return "FUTEBOL"
+    if (normalized.includes("corrida") || normalized.includes("atletismo"))
+        return "CORRIDA"
+    if (normalized.includes("crossfit"))
+        return "CROSSFIT"
+    if (normalized.includes("academia") || normalized.includes("musculação") || normalized.includes("treino"))
+        return "ACADEMIA"
+    if (normalized.includes("festival"))
+        return "FESTIVAL"
+
+    return "OUTRO"
 }
 
 export interface CreateAlbumData {
