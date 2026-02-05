@@ -10,7 +10,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
@@ -28,20 +28,27 @@ jobs:
         run: |
           # Criar estrutura de diretórios no servidor
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "mkdir -p /opt/repositories/photo-events-platform/apps/backend"
-          
+
           # Enviar arquivos necessários
           echo "📤 Enviando docker-compose..."
           scp docker-compose.photo-events.yml ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/repositories/photo-events-platform/
-          
+
           echo "📤 Enviando backend..."
           scp -r apps/backend/* ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/repositories/photo-events-platform/apps/backend/
-          
+
           echo "✅ Arquivos enviados com sucesso"
 
       - name: Deploy no servidor
         run: |
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} 'set -e
             cd /opt/repositories/photo-events-platform
+
+            if command -v docker-compose >/dev/null 2>&1; then
+              DCOMPOSE="docker-compose"
+            else
+              DCOMPOSE="docker compose"
+            fi
+            echo "Usando: $DCOMPOSE"
 
             if [ ! -f "docker-compose.photo-events.yml" ]; then
               echo "❌ Erro: docker-compose.photo-events.yml não encontrado!"
@@ -84,10 +91,10 @@ jobs:
             fi
 
             echo "🛑 Parando containers existentes..."
-            docker-compose -f docker-compose.photo-events.yml down 2>/dev/null || true
+            $DCOMPOSE -f docker-compose.photo-events.yml down 2>/dev/null || true
 
             echo "🔨 Fazendo build e iniciando containers..."
-            docker-compose -f docker-compose.photo-events.yml up -d --build
+            $DCOMPOSE -f docker-compose.photo-events.yml up -d --build
 
             echo "🧹 Limpando imagens antigas..."
             docker image prune -f
@@ -96,7 +103,7 @@ jobs:
             sleep 15
 
             echo "📊 Status dos containers:"
-            docker-compose -f docker-compose.photo-events.yml ps
+            $DCOMPOSE -f docker-compose.photo-events.yml ps
 
             echo "✅ Deploy concluído!"'
 
