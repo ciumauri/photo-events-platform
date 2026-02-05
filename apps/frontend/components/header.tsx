@@ -151,7 +151,7 @@ export function Header() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
-                    <AvatarImage src="/placeholder.svg" alt={userName} />
+                    <AvatarImage src={user?.avatar} alt={userName} />
                     <AvatarFallback className="bg-brand text-white">
                       {userName.charAt(0).toUpperCase()}
                     </AvatarFallback>

@@ -326,7 +326,7 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
                     e.stopPropagation()
                     fileInputRef.current?.click()
                   }}
-                  className="font-medium text-brand underline underline-offset-2 hover:text-brand"
+                  className="font-medium text-brand underline underline-offset-2 hover:text-brand cursor-pointer"
                 >
                   selecione as fotos
                 </button>
