@@ -230,7 +230,7 @@ export function Header() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" asChild>
+              <Button variant="ghost" size="sm" className="hover:text-purple-500" asChild>
                 <Link href="/login">Entrar</Link>
               </Button>
               <Button size="sm" asChild>
@@ -345,7 +345,7 @@ export function Header() {
             )}
             {!isLoggedIn && (
               <div className="flex flex-col gap-1.5 pt-3">
-                <Button variant="outline" size="sm" className="w-full h-8 text-sm bg-transparent" asChild>
+                <Button variant="outline" size="sm" className="w-full h-8 text-sm bg-transparent hover:text-purple-500" asChild>
                   <Link href="/login">Entrar</Link>
                 </Button>
                 <Button size="sm" className="w-full h-8 text-sm" asChild>
