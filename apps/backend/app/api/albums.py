@@ -4,12 +4,19 @@ from uuid import UUID
 
 from app.core.database import get_db
 from app.services.album_service import AlbumService
+from app.services.storage_service import StorageService
 from app.schemas.album import AlbumCreate, AlbumUpdate, AlbumResponse
 from app.api.dependencies import get_current_user, require_role
 from app.models.user import User
 from app.repositories.album_repository import _photographer_slug
 
 router = APIRouter(prefix="/api/albums", tags=["albums"])
+_storage = StorageService()
+
+
+def _cover_image(service: AlbumService, album, storage: StorageService):
+    """Resolve cover_image: capa definida ou thumbnail da primeira foto."""
+    return service.get_resolved_cover_image(album, storage)
 
 
 @router.get("/mine", response_model=list[AlbumResponse])
@@ -31,7 +38,7 @@ def list_my_albums(
                 date=album.date,
                 status=album.status,
                 location=album.location,
-                cover_image=album.cover_image,
+                cover_image=_cover_image(service, album, _storage),
                 category=album.category,
                 price_per_photo=album.price_per_photo,
                 allow_free_download=album.allow_free_download,
@@ -59,7 +66,7 @@ def list_albums(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
             "date": album.date,
             "status": album.status,
             "location": album.location,
-            "cover_image": album.cover_image,
+            "cover_image": _cover_image(service, album, _storage),
             "category": album.category,
             "price_per_photo": album.price_per_photo,
             "allow_free_download": album.allow_free_download,
@@ -88,7 +95,7 @@ def create_album(
         "date": album.date,
         "status": album.status,
         "location": album.location,
-        "cover_image": album.cover_image,
+        "cover_image": _cover_image(service, album, _storage),
         "category": album.category,
         "price_per_photo": album.price_per_photo,
         "allow_free_download": album.allow_free_download,
@@ -121,7 +128,7 @@ def get_album(album_id: str, db: Session = Depends(get_db)):
         "date": album.date,
         "status": album.status,
         "location": album.location,
-        "cover_image": album.cover_image,
+        "cover_image": _cover_image(service, album, _storage),
         "category": album.category,
         "price_per_photo": album.price_per_photo,
         "allow_free_download": album.allow_free_download,
@@ -158,7 +165,7 @@ def update_album(
             "date": album.date,
             "status": album.status,
             "location": album.location,
-            "cover_image": album.cover_image,
+            "cover_image": _cover_image(service, album, _storage),
             "category": album.category,
             "price_per_photo": album.price_per_photo,
             "allow_free_download": album.allow_free_download,

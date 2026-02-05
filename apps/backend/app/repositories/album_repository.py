@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import select
 from uuid import UUID
 from app.models.album import Album, AlbumStatus
+from app.models.photo import Photo
 
 
 def _photographer_slug(user) -> str | None:
@@ -75,3 +76,17 @@ class AlbumRepository:
         album.deleted_at = datetime.now(timezone.utc)
         self.db.add(album)
         self.db.commit()
+
+    def get_first_photo_thumbnail_path(self, album_id: UUID) -> str | None:
+        """Retorna o thumbnail_path (ou watermark_path) da primeira foto do álbum por created_at."""
+        stmt = (
+            select(Photo.thumbnail_path, Photo.watermark_path)
+            .where(Photo.album_id == album_id)
+            .order_by(Photo.created_at.asc())
+            .limit(1)
+        )
+        row = self.db.execute(stmt).first()
+        if not row:
+            return None
+        thumbnail_path, watermark_path = row
+        return thumbnail_path or watermark_path

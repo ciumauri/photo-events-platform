@@ -5,9 +5,12 @@ from uuid import UUID
 from app.core.database import get_db
 from app.services.album_service import AlbumService
 from app.services.auth_service import AuthService
+from app.services.storage_service import StorageService
 from app.repositories.user_repository import UserRepository
 from app.repositories.album_repository import _photographer_slug
 from app.schemas.album import AlbumResponse
+
+_storage = StorageService()
 from app.schemas.photographer import PhotographerPublicProfile
 from app.models.user import UserRole
 
@@ -44,7 +47,7 @@ def list_photographer_albums_by_slug(slug: str, db: Session = Depends(get_db)):
             "date": album.date,
             "status": album.status,
             "location": album.location,
-            "cover_image": album.cover_image,
+            "cover_image": album_service.get_resolved_cover_image(album, _storage),
             "category": album.category,
             "price_per_photo": album.price_per_photo,
             "allow_free_download": album.allow_free_download,
@@ -105,11 +108,12 @@ def list_photographer_albums(
         album_dict = {
             "id": album.id,
             "photographer_id": album.photographer_id,
+            "photographer_slug": _photographer_slug(album.photographer),
             "name": album.name,
             "date": album.date,
             "status": album.status,
             "location": album.location,
-            "cover_image": album.cover_image,
+            "cover_image": album_service.get_resolved_cover_image(album, _storage),
             "category": album.category,
             "price_per_photo": album.price_per_photo,
             "allow_free_download": album.allow_free_download,

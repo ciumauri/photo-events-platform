@@ -22,6 +22,19 @@ class AlbumService:
         stmt = select(func.count(Photo.id)).where(Photo.album_id == album_id)
         return self.db.scalar(stmt) or 0
 
+    def get_resolved_cover_image(self, album: Album, storage) -> str | None:
+        """
+        Retorna a URL da capa do álbum.
+        Se album.cover_image estiver preenchido e for URL (http), usa esse valor.
+        Caso contrário, usa a thumbnail da primeira foto adicionada (por created_at).
+        """
+        if album.cover_image and album.cover_image.strip().startswith("http"):
+            return album.cover_image.strip()
+        path = self.repository.get_first_photo_thumbnail_path(album.id)
+        if path:
+            return storage.get_presigned_url(path, expiration=3600)
+        return album.cover_image
+
     def list_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
         """Lista todos os álbuns"""
         return self.repository.get_all(skip=skip, limit=limit)
