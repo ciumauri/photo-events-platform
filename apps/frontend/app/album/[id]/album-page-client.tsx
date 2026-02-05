@@ -958,6 +958,59 @@ export default function AlbumPageClient({ id }: { id: string }) {
         />
       )}
 
+      {/* Barra fixa inferior para DONO: selecionar todas, desmarcar, excluir fotos (mobile e desktop) */}
+      {isOwner && selectedPhotosForDelete.size > 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
+              {/* Esquerda: contador + Selecionar todas + Deselecionar */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
+                  {selectedPhotosForDelete.size} foto{selectedPhotosForDelete.size !== 1 ? "s" : ""} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSelectAllPhotos}
+                  disabled={selectedPhotosForDelete.size === albumPhotos.length}
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-purple-500 dark:hover:text-purple-500/80 underline-offset-4 hover:underline shrink-0 disabled:opacity-50 disabled:pointer-events-none"
+                >
+                  Selecionar todas
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeselectAllPhotos}
+                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-purple-500 dark:hover:text-purple-500/80 underline-offset-4 hover:underline shrink-0"
+                >
+                  Deselecionar
+                </button>
+              </div>
+              {/* Direita: botão Excluir fotos */}
+              <Button
+                size="sm"
+                variant="destructive"
+                className="px-3 sm:px-6 shrink-0 text-xs sm:text-sm h-9 sm:h-10 w-full sm:w-auto"
+                onClick={handleDeleteAllSelected}
+                disabled={isDeleting !== null}
+              >
+                {isDeleting !== null ? (
+                  <>
+                    <Loader2 className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4 animate-spin" />
+                    <span className="hidden sm:inline">Excluindo...</span>
+                    <span className="sm:hidden">Excluindo...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                    <span className="hidden sm:inline">Excluir fotos ({selectedPhotosForDelete.size})</span>
+                    <span className="sm:hidden">Excluir ({selectedPhotosForDelete.size})</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
       {!isOwner && selectedPhotosForCart.size > 0 && (
         <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
