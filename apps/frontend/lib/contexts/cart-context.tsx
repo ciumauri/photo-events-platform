@@ -42,7 +42,7 @@ interface CartContextType {
   setCartOpen: (open: boolean) => void
   addToCart: (photo: Photo, album: Album) => void
   removeFromCart: (photoId: string) => void
-  clearCart: () => void
+  clearCart: (options?: { silent?: boolean }) => void
   isInCart: (photoId: string) => boolean
   cartTotal: number
   cartSubtotal: number
@@ -197,12 +197,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })
   }
 
-  const clearCart = () => {
+  const clearCart = (options?: { silent?: boolean }) => {
     setCart([])
     localStorage.removeItem(CART_STORAGE_KEY)
-    toast.info("Carrinho limpo", {
-      description: "Todas as fotos foram removidas do carrinho.",
-    })
+    if (!options?.silent) {
+      toast.info("Carrinho limpo", {
+        description: "Todas as fotos foram removidas do carrinho.",
+      })
+    }
   }
 
   const isInCart = (photoId: string) => {

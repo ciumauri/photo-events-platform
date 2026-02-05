@@ -10,10 +10,11 @@ import { PaymentMethods } from "@/components/payment-methods"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { ChevronLeft, CheckCircle2, Download, Share2, Loader2 } from "lucide-react"
+import { ChevronLeft, CheckCircle2, Download, Share2, Loader2, Trash2 } from "lucide-react"
 import { fetchAlbumById, fetchPhotosByAlbumId, createOrder, createGuestOrder } from "@/lib/api"
 import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { useCart } from "@/lib/contexts/cart-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,6 +23,7 @@ function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { user } = useAuth()
+  const { clearCart, removeFromCart } = useCart()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [cartItems, setCartItems] = useState<{ photo: Photo; album: Album }[]>([])
@@ -73,6 +75,19 @@ function PaymentContent() {
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
+  const handleRemoveItem = (photoId: string) => {
+    removeFromCart(photoId)
+    const newItems = cartItems.filter((i) => i.photo.id !== photoId)
+    setCartItems(newItems)
+    const albumId = searchParams.get("album") || searchParams.get("event")
+    if (newItems.length === 0) {
+      router.push(albumId ? `/album/${albumId}` : "/albuns")
+      return
+    }
+    const newIds = newItems.map((i) => i.photo.id).join(",")
+    router.replace(`/pagamento?items=${newIds}&album=${albumId || ""}`)
+  }
+
   const handlePaymentComplete = async () => {
     if (cartItems.length === 0) {
       toast.error("Nenhum item no carrinho")
@@ -119,6 +134,7 @@ function PaymentContent() {
         })
       }
 
+      clearCart({ silent: true })
       setPaymentComplete(true)
       toast.success("Pagamento confirmado!", {
         description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
@@ -307,7 +323,17 @@ function PaymentContent() {
                       <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
                       <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
                     </div>
-                    <p className="text-sm font-medium">R$ {item.photo.price.toFixed(2)}</p>
+                    <p className="text-sm font-medium shrink-0">R$ {item.photo.price.toFixed(2)}</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                      onClick={() => handleRemoveItem(item.photo.id)}
+                      aria-label="Excluir foto do pedido"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 ))}
 
