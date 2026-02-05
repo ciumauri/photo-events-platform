@@ -22,7 +22,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent className="flex w-full flex-col border-border bg-card sm:max-w-md">
+      <SheetContent className="flex w-full min-h-0 flex-col overflow-hidden border-border bg-card sm:max-w-md">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />
@@ -44,14 +44,14 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
           </div>
         ) : (
           <>
-            <ScrollArea className="flex-1 -mx-6 px-6">
-              <div className="space-y-4 py-4">
+            <ScrollArea className="flex-1">
+              <div className="space-y-4 px-1 py-4 pr-2">
                 {items.map((item) => (
                   <div
                     key={item.photo.id}
-                    className="flex items-start gap-3 rounded-lg border border-border bg-secondary/50 p-3"
+                    className="grid grid-cols-[64px_1fr_2.5rem] gap-3 rounded-lg border border-border bg-secondary/50 p-3"
                   >
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md">
+                    <div className="relative col-span-1 h-16 w-16 overflow-hidden rounded-md">
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto"
@@ -60,21 +60,24 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                         sizes="64px"
                       />
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div className="col-span-1 min-w-0">
                       <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
-                      <p className="text-sm text-muted-foreground">Foto #{item.photo.id}</p>
+                      <p className="truncate text-sm text-muted-foreground">Foto #{item.photo.id}</p>
                       <p className="mt-1 font-medium text-purple-500">
                         R$ {item.photo.price.toFixed(2)}
                       </p>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => onRemoveItem(item.photo.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="col-span-1 flex items-start justify-end">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={() => onRemoveItem(item.photo.id)}
+                        aria-label="Remover do carrinho"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
