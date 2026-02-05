@@ -37,6 +37,7 @@ export interface AuthResponse {
     email: string
     role: string
     slug?: string | null
+    plan?: string
   }
 }
 
@@ -44,6 +45,7 @@ export interface User {
   id: string
   email: string
   role: "CLIENT" | "PHOTOGRAPHER" | "ADMIN"
+  plan?: string
   slug?: string | null
   created_at: string
 }
