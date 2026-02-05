@@ -6,6 +6,7 @@ import { useTheme } from "next-themes"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
+import { deleteAccount } from "@/lib/api/auth"
 import type { Album } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,10 +20,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { CartSidebar } from "@/components/cart-sidebar"
-import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield, Sparkles, FolderOpen, Mail } from "lucide-react"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield, Sparkles, FolderOpen, Mail, UserX } from "lucide-react"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const { user, logout, isLoading } = useAuth()
   const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
@@ -213,8 +216,15 @@ export function Header() {
                   />
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem 
-                  className="text-destructive focus:text-destructive"
+                <DropdownMenuItem
+                  className="cursor-pointer hover:bg-muted focus:bg-muted"
+                  onClick={() => setDeleteAccountOpen(true)}
+                >
+                  <UserX className="mr-2 h-4 w-4" />
+                  Excluir minha conta
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer hover:bg-muted focus:bg-muted"
                   onClick={logout}
                 >
                   <LogOut className="mr-2 h-4 w-4" />
@@ -349,7 +359,7 @@ export function Header() {
             {isLoggedIn && (
               <Button
                 variant="ghost"
-                className="mt-3 w-full justify-start h-9 text-sm text-destructive hover:text-destructive rounded-md px-2.5"
+                className="mt-3 w-full justify-start h-9 text-sm rounded-md px-2.5 cursor-pointer hover:bg-muted"
                 onClick={logout}
               >
                 <LogOut className="mr-2 h-3.5 w-3.5 shrink-0" />
@@ -359,6 +369,27 @@ export function Header() {
           </div>
         </div>
       )}
+
+      {/* Confirmação de exclusão de conta (LGPD) */}
+      <ConfirmDialog
+        open={deleteAccountOpen}
+        onOpenChange={setDeleteAccountOpen}
+        title="Excluir minha conta"
+        description="Tem certeza? Sua conta será desativada e você não poderá mais fazer login. Por política de privacidade (LGPD), os dados são mantidos de forma anônima para fins legais e remarketing. Esta ação não pode ser desfeita."
+        confirmText="Excluir conta"
+        cancelText="Cancelar"
+        variant="destructive"
+        onConfirm={async () => {
+          try {
+            await deleteAccount()
+            toast.success("Conta excluída")
+            window.location.href = "/"
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Erro ao excluir conta")
+            throw e
+          }
+        }}
+      />
 
       {/* Cart Sidebar */}
       <CartSidebar

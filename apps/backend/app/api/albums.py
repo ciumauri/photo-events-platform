@@ -169,3 +169,25 @@ def update_album(
         return AlbumResponse(**album_dict)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.delete("/{album_id}", status_code=204)
+def delete_album(
+    album_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """Exclui um álbum (exclusão lógica; apenas o fotógrafo dono)."""
+    try:
+        album_uuid = UUID(album_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail=f"ID de álbum inválido: '{album_id}'. Esperado formato UUID."
+        )
+
+    service = AlbumService(db)
+    try:
+        service.delete_album(album_uuid, current_user.id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return None

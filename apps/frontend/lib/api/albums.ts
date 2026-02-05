@@ -350,6 +350,38 @@ export async function updateAlbum(albumId: string, albumData: UpdateAlbumData): 
     }
 }
 
+/**
+ * Exclui um álbum (exclusão lógica; apenas o fotógrafo dono).
+ */
+export async function deleteAlbum(albumId: string): Promise<void> {
+    const token = getAccessToken()
+    if (!token) {
+        throw new Error("Usuário não autenticado")
+    }
+
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.album(albumId)}`, {
+        method: "DELETE",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    })
+
+    if (!response.ok) {
+        let errorMessage = response.statusText
+        try {
+            const errorData = await response.json()
+            if (errorData.detail) {
+                errorMessage = typeof errorData.detail === "string"
+                    ? errorData.detail
+                    : JSON.stringify(errorData.detail)
+            }
+        } catch {
+            // ignore
+        }
+        throw new Error(`Falha ao excluir álbum: ${errorMessage}`)
+    }
+}
+
 // Aliases para compatibilidade (deprecated - usar fetchAlbums, fetchAlbumById, etc.)
 /** @deprecated Use fetchAlbums instead */
 export const fetchEvents = fetchAlbums

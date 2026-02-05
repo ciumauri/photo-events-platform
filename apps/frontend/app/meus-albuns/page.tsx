@@ -17,9 +17,9 @@ import {
   Loader2,
   Pencil,
   Upload,
-  Sparkles,
+  Trash2,
 } from 'lucide-react';
-import { fetchAlbums } from '@/lib/api';
+import { fetchMyAlbums, deleteAlbum } from '@/lib/api';
 import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { PhotoUpload } from '@/components/photo-upload';
@@ -33,6 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 export default function MeusAlbunsPage() {
   const { user } = useAuth();
@@ -44,11 +45,12 @@ export default function MeusAlbunsPage() {
   const [photoAIModalOpen, setPhotoAIModalOpen] = useState(false);
   const [photoAIAlbumPhotos, setPhotoAIAlbumPhotos] = useState<any[]>([]);
   const [currentAlbum, setCurrentAlbum] = useState<Album | null>(null);
+  const [albumToDelete, setAlbumToDelete] = useState<Album | null>(null);
 
   const loadAlbums = useCallback(async () => {
     try {
       setIsLoading(true);
-      const data = await fetchAlbums();
+      const data = await fetchMyAlbums();
       setAlbums(data);
     } catch (err) {
       console.error('Error loading albums:', err);
@@ -63,6 +65,18 @@ export default function MeusAlbunsPage() {
 
   const myAlbums =
     user?.role === 'PHOTOGRAPHER' ? albums.filter((a) => a.photographerId === user.id) : [];
+
+  const handleConfirmDeleteAlbum = async () => {
+    if (!albumToDelete) return;
+    try {
+      await deleteAlbum(albumToDelete.id);
+      toast.success('Álbum excluído');
+      setAlbumToDelete(null);
+      await loadAlbums();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao excluir álbum');
+    }
+  };
 
   const handleAlbumSuccess = (album: Album) => {
     if (editingAlbum) {
@@ -144,24 +158,34 @@ export default function MeusAlbunsPage() {
                     <p className="mt-1 text-sm text-muted-foreground">
                       {new Date(album.date).toLocaleDateString('pt-BR')} — {album.location}
                     </p>
-                    <div className="mt-4 flex gap-2">
-                      <Button variant="outline" size="sm" className="flex-1" asChild>
-                        <Link href={`/album/${album.id}`}>
-                          <ArrowUpRight className="mr-1 h-4 w-4" />
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <Button variant="outline" size="sm" className="min-w-0 cursor-pointer" asChild>
+                        <Link href={`/album/${album.id}`} className="flex items-center justify-center gap-1">
+                          <ArrowUpRight className="h-4 w-4 shrink-0" />
                           Ver
                         </Link>
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => setEditingAlbum(album)}>
-                        <Pencil className="mr-1 h-4 w-4" />
+                      <Button variant="outline" size="sm" className="min-w-0 cursor-pointer" onClick={() => setEditingAlbum(album)}>
+                        <Pencil className="h-4 w-4 shrink-0" />
                         Editar
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-w-0 cursor-pointer"
                         onClick={() => setUploadAlbumId(album.id)}
                       >
-                        <Upload className="mr-1 h-4 w-4" />
+                        <Upload className="h-4 w-4 shrink-0" />
                         Enviar
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-w-0 cursor-pointer hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setAlbumToDelete(album)}
+                      >
+                        <Trash2 className="h-4 w-4 shrink-0" />
+                        Excluir
                       </Button>
                     </div>
                   </CardContent>
@@ -209,6 +233,22 @@ export default function MeusAlbunsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmação de exclusão de álbum */}
+      <ConfirmDialog
+        open={!!albumToDelete}
+        onOpenChange={(open) => !open && setAlbumToDelete(null)}
+        title="Excluir álbum"
+        description={
+          albumToDelete
+            ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"? Esta ação não pode ser desfeita.`
+            : ''
+        }
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        variant="destructive"
+        onConfirm={handleConfirmDeleteAlbum}
+      />
 
       {/* Modal Melhorar com IA */}
       {currentAlbum && (

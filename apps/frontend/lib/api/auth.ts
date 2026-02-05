@@ -154,6 +154,35 @@ export function logout(): void {
 }
 
 /**
+ * Exclui a conta do usuário (exclusão lógica - LGPD).
+ * Após sucesso, limpa tokens e usuário do localStorage.
+ */
+export async function deleteAccount(): Promise<void> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    let errorMessage = "Falha ao excluir conta"
+    try {
+      const error = await response.json()
+      errorMessage = error.detail || error.message || errorMessage
+    } catch {
+      errorMessage = `${response.status}: ${response.statusText}`
+    }
+    throw new Error(errorMessage)
+  }
+
+  logout()
+}
+
+/**
  * Obtém token de acesso do localStorage
  */
 export function getAccessToken(): string | null {

@@ -18,7 +18,7 @@ interface ConfirmDialogProps {
   description: string
   confirmText?: string
   cancelText?: string
-  onConfirm: () => void
+  onConfirm: () => void | Promise<void>
   variant?: "default" | "destructive"
 }
 
@@ -33,8 +33,12 @@ export function ConfirmDialog({
   variant = "default",
 }: ConfirmDialogProps) {
   const handleConfirm = () => {
-    onConfirm()
-    onOpenChange(false)
+    const result = onConfirm()
+    if (result && typeof (result as Promise<unknown>).then === "function") {
+      ;(result as Promise<void>).then(() => onOpenChange(false))
+    } else {
+      onOpenChange(false)
+    }
   }
 
   return (

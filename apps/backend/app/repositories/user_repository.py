@@ -9,15 +9,15 @@ class UserRepository:
         self.db = db
 
     def get_by_id(self, user_id: UUID) -> User | None:
-        stmt = select(User).where(User.id == user_id)
+        stmt = select(User).where(User.id == user_id).where(User.deleted_at.is_(None))
         return self.db.scalar(stmt)
 
     def get_by_email(self, email: str) -> User | None:
-        stmt = select(User).where(User.email == email)
+        stmt = select(User).where(User.email == email).where(User.deleted_at.is_(None))
         return self.db.scalar(stmt)
 
     def get_by_slug(self, slug: str) -> User | None:
-        stmt = select(User).where(User.slug == slug.lower())
+        stmt = select(User).where(User.slug == slug.lower()).where(User.deleted_at.is_(None))
         return self.db.scalar(stmt)
 
     def create(self, user: User) -> User:
@@ -31,6 +31,13 @@ class UserRepository:
         self.db.refresh(user)
         return user
 
+    def soft_delete(self, user: User) -> None:
+        """Exclusão lógica da conta (LGPD - dados mantidos para remarketing)."""
+        from datetime import datetime, timezone
+        user.deleted_at = datetime.now(timezone.utc)
+        self.db.add(user)
+        self.db.commit()
+
     def list_all(
         self,
         skip: int = 0,
@@ -38,9 +45,9 @@ class UserRepository:
         role: str | None = None,
         search_email: str | None = None,
     ) -> tuple[list[User], int]:
-        """Lista usuários com paginação e filtros. Retorna (lista, total)."""
-        q = select(User)
-        count_q = select(func.count()).select_from(User)
+        """Lista usuários com paginação e filtros. Retorna (lista, total). Exclui deletados."""
+        q = select(User).where(User.deleted_at.is_(None))
+        count_q = select(func.count()).select_from(User).where(User.deleted_at.is_(None))
         if role:
             try:
                 role_enum = UserRole(role)

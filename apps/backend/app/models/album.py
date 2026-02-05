@@ -68,6 +68,7 @@ class Album(Base):
     allow_free_download = Column(Boolean, nullable=False, default=False)  # Permite download gratuito das fotos
     allow_progressive_discount = Column(Boolean, nullable=False, default=False)  # >=2 5%, >=5 10%, >=10 20%
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)  # Exclusão lógica (soft delete)
 
     # Relationships
     photographer = relationship("User", backref="albums")

@@ -108,3 +108,13 @@ class AuthService:
             )
         user.slug = slug_lower
         return self.repository.update(user)
+
+    def delete_account(self, user_id: UUID) -> None:
+        """Exclusão lógica da conta (LGPD). Dados mantidos para remarketing."""
+        user = self.repository.get_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Usuário não encontrado",
+            )
+        self.repository.soft_delete(user)

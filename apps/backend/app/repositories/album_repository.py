@@ -15,16 +15,31 @@ class AlbumRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def _not_deleted(self, q):
+        """Filtro para ignorar álbuns com exclusão lógica."""
+        return q.where(Album.deleted_at.is_(None))
+
     def get_by_id(self, album_id: UUID) -> Album | None:
-        stmt = select(Album).options(joinedload(Album.photographer)).where(Album.id == album_id)
+        stmt = (
+            select(Album)
+            .options(joinedload(Album.photographer))
+            .where(Album.id == album_id)
+        )
+        stmt = self._not_deleted(stmt)
         return self.db.scalar(stmt)
 
     def get_all(self, skip: int = 0, limit: int = 100) -> list[Album]:
         stmt = select(Album).options(joinedload(Album.photographer)).offset(skip).limit(limit)
+        stmt = self._not_deleted(stmt)
         return list(self.db.scalars(stmt).all())
 
     def get_by_photographer(self, photographer_id: UUID) -> list[Album]:
-        stmt = select(Album).options(joinedload(Album.photographer)).where(Album.photographer_id == photographer_id)
+        stmt = (
+            select(Album)
+            .options(joinedload(Album.photographer))
+            .where(Album.photographer_id == photographer_id)
+        )
+        stmt = self._not_deleted(stmt)
         return list(self.db.scalars(stmt).all())
 
     def get_published_by_photographer(self, photographer_id: UUID) -> list[Album]:
@@ -35,6 +50,7 @@ class AlbumRepository:
             .where(Album.photographer_id == photographer_id)
             .where(Album.status == AlbumStatus.PUBLISHED)
         )
+        stmt = self._not_deleted(stmt)
         return list(self.db.scalars(stmt).all())
 
     def create(self, album: Album) -> Album:
@@ -47,3 +63,15 @@ class AlbumRepository:
         self.db.commit()
         self.db.refresh(album)
         return album
+
+    def get_by_id_include_deleted(self, album_id: UUID) -> Album | None:
+        """Obtém álbum por ID mesmo se estiver com deleted_at (para dono deletar)."""
+        stmt = select(Album).options(joinedload(Album.photographer)).where(Album.id == album_id)
+        return self.db.scalar(stmt)
+
+    def soft_delete(self, album: Album) -> None:
+        """Exclusão lógica: define deleted_at."""
+        from datetime import datetime, timezone
+        album.deleted_at = datetime.now(timezone.utc)
+        self.db.add(album)
+        self.db.commit()

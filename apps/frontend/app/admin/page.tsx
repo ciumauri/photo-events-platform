@@ -333,7 +333,7 @@ export default function AdminPage() {
                                             <SelectValue />
                                           )}
                                         </SelectTrigger>
-                                        <SelectContent className="min-w-[7.5rem] max-w-[12rem]" align="start" position="popper">
+                                        <SelectContent className="min-w-[7.5rem] max-w-[12rem]" position="popper">
                                           {PLAN_OPTIONS.map((opt) => (
                                             <SelectItem key={opt.value} value={opt.value} className="text-xs whitespace-nowrap">
                                               {opt.label}
@@ -610,7 +610,7 @@ export default function AdminPage() {
         confirmText="Excluir"
         cancelText="Cancelar"
         variant="destructive"
-        onConfirm={() => deleteConfirm && handleDelete(deleteConfirm)}
+        onConfirm={() => { if (deleteConfirm) return handleDelete(deleteConfirm) }}
       />
     </ProtectedRoute>
   )

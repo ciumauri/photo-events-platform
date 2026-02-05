@@ -65,3 +65,14 @@ class AlbumService:
             setattr(album, field, value)
 
         return self.repository.update(album)
+
+    def delete_album(self, album_id: UUID, photographer_id: UUID) -> None:
+        """Exclusão lógica do álbum (apenas o dono)."""
+        album = self.repository.get_by_id_include_deleted(album_id)
+        if not album:
+            raise ValueError("Álbum não encontrado")
+        if album.photographer_id != photographer_id:
+            raise ValueError("Álbum não pertence ao fotógrafo")
+        if album.deleted_at is not None:
+            raise ValueError("Álbum já foi excluído")
+        self.repository.soft_delete(album)

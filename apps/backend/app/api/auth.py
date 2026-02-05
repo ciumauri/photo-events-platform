@@ -160,3 +160,19 @@ def delete_gemini_api_key(
         has_api_key=False,
         message="API Key removida com sucesso"
     )
+
+
+@router.delete("/me", status_code=204)
+def delete_my_account(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Exclui a conta do usuário (exclusão lógica - LGPD).
+    
+    Os dados são mantidos para fins de remarketing e conformidade.
+    O usuário não poderá mais fazer login após a exclusão.
+    """
+    service = AuthService(db)
+    service.delete_account(current_user.id)
+    return None

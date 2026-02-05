@@ -57,3 +57,4 @@ class User(Base):
     gemini_api_key_encrypted = Column(String, nullable=True)  # API Key criptografada do usuário
     
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)  # Exclusão lógica (LGPD - remarketing)
