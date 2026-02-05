@@ -84,6 +84,11 @@ jobs:
                   "PHOTO_EVENTS_MERCADO_PAGO_ACCESS_TOKEN=" \
                   "PHOTO_EVENTS_MERCADO_PAGO_PUBLIC_KEY=" \
                   "" \
+                  "# Google OAuth (login com Google) - em produção use REDIRECT_URI do site" \
+                  "GOOGLE_OAUTH_CLIENT_ID=" \
+                  "GOOGLE_OAUTH_CLIENT_SECRET=" \
+                  "GOOGLE_OAUTH_REDIRECT_URI=https://registraae.com/auth/google/callback" \
+                  "" \
                   "# CORS" \
                   "PHOTO_EVENTS_CORS_ORIGINS=http://localhost:3000" \
                   > .env

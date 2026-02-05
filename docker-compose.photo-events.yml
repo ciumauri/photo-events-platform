@@ -47,6 +47,10 @@ services:
       - MERCADO_PAGO_ACCESS_TOKEN=${PHOTO_EVENTS_MERCADO_PAGO_ACCESS_TOKEN:-}
       - MERCADO_PAGO_PUBLIC_KEY=${PHOTO_EVENTS_MERCADO_PAGO_PUBLIC_KEY:-}
       - CORS_ORIGINS=${PHOTO_EVENTS_CORS_ORIGINS:-http://localhost:3000,https://registraae.com}
+      # Google OAuth: em produção defina GOOGLE_OAUTH_REDIRECT_URI=https://registraae.com/auth/google/callback
+      - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
+      - GOOGLE_OAUTH_CLIENT_SECRET=${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      - GOOGLE_OAUTH_REDIRECT_URI=${GOOGLE_OAUTH_REDIRECT_URI:-http://localhost:3000/auth/google/callback}
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
     # SEGURANÇA: NÃO EXPOR PORTAS - apenas acesso interno via Nginx
