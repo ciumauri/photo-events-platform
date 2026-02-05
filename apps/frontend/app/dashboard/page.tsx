@@ -182,498 +182,498 @@ export default function DashboardPage() {
       <div className="flex flex-col min-h-screen bg-background">
         <Header />
 
-      <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1>
-            <p className="mt-1 text-muted-foreground">
-              Gerencie seus álbuns e acompanhe suas vendas
-            </p>
+        <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 sm:px-6 lg:px-8">
+          {/* Page Header */}
+          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1>
+              <p className="mt-1 text-muted-foreground">
+                Gerencie seus álbuns e acompanhe suas vendas
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Novo álbum
+              </Button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Novo álbum
-            </Button>
+
+          {/* Stats Grid */}
+          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatsCard
+              title="Total de Álbuns"
+              value={stats?.totalAlbums ?? photographerAlbums.length}
+              icon={Calendar}
+            />
+            <StatsCard
+              title="Fotos Enviadas"
+              value={(stats?.totalPhotos ?? 0).toLocaleString()}
+              icon={ImageIcon}
+            />
+            <StatsCard
+              title="Vendas Totais"
+              value={stats?.totalSales ?? 0}
+              icon={TrendingUp}
+            />
+            <StatsCard
+              title="Receita Total"
+              value={formatCurrency(stats?.totalRevenue ?? 0)}
+              icon={DollarSign}
+              description={stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0 ? `${formatCurrency(stats.pendingWithdrawal)} pendente` : undefined}
+            />
           </div>
-        </div>
 
-        {/* Stats Grid */}
-        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatsCard
-            title="Total de Álbuns"
-            value={stats?.totalAlbums ?? photographerAlbums.length}
-            icon={Calendar}
-          />
-          <StatsCard
-            title="Fotos Enviadas"
-            value={(stats?.totalPhotos ?? 0).toLocaleString()}
-            icon={ImageIcon}
-          />
-          <StatsCard
-            title="Vendas Totais"
-            value={stats?.totalSales ?? 0}
-            icon={TrendingUp}
-          />
-          <StatsCard
-            title="Receita Total"
-            value={formatCurrency(stats?.totalRevenue ?? 0)}
-            icon={DollarSign}
-            description={stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0 ? `${formatCurrency(stats.pendingWithdrawal)} pendente` : undefined}
-          />
-        </div>
+          <Tabs defaultValue="overview" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-6">
+            <TabsList className="bg-secondary">
+              <TabsTrigger
+                value="overview"
+                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              >
+                Visao Geral
+              </TabsTrigger>
+              <TabsTrigger
+                value="albums"
+                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              >
+                Meus álbuns
+              </TabsTrigger>
+              <TabsTrigger
+                value="wallet"
+                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              >
+                Carteira
+              </TabsTrigger>
+              <TabsTrigger
+                value="settings"
+                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+              >
+                Configurações
+              </TabsTrigger>
+            </TabsList>
 
-        <Tabs defaultValue="overview" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-6">
-          <TabsList className="bg-secondary">
-            <TabsTrigger
-              value="overview"
-              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
-            >
-              Visao Geral
-            </TabsTrigger>
-            <TabsTrigger
-              value="albums"
-              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
-            >
-              Meus álbuns
-            </TabsTrigger>
-            <TabsTrigger
-              value="wallet"
-              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
-            >
-              Carteira
-            </TabsTrigger>
-            <TabsTrigger
-              value="settings"
-              className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
-            >
-              Configurações
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-            <div className="grid w-full max-w-full min-w-0 gap-6 lg:grid-cols-2">
-              {/* Recent Sales */}
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle>Vendas Recentes</CardTitle>
-                  <CardDescription>Últimas vendas dos seus álbuns</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {(stats?.recentSales ?? []).length === 0 && !statsLoading && (
-                      <p className="text-sm text-muted-foreground">Nenhuma venda recente</p>
-                    )}
-                    {(stats?.recentSales ?? []).map((sale) => (
-                      <div key={sale.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
-                            <ImageIcon className="h-5 w-5 text-purple-500" />
+            <TabsContent value="overview" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+              <div className="grid w-full max-w-full min-w-0 gap-6 lg:grid-cols-2">
+                {/* Recent Sales */}
+                <Card className="border-border bg-card">
+                  <CardHeader>
+                    <CardTitle>Vendas Recentes</CardTitle>
+                    <CardDescription>Últimas vendas dos seus álbuns</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {(stats?.recentSales ?? []).length === 0 && !statsLoading && (
+                        <p className="text-sm text-muted-foreground">Nenhuma venda recente</p>
+                      )}
+                      {(stats?.recentSales ?? []).map((sale) => (
+                        <div key={sale.id} className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
+                              <ImageIcon className="h-5 w-5 text-purple-500" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
+                              <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
-                            <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
-                          </div>
+                          <span className="font-medium text-purple-500">
+                            +{formatCurrency(sale.amount)}
+                          </span>
                         </div>
-                        <span className="font-medium text-purple-500">
-                          +{formatCurrency(sale.amount)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
 
-              {/* Wallet Summary */}
-              <Card className="border-border bg-card">
+                {/* Wallet Summary */}
+                <Card className="border-border bg-card">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <WalletIcon className="h-5 w-5" />
+                      Carteira
+                    </CardTitle>
+                    <CardDescription>Resumo do seu saldo</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="rounded-lg bg-purple-500/10 p-4">
+                        <p className="text-sm text-muted-foreground">Disponível para saque</p>
+                        <p className="mt-1 text-2xl font-bold text-purple-500">
+                          {formatCurrency(wallet?.availableBalance ?? 0)}
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-secondary p-4">
+                        <p className="text-sm text-muted-foreground">Pendente</p>
+                        <p className="mt-1 text-2xl font-bold">
+                          {formatCurrency(wallet?.pendingBalance ?? 0)}
+                        </p>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-2 flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Saldo Total</span>
+                        <span className="font-medium">{formatCurrency(wallet?.totalBalance ?? 0)}</span>
+                      </div>
+                      <Progress
+                        value={wallet?.totalBalance && wallet.totalBalance > 0
+                          ? ((wallet.availableBalance ?? 0) / wallet.totalBalance) * 100
+                          : 0}
+                        className="h-2"
+                      />
+                    </div>
+                    <Button className="w-full" disabled={(wallet?.availableBalance ?? 0) <= 0}>Solicitar Saque</Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="albums" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+              <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {photographerAlbums.map((album) => {
+                  const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
+                  return (
+                    <Card key={album.id} className="border-border bg-card min-w-0 w-full max-w-full overflow-hidden">
+                      <div className="relative h-36 w-full overflow-hidden rounded-t-lg sm:h-40">
+                        <Image
+                          src={album.coverImage || "/placeholder.svg"}
+                          alt={album.name}
+                          fill
+                          className="object-cover"
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        />
+                        <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
+                        <Badge className="absolute right-2 top-2 bg-purple-500 text-white">
+                          {album.totalPhotos} fotos
+                        </Badge>
+                      </div>
+                      <CardContent className="p-4">
+                        <h3 className="font-semibold line-clamp-1">{album.name}</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {new Date(album.date).toLocaleDateString("pt-BR")} - {album.location}
+                        </p>
+                        {albumWallet && (
+                          <div className="mt-4 space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Vendas</span>
+                              <span className="font-medium">
+                                {formatCurrency(albumWallet.totalSales)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="flex items-center gap-1 text-muted-foreground">
+                                <CheckCircle2 className="h-3 w-3 text-success" />
+                                Disponivel
+                              </span>
+                              <span className="font-medium text-success">
+                                {formatCurrency(albumWallet.availableAmount)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="flex items-center gap-1 text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                Pendente
+                              </span>
+                              <span>{formatCurrency(albumWallet.pendingAmount)}</span>
+                            </div>
+                          </div>
+                        )}
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Button variant="outline" size="sm" className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0" asChild>
+                            <Link href={`/album/${album.id}`}>
+                              <ArrowUpRight className="h-4 w-4 shrink-0" />
+                              Ver
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0"
+                            onClick={() => setEditingAlbum(album)}
+                          >
+                            <Pencil className="h-4 w-4 shrink-0" />
+                            Editar
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0"
+                            onClick={() => setUploadAlbumId(album.id)}
+                          >
+                            <Upload className="h-4 w-4 shrink-0" />
+                            Enviar
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0 hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setAlbumToDelete(album)}
+                          >
+                            <Trash2 className="h-4 w-4 shrink-0" />
+                            Excluir
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
+            </TabsContent>
+
+            {/* Confirmação de exclusão de álbum */}
+            <ConfirmDialog
+              open={!!albumToDelete}
+              onOpenChange={(open) => !open && setAlbumToDelete(null)}
+              title="Excluir álbum"
+              description={
+                albumToDelete
+                  ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"? Esta ação não pode ser desfeita.`
+                  : ""
+              }
+              confirmText="Excluir"
+              cancelText="Cancelar"
+              variant="destructive"
+              onConfirm={handleConfirmDeleteAlbum}
+            />
+
+            <TabsContent value="settings" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+              <Card className="border-border bg-card w-full max-w-full min-w-0">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <WalletIcon className="h-5 w-5" />
-                    Carteira
+                    <Settings className="h-5 w-5" />
+                    Configurações da Conta
                   </CardTitle>
-                  <CardDescription>Resumo do seu saldo</CardDescription>
+                  <CardDescription>
+                    Gerencie suas configurações e preferências
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-lg bg-purple-500/10 p-4">
-                      <p className="text-sm text-muted-foreground">Disponível para saque</p>
-                      <p className="mt-1 text-2xl font-bold text-purple-500">
-                        {formatCurrency(wallet?.availableBalance ?? 0)}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-secondary p-4">
-                      <p className="text-sm text-muted-foreground">Pendente</p>
-                      <p className="mt-1 text-2xl font-bold">
-                        {formatCurrency(wallet?.pendingBalance ?? 0)}
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-2 flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Saldo Total</span>
-                      <span className="font-medium">{formatCurrency(wallet?.totalBalance ?? 0)}</span>
-                    </div>
-                    <Progress
-                      value={wallet?.totalBalance && wallet.totalBalance > 0
-                        ? ((wallet.availableBalance ?? 0) / wallet.totalBalance) * 100
-                        : 0}
-                      className="h-2"
-                    />
-                  </div>
-                  <Button className="w-full" disabled={(wallet?.availableBalance ?? 0) <= 0}>Solicitar Saque</Button>
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="albums" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-            <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {photographerAlbums.map((album) => {
-                const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
-                return (
-                  <Card key={album.id} className="border-border bg-card min-w-0 w-full max-w-full overflow-hidden">
-                    <div className="relative h-36 w-full overflow-hidden rounded-t-lg sm:h-40">
-                      <Image
-                        src={album.coverImage || "/placeholder.svg"}
-                        alt={album.name}
-                        fill
-                        className="object-cover"
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      />
-                      <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
-                      <Badge className="absolute right-2 top-2 bg-purple-500 text-white">
-                        {album.totalPhotos} fotos
-                      </Badge>
-                    </div>
-                    <CardContent className="p-4">
-                      <h3 className="font-semibold line-clamp-1">{album.name}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {new Date(album.date).toLocaleDateString("pt-BR")} - {album.location}
-                      </p>
-                      {albumWallet && (
-                        <div className="mt-4 space-y-2">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">Vendas</span>
-                            <span className="font-medium">
-                              {formatCurrency(albumWallet.totalSales)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="flex items-center gap-1 text-muted-foreground">
-                              <CheckCircle2 className="h-3 w-3 text-success" />
-                              Disponivel
-                            </span>
-                            <span className="font-medium text-success">
-                              {formatCurrency(albumWallet.availableAmount)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="flex items-center gap-1 text-muted-foreground">
-                              <Clock className="h-3 w-3" />
-                              Pendente
-                            </span>
-                            <span>{formatCurrency(albumWallet.pendingAmount)}</span>
-                          </div>
-                        </div>
-                      )}
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <Button variant="outline" size="sm" className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0" asChild>
-                          <Link href={`/album/${album.id}`}>
-                            <ArrowUpRight className="h-4 w-4 shrink-0" />
-                            Ver
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0"
-                          onClick={() => setEditingAlbum(album)}
-                        >
-                          <Pencil className="h-4 w-4 shrink-0" />
-                          Editar
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0"
-                          onClick={() => setUploadAlbumId(album.id)}
-                        >
-                          <Upload className="h-4 w-4 shrink-0" />
-                          Enviar
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0 hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => setAlbumToDelete(album)}
-                        >
-                          <Trash2 className="h-4 w-4 shrink-0" />
-                          Excluir
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
-          </TabsContent>
-
-          {/* Confirmação de exclusão de álbum */}
-          <ConfirmDialog
-            open={!!albumToDelete}
-            onOpenChange={(open) => !open && setAlbumToDelete(null)}
-            title="Excluir álbum"
-            description={
-              albumToDelete
-                ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"? Esta ação não pode ser desfeita.`
-                : ""
-            }
-            confirmText="Excluir"
-            cancelText="Cancelar"
-            variant="destructive"
-            onConfirm={handleConfirmDeleteAlbum}
-          />
-
-          <TabsContent value="settings" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-            <Card className="border-border bg-card w-full max-w-full min-w-0">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Settings className="h-5 w-5" />
-                  Configurações da Conta
-                </CardTitle>
-                <CardDescription>
-                  Gerencie suas configurações e preferências
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Seu link na plataforma (slug) */}
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                      <Globe className="h-4 w-4" />
-                      Seu link na plataforma
-                    </h3>
-                    <p className="text-xs text-muted-foreground mb-3">
-                      Escolha o nick da sua página pública. Ex.: registraae.com/meu-nick — só letras minúsculas, números e hífens.
-                    </p>
-                    <form onSubmit={handleSaveSlug} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
-                      <div className="flex-1 space-y-2">
-                        <Label htmlFor="slug">Seu nick (slug)</Label>
-                        <Input
-                          id="slug"
-                          value={slugInput}
-                          onChange={(e) => {
-                            setSlugInput(e.target.value.replace(/\s+/g, "-").replace(/[^a-z0-9-]/gi, "").toLowerCase())
-                            setSlugError(null)
-                          }}
-                          placeholder="meu-nick"
-                          className="font-mono"
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          Prévia: {typeof window !== "undefined" ? window.location.origin : ""}/{slugInput || "meu-nick"}
-                        </p>
-                        {slugError && (
-                          <p className="text-sm text-destructive">{slugError}</p>
-                        )}
-                      </div>
-                      <Button type="submit" disabled={isSavingSlug}>
-                        {isSavingSlug ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Salvando...
-                          </>
-                        ) : (
-                          "Salvar link"
-                        )}
-                      </Button>
-                    </form>
-                  </div>
-
-                  <Separator />
-
-                  {/* API Key do Gemini */}
+                  {/* Seu link na plataforma (slug) */}
                   <div className="space-y-4">
                     <div>
                       <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-purple-500" />
-                        API Key do Google Gemini (BYOK)
+                        <Globe className="h-4 w-4" />
+                        Seu link na plataforma
                       </h3>
                       <p className="text-xs text-muted-foreground mb-3">
-                        Use sua própria API Key do Google Gemini para não gastar a cota do sistema. 
-                        A chave é criptografada e armazenada com segurança.
+                        Escolha o nick da sua página pública. Ex.: registraae.com/meu-nick — só letras minúsculas, números e hífens.
                       </p>
-                      <GeminiApiKeySettings />
+                      <form onSubmit={handleSaveSlug} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
+                        <div className="flex-1 space-y-2">
+                          <Label htmlFor="slug">Seu nick (slug)</Label>
+                          <Input
+                            id="slug"
+                            value={slugInput}
+                            onChange={(e) => {
+                              setSlugInput(e.target.value.replace(/\s+/g, "-").replace(/[^a-z0-9-]/gi, "").toLowerCase())
+                              setSlugError(null)
+                            }}
+                            placeholder="meu-nick"
+                            className="font-mono"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Prévia: {typeof window !== "undefined" ? window.location.origin : ""}/{slugInput || "meu-nick"}
+                          </p>
+                          {slugError && (
+                            <p className="text-sm text-destructive">{slugError}</p>
+                          )}
+                        </div>
+                        <Button type="submit" disabled={isSavingSlug}>
+                          {isSavingSlug ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Salvando...
+                            </>
+                          ) : (
+                            "Salvar link"
+                          )}
+                        </Button>
+                      </form>
+                    </div>
+
+                    <Separator />
+
+                    {/* API Key do Gemini */}
+                    <div className="space-y-4">
+                      <div>
+                        <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                          <Sparkles className="h-4 w-4 text-purple-500" />
+                          API Key do Google Gemini (BYOK)
+                        </h3>
+                        <p className="text-xs text-muted-foreground mb-3">
+                          Use sua própria API Key do Google Gemini para não gastar a cota do sistema.
+                          A chave é criptografada e armazenada com segurança.
+                        </p>
+                        <GeminiApiKeySettings />
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-          <TabsContent value="wallet" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-            <Card className="border-border bg-card w-full max-w-full min-w-0">
-              <CardHeader>
-                <CardTitle>Saldo por álbum</CardTitle>
-                <CardDescription>
-                  Gerencie seus saques por álbum. Cada saque é vinculado a um álbum específico.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-border">
-                      <TableHead>Álbum</TableHead>
-                      <TableHead className="text-right">Total Vendido</TableHead>
-                      <TableHead className="text-right">Disponivel</TableHead>
-                      <TableHead className="text-right">Pendente</TableHead>
-                      <TableHead className="text-right">Sacado</TableHead>
-                      <TableHead className="text-right">Acao</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(wallet?.albums ?? []).length === 0 && !statsLoading && (
+            <TabsContent value="wallet" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+              <Card className="border-border bg-card w-full max-w-full min-w-0">
+                <CardHeader>
+                  <CardTitle>Saldo por álbum</CardTitle>
+                  <CardDescription>
+                    Gerencie seus saques por álbum. Cada saque é vinculado a um álbum específico.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
                       <TableRow className="border-border">
-                        <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                          Nenhum álbum com vendas ainda
-                        </TableCell>
+                        <TableHead>Álbum</TableHead>
+                        <TableHead className="text-right">Total Vendido</TableHead>
+                        <TableHead className="text-right">Disponivel</TableHead>
+                        <TableHead className="text-right">Pendente</TableHead>
+                        <TableHead className="text-right">Sacado</TableHead>
+                        <TableHead className="text-right">Acao</TableHead>
                       </TableRow>
-                    )}
-                    {(wallet?.albums ?? []).map((albumBalance) => (
-                      <TableRow key={albumBalance.albumId} className="border-border">
-                        <TableCell className="font-medium">{albumBalance.albumName}</TableCell>
-                        <TableCell className="text-right">
-                          {formatCurrency(albumBalance.totalSales)}
-                        </TableCell>
-                        <TableCell className="text-right text-success">
-                          {formatCurrency(albumBalance.availableAmount)}
-                        </TableCell>
-                        <TableCell className="text-right text-muted-foreground">
-                          {formatCurrency(albumBalance.pendingAmount)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {formatCurrency(albumBalance.withdrawnAmount)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Dialog>
-                            <DialogTrigger
-                              render={(props) => (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={albumBalance.availableAmount === 0}
-                                  {...props}
-                                >
-                                  Sacar
-                                </Button>
-                              )}
-                            />
-                            <DialogContent className="border-border bg-card">
-                              <DialogHeader>
-                                <DialogTitle>Solicitar Saque</DialogTitle>
-                                <DialogDescription>
-                                  Saque do álbum: {albumBalance.albumName}
-                                </DialogDescription>
-                              </DialogHeader>
-                              <div className="space-y-4 py-4">
-                                <div className="rounded-lg bg-purple-500/10 p-4">
-                                  <p className="text-sm text-muted-foreground">Disponivel para saque</p>
-                                  <p className="text-2xl font-bold text-purple-500">
-                                    {formatCurrency(albumBalance.availableAmount)}
-                                  </p>
+                    </TableHeader>
+                    <TableBody>
+                      {(wallet?.albums ?? []).length === 0 && !statsLoading && (
+                        <TableRow className="border-border">
+                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                            Nenhum álbum com vendas ainda
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {(wallet?.albums ?? []).map((albumBalance) => (
+                        <TableRow key={albumBalance.albumId} className="border-border">
+                          <TableCell className="font-medium">{albumBalance.albumName}</TableCell>
+                          <TableCell className="text-right">
+                            {formatCurrency(albumBalance.totalSales)}
+                          </TableCell>
+                          <TableCell className="text-right text-success">
+                            {formatCurrency(albumBalance.availableAmount)}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {formatCurrency(albumBalance.pendingAmount)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatCurrency(albumBalance.withdrawnAmount)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Dialog>
+                              <DialogTrigger
+                                render={(props) => (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={albumBalance.availableAmount === 0}
+                                    {...props}
+                                  >
+                                    Sacar
+                                  </Button>
+                                )}
+                              />
+                              <DialogContent className="border-border bg-card">
+                                <DialogHeader>
+                                  <DialogTitle>Solicitar Saque</DialogTitle>
+                                  <DialogDescription>
+                                    Saque do álbum: {albumBalance.albumName}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4 py-4">
+                                  <div className="rounded-lg bg-purple-500/10 p-4">
+                                    <p className="text-sm text-muted-foreground">Disponivel para saque</p>
+                                    <p className="text-2xl font-bold text-purple-500">
+                                      {formatCurrency(albumBalance.availableAmount)}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label htmlFor="amount">Valor do saque</Label>
+                                    <Input
+                                      id="amount"
+                                      type="number"
+                                      placeholder="0,00"
+                                      max={albumBalance.availableAmount}
+                                      className="bg-secondary"
+                                    />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label htmlFor="pix">Chave PIX</Label>
+                                    <Input
+                                      id="pix"
+                                      placeholder="Sua chave PIX"
+                                      className="bg-secondary"
+                                    />
+                                  </div>
                                 </div>
-                                <div className="space-y-2">
-                                  <Label htmlFor="amount">Valor do saque</Label>
-                                  <Input
-                                    id="amount"
-                                    type="number"
-                                    placeholder="0,00"
-                                    max={albumBalance.availableAmount}
-                                    className="bg-secondary"
-                                  />
-                                </div>
-                                <div className="space-y-2">
-                                  <Label htmlFor="pix">Chave PIX</Label>
-                                  <Input
-                                    id="pix"
-                                    placeholder="Sua chave PIX"
-                                    className="bg-secondary"
-                                  />
-                                </div>
-                              </div>
-                              <DialogFooter>
-                                <Button variant="outline">Cancelar</Button>
-                                <Button>Confirmar Saque</Button>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                                <DialogFooter>
+                                  <Button variant="outline">Cancelar</Button>
+                                  <Button>Confirmar Saque</Button>
+                                </DialogFooter>
+                              </DialogContent>
+                            </Dialog>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
 
-            {/* Total Summary */}
-            <Card className="border-border bg-card">
-              <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
-                <div>
-                  <p className="text-sm text-muted-foreground">Saldo total disponível</p>
-                  <p className="text-3xl font-bold text-purple-500">
-                    {formatCurrency(wallet?.availableBalance ?? 0)}
-                  </p>
-                </div>
-                <Button size="lg" disabled={(wallet?.availableBalance ?? 0) <= 0}>
-                  <WalletIcon className="mr-2 h-4 w-4" />
-                  Sacar Tudo
-                </Button>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </main>
+              {/* Total Summary */}
+              <Card className="border-border bg-card">
+                <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Saldo total disponível</p>
+                    <p className="text-3xl font-bold text-purple-500">
+                      {formatCurrency(wallet?.availableBalance ?? 0)}
+                    </p>
+                  </div>
+                  <Button size="lg" disabled={(wallet?.availableBalance ?? 0) <= 0}>
+                    <WalletIcon className="h-4 w-4" />
+                    Sacar Tudo
+                  </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </main>
 
-      {/* Album Form Dialog */}
-      <AlbumFormDialog
-        open={isCreateAlbumOpen}
-        onOpenChange={setIsCreateAlbumOpen}
-        onSuccess={handleAlbumSuccess}
-      />
+        {/* Album Form Dialog */}
+        <AlbumFormDialog
+          open={isCreateAlbumOpen}
+          onOpenChange={setIsCreateAlbumOpen}
+          onSuccess={handleAlbumSuccess}
+        />
 
-      <AlbumFormDialog
-        open={!!editingAlbum}
-        onOpenChange={(open) => !open && setEditingAlbum(null)}
-        editingAlbum={editingAlbum}
-        onSuccess={handleAlbumSuccess}
-      />
+        <AlbumFormDialog
+          open={!!editingAlbum}
+          onOpenChange={(open) => !open && setEditingAlbum(null)}
+          editingAlbum={editingAlbum}
+          onSuccess={handleAlbumSuccess}
+        />
 
-      {/* Upload Photos Dialog */}
-      <Dialog open={!!uploadAlbumId} onOpenChange={(open) => !open && setUploadAlbumId(null)}>
-        <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
-          <DialogHeader>
-            <DialogTitle>Enviar Fotos</DialogTitle>
-            <DialogDescription>
-              Selecione as fotos para enviar ao álbum
-            </DialogDescription>
-          </DialogHeader>
-          {uploadAlbumId && (
-            <PhotoUpload
-              albumId={uploadAlbumId}
-              onUploadSuccess={async () => {
-                setUploadAlbumId(null)
-                await loadAlbums()
-                await loadDashboardData()
-              }}
-            />
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setUploadAlbumId(null)}>
-              Fechar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {/* Upload Photos Dialog */}
+        <Dialog open={!!uploadAlbumId} onOpenChange={(open) => !open && setUploadAlbumId(null)}>
+          <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
+            <DialogHeader>
+              <DialogTitle>Enviar Fotos</DialogTitle>
+              <DialogDescription>
+                Selecione as fotos para enviar ao álbum
+              </DialogDescription>
+            </DialogHeader>
+            {uploadAlbumId && (
+              <PhotoUpload
+                albumId={uploadAlbumId}
+                onUploadSuccess={async () => {
+                  setUploadAlbumId(null)
+                  await loadAlbums()
+                  await loadDashboardData()
+                }}
+              />
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setUploadAlbumId(null)}>
+                Fechar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </ProtectedRoute>
   )

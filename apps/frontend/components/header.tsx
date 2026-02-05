@@ -96,10 +96,6 @@ export function Header() {
             <CreditCard className="h-3.5 w-3.5 shrink-0" />
             Planos
           </Link>
-          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
-            <Mail className="h-3.5 w-3.5 shrink-0" />
-            Contato
-          </Link>
           {isPhotographer ? (
             <>
               <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
@@ -117,6 +113,10 @@ export function Header() {
               Minhas fotos
             </Link>
           )}
+          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+            <Mail className="h-3.5 w-3.5 shrink-0" />
+            Suporte
+          </Link>
           {isAdmin && (
             <Link href="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
               <Shield className="h-3.5 w-3.5 shrink-0" />
@@ -331,7 +331,7 @@ export function Header() {
               onClick={() => setMobileMenuOpen(false)}
             >
               <Mail className="h-3.5 w-3.5 shrink-0" />
-              Contato
+              Suporte
             </Link>
             {isAdmin && (
               <Link

@@ -150,7 +150,7 @@ export function ImageEditor({
 
     try {
       const result = await editImage(finalPrompt, originalImageBase64)
-      
+
       clearInterval(progressInterval)
       setProgress(100)
 
@@ -343,12 +343,12 @@ export function ImageEditor({
               >
                 {isProcessing ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                     Processando...
                   </>
                 ) : (
                   <>
-                    <Wand2 className="mr-2 h-4 w-4" />
+                    <Wand2 className="h-4 w-4" />
                     Editar Imagem
                   </>
                 )}

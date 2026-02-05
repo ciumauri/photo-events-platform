@@ -38,7 +38,7 @@ describe('BottomNav Component', () => {
     expect(screen.getByText('Buscar')).toBeInTheDocument();
     expect(screen.getByText('Carrinho')).toBeInTheDocument();
     expect(screen.getByText('Fotos')).toBeInTheDocument();
-    expect(screen.getByText('Menu')).toBeInTheDocument();
+    expect(screen.getByText('Suporte')).toBeInTheDocument();
   });
 
   it('shows photographer navigation when user is photographer', () => {

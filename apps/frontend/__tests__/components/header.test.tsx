@@ -306,7 +306,7 @@ describe('Header Component - Mobile Menu', () => {
     expect(screen.getAllByText('Álbuns').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Melhorar com IA').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Planos').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Contato').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Suporte').length).toBeGreaterThanOrEqual(1);
   });
 
   it('closes mobile menu when menu button is clicked twice', () => {

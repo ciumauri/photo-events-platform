@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Search, ShoppingCart, ImageIcon, Menu, Calendar } from "lucide-react"
+import { Home, Search, ShoppingCart, ImageIcon, Calendar, Mail } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
@@ -70,9 +70,9 @@ export function BottomNav() {
           </Link>
         )}
 
-        <Link href="/suporte" className={cn(itemBase, isActive("/suporte") ? active : inactive)} aria-label="Menu">
-          <Menu className="h-5 w-5" />
-          Menu
+        <Link href="/suporte" className={cn(itemBase, isActive("/suporte") ? active : inactive)} aria-label="Suporte">
+          <Mail className="h-5 w-5" />
+          Suporte
         </Link>
       </div>
     </nav>

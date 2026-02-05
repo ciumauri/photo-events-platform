@@ -57,7 +57,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [photoAIModalOpen, setPhotoAIModalOpen] = useState(false)
   const [imageEditorOpen, setImageEditorOpen] = useState(false)
   const [photoForEditing, setPhotoForEditing] = useState<Photo | null>(null)
-  
+
   // Usar contexto do carrinho
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
   const { user } = useAuth()
@@ -83,7 +83,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
     try {
       setIsLoading(true)
       setError(null)
-      
+
       // Buscar álbum
       const albumData = await fetchAlbumById(id)
       if (!albumData) {
@@ -250,7 +250,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   const handleDeleteAllSelected = async () => {
     if (!isOwner || selectedPhotosForDelete.size === 0) return
-    
+
     const photoIds = Array.from(selectedPhotosForDelete)
     await handleDeleteMultiplePhotos(photoIds)
     setSelectedPhotosForDelete(new Set())
@@ -278,7 +278,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       const failed = results.filter(r => r.status === "rejected").length
 
       // Remover da lista local apenas as que foram deletadas com sucesso
-      const successfulIds = photoIds.filter((_, index) => 
+      const successfulIds = photoIds.filter((_, index) =>
         results[index].status === "fulfilled"
       )
 
@@ -332,15 +332,15 @@ export default function AlbumPageClient({ id }: { id: string }) {
     setIsDeleting(photoId)
     try {
       await deletePhoto(photoId)
-      
+
       // Remover da lista local
       setAlbumPhotos((prev) => prev.filter((p) => p.id !== photoId))
-      
+
       // Remover do carrinho se estiver
       if (isInCart(photoId)) {
         removeFromCart(photoId)
       }
-      
+
       // Fechar modal se estiver visualizando a foto deletada
       if (viewingPhoto?.id === photoId) {
         setViewingPhoto(null)
@@ -351,38 +351,38 @@ export default function AlbumPageClient({ id }: { id: string }) {
       })
     } catch (error) {
       // Não logar erros esperados (como token expirado)
-      const isExpectedError = error instanceof Error && 
+      const isExpectedError = error instanceof Error &&
         (error.message.toLowerCase().includes("sessão expirou") ||
-         error.message.toLowerCase().includes("não tem permissão") ||
-         error.message.toLowerCase().includes("não encontrada"))
-      
+          error.message.toLowerCase().includes("não tem permissão") ||
+          error.message.toLowerCase().includes("não encontrada"))
+
       if (!isExpectedError) {
         console.error("Error deleting photo:", error)
       }
-      
+
       // Mensagem de erro amigável
       let errorMessage = "Erro ao deletar foto. Tente novamente mais tarde."
       let errorDescription = "Ocorreu um erro inesperado."
-      
+
       if (error instanceof Error) {
         errorMessage = error.message
-        
+
         // Descrições específicas baseadas no tipo de erro
-        if (error.message.includes("sessão expirou") || 
-            error.message.includes("não autenticado")) {
+        if (error.message.includes("sessão expirou") ||
+          error.message.includes("não autenticado")) {
           errorDescription = "Por favor, faça login novamente para continuar."
         } else if (error.message.includes("não tem permissão")) {
           errorDescription = "Apenas o fotógrafo dono do álbum pode deletar fotos."
         } else if (error.message.includes("não encontrada")) {
           errorDescription = "A foto pode já ter sido deletada."
-        } else if (error.message.includes("conexão") || 
-                   error.message.includes("internet")) {
+        } else if (error.message.includes("conexão") ||
+          error.message.includes("internet")) {
           errorDescription = "Verifique sua conexão com a internet."
         } else {
           errorDescription = error.message
         }
       }
-      
+
       toast.error(errorMessage, {
         description: errorDescription,
       })
@@ -413,7 +413,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const handleFacialSearch = async (file: File) => {
     // Fechar modal ao iniciar busca
     setFacialSearchModalOpen(false)
-    
+
     setIsSearching(true)
     setSearchProgress(0)
     let progressInterval: NodeJS.Timeout | null = null
@@ -432,7 +432,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       // Fazer busca facial real
       const matchingPhotos = await searchFacesInAlbum(id, file, 0.6)
-      
+
       if (progressInterval) clearInterval(progressInterval)
       setSearchProgress(100)
 
@@ -448,34 +448,34 @@ export default function AlbumPageClient({ id }: { id: string }) {
     } catch (error) {
       // Limpar intervalo de progresso em caso de erro
       if (progressInterval) clearInterval(progressInterval)
-      
+
       // Não logar erros esperados (como "nenhuma face detectada")
-      const isExpectedError = error instanceof Error && 
+      const isExpectedError = error instanceof Error &&
         (error.message.toLowerCase().includes("nenhuma face detectada") ||
-         error.message.toLowerCase().includes("no face detected"))
-      
+          error.message.toLowerCase().includes("no face detected"))
+
       if (!isExpectedError) {
         console.error("Erro na busca facial:", error)
       }
-      
+
       // Mensagens de erro mais amigáveis
       let errorMessage = "Erro ao buscar fotos. Tente novamente."
-      
+
       // Verificar se é um FacialSearchError (importado do módulo)
       if (error instanceof Error && 'userFriendlyMessage' in error) {
         errorMessage = (error as any).userFriendlyMessage || error.message
       } else if (error instanceof Error) {
         const errorMessageLower = error.message.toLowerCase()
-        
-        if (errorMessageLower.includes("nenhuma face detectada") || 
-            errorMessageLower.includes("no face detected")) {
+
+        if (errorMessageLower.includes("nenhuma face detectada") ||
+          errorMessageLower.includes("no face detected")) {
           errorMessage = "Nenhuma face detectada na imagem. Por favor, envie uma foto com seu rosto visível e bem iluminado."
-        } else if (errorMessageLower.includes("permissão") || 
-                   errorMessageLower.includes("permission")) {
+        } else if (errorMessageLower.includes("permissão") ||
+          errorMessageLower.includes("permission")) {
           errorMessage = "Erro de permissão. Verifique suas configurações."
-        } else if (errorMessageLower.includes("rede") || 
-                   errorMessageLower.includes("network") ||
-                   errorMessageLower.includes("fetch")) {
+        } else if (errorMessageLower.includes("rede") ||
+          errorMessageLower.includes("network") ||
+          errorMessageLower.includes("fetch")) {
           errorMessage = "Erro de conexão. Verifique sua internet e tente novamente."
         } else if (errorMessageLower.includes("timeout")) {
           errorMessage = "A busca demorou muito. Tente novamente com uma foto mais clara."
@@ -484,7 +484,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
           errorMessage = error.message.replace(/^Falha na busca facial: /, "")
         }
       }
-      
+
       toast.error(errorMessage)
       setFacialResults([])
     } finally {
@@ -616,7 +616,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               className="w-full sm:w-auto border-border bg-card hover:bg-secondary"
               onClick={() => setManagePhotosModalOpen(true)}
             >
-              <Settings2 className="mr-2 h-4 w-4 shrink-0" />
+              <Settings2 className="h-4 w-4 shrink-0" />
               Gerenciar Fotos
               <Badge variant="secondary" className="ml-2 shrink-0">
                 {albumPhotos.length} no álbum
@@ -793,7 +793,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </Badge>
               )}
             </div>
-            
+
             {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
               <Button
@@ -802,7 +802,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
                 onClick={handleShareWhatsapp}
               >
-                <Share2 className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <Share2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                 <span className="truncate">WhatsApp</span>
               </Button>
               <Button
@@ -811,7 +811,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
                 onClick={handleCopyLink}
               >
-                <Copy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <Copy className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                 <span className="truncate">Copiar</span>
               </Button>
               <Button
@@ -820,101 +820,101 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-purple-500 text-white hover:bg-purple-500/90" : "bg-transparent"}`}
                 onClick={() => setShowShareQr((prev) => !prev)}
               >
-                <QrCode className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <QrCode className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                 <span className="truncate">QR Code</span>
               </Button>
             </div>
           </div>
 
-        {showShareQr && (
-          <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
-            <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
-              Escaneie o QR Code para abrir o álbum em outro dispositivo ou compartilhe a imagem.
-            </p>
-            <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
-              {/* QR Code gerado via serviço externo, sem dependência extra */}
-              <Image
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
-                  albumShareUrl,
-                )}`}
-                alt="QR Code do álbum"
-                width={320}
-                height={320}
-                className="w-full h-auto"
-              />
+          {showShareQr && (
+            <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
+              <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
+                Escaneie o QR Code para abrir o álbum em outro dispositivo ou compartilhe a imagem.
+              </p>
+              <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
+                {/* QR Code gerado via serviço externo, sem dependência extra */}
+                <Image
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
+                    albumShareUrl,
+                  )}`}
+                  alt="QR Code do álbum"
+                  width={320}
+                  height={320}
+                  className="w-full h-auto"
+                />
+              </div>
+              <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
+                {albumShareUrl}
+              </p>
             </div>
-            <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
-              {albumShareUrl}
-            </p>
-          </div>
-        )}
+          )}
 
-        <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {displayPhotos.map((photo) => {
-            // Para dono: seleção é para deletar
-            // Para usuário comum: seleção é para adicionar ao carrinho (se não estiver no carrinho) ou remover (se estiver no carrinho)
-            const photoIsInCart = isInCart(photo.id)
-            // Se está no carrinho, verificar selectedPhotosForRemoveFromCart, senão selectedPhotosForCart
-            const isSelected = isOwner 
-              ? selectedPhotosForDelete.has(photo.id)
-              : photoIsInCart 
-                ? selectedPhotosForRemoveFromCart.has(photo.id)
-                : selectedPhotosForCart.has(photo.id)
-            
-            return (
-              <PhotoCard
-                key={photo.id}
-                photo={photo}
-                isSelected={isSelected}
-                isInCart={photoIsInCart}
-                onSelect={undefined} // Não adicionar diretamente ao carrinho pelo checkbox
-                onDeselect={undefined} // Não remover diretamente do carrinho pelo checkbox
-                onView={setViewingPhoto}
-                onDelete={isOwner ? handleDeletePhoto : undefined}
-                isOwner={!!isOwner}
-                // Sempre passar onToggleSelection para permitir seleção (adicionar ou remover)
-                onToggleSelection={isOwner 
-                  ? handleTogglePhotoSelection 
-                  : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
-              />
-            )
-          })}
-        </div>
+          <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {displayPhotos.map((photo) => {
+              // Para dono: seleção é para deletar
+              // Para usuário comum: seleção é para adicionar ao carrinho (se não estiver no carrinho) ou remover (se estiver no carrinho)
+              const photoIsInCart = isInCart(photo.id)
+              // Se está no carrinho, verificar selectedPhotosForRemoveFromCart, senão selectedPhotosForCart
+              const isSelected = isOwner
+                ? selectedPhotosForDelete.has(photo.id)
+                : photoIsInCart
+                  ? selectedPhotosForRemoveFromCart.has(photo.id)
+                  : selectedPhotosForCart.has(photo.id)
 
-        {displayPhotos.length === 0 && (
-          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-            <ImageIcon className="h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Não encontramos fotos com seu rosto neste álbum
-            </p>
+              return (
+                <PhotoCard
+                  key={photo.id}
+                  photo={photo}
+                  isSelected={isSelected}
+                  isInCart={photoIsInCart}
+                  onSelect={undefined} // Não adicionar diretamente ao carrinho pelo checkbox
+                  onDeselect={undefined} // Não remover diretamente do carrinho pelo checkbox
+                  onView={setViewingPhoto}
+                  onDelete={isOwner ? handleDeletePhoto : undefined}
+                  isOwner={!!isOwner}
+                  // Sempre passar onToggleSelection para permitir seleção (adicionar ou remover)
+                  onToggleSelection={isOwner
+                    ? handleTogglePhotoSelection
+                    : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
+                />
+              )
+            })}
           </div>
-        )}
+
+          {displayPhotos.length === 0 && (
+            <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+              <ImageIcon className="h-12 w-12 text-muted-foreground" />
+              <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Não encontramos fotos com seu rosto neste álbum
+              </p>
+            </div>
+          )}
         </div>
       </main>
 
-          <PhotoModal
-            photo={viewingPhoto}
-            isOpen={!!viewingPhoto}
-            onClose={() => setViewingPhoto(null)}
-            onAddToCart={!isOwner && viewingPhoto && album ? () => handleAddToCart(viewingPhoto) : undefined}
-            onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
-            onDelete={isOwner ? handleDeletePhoto : undefined}
-            onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
-            onPrevious={handlePreviousPhoto}
-            onNext={handleNextPhoto}
-            hasPrevious={currentPhotoIndex > 0}
-            hasNext={currentPhotoIndex < albumPhotos.length - 1}
-            isOwner={!!isOwner}
-            isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
-            allPhotos={albumPhotos}
-            album={album}
-            hasAiAccess={user?.plan != null && user.plan !== "FREE"}
-            onImproveWithAI={(photo) => {
-              setPhotoForEditing(photo)
-              setImageEditorOpen(true)
-            }}
-          />
+      <PhotoModal
+        photo={viewingPhoto}
+        isOpen={!!viewingPhoto}
+        onClose={() => setViewingPhoto(null)}
+        onAddToCart={!isOwner && viewingPhoto && album ? () => handleAddToCart(viewingPhoto) : undefined}
+        onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
+        onDelete={isOwner ? handleDeletePhoto : undefined}
+        onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
+        onPrevious={handlePreviousPhoto}
+        onNext={handleNextPhoto}
+        hasPrevious={currentPhotoIndex > 0}
+        hasNext={currentPhotoIndex < albumPhotos.length - 1}
+        isOwner={!!isOwner}
+        isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
+        allPhotos={albumPhotos}
+        album={album}
+        hasAiAccess={user?.plan != null && user.plan !== "FREE"}
+        onImproveWithAI={(photo) => {
+          setPhotoForEditing(photo)
+          setImageEditorOpen(true)
+        }}
+      />
 
       <CartSidebar
         isOpen={cartOpen}

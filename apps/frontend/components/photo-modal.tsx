@@ -58,28 +58,28 @@ export function PhotoModal({
   const [imageError, setImageError] = useState(false)
   const [imageSrc, setImageSrc] = useState<string>("/placeholder.svg")
 
-      // Reset seleção quando modal fecha
-      useEffect(() => {
-        if (!isOpen) {
-          setMultiSelectMode(false)
-          setSelectedPhotos(new Set())
-          setImageError(false)
-          setImageSrc("/placeholder.svg")
-        }
-      }, [isOpen])
+  // Reset seleção quando modal fecha
+  useEffect(() => {
+    if (!isOpen) {
+      setMultiSelectMode(false)
+      setSelectedPhotos(new Set())
+      setImageError(false)
+      setImageSrc("/placeholder.svg")
+    }
+  }, [isOpen])
 
-      // Reset erro de imagem e atualizar src quando foto muda
-      useEffect(() => {
-        if (photo) {
-          const url = photo.originalUrl || photo.thumbnailUrl || "/placeholder.svg"
-          if (url && !url.startsWith("s3://") && url.startsWith("http")) {
-            setImageSrc(url)
-            setImageError(false)
-          } else {
-            setImageSrc("/placeholder.svg")
-          }
-        }
-      }, [photo?.id, photo?.originalUrl, photo?.thumbnailUrl])
+  // Reset erro de imagem e atualizar src quando foto muda
+  useEffect(() => {
+    if (photo) {
+      const url = photo.originalUrl || photo.thumbnailUrl || "/placeholder.svg"
+      if (url && !url.startsWith("s3://") && url.startsWith("http")) {
+        setImageSrc(url)
+        setImageError(false)
+      } else {
+        setImageSrc("/placeholder.svg")
+      }
+    }
+  }, [photo?.id, photo?.originalUrl, photo?.thumbnailUrl])
 
   const togglePhotoSelection = (photoId: string) => {
     setSelectedPhotos((prev) => {
@@ -118,7 +118,7 @@ export function PhotoModal({
 
   const handleDownload = async () => {
     if (!photo) return
-    
+
     try {
       await downloadPhoto(photo.id)
       toast.success("Download iniciado", {
@@ -208,23 +208,23 @@ export function PhotoModal({
 
           {/* Actions bar */}
           <div className="flex items-center justify-between border-t border-border px-4 py-3 shrink-0">
-                <div className="flex items-center gap-2">
-                  {multiSelectMode && selectedPhotos.size > 0 ? (
-                    <span className="text-sm font-medium text-muted-foreground">
-                      {selectedPhotos.size} foto{selectedPhotos.size !== 1 ? "s" : ""} selecionada{selectedPhotos.size !== 1 ? "s" : ""}
-                    </span>
+            <div className="flex items-center gap-2">
+              {multiSelectMode && selectedPhotos.size > 0 ? (
+                <span className="text-sm font-medium text-muted-foreground">
+                  {selectedPhotos.size} foto{selectedPhotos.size !== 1 ? "s" : ""} selecionada{selectedPhotos.size !== 1 ? "s" : ""}
+                </span>
+              ) : (
+                <>
+                  {photo.isPurchased || isPurchasedView ? (
+                    <Badge className="bg-success text-success-foreground">Comprada</Badge>
+                  ) : !isOwner ? (
+                    <span className="text-lg font-semibold">R$ {photo.price.toFixed(2)}</span>
                   ) : (
-                    <>
-                      {photo.isPurchased || isPurchasedView ? (
-                        <Badge className="bg-success text-success-foreground">Comprada</Badge>
-                      ) : !isOwner ? (
-                        <span className="text-lg font-semibold">R$ {photo.price.toFixed(2)}</span>
-                      ) : (
-                        <Badge variant="secondary">Sua foto</Badge>
-                      )}
-                    </>
+                    <Badge variant="secondary">Sua foto</Badge>
                   )}
-                </div>
+                </>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               {isOwner && (
                 <>
@@ -268,7 +268,7 @@ export function PhotoModal({
                           }
                         }}
                       >
-                        <Trash2 className="mr-2 h-4 w-4" />
+                        <Trash2 className="h-4 w-4" />
                         Deletar Foto
                       </Button>
                     </>
@@ -290,9 +290,9 @@ export function PhotoModal({
                       </Button>
                     </>
                   ) : isInCart ? (
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => {
                         if (onRemoveFromCart && photo) {
                           onRemoveFromCart(photo.id)
@@ -312,12 +312,12 @@ export function PhotoModal({
               )}
               {/* Botão Melhorar com IA - apenas dono do álbum e plano pago (PRO+) */}
               {isOwner && hasAiAccess && !multiSelectMode && (
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   onClick={() => onImproveWithAI?.(photo)}
                   className="bg-purple-500 text-white hover:bg-purple-600"
                 >
-                  <Sparkles className="mr-2 h-4 w-4" />
+                  <Sparkles className="h-4 w-4" />
                   Melhorar com IA
                 </Button>
               )}
