@@ -131,7 +131,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="sm"
-            className="relative gap-2"
+            className="relative gap-2 hover:text-purple-500"
             onClick={() => setCartOpen(true)}
             aria-label="Carrinho"
           >
@@ -257,7 +257,7 @@ export function Header() {
           <div className="space-y-0.5 px-3 py-2.5">
             <Button
               variant="ghost"
-              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground rounded-md px-2.5 cursor-pointer"
+              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 rounded-md px-2.5 cursor-pointer"
               onClick={() => {
                 setCartOpen(true)
                 setMobileMenuOpen(false)
