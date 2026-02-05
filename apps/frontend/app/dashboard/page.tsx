@@ -182,7 +182,7 @@ export default function DashboardPage() {
       <div className="flex flex-col min-h-screen bg-background">
         <Header />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -224,7 +224,7 @@ export default function DashboardPage() {
           />
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue="overview" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-6">
           <TabsList className="bg-secondary">
             <TabsTrigger
               value="overview"
@@ -252,9 +252,8 @@ export default function DashboardPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-2">
+          <TabsContent value="overview" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+            <div className="grid w-full max-w-full min-w-0 gap-6 lg:grid-cols-2">
               {/* Recent Sales */}
               <Card className="border-border bg-card">
                 <CardHeader>
@@ -328,14 +327,13 @@ export default function DashboardPage() {
             </div>
           </TabsContent>
 
-          {/* Albums Tab */}
-          <TabsContent value="albums" className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <TabsContent value="albums" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+            <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {photographerAlbums.map((album) => {
                 const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
                 return (
-                  <Card key={album.id} className="border-border bg-card">
-                    <div className="relative aspect-video overflow-hidden rounded-t-lg">
+                  <Card key={album.id} className="border-border bg-card min-w-0 w-full max-w-full overflow-hidden">
+                    <div className="relative h-36 w-full overflow-hidden rounded-t-lg sm:h-40">
                       <Image
                         src={album.coverImage || "/placeholder.svg"}
                         alt={album.name}
@@ -437,9 +435,8 @@ export default function DashboardPage() {
             onConfirm={handleConfirmDeleteAlbum}
           />
 
-          {/* Settings Tab */}
-          <TabsContent value="settings" className="space-y-6">
-            <Card className="border-border bg-card">
+          <TabsContent value="settings" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+            <Card className="border-border bg-card w-full max-w-full min-w-0">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Settings className="h-5 w-5" />
@@ -514,9 +511,8 @@ export default function DashboardPage() {
             </Card>
           </TabsContent>
 
-          {/* Wallet Tab */}
-          <TabsContent value="wallet" className="space-y-6">
-            <Card className="border-border bg-card">
+          <TabsContent value="wallet" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+            <Card className="border-border bg-card w-full max-w-full min-w-0">
               <CardHeader>
                 <CardTitle>Saldo por álbum</CardTitle>
                 <CardDescription>

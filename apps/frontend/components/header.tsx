@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { CartSidebar } from "@/components/cart-sidebar"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield, Sparkles, FolderOpen, Mail, UserX } from "lucide-react"
+import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield, Sparkles, FolderOpen, Mail, UserX, CreditCard } from "lucide-react"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -29,7 +29,7 @@ export function Header() {
   const { theme, setTheme } = useTheme()
   const { user, logout, isLoading } = useAuth()
   const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
-  
+
   const isLoggedIn = !!user
   const isPhotographer = user?.role === "PHOTOGRAPHER"
   const isAdmin = user?.role === "ADMIN"
@@ -46,7 +46,7 @@ export function Header() {
 
     // Agrupar fotos por álbum
     const albumsMap = new Map<string, { album: Album; photoIds: string[] }>()
-    
+
     cart.forEach((item) => {
       const albumId = item.album.id
       if (!albumsMap.has(albumId)) {
@@ -77,47 +77,48 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href={isPhotographer ? "/meus-albuns" : "/albuns"} className="flex items-center gap-2">
+        <Link href="/albuns" className="flex items-center gap-2">
           <Camera className="h-7 w-7 text-purple-500" />
           <span className="text-xl font-semibold tracking-tight">Registraaê</span>
         </Link>
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-5 md:flex">
-          <Link href="/albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Link href="/albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
             <ImageIcon className="h-3.5 w-3.5 shrink-0" />
             Álbuns
           </Link>
-          <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-purple-500 transition-colors hover:text-purple-400">
+          <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-purple-500 transition-colors hover:text-purple-400 cursor-pointer">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
             Melhorar com IA
           </Link>
-          <Link href="/planos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Link href="/planos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+            <CreditCard className="h-3.5 w-3.5 shrink-0" />
             Planos
+          </Link>
+          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+            <Mail className="h-3.5 w-3.5 shrink-0" />
+            Contato
           </Link>
           {isPhotographer ? (
             <>
-              <Link href="/meus-albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-                <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                Meus álbuns
-              </Link>
-              <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
                 <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
                 Dashboard
               </Link>
+              <Link href="/meus-albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+                <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                Meus álbuns
+              </Link>
             </>
           ) : (
-            <Link href="/minhas-fotos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <Link href="/minhas-fotos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
               <ImageIcon className="h-3.5 w-3.5 shrink-0" />
               Minhas fotos
             </Link>
           )}
-          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-            <Mail className="h-3.5 w-3.5 shrink-0" />
-            Contato
-          </Link>
           {isAdmin && (
-            <Link href="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <Link href="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
               <Shield className="h-3.5 w-3.5 shrink-0" />
               Admin
             </Link>
@@ -163,23 +164,39 @@ export function Header() {
                     <p className="font-medium">{userName}</p>
                   </div>
                 </div>
-                <DropdownMenuSeparator />
                 {isPhotographer ? (
                   <>
+                    <DropdownMenuSeparator />
+                    <div className="flex items-center justify-between px-2 py-1.5">
+                      <div className="flex items-center gap-2">
+                        {theme === "dark" ? (
+                          <Moon className="h-4 w-4" />
+                        ) : (
+                          <Sun className="h-4 w-4" />
+                        )}
+                        <span className="text-sm">Tema escuro</span>
+                      </div>
+                      <Switch
+                        checked={theme === "dark"}
+                        onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
+                      />
+                    </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard" className="flex items-center">
+                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        Dashboard
+                      </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/meus-albuns" className="flex items-center">
-                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        <FolderOpen className="mr-2 h-4 w-4" />
                         Meus álbuns
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/photo-ai-tutorial" className="flex items-center text-purple-500">
-                        <Sparkles className="mr-2 h-4 w-4 text-purple-500" />
-                        Melhorar fotos com IA
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
                       <Link href="/planos" className="flex items-center">
+                        <CreditCard className="mr-2 h-4 w-4" />
                         Planos
                       </Link>
                     </DropdownMenuItem>
@@ -200,33 +217,12 @@ export function Header() {
                     </Link>
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator />
-                <div className="flex items-center justify-between px-2 py-1.5">
-                  <div className="flex items-center gap-2">
-                    {theme === "dark" ? (
-                      <Moon className="h-4 w-4" />
-                    ) : (
-                      <Sun className="h-4 w-4" />
-                    )}
-                    <span className="text-sm">Tema escuro</span>
-                  </div>
-                  <Switch
-                    checked={theme === "dark"}
-                    onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-                  />
-                </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="cursor-pointer hover:bg-muted focus:bg-muted"
-                  onClick={() => setDeleteAccountOpen(true)}
-                >
+
+                <DropdownMenuItem onClick={() => setDeleteAccountOpen(true)}>
                   <UserX className="mr-2 h-4 w-4" />
                   Excluir minha conta
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer hover:bg-muted focus:bg-muted"
-                  onClick={logout}
-                >
+                <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   Sair
                 </DropdownMenuItem>
@@ -261,7 +257,7 @@ export function Header() {
           <div className="space-y-0.5 px-3 py-2.5">
             <Button
               variant="ghost"
-              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground rounded-md px-2.5"
+              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground rounded-md px-2.5 cursor-pointer"
               onClick={() => {
                 setCartOpen(true)
                 setMobileMenuOpen(false)
@@ -278,7 +274,7 @@ export function Header() {
 
             <Link
               href="/albuns"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
               <ImageIcon className="h-3.5 w-3.5 shrink-0" />
@@ -286,7 +282,7 @@ export function Header() {
             </Link>
             <Link
               href="/photo-ai-tutorial"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-purple-500 hover:bg-purple-500/15 hover:text-purple-400"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-purple-500 hover:bg-secondary hover:text-purple-400 cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
@@ -294,16 +290,17 @@ export function Header() {
             </Link>
             <Link
               href="/planos"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
+              <CreditCard className="h-3.5 w-3.5 shrink-0" />
               Planos
             </Link>
             {isPhotographer ? (
               <>
                 <Link
                   href="/meus-albuns"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" />
@@ -311,7 +308,7 @@ export function Header() {
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
@@ -321,7 +318,7 @@ export function Header() {
             ) : (
               <Link
                 href="/minhas-fotos"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <ImageIcon className="h-3.5 w-3.5 shrink-0" />
@@ -330,7 +327,7 @@ export function Header() {
             )}
             <Link
               href="/suporte"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
               <Mail className="h-3.5 w-3.5 shrink-0" />
@@ -339,7 +336,7 @@ export function Header() {
             {isAdmin && (
               <Link
                 href="/admin"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <Shield className="h-3.5 w-3.5 shrink-0" />
@@ -359,7 +356,7 @@ export function Header() {
             {isLoggedIn && (
               <Button
                 variant="ghost"
-                className="mt-3 w-full justify-start h-9 text-sm rounded-md px-2.5 cursor-pointer hover:bg-muted"
+                className="mt-3 w-full justify-start h-9 text-sm rounded-md px-2.5 cursor-pointer hover:bg-muted hover:text-purple-500"
                 onClick={logout}
               >
                 <LogOut className="mr-2 h-3.5 w-3.5 shrink-0" />
