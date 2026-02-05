@@ -8,14 +8,12 @@ import type { Album } from "../types"
 
 const DEFAULT_COVER_IMAGE = `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`
 
-/** Garante URL absoluta para a capa do álbum (em produção o backend pode retornar path relativo). */
+/** Garante URL utilizável para a capa. Em produção a API não serve arquivos do S3; path relativo → imagem padrão. */
 function resolveCoverImageUrl(coverImage: string | null | undefined): string {
     const raw = coverImage?.trim()
     if (!raw) return DEFAULT_COVER_IMAGE
     if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
-    const base = API_BASE_URL.replace(/\/$/, "")
-    const path = raw.startsWith("/") ? raw : `/${raw}`
-    return `${base}${path}`
+    return DEFAULT_COVER_IMAGE
 }
 
 export interface ApiAlbum {

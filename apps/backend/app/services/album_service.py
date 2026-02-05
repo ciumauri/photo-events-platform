@@ -26,8 +26,9 @@ class AlbumService:
         """
         Retorna a URL da capa do álbum.
         Se album.cover_image estiver preenchido e for URL (http), usa esse valor.
-        Caso contrário, usa a thumbnail da primeira foto adicionada (por created_at).
-        Se get_presigned_url falhar (ex.: em produção), retorna album.cover_image se houver.
+        Caso contrário, usa a thumbnail da primeira foto (presigned URL).
+        Em produção, se get_presigned_url falhar, retorna None para o frontend usar imagem padrão
+        (não retorna path relativo: a API não serve arquivos estáticos do S3).
         """
         if album.cover_image and album.cover_image.strip().startswith("http"):
             return album.cover_image.strip()
@@ -36,7 +37,7 @@ class AlbumService:
             url = storage.get_presigned_url(path, expiration=3600)
             if url:
                 return url
-        return album.cover_image
+        return None
 
     def list_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
         """Lista todos os álbuns"""
