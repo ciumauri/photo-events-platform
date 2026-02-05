@@ -6,6 +6,18 @@ import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { getAccessToken } from "./auth"
 import type { Album } from "../types"
 
+const DEFAULT_COVER_IMAGE = `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`
+
+/** Garante URL absoluta para a capa do álbum (em produção o backend pode retornar path relativo). */
+function resolveCoverImageUrl(coverImage: string | null | undefined): string {
+    const raw = coverImage?.trim()
+    if (!raw) return DEFAULT_COVER_IMAGE
+    if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
+    const base = API_BASE_URL.replace(/\/$/, "")
+    const path = raw.startsWith("/") ? raw : `/${raw}`
+    return `${base}${path}`
+}
+
 export interface ApiAlbum {
     id: string // UUID como string
     name: string
@@ -53,7 +65,7 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         name: apiAlbum.name,
         date: new Date(apiAlbum.date),
         location: apiAlbum.location || "Local não informado",
-        coverImage: apiAlbum.cover_image || `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`,
+        coverImage: resolveCoverImageUrl(apiAlbum.cover_image),
         photographerId: apiAlbum.photographer_id,
         photographerName: photographerName || apiAlbum.photographer_slug || "Fotógrafo",
         photographerSlug: apiAlbum.photographer_slug ?? "fotografo",
