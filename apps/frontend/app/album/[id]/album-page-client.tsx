@@ -614,12 +614,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   no álbum
                 </Badge>
               </div>
-              <p className="text-sm text-muted-foreground mb-4">
-                Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes.
-              </p>
               <div className="space-y-4">
                 <PhotoUpload
                   albumId={id}
+                  instructionText="Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes."
                   onUploadSuccess={async () => {
                     setIsRefreshingPhotosAfterUpload(true)
                     try {

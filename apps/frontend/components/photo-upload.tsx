@@ -34,6 +34,8 @@ interface UploadItem {
 interface PhotoUploadProps {
   albumId: string
   onUploadSuccess?: () => void
+  /** No desktop, texto e opção de IA ficam na mesma linha; no mobile, opção de IA fica embaixo */
+  instructionText?: string
 }
 
 const AI_STYLE_OPTIONS: { value: AIUploadStyle; label: string }[] = [
@@ -51,7 +53,7 @@ const AI_STYLE_OPTIONS: { value: AIUploadStyle; label: string }[] = [
   },
 ]
 
-export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
+export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: PhotoUploadProps) {
   const { user, isAuthenticated } = useAuth()
   const router = useRouter()
   const [isUploading, setIsUploading] = useState(false)
@@ -231,61 +233,50 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
     if (files.length > 0) processFiles(files)
   }
 
+  const aiBlock = hasAiAccess ? (
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+      <div className="flex items-start gap-2 sm:gap-3">
+        <Checkbox
+          id="treat-with-ai"
+          checked={treatWithAI}
+          onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
+          className="mt-0.5 sm:mt-1 shrink-0"
+        />
+        <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0 min-w-0">
+          <div className="flex items-start gap-2">
+            <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-purple-500 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-semibold text-xs sm:text-sm">Tratar imagens com IA</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground">
+                Realce automático ao enviar.
+              </p>
+            </div>
+          </div>
+        </Label>
+      </div>
+    </div>
+  ) : (
+    <div className="rounded-xl border border-border bg-muted/50 p-3 sm:p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p className="text-xs sm:text-sm text-muted-foreground">
+        <Sparkles className="inline h-3.5 w-3.5 mr-1 text-purple-500" />
+        Tratamento com IA disponível em planos PRO. Faça upgrade para usar.{" "}
+        <Link href="/planos" className="underline cursor-pointer text-purple-500 hover:text-purple-400">
+          Ver planos
+        </Link>
+      </p>
+    </div>
+  )
+
   return (
     <div className="w-full max-w-full min-w-0 space-y-3 sm:space-y-4 overflow-hidden">
-      {/* Opção de Tratar com IA - apenas planos pagos (PRO ou superior) */}
-      {hasAiAccess ? (
-        <div className="space-y-3 sm:space-y-4 rounded-xl border border-border bg-card p-3 sm:p-4">
-          <div className="flex items-start gap-2 sm:gap-3">
-            <Checkbox
-              id="treat-with-ai"
-              checked={treatWithAI}
-              onCheckedChange={(checked) => !isUploading && setTreatWithAI(checked as boolean)}
-              className="mt-0.5 sm:mt-1 shrink-0"
-            />
-            <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0 min-w-0">
-              <div className="flex items-start gap-2">
-                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-purple-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="font-semibold text-xs sm:text-sm">Tratar imagens com IA</p>
-                  <p className="text-[11px] sm:text-xs text-muted-foreground">
-                    Melhoria automática ou estilos P&B / sépia.
-                  </p>
-                </div>
-              </div>
-            </Label>
-          </div>
-          {treatWithAI && (
-            <div className="space-y-2 pl-6 sm:pl-7">
-              <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Estilo do tratamento</p>
-              <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                {AI_STYLE_OPTIONS.map((option) => (
-                  <Button
-                    key={option.value}
-                    type="button"
-                    variant={aiStyle === option.value ? "default" : "outline"}
-                    size="sm"
-                    className="flex-1 min-w-0 text-[11px] sm:text-xs px-2 sm:px-3 py-1.5 h-auto"
-                    onClick={() => !isUploading && setAiStyle(option.value)}
-                    disabled={isUploading}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
+      {/* Desktop: texto e opção de IA na mesma linha. Mobile: texto em cima, opção de IA embaixo */}
+      {instructionText ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 sm:mb-0">
+          <div className="w-full sm:w-auto sm:shrink-0 order-1 flex sm:items-center">{aiBlock}</div>
+          <p className="text-sm text-muted-foreground flex-1 min-w-0 order-2">{instructionText}</p>
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-muted/50 p-3 sm:p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            <Sparkles className="inline h-3.5 w-3.5 mr-1 text-purple-500" />
-            Tratamento com IA disponível em planos PRO. Faça upgrade para usar.{" "}
-            <Link href="/planos" className="underline cursor-pointer text-purple-500 hover:text-purple-400">
-              Ver planos
-            </Link>
-          </p>
-        </div>
+        aiBlock
       )}
 
       {/* Zona de arrastar e soltar + botão */}

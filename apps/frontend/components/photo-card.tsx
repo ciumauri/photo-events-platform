@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Check, ShoppingCart, Download, Share2, Eye, Trash2, Sparkles } from "lucide-react"
+import { Check, ShoppingCart, Download, Share2, Eye, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Photo } from "@/lib/types"
 
@@ -158,14 +158,6 @@ export function PhotoCard({
         {photo.isPurchased && !isPurchasedView && (
           <Badge className="absolute left-2 top-2 bg-success text-success-foreground">
             Comprada
-          </Badge>
-        )}
-
-        {/* AI Processed badge */}
-        {photo.ai_processed && (
-          <Badge className="absolute right-2 top-2 bg-purple-500 text-white flex items-center gap-1">
-            <Sparkles className="h-3 w-3" />
-            IA
           </Badge>
         )}
 
