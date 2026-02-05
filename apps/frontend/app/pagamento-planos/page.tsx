@@ -65,7 +65,7 @@ function PagamentoPlanosContent() {
             </CardContent>
           </Card>
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <Button asChild className="bg-purple-500 hover:bg-purple-600">
+            <Button asChild className="bg-brand hover:bg-brand">
               <Link href="/meus-albuns">Ir para Meus Álbuns</Link>
             </Button>
             <Button variant="outline" asChild>
@@ -107,7 +107,7 @@ function PagamentoPlanosContent() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500/20 text-purple-500">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-brand/20 text-brand">
                     <Sparkles className="h-6 w-6" />
                   </div>
                   <div>
@@ -119,7 +119,7 @@ function PagamentoPlanosContent() {
                 <Separator />
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Total</span>
-                  <span className="text-xl font-bold text-purple-500">R$ {plan.price.toFixed(2)}</span>
+                  <span className="text-xl font-bold text-brand">R$ {plan.price.toFixed(2)}</span>
                 </div>
                 <div className="rounded-lg bg-secondary/50 p-3">
                   <p className="text-xs text-muted-foreground">
@@ -138,7 +138,7 @@ function PagamentoPlanosContent() {
 function Loading() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
-      <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
+      <Loader2 className="h-8 w-8 animate-spin text-brand" />
     </div>
   )
 }

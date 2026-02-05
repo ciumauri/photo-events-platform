@@ -219,7 +219,7 @@ export default function AdminPage() {
         <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="mb-8">
             <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-              <Shield className="h-8 w-8 text-purple-500" />
+              <Shield className="h-8 w-8 text-brand" />
               Painel Admin
             </h1>
             <p className="mt-1 text-muted-foreground">

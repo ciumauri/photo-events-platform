@@ -46,6 +46,9 @@
   --surface-raised: oklch(1 0 0);
   --foreground-subtle: oklch(0.45 0 0);
   --primary-hover: oklch(0.11 0 0);
+  /* Cor de marca – altere aqui para mudar em todo o sistema (#ff521b) */
+  --brand: #ff521b;
+  --brand-foreground: #ffffff;
 }
 
 .dark {
@@ -90,6 +93,8 @@
   --surface-raised: oklch(0.19 0 0);
   --foreground-subtle: oklch(0.65 0 0);
   --primary-hover: oklch(0.99 0 0);
+  --brand: #ff521b;
+  --brand-foreground: #ffffff;
 }
 
 @theme inline {
@@ -140,6 +145,28 @@
   --color-surface-raised: var(--surface-raised);
   --color-foreground-subtle: var(--foreground-subtle);
   --color-primary-hover: var(--primary-hover);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+}
+
+/* Garante que a cor de marca funcione (incluindo opacidade) */
+@layer utilities {
+  .bg-brand\/10 { background-color: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .bg-brand\/20 { background-color: color-mix(in srgb, var(--brand) 20%, transparent); }
+  .bg-brand\/30 { background-color: color-mix(in srgb, var(--brand) 30%, transparent); }
+  .bg-brand\/40 { background-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+  .bg-brand\/50 { background-color: color-mix(in srgb, var(--brand) 50%, transparent); }
+  .bg-brand\/60 { background-color: color-mix(in srgb, var(--brand) 60%, transparent); }
+  .bg-brand\/70 { background-color: color-mix(in srgb, var(--brand) 70%, transparent); }
+  .bg-brand\/80 { background-color: color-mix(in srgb, var(--brand) 80%, transparent); }
+  .bg-brand\/90 { background-color: color-mix(in srgb, var(--brand) 90%, transparent); }
+  .border-brand\/20 { border-color: color-mix(in srgb, var(--brand) 20%, transparent); }
+  .border-brand\/30 { border-color: color-mix(in srgb, var(--brand) 30%, transparent); }
+  .border-brand\/50 { border-color: color-mix(in srgb, var(--brand) 50%, transparent); }
+  .border-brand\/80 { border-color: color-mix(in srgb, var(--brand) 80%, transparent); }
+  .ring-brand\/20 { --tw-ring-color: color-mix(in srgb, var(--brand) 20%, transparent); }
+  .ring-brand\/50 { --tw-ring-color: color-mix(in srgb, var(--brand) 50%, transparent); }
+  .text-brand\/80 { color: color-mix(in srgb, var(--brand) 80%, transparent); }
 }
 
 @layer base {

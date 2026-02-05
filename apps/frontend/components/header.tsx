@@ -78,47 +78,47 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/albuns" className="flex items-center gap-2">
-          <Camera className="h-7 w-7 text-purple-500" />
+          <Camera className="h-7 w-7 text-brand" />
           <span className="text-xl font-semibold tracking-tight">Registraaê</span>
         </Link>
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-5 md:flex">
-          <Link href="/albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+          <Link href="/albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
             <ImageIcon className="h-3.5 w-3.5 shrink-0" />
             Álbuns
           </Link>
-          <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-purple-500 transition-colors hover:text-purple-400 cursor-pointer">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
+          <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-brand transition-colors hover:text-brand cursor-pointer">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
             Melhorar com IA
           </Link>
-          <Link href="/planos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+          <Link href="/planos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
             <CreditCard className="h-3.5 w-3.5 shrink-0" />
             Planos
           </Link>
           {isPhotographer ? (
             <>
-              <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+              <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
                 <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
                 Dashboard
               </Link>
-              <Link href="/meus-albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+              <Link href="/meus-albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
                 <FolderOpen className="h-3.5 w-3.5 shrink-0" />
                 Meus álbuns
               </Link>
             </>
           ) : (
-            <Link href="/minhas-fotos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+            <Link href="/minhas-fotos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
               <ImageIcon className="h-3.5 w-3.5 shrink-0" />
               Minhas fotos
             </Link>
           )}
-          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
             <Mail className="h-3.5 w-3.5 shrink-0" />
             Suporte
           </Link>
           {isAdmin && (
-            <Link href="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-purple-500 cursor-pointer">
+            <Link href="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
               <Shield className="h-3.5 w-3.5 shrink-0" />
               Admin
             </Link>
@@ -131,7 +131,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="sm"
-            className="relative gap-2 hover:text-purple-500"
+            className="relative gap-2 hover:text-brand"
             onClick={() => setCartOpen(true)}
             aria-label="Carrinho"
           >
@@ -139,7 +139,7 @@ export function Header() {
             <span className="hidden sm:inline">Carrinho</span>
             {cartCount > 0 && (
               <Badge
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-purple-500 text-white p-0 text-xs"
+                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white p-0 text-xs"
               >
                 {cartCount}
               </Badge>
@@ -152,7 +152,7 @@ export function Header() {
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
                     <AvatarImage src="/placeholder.svg" alt={userName} />
-                    <AvatarFallback className="bg-purple-500 text-white">
+                    <AvatarFallback className="bg-brand text-white">
                       {userName.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -230,7 +230,7 @@ export function Header() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" className="hover:text-purple-500" asChild>
+              <Button variant="ghost" size="sm" className="hover:text-brand" asChild>
                 <Link href="/login">Entrar</Link>
               </Button>
               <Button size="sm" asChild>
@@ -257,7 +257,7 @@ export function Header() {
           <div className="space-y-0.5 px-3 py-2.5">
             <Button
               variant="ghost"
-              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 rounded-md px-2.5 cursor-pointer"
+              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand rounded-md px-2.5 cursor-pointer"
               onClick={() => {
                 setCartOpen(true)
                 setMobileMenuOpen(false)
@@ -266,7 +266,7 @@ export function Header() {
               <ShoppingCart className="mr-2 h-3.5 w-3.5 shrink-0" />
               Carrinho
               {cartCount > 0 && (
-                <Badge className="ml-2 bg-purple-500 text-white text-[10px] px-1.5">
+                <Badge className="ml-2 bg-brand text-white text-[10px] px-1.5">
                   {cartCount}
                 </Badge>
               )}
@@ -274,7 +274,7 @@ export function Header() {
 
             <Link
               href="/albuns"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
               <ImageIcon className="h-3.5 w-3.5 shrink-0" />
@@ -282,15 +282,15 @@ export function Header() {
             </Link>
             <Link
               href="/photo-ai-tutorial"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-purple-500 hover:bg-secondary hover:text-purple-400 cursor-pointer"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-brand hover:bg-secondary hover:text-brand cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-500" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
               Melhorar com IA
             </Link>
             <Link
               href="/planos"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
               <CreditCard className="h-3.5 w-3.5 shrink-0" />
@@ -300,7 +300,7 @@ export function Header() {
               <>
                 <Link
                   href="/meus-albuns"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" />
@@ -308,7 +308,7 @@ export function Header() {
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
@@ -318,7 +318,7 @@ export function Header() {
             ) : (
               <Link
                 href="/minhas-fotos"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <ImageIcon className="h-3.5 w-3.5 shrink-0" />
@@ -327,7 +327,7 @@ export function Header() {
             )}
             <Link
               href="/suporte"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
               onClick={() => setMobileMenuOpen(false)}
             >
               <Mail className="h-3.5 w-3.5 shrink-0" />
@@ -336,7 +336,7 @@ export function Header() {
             {isAdmin && (
               <Link
                 href="/admin"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-purple-500 cursor-pointer"
+                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <Shield className="h-3.5 w-3.5 shrink-0" />
@@ -345,7 +345,7 @@ export function Header() {
             )}
             {!isLoggedIn && (
               <div className="flex flex-col gap-1.5 pt-3">
-                <Button variant="outline" size="sm" className="w-full h-8 text-sm bg-transparent hover:text-purple-500" asChild>
+                <Button variant="outline" size="sm" className="w-full h-8 text-sm bg-transparent hover:text-brand" asChild>
                   <Link href="/login">Entrar</Link>
                 </Button>
                 <Button size="sm" className="w-full h-8 text-sm" asChild>
@@ -356,7 +356,7 @@ export function Header() {
             {isLoggedIn && (
               <Button
                 variant="ghost"
-                className="mt-3 w-full justify-start h-9 text-sm rounded-md px-2.5 cursor-pointer hover:bg-muted hover:text-purple-500"
+                className="mt-3 w-full justify-start h-9 text-sm rounded-md px-2.5 cursor-pointer hover:bg-muted hover:text-brand"
                 onClick={logout}
               >
                 <LogOut className="mr-2 h-3.5 w-3.5 shrink-0" />

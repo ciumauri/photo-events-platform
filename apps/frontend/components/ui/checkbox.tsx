@@ -26,7 +26,7 @@ export function Checkbox({ checked, onCheckedChange, className, onClick, ...prop
       aria-checked={checked}
       data-checked={checked ? "true" : "false"}
       className={twMerge(
-        "flex h-4 w-4 items-center justify-center rounded border border-input bg-background text-foreground transition-colors cursor-pointer data-[checked=true]:bg-purple-500 data-[checked=true]:text-white",
+        "flex h-4 w-4 items-center justify-center rounded border border-input bg-background text-foreground transition-colors cursor-pointer data-[checked=true]:bg-brand data-[checked=true]:text-white",
         className,
       )}
       onClick={handleClick}

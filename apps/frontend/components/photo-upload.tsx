@@ -244,7 +244,7 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
         />
         <Label htmlFor="treat-with-ai" className="cursor-pointer flex-1 m-0 min-w-0">
           <div className="flex items-start gap-2">
-            <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-purple-500 shrink-0" />
+            <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-brand shrink-0" />
             <div className="min-w-0">
               <p className="font-semibold text-xs sm:text-sm">Tratar imagens com IA</p>
               <p className="text-[11px] sm:text-xs text-muted-foreground">
@@ -258,9 +258,9 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
   ) : (
     <div className="rounded-xl border border-border bg-muted/50 p-3 sm:p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="text-xs sm:text-sm text-muted-foreground">
-        <Sparkles className="inline h-3.5 w-3.5 mr-1 text-purple-500" />
+        <Sparkles className="inline h-3.5 w-3.5 mr-1 text-brand" />
         Tratamento com IA disponível em planos PRO. Faça upgrade para usar.{" "}
-        <Link href="/planos" className="underline cursor-pointer text-purple-500 hover:text-purple-400">
+        <Link href="/planos" className="underline cursor-pointer text-brand hover:text-brand">
           Ver planos
         </Link>
       </p>
@@ -294,7 +294,7 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
           }
         }}
         className={`w-full min-w-0 rounded-xl border-2 border-dashed p-4 sm:p-6 space-y-3 sm:space-y-4 transition-colors overflow-hidden ${isDragging
-            ? "border-purple-500 bg-purple-500/10"
+            ? "border-brand bg-brand/10"
             : "border-border hover:border-muted-foreground/40"
           } ${isUploading ? "pointer-events-none opacity-90" : "cursor-pointer"}`}
       >
@@ -312,7 +312,7 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
         <div className="flex flex-col items-center justify-center gap-2 text-center min-w-0">
           {isUploading ? (
             <>
-              <Loader2 className="h-10 w-10 shrink-0 text-purple-500 animate-spin" />
+              <Loader2 className="h-10 w-10 shrink-0 text-brand animate-spin" />
               <p className="text-sm font-medium min-w-0 truncate max-w-full px-1">Enviando… {Math.round(uploadProgress)}%</p>
             </>
           ) : (
@@ -326,7 +326,7 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
                     e.stopPropagation()
                     fileInputRef.current?.click()
                   }}
-                  className="font-medium text-purple-500 underline underline-offset-2 hover:text-purple-600"
+                  className="font-medium text-brand underline underline-offset-2 hover:text-brand"
                 >
                   selecione as fotos
                 </button>

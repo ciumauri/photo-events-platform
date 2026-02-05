@@ -33,7 +33,7 @@ export function DropdownMenuSubTrigger({
 		<DropdownMenuPrimitive.SubTrigger
 			data-slot="dropdown-menu-sub-trigger"
 			className={twMerge(
-				"flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-purple-500/15 data-[state=open]:bg-purple-500/15 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+				"flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-brand/15 data-[state=open]:bg-brand/15 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
 				inset && "pl-8",
 				className
 			)}
@@ -96,7 +96,7 @@ export function DropdownMenuItem({ className, inset, ...props }: DropdownMenuIte
 		<DropdownMenuPrimitive.Item
 			data-slot="dropdown-menu-item"
 			className={twMerge(
-				"relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted hover:text-purple-500 focus:bg-muted focus:text-purple-500 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+				"relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted hover:text-brand focus:bg-muted focus:text-brand data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
 				inset && "pl-8",
 				className
 			)}
@@ -115,7 +115,7 @@ export function DropdownMenuCheckboxItem({
 		<DropdownMenuPrimitive.CheckboxItem
 			data-slot="dropdown-menu-checkbox-item"
 			className={twMerge(
-				"relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-purple-500/15 focus:text-purple-500 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+				"relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-brand/15 focus:text-brand data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
 				className
 			)}
 			checked={checked}
@@ -140,7 +140,7 @@ export function DropdownMenuRadioItem({
 		<DropdownMenuPrimitive.RadioItem
 			data-slot="dropdown-menu-radio-item"
 			className={twMerge(
-				"relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-purple-500/15 focus:text-purple-500 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+				"relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-brand/15 focus:text-brand data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
 				className
 			)}
 			{...props}

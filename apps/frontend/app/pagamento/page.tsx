@@ -153,7 +153,7 @@ function PaymentContent() {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
       </div>
     )
   }
@@ -354,7 +354,7 @@ function PaymentContent() {
                   )}
                   <div className="flex items-center justify-between">
                     <span className="font-medium">Total</span>
-                    <span className="text-xl font-bold text-purple-500">R$ {total.toFixed(2)}</span>
+                    <span className="text-xl font-bold text-brand">R$ {total.toFixed(2)}</span>
                   </div>
                 </div>
 

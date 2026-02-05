@@ -49,7 +49,7 @@ export default function CarrinhoPlanosPage() {
             <CardContent className="space-y-6">
               <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/50 p-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500/20 text-purple-500">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-brand/20 text-brand">
                     <Sparkles className="h-6 w-6" />
                   </div>
                   <div>
@@ -57,11 +57,11 @@ export default function CarrinhoPlanosPage() {
                     <p className="text-sm text-muted-foreground">Assinatura mensal</p>
                   </div>
                 </div>
-                <p className="font-semibold text-purple-500">{plan.price}</p>
+                <p className="font-semibold text-brand">{plan.price}</p>
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <Button asChild size="lg" className="flex-1 bg-purple-500 hover:bg-purple-600">
+                <Button asChild size="lg" className="flex-1 bg-brand hover:bg-brand">
                   <Link href={`/pagamento-planos?plan=${planId}`}>
                     Finalizar compra
                     <ArrowRight className="ml-2 h-5 w-5" />

@@ -52,6 +52,10 @@ const config: Config = {
         },
         'foreground-subtle': 'var(--foreground-subtle)',
         'primary-hover': 'var(--primary-hover)',
+        brand: {
+          DEFAULT: 'var(--brand)',
+          foreground: 'var(--brand-foreground)',
+        },
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',

@@ -228,25 +228,25 @@ export default function DashboardPage() {
             <TabsList className="bg-secondary">
               <TabsTrigger
                 value="overview"
-                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+                className="cursor-pointer hover:bg-brand/15 hover:text-brand data-[state=active]:bg-brand data-[state=active]:text-white data-[state=active]:hover:bg-brand data-[state=active]:hover:text-white"
               >
                 Visao Geral
               </TabsTrigger>
               <TabsTrigger
                 value="albums"
-                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+                className="cursor-pointer hover:bg-brand/15 hover:text-brand data-[state=active]:bg-brand data-[state=active]:text-white data-[state=active]:hover:bg-brand data-[state=active]:hover:text-white"
               >
                 Meus álbuns
               </TabsTrigger>
               <TabsTrigger
                 value="wallet"
-                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+                className="cursor-pointer hover:bg-brand/15 hover:text-brand data-[state=active]:bg-brand data-[state=active]:text-white data-[state=active]:hover:bg-brand data-[state=active]:hover:text-white"
               >
                 Carteira
               </TabsTrigger>
               <TabsTrigger
                 value="settings"
-                className="cursor-pointer hover:bg-purple-500/15 hover:text-purple-500 data-[state=active]:bg-purple-500 data-[state=active]:text-white data-[state=active]:hover:bg-purple-500 data-[state=active]:hover:text-white"
+                className="cursor-pointer hover:bg-brand/15 hover:text-brand data-[state=active]:bg-brand data-[state=active]:text-white data-[state=active]:hover:bg-brand data-[state=active]:hover:text-white"
               >
                 Configurações
               </TabsTrigger>
@@ -268,15 +268,15 @@ export default function DashboardPage() {
                       {(stats?.recentSales ?? []).map((sale) => (
                         <div key={sale.id} className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
-                              <ImageIcon className="h-5 w-5 text-purple-500" />
+                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10">
+                              <ImageIcon className="h-5 w-5 text-brand" />
                             </div>
                             <div>
                               <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
                               <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
                             </div>
                           </div>
-                          <span className="font-medium text-purple-500">
+                          <span className="font-medium text-brand">
                             +{formatCurrency(sale.amount)}
                           </span>
                         </div>
@@ -296,9 +296,9 @@ export default function DashboardPage() {
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="rounded-lg bg-purple-500/10 p-4">
+                      <div className="rounded-lg bg-brand/10 p-4">
                         <p className="text-sm text-muted-foreground">Disponível para saque</p>
-                        <p className="mt-1 text-2xl font-bold text-purple-500">
+                        <p className="mt-1 text-2xl font-bold text-brand">
                           {formatCurrency(wallet?.availableBalance ?? 0)}
                         </p>
                       </div>
@@ -342,7 +342,7 @@ export default function DashboardPage() {
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
-                        <Badge className="absolute right-2 top-2 bg-purple-500 text-white">
+                        <Badge className="absolute right-2 top-2 bg-brand text-white">
                           {album.totalPhotos} fotos
                         </Badge>
                       </div>
@@ -496,7 +496,7 @@ export default function DashboardPage() {
                     <div className="space-y-4">
                       <div>
                         <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                          <Sparkles className="h-4 w-4 text-purple-500" />
+                          <Sparkles className="h-4 w-4 text-brand" />
                           API Key do Google Gemini (BYOK)
                         </h3>
                         <p className="text-xs text-muted-foreground mb-3">
@@ -576,9 +576,9 @@ export default function DashboardPage() {
                                   </DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4 py-4">
-                                  <div className="rounded-lg bg-purple-500/10 p-4">
+                                  <div className="rounded-lg bg-brand/10 p-4">
                                     <p className="text-sm text-muted-foreground">Disponivel para saque</p>
-                                    <p className="text-2xl font-bold text-purple-500">
+                                    <p className="text-2xl font-bold text-brand">
                                       {formatCurrency(albumBalance.availableAmount)}
                                     </p>
                                   </div>
@@ -620,7 +620,7 @@ export default function DashboardPage() {
                 <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
                   <div>
                     <p className="text-sm text-muted-foreground">Saldo total disponível</p>
-                    <p className="text-3xl font-bold text-purple-500">
+                    <p className="text-3xl font-bold text-brand">
                       {formatCurrency(wallet?.availableBalance ?? 0)}
                     </p>
                   </div>

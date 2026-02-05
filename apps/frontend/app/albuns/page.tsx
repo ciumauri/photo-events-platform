@@ -192,7 +192,7 @@ export default function AlbunsPage() {
                     variant={isChipActive(category.value) ? "default" : "outline"}
                     className={`cursor-pointer transition-colors ${
                       isChipActive(category.value)
-                        ? "bg-purple-500 text-white hover:bg-purple-500/90"
+                        ? "bg-brand text-white hover:bg-brand/90"
                         : "hover:bg-secondary"
                     }`}
                     onClick={() => handleChipClick(category.value)}
@@ -225,7 +225,7 @@ export default function AlbunsPage() {
 
         {isLoading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-brand" />
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">

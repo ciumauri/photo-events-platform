@@ -31,8 +31,8 @@ export function StatsCard({ title, value, icon: Icon, description, trend }: Stat
               </p>
             )}
           </div>
-          <div className="shrink-0 rounded-lg bg-purple-500/10 p-3">
-            <Icon className="h-5 w-5 text-purple-500" />
+          <div className="shrink-0 rounded-lg bg-brand/10 p-3">
+            <Icon className="h-5 w-5 text-brand" />
           </div>
         </div>
       </CardContent>

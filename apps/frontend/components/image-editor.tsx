@@ -209,7 +209,7 @@ export function ImageEditor({
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Wand2 className="h-5 w-5 text-purple-500" />
+            <Wand2 className="h-5 w-5 text-brand" />
             Editor de Imagem com IA
           </DialogTitle>
           <DialogDescription>
@@ -252,7 +252,7 @@ export function ImageEditor({
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-purple-500" />
+                  <Sparkles className="h-4 w-4 text-brand" />
                   Editada
                   {editedImageBase64 && (
                     <Badge variant="secondary" className="ml-2">
@@ -273,7 +273,7 @@ export function ImageEditor({
                     />
                   ) : isProcessing ? (
                     <div className="flex flex-col items-center justify-center h-full gap-2">
-                      <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
+                      <Loader2 className="h-8 w-8 animate-spin text-brand" />
                       <p className="text-sm text-muted-foreground">
                         Processando... {progress}%
                       </p>

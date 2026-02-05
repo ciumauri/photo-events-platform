@@ -97,7 +97,7 @@ export default function MeusAlbunsPage() {
           <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-                <Calendar className="h-8 w-8 text-purple-500" />
+                <Calendar className="h-8 w-8 text-brand" />
                 Meus álbuns
               </h1>
               <p className="mt-1 text-muted-foreground">
@@ -149,7 +149,7 @@ export default function MeusAlbunsPage() {
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
-                    <Badge className="absolute right-2 top-2 bg-purple-500 text-white">
+                    <Badge className="absolute right-2 top-2 bg-brand text-white">
                       {album.totalPhotos} fotos
                     </Badge>
                   </div>

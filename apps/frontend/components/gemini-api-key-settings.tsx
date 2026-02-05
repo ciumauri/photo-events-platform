@@ -122,7 +122,7 @@ export function GeminiApiKeySettings({ onApiKeySaved }: GeminiApiKeySettingsProp
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-purple-500" />
+            <Sparkles className="h-5 w-5 text-brand" />
             Configurar API Key do Google Gemini (BYOK)
           </DialogTitle>
           <DialogDescription>
@@ -197,8 +197,8 @@ export function GeminiApiKeySettings({ onApiKeySaved }: GeminiApiKeySettingsProp
                 </li>
                 <li>Copie a chave gerada e cole no campo abaixo</li>
               </ol>
-              <div className="rounded-lg bg-purple-50 dark:bg-purple-900/20 p-3 border border-purple-200 dark:border-purple-800">
-                <p className="text-xs text-purple-900 dark:text-purple-100">
+              <div className="rounded-lg bg-brand/10 dark:bg-brand/20 p-3 border border-brand/20 dark:border-brand/80">
+                <p className="text-xs text-foreground">
                   💡 <strong>Dica:</strong> O Google oferece uma cota gratuita
                   generosa, então você provavelmente não vai pagar nada para
                   usar o app!

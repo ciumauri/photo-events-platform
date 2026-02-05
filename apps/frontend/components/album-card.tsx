@@ -34,7 +34,7 @@ export function AlbumCard({ album }: AlbumCardProps) {
 
   return (
     <Card
-      className="group overflow-hidden border-border bg-card transition-all hover:border-purple-500/50 hover:shadow-lg cursor-pointer"
+      className="group overflow-hidden border-border bg-card transition-all hover:border-brand/50 hover:shadow-lg cursor-pointer"
       onClick={handleCardClick}
       role="link"
       tabIndex={0}
@@ -76,7 +76,7 @@ export function AlbumCard({ album }: AlbumCardProps) {
             <h3 className="line-clamp-2 text-sm font-semibold text-white leading-tight mb-1.5">
               {album.name}
             </h3>
-            <Badge className="bg-purple-500 text-white border-0 shadow-sm text-[11px] px-2.5 py-0.5 rounded-full w-fit">
+            <Badge className="bg-brand text-white border-0 shadow-sm text-[11px] px-2.5 py-0.5 rounded-full w-fit">
               R$ {album.pricePerPhoto.toFixed(2)}/foto
             </Badge>
           </div>

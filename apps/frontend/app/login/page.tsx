@@ -171,7 +171,7 @@ export default function LoginPage() {
                 </Button>
                 <div className="text-center text-sm text-muted-foreground">
                   Não tem uma conta?{" "}
-                  <Link href="/cadastro" className="text-purple-500 hover:underline">
+                  <Link href="/cadastro" className="text-brand hover:underline">
                     Cadastre-se
                   </Link>
                 </div>

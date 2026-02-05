@@ -88,7 +88,7 @@ export function PhotoAIModal({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-purple-500" />
+            <Sparkles className="h-5 w-5 text-brand" />
             Melhorar Fotos com IA
           </DialogTitle>
           <DialogDescription>
@@ -161,8 +161,8 @@ export function PhotoAIModal({
                   onClick={() => handleTogglePhoto(photo.id)}
                   className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all ${
                     selectedPhotos.has(photo.id)
-                      ? 'border-purple-500 ring-2 ring-purple-200'
-                      : 'border-border hover:border-purple-300'
+                      ? 'border-brand ring-2 ring-brand/20'
+                      : 'border-border hover:border-brand/30'
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -172,8 +172,8 @@ export function PhotoAIModal({
                     className="w-full h-full object-cover"
                   />
                   {selectedPhotos.has(photo.id) && (
-                    <div className="absolute inset-0 bg-purple-500/20 flex items-center justify-center">
-                      <CheckCircle className="h-6 w-6 text-purple-600" />
+                    <div className="absolute inset-0 bg-brand/20 flex items-center justify-center">
+                      <CheckCircle className="h-6 w-6 text-brand" />
                     </div>
                   )}
                 </button>
@@ -202,7 +202,7 @@ export function PhotoAIModal({
           <Button
             onClick={handleProcess}
             disabled={isProcessing || selectedPhotos.size === 0}
-            className="bg-purple-500 text-white hover:bg-purple-600"
+            className="bg-brand text-white hover:bg-brand"
           >
             {isProcessing ? (
               <>

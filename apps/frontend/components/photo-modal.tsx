@@ -171,8 +171,8 @@ export function PhotoModal({
                 className={cn(
                   "absolute top-4 left-4 flex h-8 w-8 items-center justify-center rounded border-2 transition-all cursor-pointer z-20 shadow-lg",
                   selectedPhotos.has(photo.id)
-                    ? "bg-purple-500 border-purple-500"
-                    : "bg-background/95 border-border hover:border-purple-500/50"
+                    ? "bg-brand border-brand"
+                    : "bg-background/95 border-border hover:border-brand/50"
                 )}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -188,7 +188,7 @@ export function PhotoModal({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute left-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-purple-500/40 hover:bg-purple-500/70 text-white shadow-lg"
+                className="absolute left-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-brand/40 hover:bg-brand/70 text-white shadow-lg"
                 onClick={onPrevious}
               >
                 <ChevronLeft className="h-6 w-6" />
@@ -198,7 +198,7 @@ export function PhotoModal({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute right-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-purple-500/40 hover:bg-purple-500/70 text-white shadow-lg"
+                className="absolute right-2 top-1/2 z-10 h-12 w-12 -translate-y-1/2 cursor-pointer rounded-full bg-brand/40 hover:bg-brand/70 text-white shadow-lg"
                 onClick={onNext}
               >
                 <ChevronRight className="h-6 w-6" />
@@ -315,7 +315,7 @@ export function PhotoModal({
                 <Button
                   size="sm"
                   onClick={() => onImproveWithAI?.(photo)}
-                  className="bg-purple-500 text-white hover:bg-purple-600"
+                  className="bg-brand text-white hover:bg-brand"
                 >
                   <Sparkles className="h-4 w-4" />
                   Melhorar com IA

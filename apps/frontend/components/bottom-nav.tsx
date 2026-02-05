@@ -44,7 +44,7 @@ export function BottomNav() {
           <ShoppingCart className="h-5 w-5" />
           Carrinho
           {cartCount > 0 && (
-            <span className="absolute right-5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-purple-500 text-[9px] font-semibold text-white">
+            <span className="absolute right-5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[9px] font-semibold text-white">
               {cartCount}
             </span>
           )}

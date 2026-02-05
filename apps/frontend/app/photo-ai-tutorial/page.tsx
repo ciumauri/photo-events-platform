@@ -51,7 +51,7 @@ export default function PhotoAITutorialPage() {
       description: "Botão roxo com ✨ no canto inferior direito",
       details:
         "Este botão só aparece para você (o dono do álbum). Ao clicar, abre um modal onde você pode selecionar várias fotos para processar em batch.",
-      icon: <Sparkles className="h-6 w-6 text-purple-500" />,
+      icon: <Sparkles className="h-6 w-6 text-brand" />,
     },
     {
       number: 5,
@@ -86,12 +86,12 @@ export default function PhotoAITutorialPage() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-2 mb-4">
-              <Sparkles className="h-8 w-8 text-purple-500" />
+              <Sparkles className="h-8 w-8 text-brand" />
               <h1 className="text-4xl font-bold">Melhorar com IA</h1>
-              <Sparkles className="h-8 w-8 text-purple-500" />
+              <Sparkles className="h-8 w-8 text-brand" />
             </div>
             <p className="text-xl text-muted-foreground mb-2">Melhore suas fotos com IA em poucos cliques</p>
-            <Badge className="bg-purple-500 text-white">Para Fotógrafos</Badge>
+            <Badge className="bg-brand text-white">Para Fotógrafos</Badge>
           </div>
 
           <Card className="mb-8 border-blue-200 bg-blue-50">
@@ -131,19 +131,19 @@ export default function PhotoAITutorialPage() {
             </CardContent>
           </Card>
 
-          <Card className="mb-8 border-purple-200 bg-purple-50 dark:bg-purple-950/30 dark:border-purple-800">
+          <Card className="mb-8 border-brand/20 bg-brand/10 dark:bg-brand/20 dark:border-brand/80">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-purple-900 dark:text-purple-100">
-                <Sparkles className="h-5 w-5 text-purple-500" />
+              <CardTitle className="flex items-center gap-2 text-foreground">
+                <Sparkles className="h-5 w-5 text-brand" />
                 Quer usar a IA? Escolha um plano
               </CardTitle>
-              <CardDescription className="text-purple-800 dark:text-purple-200">
+              <CardDescription className="text-muted-foreground">
                 Planos Pro e Pro Plus incluem tratamento e melhoria de fotos com IA. Veja preços e assine.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Link href="/planos">
-                <Button size="lg" className="bg-purple-500 text-white hover:bg-purple-600 w-full sm:w-auto">
+                <Button size="lg" className="bg-brand text-white hover:bg-brand w-full sm:w-auto">
                   Ver planos e preços
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
@@ -163,7 +163,7 @@ export default function PhotoAITutorialPage() {
               >
                 <div className="p-4 sm:p-6 flex items-start gap-4">
                   <div className="flex-shrink-0 mt-1">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500 text-white font-bold">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-white font-bold">
                       {step.number}
                     </div>
                   </div>
@@ -267,12 +267,12 @@ export default function PhotoAITutorialPage() {
             <h2 className="text-2xl font-bold mb-4">Pronto para começar?</h2>
             <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
               <Link href="/planos">
-                <Button size="lg" variant="outline" className="border-purple-500 text-purple-600 hover:bg-purple-500 hover:text-white">
+                <Button size="lg" variant="outline" className="border-brand text-brand hover:bg-brand hover:text-white">
                   Ver planos e assinar
                 </Button>
               </Link>
               <Link href="/meus-albuns">
-                <Button size="lg" className="bg-purple-500 text-white hover:bg-purple-600">
+                <Button size="lg" className="bg-brand text-white hover:bg-brand">
                   <Sparkles className="mr-2 h-5 w-5" />
                   Ir para Meus Álbuns
                   <ArrowRight className="ml-2 h-5 w-5" />

@@ -30,7 +30,7 @@ const PLANS = [
     description: "Recursos de IA para fotógrafos",
     price: "R$ 29,90",
     period: "/mês",
-    icon: <Sparkles className="h-6 w-6 text-purple-500" />,
+    icon: <Sparkles className="h-6 w-6 text-brand" />,
     features: [
       "Tudo do Free",
       "Tratar imagens com IA no upload",
@@ -47,7 +47,7 @@ const PLANS = [
     description: "Para estúdios e alto volume",
     price: "R$ 49,90",
     period: "/mês",
-    icon: <Sparkles className="h-6 w-6 text-purple-500" />,
+    icon: <Sparkles className="h-6 w-6 text-brand" />,
     features: [
       "Tudo do Pro",
       "Até 2.000 fotos/mês com IA",
@@ -86,7 +86,7 @@ export default function PlanosPage() {
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
               Escolha o plano ideal e use IA para melhorar suas fotos automaticamente.
             </p>
-            <Link href="/photo-ai-tutorial" className="inline-block mt-4 text-sm text-purple-500 hover:text-purple-400 font-medium">
+            <Link href="/photo-ai-tutorial" className="inline-block mt-4 text-sm text-brand hover:text-brand font-medium">
               Saiba como funciona a IA →
             </Link>
           </div>
@@ -97,7 +97,7 @@ export default function PlanosPage() {
                 key={plan.id}
                 className={`flex flex-col ${
                   plan.highlighted
-                    ? "border-purple-500 ring-2 ring-purple-500/20 shadow-lg"
+                    ? "border-brand ring-2 ring-brand/20 shadow-lg"
                     : ""
                 }`}
               >
@@ -107,7 +107,7 @@ export default function PlanosPage() {
                       {plan.icon}
                     </div>
                     {plan.highlighted && (
-                      <Badge className="bg-purple-500 text-white">Recomendado</Badge>
+                      <Badge className="bg-brand text-white">Recomendado</Badge>
                     )}
                   </div>
                   <CardTitle className="text-xl mt-2">{plan.name}</CardTitle>
