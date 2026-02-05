@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" fill="none">
-  <rect width="800" height="500" fill="#e5e7eb"/>
+  <rect width="800" height="500" fill="#e5e7eb" />
   <g fill="#9ca3af" opacity="0.6">
-    <path d="M320 180h160v140H320z"/>
-    <circle cx="380" cy="220" r="30"/>
-    <path d="M330 320l50-60 40 50 50-70 50 80H330z"/>
+    <path d="M320 180h160v140H320z" />
+    <circle cx="380" cy="220" r="30" />
+    <path d="M330 320l50-60 40 50 50-70 50 80H330z" />
   </g>
 </svg>
