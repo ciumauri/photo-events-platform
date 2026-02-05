@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
@@ -227,10 +228,13 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-muted/50 p-3 sm:p-4">
+        <div className="rounded-xl border border-border bg-muted/50 p-3 sm:p-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-xs sm:text-sm text-muted-foreground">
             <Sparkles className="inline h-3.5 w-3.5 mr-1 text-purple-500" />
-            Tratamento com IA disponível em planos PRO. Faça upgrade para usar.
+            Tratamento com IA disponível em planos PRO. Faça upgrade para usar.{" "}
+            <Link href="/planos" className="underline cursor-pointer text-purple-500 hover:text-purple-400">
+              Ver planos
+            </Link>
           </p>
         </div>
       )}
@@ -249,11 +253,10 @@ export function PhotoUpload({ albumId, onUploadSuccess }: PhotoUploadProps) {
             if (!isUploading) fileInputRef.current?.click()
           }
         }}
-        className={`rounded-xl border-2 border-dashed p-4 sm:p-6 space-y-3 sm:space-y-4 transition-colors ${
-          isDragging
+        className={`rounded-xl border-2 border-dashed p-4 sm:p-6 space-y-3 sm:space-y-4 transition-colors ${isDragging
             ? "border-purple-500 bg-purple-500/10"
             : "border-border hover:border-muted-foreground/40"
-        } ${isUploading ? "pointer-events-none opacity-90" : "cursor-pointer"}`}
+          } ${isUploading ? "pointer-events-none opacity-90" : "cursor-pointer"}`}
       >
         <input
           ref={fileInputRef}
