@@ -16,13 +16,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog"
-import {
   ChevronLeft,
   Calendar,
   MapPin,
@@ -72,7 +65,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [selectedPhotosForDelete, setSelectedPhotosForDelete] = useState<Set<string>>(new Set()) // Fotos selecionadas para deletar
   const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
-  const [managePhotosModalOpen, setManagePhotosModalOpen] = useState(false)
+  const [isRefreshingPhotosAfterUpload, setIsRefreshingPhotosAfterUpload] = useState(false)
 
   // Verificar se o usuário é o fotógrafo dono do álbum
   const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
@@ -607,98 +600,93 @@ export default function AlbumPageClient({ id }: { id: string }) {
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8">
-        {/* Botão para abrir modal Gerenciar Fotos - apenas para fotógrafo dono */}
+      <main className="w-full min-w-0 mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8 overflow-x-hidden">
+        {/* Gerenciar Fotos - inline na página para fotógrafo dono (como concorrente) */}
         {isOwner && (
-          <div className="mb-4 sm:mb-6">
-            <Button
-              variant="outline"
-              className="w-full sm:w-auto border-border bg-card hover:bg-secondary"
-              onClick={() => setManagePhotosModalOpen(true)}
-            >
-              <Settings2 className="h-4 w-4 shrink-0" />
-              Gerenciar Fotos
-              <Badge variant="secondary" className="ml-2 shrink-0">
-                {albumPhotos.length} no álbum
-              </Badge>
-            </Button>
-
-            <Dialog open={managePhotosModalOpen} onOpenChange={setManagePhotosModalOpen}>
-              <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg">
-                <DialogHeader>
-                  <DialogTitle>Gerenciar Fotos</DialogTitle>
-                  <DialogDescription>
-                    Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 pt-2">
-                  <PhotoUpload
-                    albumId={id}
-                    onUploadSuccess={async () => {
-                      try {
-                        if (album) {
-                          const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
-                          setAlbumPhotos(photos)
-                        }
-                      } catch (error) {
-                        console.error("Error reloading photos:", error)
+          <Card className="mb-4 sm:mb-6 border-border bg-card w-full min-w-0 overflow-hidden">
+            <CardContent className="p-4 sm:p-6 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-4 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2 truncate min-w-0">
+                  <Settings2 className="h-5 w-5 shrink-0" />
+                  Fotos ({albumPhotos.length})
+                </h2>
+                <Badge variant="secondary" className="text-xs">
+                  no álbum
+                </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes.
+              </p>
+              <div className="space-y-4">
+                <PhotoUpload
+                  albumId={id}
+                  onUploadSuccess={async () => {
+                    setIsRefreshingPhotosAfterUpload(true)
+                    try {
+                      if (album) {
+                        const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
+                        setAlbumPhotos(photos)
                       }
-                    }}
-                  />
-                  {albumPhotos.length > 0 && (
-                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 border-t border-border pt-4">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
-                          onClick={handleSelectAllPhotos}
-                          disabled={selectedPhotosForDelete.size === albumPhotos.length}
-                        >
-                          Selecionar Todas
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
-                          onClick={handleDeselectAllPhotos}
-                          disabled={selectedPhotosForDelete.size === 0}
-                        >
-                          Desmarcar Todas
-                        </Button>
-                        {selectedPhotosForDelete.size > 0 && (
-                          <Badge variant="secondary" className="text-xs shrink-0">
-                            {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
-                          </Badge>
-                        )}
-                      </div>
+                    } catch (error) {
+                      console.error("Error reloading photos:", error)
+                    } finally {
+                      setIsRefreshingPhotosAfterUpload(false)
+                    }
+                  }}
+                />
+                {albumPhotos.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 border-t border-border pt-4">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
+                        onClick={handleSelectAllPhotos}
+                        disabled={selectedPhotosForDelete.size === albumPhotos.length}
+                      >
+                        Selecionar Todas
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
+                        onClick={handleDeselectAllPhotos}
+                        disabled={selectedPhotosForDelete.size === 0}
+                      >
+                        Desmarcar Todas
+                      </Button>
                       {selectedPhotosForDelete.size > 0 && (
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="text-xs sm:text-sm h-8 sm:h-9 px-3 sm:px-4 w-full sm:w-auto"
-                          onClick={handleDeleteAllSelected}
-                          disabled={isDeleting !== null}
-                        >
-                          {isDeleting !== null ? (
-                            <>
-                              <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
-                              Deletando...
-                            </>
-                          ) : (
-                            <>
-                              <Trash2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                              Apagar Selecionadas ({selectedPhotosForDelete.size})
-                            </>
-                          )}
-                        </Button>
+                        <Badge variant="secondary" className="text-xs shrink-0">
+                          {selectedPhotosForDelete.size} selecionada{selectedPhotosForDelete.size !== 1 ? "s" : ""}
+                        </Badge>
                       )}
                     </div>
-                  )}
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
+                    {selectedPhotosForDelete.size > 0 && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="text-xs sm:text-sm h-8 sm:h-9 px-3 sm:px-4 w-full sm:w-auto"
+                        onClick={handleDeleteAllSelected}
+                        disabled={isDeleting !== null}
+                      >
+                        {isDeleting !== null ? (
+                          <>
+                            <Loader2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
+                            Deletando...
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 className="mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                            Apagar Selecionadas ({selectedPhotosForDelete.size})
+                          </>
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* Card de reconhecimento facial - apenas para cliente (não fotógrafo/admin) */}
@@ -778,8 +766,13 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </>
         )}
 
-        {/* Área da galeria com altura mínima fixa para não escalar com 0 vs N fotos */}
+        {/* Fotos carregadas no álbum (abaixo do envio para o dono) */}
         <div className="min-h-[320px] md:min-h-[400px] flex flex-col">
+          {isOwner && (
+            <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">
+              Fotos carregadas no álbum
+            </h2>
+          )}
           <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
             {/* Badges de informações - à esquerda no desktop, acima no mobile */}
             <div className="flex items-center gap-1.5 sm:gap-2">
@@ -883,11 +876,25 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
           {displayPhotos.length === 0 && (
             <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-              <ImageIcon className="h-12 w-12 text-muted-foreground" />
-              <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Não encontramos fotos com seu rosto neste álbum
-              </p>
+              {isRefreshingPhotosAfterUpload ? (
+                <>
+                  <Loader2 className="h-12 w-12 text-muted-foreground animate-spin" />
+                  <h3 className="mt-4 font-medium">Atualizando fotos...</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    As fotos enviadas aparecerão aqui em instantes.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <ImageIcon className="h-12 w-12 text-muted-foreground" />
+                  <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {facialResults.length > 0
+                      ? "Não encontramos fotos com seu rosto neste álbum"
+                      : "Este álbum ainda não tem fotos. Envie as primeiras acima."}
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
