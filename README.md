@@ -133,6 +133,11 @@ http://localhost:8000/openapi.json
 
 **Observação**: A documentação é gerada automaticamente a partir das docstrings e anotações de tipo das funções do FastAPI. Todas as melhorias na documentação (summaries, descrições de parâmetros, etc.) são refletidas automaticamente na interface Swagger.
 
+## Deploy e produção
+
+- **Script de deploy:** `./deploy-to-production.sh` (configura e sobe o projeto no servidor).
+- **HTTPS, certificados e CORS em produção:** ver **[PRODUCTION.md](PRODUCTION.md)** — descreve o que foi configurado no servidor (Let's Encrypt, Nginx no host, CORS) e como corrigir se HTTPS ou CORS voltarem a falhar.
+
 ## Segurança
 
 - JWT para autenticação
