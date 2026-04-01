@@ -156,7 +156,10 @@ async def edit_image_async(
 
     storage = StorageService()
     token = str(uuid4())
-    input_path = storage.upload_photo_ai_input(token, image_bytes)
+    try:
+        input_path = storage.upload_photo_ai_input(token, image_bytes)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     ar = process_photo_ai_edit.delay(
         input_path,
         body.prompt or "Improve lighting, colors and contrast",

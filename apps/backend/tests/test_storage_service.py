@@ -1,341 +1,215 @@
 """Testes para StorageService"""
 
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 from io import BytesIO
-import httpx
 
+from botocore.exceptions import ClientError
+
+from app.services.storage_factory import PublicUrlConfig
 from app.services.storage_service import StorageService
+
+
+def _cfg(*, bucket: str = "test-bucket", endpoint: str | None = "https://s3.tebi.io", region: str = "us-east-1"):
+    return PublicUrlConfig(
+        bucket_name=bucket,
+        region=region,
+        storage_public_base_url=None,
+        endpoint_url=endpoint,
+    )
 
 
 class TestStorageService:
     """Testes para StorageService"""
 
-    @patch('app.services.storage_service.boto3')
-    @patch('app.services.storage_service.httpx')
-    def test_upload_photo_success(self, mock_httpx, mock_boto3):
-        """Testa upload de foto com sucesso"""
-        # Mock do boto3
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_upload_photo_success(self, mock_build):
         mock_client = Mock()
-        mock_client.generate_presigned_url.return_value = "https://presigned-url.com/upload"
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
 
-        # Mock do httpx
-        mock_httpx_client = Mock()
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.raise_for_status = Mock()
-        mock_httpx_client.put.return_value = mock_response
-        mock_httpx.Client.return_value.__enter__.return_value = mock_httpx_client
+        service = StorageService()
+        file_content = BytesIO(b"fake_image_content")
+        result = service.upload_photo(
+            album_id=uuid4(),
+            album_name="Test Album",
+            photo_id=uuid4(),
+            file_content=file_content,
+            filename="test.jpg",
+            is_watermark=False,
+        )
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
+        assert result.startswith("s3://test-bucket/photos/")
+        assert "test_album" in result.lower()
+        mock_client.upload_fileobj.assert_called_once()
+        args, kwargs = mock_client.upload_fileobj.call_args
+        fileobj, bucket, key = args[0], args[1], args[2]
+        assert bucket == "test-bucket"
+        assert "photos/" in key
+        assert fileobj.getvalue() == b"fake_image_content"
+        assert kwargs.get("ExtraArgs") == {"ContentType": "image/jpeg"}
 
-            service = StorageService()
-            file_content = BytesIO(b"fake_image_content")
-            result = service.upload_photo(
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_upload_photo_no_bucket(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (mock_client, "", _cfg(bucket=""))
+
+        service = StorageService()
+        assert service.bucket_name == ""
+
+        with pytest.raises(ValueError, match="S3 bucket não configurado"):
+            service.upload_photo(
                 album_id=uuid4(),
                 album_name="Test Album",
                 photo_id=uuid4(),
-                file_content=file_content,
+                file_content=BytesIO(b"content"),
                 filename="test.jpg",
-                is_watermark=False
             )
 
-            assert result.startswith("s3://test-bucket/photos/")
-            assert "test_album" in result.lower()
-            assert mock_client.generate_presigned_url.called
-            assert mock_httpx_client.put.called
-
-    def test_upload_photo_no_bucket(self):
-        """Testa upload quando bucket não está configurado"""
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = ""
-            mock_settings.s3_endpoint_url = None
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
-
-            service = StorageService()
-            # O bucket_name é definido no __init__ a partir de settings
-            # Se settings.s3_bucket_name for "", então bucket_name será ""
-            assert service.bucket_name == ""
-
-            with pytest.raises(ValueError, match="S3 bucket não configurado"):
-                service.upload_photo(
-                    album_id=uuid4(),
-                    album_name="Test Album",
-                    photo_id=uuid4(),
-                    file_content=BytesIO(b"content"),
-                    filename="test.jpg"
-                )
-
-    @patch('app.services.storage_service.boto3')
-    @patch('app.services.storage_service.httpx')
-    def test_upload_photo_httpx_error(self, mock_httpx, mock_boto3):
-        """Testa tratamento de erro do httpx"""
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_upload_photo_access_denied(self, mock_build):
         mock_client = Mock()
-        mock_client.generate_presigned_url.return_value = "https://presigned-url.com/upload"
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
-
-        mock_httpx_client = Mock()
-        mock_request = Mock()
-        mock_request.url = "https://presigned-url.com/upload"
-        mock_response = Mock()
-        mock_response.status_code = 500
-        mock_httpx_error = httpx.HTTPStatusError(
-            "Error",
-            request=mock_request,
-            response=mock_response
+        mock_client.upload_fileobj.side_effect = ClientError(
+            {"Error": {"Code": "AccessDenied", "Message": "denied"}}, "PutObject"
         )
-        mock_httpx_client.put.side_effect = mock_httpx_error
-        mock_httpx.Client.return_value.__enter__.return_value = mock_httpx_client
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
+        service = StorageService()
 
-            service = StorageService()
+        with pytest.raises(PermissionError, match="R2 recusou escrita"):
+            service.upload_photo(
+                album_id=uuid4(),
+                album_name="Test Album",
+                photo_id=uuid4(),
+                file_content=BytesIO(b"content"),
+                filename="test.jpg",
+            )
 
-            # O código captura HTTPStatusError e lança Exception com mensagem
-            with pytest.raises(Exception):
-                service.upload_photo(
-                    album_id=uuid4(),
-                    album_name="Test Album",
-                    photo_id=uuid4(),
-                    file_content=BytesIO(b"content"),
-                    filename="test.jpg"
-                )
-
-    @patch('app.services.storage_service.boto3')
-    def test_get_presigned_url_success(self, mock_boto3):
-        """Testa geração de URL pré-assinada"""
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_presigned_url_success(self, mock_build):
         mock_client = Mock()
         mock_client.generate_presigned_url.return_value = "https://presigned-url.com/photo.jpg"
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
+        service = StorageService()
+        result = service.get_presigned_url(s3_path="s3://test-bucket/photos/test.jpg", expiration=3600)
 
-            service = StorageService()
-            result = service.get_presigned_url(
-                s3_path="s3://test-bucket/photos/test.jpg",
-                expiration=3600
-            )
+        assert result == "https://presigned-url.com/photo.jpg"
+        assert mock_client.generate_presigned_url.called
 
-            assert result == "https://presigned-url.com/photo.jpg"
-            assert mock_client.generate_presigned_url.called
-
-    @patch('app.services.storage_service.boto3')
-    def test_get_presigned_url_invalid_path(self, mock_boto3):
-        """Testa geração de URL com path inválido"""
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_presigned_url_invalid_path(self, mock_build):
         mock_client = Mock()
-        # Simular erro ao processar path inválido
         mock_client.generate_presigned_url.side_effect = Exception("Invalid path")
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
+        service = StorageService()
 
-            service = StorageService()
-            
-            # Deve tratar o erro e retornar None ou lançar exceção
-            try:
-                result = service.get_presigned_url(
-                    s3_path="invalid_path",
-                    expiration=3600
-                )
-                # Se não lançou exceção, pode retornar None ou string vazia
-                assert result is None or result == ""
-            except Exception:
-                # Ou pode lançar exceção, o que também é válido
-                pass
+        try:
+            result = service.get_presigned_url(s3_path="invalid_path", expiration=3600)
+            assert result is None or result == ""
+        except Exception:
+            pass
 
-    @patch('app.services.storage_service.boto3')
-    def test_delete_photo_success(self, mock_boto3):
-        """Testa deleção de foto do storage"""
-        mock_resource = Mock()
-        mock_bucket = Mock()
-        mock_resource.Bucket.return_value = mock_bucket
-        mock_boto3.Session.return_value.resource.return_value = mock_resource
-
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
-
-            service = StorageService()
-            service.delete_photo("s3://test-bucket/photos/test.jpg")
-
-            # Verificar que delete foi chamado
-            assert mock_bucket.Object.called or hasattr(mock_bucket, 'delete_objects')
-
-    @patch('app.services.storage_service.boto3')
-    def test_delete_photo_invalid_path(self, mock_boto3):
-        """Testa deleção com path inválido"""
-        mock_resource = Mock()
-        mock_boto3.Session.return_value.resource.return_value = mock_resource
-
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
-
-            service = StorageService()
-            # Não deve lançar exceção, apenas não fazer nada ou logar erro
-            service.delete_photo("invalid_path")
-
-    @patch('app.services.storage_service.boto3')
-    def test_aws_s3_fallback(self, mock_boto3):
-        """Testa uso de AWS S3 quando endpoint_url não está configurado"""
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_delete_photo_success(self, mock_build):
         mock_client = Mock()
-        mock_boto3.client.return_value = mock_client
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "test-bucket"
-            mock_settings.s3_endpoint_url = None  # Sem endpoint = AWS S3
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "test_key"
-            mock_settings.s3_secret_access_key = "test_secret"
+        service = StorageService()
+        service.delete_photo("s3://test-bucket/photos/test.jpg")
 
-            service = StorageService()
+        mock_client.delete_object.assert_called_once_with(Bucket="test-bucket", Key="photos/test.jpg")
 
-            # Verificar que boto3.client foi chamado (não Session.resource)
-            assert mock_boto3.client.called
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_delete_photo_invalid_path(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
 
-    @patch('app.services.storage_service.boto3')
-    def test_get_presigned_url_key_only(self, mock_boto3):
-        """get_presigned_url com path só key (sem s3://) usa bucket configurado."""
+        service = StorageService()
+        service.delete_photo("invalid_path")
+        mock_client.delete_object.assert_called_once_with(Bucket="test-bucket", Key="invalid_path")
+
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_presigned_url_key_only(self, mock_build):
         mock_client = Mock()
         mock_client.generate_presigned_url.return_value = "https://presigned.com/photo"
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_build.return_value = (mock_client, "my-bucket", _cfg(bucket="my-bucket"))
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "my-bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "k"
-            mock_settings.s3_secret_access_key = "s"
+        service = StorageService()
+        result = service.get_presigned_url(s3_path="photos/album/photo.jpg", expiration=1800)
+        assert result == "https://presigned.com/photo"
+        call_kw = mock_client.generate_presigned_url.call_args[1]
+        assert call_kw["Params"]["Bucket"] == "my-bucket"
+        assert call_kw["Params"]["Key"] == "photos/album/photo.jpg"
 
-            service = StorageService()
-            result = service.get_presigned_url(
-                s3_path="photos/album/photo.jpg",
-                expiration=1800
-            )
-            assert result == "https://presigned.com/photo"
-            call_kw = mock_client.generate_presigned_url.call_args[1]
-            assert call_kw["Params"]["Bucket"] == "my-bucket"
-            assert call_kw["Params"]["Key"] == "photos/album/photo.jpg"
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_public_url_tebi(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (mock_client, "bucket", _cfg(bucket="bucket"))
 
-    @patch('app.services.storage_service.boto3')
-    def test_get_public_url_tebi(self, mock_boto3):
-        """get_public_url com endpoint Tebi monta URL do endpoint."""
-        mock_boto3.Session.return_value.resource.return_value.meta.client = Mock()
+        service = StorageService()
+        result = service.get_public_url("s3://bucket/photos/path.jpg")
+        assert result == "https://s3.tebi.io/bucket/photos/path.jpg"
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "k"
-            mock_settings.s3_secret_access_key = "s"
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_public_url_aws(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (
+            mock_client,
+            "my-bucket",
+            PublicUrlConfig(bucket_name="my-bucket", region="us-east-1", endpoint_url=None),
+        )
 
-            service = StorageService()
-            result = service.get_public_url("s3://bucket/photos/path.jpg")
-            assert result == "https://s3.tebi.io/bucket/photos/path.jpg"
+        service = StorageService()
+        result = service.get_public_url("s3://my-bucket/photos/path.jpg")
+        assert "my-bucket" in result
+        assert "s3" in result and "amazonaws" in result
 
-    @patch('app.services.storage_service.boto3')
-    def test_get_public_url_aws(self, mock_boto3):
-        """get_public_url sem endpoint (AWS) monta URL S3 padrão."""
-        mock_boto3.client.return_value = Mock()
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_public_url_custom_base(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (
+            mock_client,
+            "b",
+            PublicUrlConfig(
+                bucket_name="b",
+                region="auto",
+                storage_public_base_url="https://cdn.example.com",
+                endpoint_url="https://xxx.r2.cloudflarestorage.com",
+            ),
+        )
+        service = StorageService()
+        assert service.get_public_url("s3://b/photos/x.jpg") == "https://cdn.example.com/photos/x.jpg"
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "my-bucket"
-            mock_settings.s3_endpoint_url = None
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "k"
-            mock_settings.s3_secret_access_key = "s"
-
-            service = StorageService()
-            result = service.get_public_url("s3://my-bucket/photos/path.jpg")
-            assert "my-bucket" in result
-            assert "s3" in result and "amazonaws" in result
-
-    @patch('app.services.storage_service.boto3')
-    def test_download_file_success(self, mock_boto3):
-        """download_file retorna bytes do objeto S3."""
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_download_file_success(self, mock_build):
         mock_client = Mock()
         mock_client.get_object.return_value = {"Body": BytesIO(b"file_content")}
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_build.return_value = (mock_client, "bucket", _cfg(bucket="bucket"))
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "k"
-            mock_settings.s3_secret_access_key = "s"
+        service = StorageService()
+        result = service.download_file("s3://bucket/photos/photo.jpg")
+        assert result == b"file_content"
+        mock_client.get_object.assert_called_once_with(Bucket="bucket", Key="photos/photo.jpg")
 
-            service = StorageService()
-            result = service.download_file("s3://bucket/photos/photo.jpg")
-            assert result == b"file_content"
-            mock_client.get_object.assert_called_once_with(Bucket="bucket", Key="photos/photo.jpg")
-
-    @patch('app.services.storage_service.boto3')
-    def test_download_file_no_such_key(self, mock_boto3):
-        """download_file lança FileNotFoundError quando objeto não existe."""
-        from botocore.exceptions import ClientError
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_download_file_no_such_key(self, mock_build):
         err = ClientError({"Error": {"Code": "NoSuchKey", "Message": "Not found"}}, "GetObject")
         mock_client = Mock()
         mock_client.get_object.side_effect = err
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_build.return_value = (mock_client, "bucket", _cfg(bucket="bucket"))
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "k"
-            mock_settings.s3_secret_access_key = "s"
+        service = StorageService()
+        with pytest.raises(FileNotFoundError, match="não encontrado"):
+            service.download_file("s3://bucket/missing.jpg")
 
-            service = StorageService()
-            with pytest.raises(FileNotFoundError, match="não encontrado"):
-                service.download_file("s3://bucket/missing.jpg")
-
-    @patch('app.services.storage_service.boto3')
-    def test_delete_photo_client_error_returns_false(self, mock_boto3):
-        """delete_photo retorna False em ClientError."""
-        from botocore.exceptions import ClientError
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_delete_photo_client_error_returns_false(self, mock_build):
         mock_client = Mock()
-        mock_client.delete_object.side_effect = ClientError(
-            {"Error": {"Code": "AccessDenied"}}, "DeleteObject"
-        )
-        mock_boto3.Session.return_value.resource.return_value.meta.client = mock_client
+        mock_client.delete_object.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "DeleteObject")
+        mock_build.return_value = (mock_client, "bucket", _cfg(bucket="bucket"))
 
-        with patch('app.services.storage_service.settings') as mock_settings:
-            mock_settings.s3_bucket_name = "bucket"
-            mock_settings.s3_endpoint_url = "https://s3.tebi.io"
-            mock_settings.s3_region = "us-east-1"
-            mock_settings.s3_access_key_id = "k"
-            mock_settings.s3_secret_access_key = "s"
-
-            service = StorageService()
-            result = service.delete_photo("s3://bucket/photos/photo.jpg")
-            assert result is False
+        service = StorageService()
+        result = service.delete_photo("s3://bucket/photos/photo.jpg")
+        assert result is False

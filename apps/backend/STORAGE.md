@@ -1,87 +1,71 @@
 # Armazenamento de Fotos
 
-Este documento descreve a estratégia de armazenamento de fotos da plataforma.
+A fábrica em `app/services/storage_factory.py` escolhe o cliente S3 sem acoplar o código a um provedor.
 
-## Estratégia de Armazenamento
+## Variáveis principais (Cloudflare R2)
 
-### Fase Atual: Tebi
-- **Tebi** é um serviço de armazenamento compatível com S3
-- Usado para desenvolvimento e produção inicial
-- Configuração via variáveis de ambiente
-
-### Fase Futura: AWS S3
-- Migração planejada para **AWS S3**
-- Mesma interface (S3-compatible), apenas mudança de configuração
-- Sem necessidade de alterações no código
-
-## Estrutura de Armazenamento
-
-As fotos são organizadas da seguinte forma:
-
-```
-s3://bucket-name/
-  photos/
-    {album_id}/
-      {photo_id}/
-        original.jpg    # Foto original (PRIVADA - apenas após compra)
-        watermark.jpg   # Foto com watermark (PÚBLICA - para preview)
-```
-
-## Configuração
-
-### Variáveis de Ambiente
+Mesmos nomes que no **tubequant** (`R2_ACCOUNT_ID`, chaves, bucket). O cliente boto3 usa `service_name="s3"`, `region_name="auto"` e `https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com`.
 
 ```bash
-# Para Tebi
-# Endpoint oficial do Tebi: https://s3.tebi.io
-# Documentação: https://docs.tebi.io/guides/python-boto3
-S3_ENDPOINT_URL=https://s3.tebi.io
-S3_ACCESS_KEY_ID=your-access-key
-S3_SECRET_ACCESS_KEY=your-secret-key
-S3_BUCKET_NAME=photo-events-bucket
-S3_REGION=us-east-1
+STORAGE_PROVIDER=auto   # ou r2
 
-# Para AWS S3 (futuro)
-# Deixe S3_ENDPOINT_URL vazio
-S3_ACCESS_KEY_ID=your-aws-access-key
-S3_SECRET_ACCESS_KEY=your-aws-secret-key
-S3_BUCKET_NAME=photo-events-bucket
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET_NAME=registraae-r2
+
+# Opcional: domínio público (r2.dev / custom domain) para watermark em preview
+STORAGE_PUBLIC_BASE_URL=https://pub-xxxxx.r2.dev
+```
+
+`GENERATED_IMAGES_STORAGE_PATH` / `GENERATED_VIDEOS_STORAGE_PATH` existem no settings por alinhar ao tubequant; o upload de fotos da plataforma não usa disco local para isso.
+
+### Ordem em `STORAGE_PROVIDER=auto`
+
+1. **R2** — as quatro variáveis acima (igual ao tubequant `apps/api/.env.example`)
+2. **S3-compatible** — se `S3_ENDPOINT_URL` estiver definido (ex.: MinIO)
+3. **AWS S3** — sem endpoint customizado
+
+Com R2 completo, `S3_ENDPOINT_URL` vazio é o esperado.
+
+## AWS ou MinIO (opcional)
+
+```bash
+STORAGE_PROVIDER=aws
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_BUCKET_NAME=...
 S3_REGION=us-east-1
 ```
 
-## Tipos de Fotos
+```bash
+STORAGE_PROVIDER=s3_compatible
+S3_ENDPOINT_URL=https://minio.exemplo.com:9000
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_BUCKET_NAME=...
+S3_REGION=us-east-1
+```
 
-### Foto Original
-- **Privada**: Apenas acessível após compra
-- Armazenada em: `photos/{album_id}/{photo_id}/original.jpg`
-- Acesso via URL pré-assinada (temporária)
+## Estrutura no bucket
 
-### Foto com Watermark
-- **Pública**: Visível para todos (preview)
-- Armazenada em: `photos/{album_id}/{photo_id}/watermark.jpg`
-- Acesso via URL pública direta
+```
+photos/{album_safe}/{photo_id}/original.jpg
+photos/{album_safe}/{photo_id}/watermark.jpg
+staging/{photo_id}/raw.{ext}
+```
 
-## Serviço de Storage
+## `StorageService`
 
-O `StorageService` (`app/services/storage_service.py`) fornece:
-
-- `upload_photo()`: Upload de fotos (original e watermark)
-- `get_presigned_url()`: Gera URL temporária para fotos privadas
-- `get_public_url()`: Gera URL pública para fotos com watermark
-- `delete_photo()`: Remove fotos do storage
-
-## Migração Tebi → AWS S3
-
-A migração é simples:
-
-1. Atualizar variáveis de ambiente
-2. Remover `S3_ENDPOINT_URL` (ou deixar vazio)
-3. Atualizar credenciais para AWS
-4. O código continua funcionando sem alterações
+`app/services/storage_service.py`: **upload com `upload_fileobj` (boto3)**, como no tubequant `generated_image_storage` com R2. Leituras podem usar `get_presigned_url`; `get_public_url` usa `STORAGE_PUBLIC_BASE_URL` quando definido.
 
 ## Segurança
 
-- Fotos originais são **sempre privadas**
-- Apenas URLs pré-assinadas (temporárias) para acesso
-- Fotos com watermark são públicas para preview
-- ACL configurado automaticamente no upload
+- Originais: URL pré-assinada.
+- Watermark público: configure domínio R2 público + `STORAGE_PUBLIC_BASE_URL`.
+
+## Nota sobre `.env` do frontend
+
+Chaves R2 só são lidas pelo **backend** (`apps/backend/.env` ou variáveis do Docker do serviço API/worker). O ficheiro `apps/frontend/.env` não deve conter segredos de storage.
+
+A variável `GENERATED_IMAGES_STORAGE_PATH` pertence ao projeto **tubequant** (imagens geradas em disco); **não** é usada neste backend — pode remover do `.env` para evitar confusão.
