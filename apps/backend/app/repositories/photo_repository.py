@@ -1,7 +1,9 @@
-from sqlalchemy.orm import Session, selectinload
-from sqlalchemy import select
 from uuid import UUID
-from app.models.photo import Photo
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.models.photo import Photo, PhotoProcessingStatus
 
 
 class PhotoRepository:
@@ -18,14 +20,31 @@ class PhotoRepository:
         stmt = select(Photo).where(Photo.album_id == album_id)
         return list(self.db.scalars(stmt).all())
 
-    def create(self, photo: Photo) -> Photo:
-        """Cria uma nova foto"""
+    def save(self, photo: Photo) -> Photo:
+        """Cria ou atualiza foto."""
         self.db.add(photo)
         self.db.commit()
         self.db.refresh(photo)
-        # Expirar relacionamentos para evitar recursão na serialização
-        self.db.expire(photo, ['album', 'order_items'])
+        self.db.expire(photo, ["album", "order_items"])
         return photo
+
+    def create(self, photo: Photo) -> Photo:
+        """Cria uma nova foto"""
+        return self.save(photo)
+
+    def claim_photo_for_processing(self, photo_id: UUID) -> bool:
+        """pending → processing (uma linha). Retorna True se esta instância ganhou o job."""
+        stmt = (
+            update(Photo)
+            .where(
+                Photo.id == photo_id,
+                Photo.processing_status == PhotoProcessingStatus.PENDING.value,
+            )
+            .values(processing_status=PhotoProcessingStatus.PROCESSING.value)
+        )
+        result = self.db.execute(stmt)
+        self.db.commit()
+        return result.rowcount > 0
 
     def delete(self, photo: Photo) -> None:
         """Deleta uma foto"""

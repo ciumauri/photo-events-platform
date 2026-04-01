@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: str = "http://localhost:3000"
 
+    # Celery (Redis como broker; vazio = upload síncrono no processo da API)
+    celery_broker_url: str = ""
+    celery_result_backend: str = ""
+
+    @property
+    def celery_configured(self) -> bool:
+        return bool(self.celery_broker_url and self.celery_broker_url.strip())
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Converte cors_origins string em lista"""

@@ -304,3 +304,91 @@ class StorageService:
         except ClientError as e:
             print(f"Erro ao deletar foto: {str(e)}")
             return False
+
+    def upload_staging(self, photo_id: UUID, file_content: bytes, filename: str) -> str:
+        """
+        Grava o ficheiro bruto antes do worker processar (original bytes).
+        Chave: staging/{photo_id}/raw.{ext}
+        """
+        if not self.bucket_name:
+            raise ValueError("S3 bucket não configurado")
+        file_ext = filename.split(".")[-1] if "." in filename else "jpg"
+        s3_key = f"staging/{photo_id}/raw.{file_ext}"
+        content_length = len(file_content)
+        presigned_url = self.s3_client.generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": self.bucket_name,
+                "Key": s3_key,
+                "ContentType": f"image/{file_ext}",
+            },
+            ExpiresIn=3600,
+        )
+        timeout = httpx.Timeout(300.0, connect=30.0)
+        with httpx.Client(timeout=timeout) as client:
+            response = client.put(
+                presigned_url,
+                content=file_content,
+                headers={
+                    "Content-Type": f"image/{file_ext}",
+                    "Content-Length": str(content_length),
+                },
+            )
+            response.raise_for_status()
+        return f"s3://{self.bucket_name}/{s3_key}"
+
+    def upload_photo_ai_input(self, token: str, file_content: bytes) -> str:
+        """Entrada para edição IA assíncrona: staging/photo-ai/{token}/input.jpg"""
+        if not self.bucket_name:
+            raise ValueError("S3 bucket não configurado")
+        s3_key = f"staging/photo-ai/{token}/input.jpg"
+        content_length = len(file_content)
+        presigned_url = self.s3_client.generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": self.bucket_name,
+                "Key": s3_key,
+                "ContentType": "image/jpeg",
+            },
+            ExpiresIn=3600,
+        )
+        timeout = httpx.Timeout(300.0, connect=30.0)
+        with httpx.Client(timeout=timeout) as client:
+            response = client.put(
+                presigned_url,
+                content=file_content,
+                headers={
+                    "Content-Type": "image/jpeg",
+                    "Content-Length": str(content_length),
+                },
+            )
+            response.raise_for_status()
+        return f"s3://{self.bucket_name}/{s3_key}"
+
+    def upload_job_output(self, job_id: str, file_content: bytes, suffix: str = "jpg") -> str:
+        """Armazena resultado de job (ex.: edição IA assíncrona). Chave: jobs/{job_id}/out.{suffix}"""
+        if not self.bucket_name:
+            raise ValueError("S3 bucket não configurado")
+        s3_key = f"jobs/{job_id}/out.{suffix}"
+        content_length = len(file_content)
+        presigned_url = self.s3_client.generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": self.bucket_name,
+                "Key": s3_key,
+                "ContentType": f"image/{suffix}",
+            },
+            ExpiresIn=3600,
+        )
+        timeout = httpx.Timeout(300.0, connect=30.0)
+        with httpx.Client(timeout=timeout) as client:
+            response = client.put(
+                presigned_url,
+                content=file_content,
+                headers={
+                    "Content-Type": f"image/{suffix}",
+                    "Content-Length": str(content_length),
+                },
+            )
+            response.raise_for_status()
+        return f"s3://{self.bucket_name}/{s3_key}"

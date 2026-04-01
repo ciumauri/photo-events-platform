@@ -26,6 +26,26 @@ services:
         reservations:
           memory: 256M
 
+  photo-events-redis:
+    image: redis:7-alpine
+    container_name: photo-events-redis
+    restart: always
+    expose:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - photo-events-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+
   photo-events-backend:
     build:
       context: ./apps/backend
@@ -53,11 +73,16 @@ services:
       - GOOGLE_OAUTH_REDIRECT_URI=${GOOGLE_OAUTH_REDIRECT_URI:-http://localhost:3000/auth/google/callback}
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
+      - CELERY_BROKER_URL=${PHOTO_EVENTS_CELERY_BROKER_URL:-redis://photo-events-redis:6379/0}
+      - CELERY_RESULT_BACKEND=${PHOTO_EVENTS_CELERY_RESULT_BACKEND:-redis://photo-events-redis:6379/1}
+      - HUGGINGFACE_TOKEN=${PHOTO_EVENTS_HUGGINGFACE_TOKEN:-}
     # SEGURANÇA: NÃO EXPOR PORTAS - apenas acesso interno via Nginx
     expose:
       - "8000"
     depends_on:
       photo-events-db:
+        condition: service_healthy
+      photo-events-redis:
         condition: service_healthy
     command: ["/app/start.sh"]
     networks:
@@ -75,6 +100,42 @@ services:
         reservations:
           memory: 512M
 
+  photo-events-worker:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: photo-events-worker
+    restart: always
+    working_dir: /app
+    environment:
+      - DATABASE_URL=postgresql://${PHOTO_EVENTS_POSTGRES_USER:-photo_events_user}:${PHOTO_EVENTS_POSTGRES_PASSWORD:-photo_events_password}@photo-events-db:5432/${PHOTO_EVENTS_POSTGRES_DB:-photo_events}
+      - SECRET_KEY=${PHOTO_EVENTS_SECRET_KEY:-your-secret-key-change-in-production}
+      - DEBUG=${PHOTO_EVENTS_DEBUG:-false}
+      - S3_ENDPOINT_URL=${PHOTO_EVENTS_S3_ENDPOINT_URL:-}
+      - S3_ACCESS_KEY_ID=${PHOTO_EVENTS_S3_ACCESS_KEY_ID:-}
+      - S3_SECRET_ACCESS_KEY=${PHOTO_EVENTS_S3_SECRET_ACCESS_KEY:-}
+      - S3_BUCKET_NAME=${PHOTO_EVENTS_S3_BUCKET_NAME:-}
+      - S3_REGION=${PHOTO_EVENTS_S3_REGION:-us-east-1}
+      - HUGGINGFACE_TOKEN=${PHOTO_EVENTS_HUGGINGFACE_TOKEN:-}
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app
+      - CELERY_BROKER_URL=${PHOTO_EVENTS_CELERY_BROKER_URL:-redis://photo-events-redis:6379/0}
+      - CELERY_RESULT_BACKEND=${PHOTO_EVENTS_CELERY_RESULT_BACKEND:-redis://photo-events-redis:6379/1}
+    depends_on:
+      photo-events-db:
+        condition: service_healthy
+      photo-events-redis:
+        condition: service_healthy
+    command: ["/bin/sh", "-c", "celery -A app.workers.celery_app worker -l info -Q photos,photo_ai --concurrency=2"]
+    networks:
+      - photo-events-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
+
   photo-events-nginx:
     image: nginx:alpine
     container_name: photo-events-nginx
@@ -89,6 +150,7 @@ services:
       - ./nginx/certbot/www:/var/www/certbot:ro
     depends_on:
       - photo-events-backend
+      - photo-events-worker
     networks:
       - photo-events-network
     healthcheck:

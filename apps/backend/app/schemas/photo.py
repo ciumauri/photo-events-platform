@@ -9,12 +9,15 @@ class PhotoResponse(BaseModel):
 
     id: UUID
     album_id: UUID
-    original_path: str
-    watermark_path: str
+    original_path: Optional[str] = None
+    watermark_path: Optional[str] = None
     thumbnail_path: Optional[str] = None
     watermark_url: Optional[str] = None  # URL para preview (com marca d'água pesada)
     thumbnail_url: Optional[str] = None  # URL para miniatura (degradada com watermark leve)
     ai_processed: Optional[bool] = False  # Se foi processada com IA
+    processing_status: Optional[str] = "ready"
+    processing_error: Optional[str] = None
+    celery_task_id: Optional[str] = None
     created_at: datetime
 
 
@@ -23,6 +26,8 @@ class PhotoUploadResponse(BaseModel):
 
     id: UUID
     album_id: UUID
-    watermark_url: Optional[str] = None  # URL pública para preview
+    watermark_url: Optional[str] = None  # URL pública para preview (após ready)
     ai_processed: Optional[bool] = False  # Se foi processada com IA
     created_at: datetime
+    processing_status: str = "ready"
+    celery_task_id: Optional[str] = None

@@ -21,6 +21,19 @@ services:
     networks:
       - photo-events-network
 
+  redis:
+    image: redis:7-alpine
+    container_name: photo-events-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - photo-events-network
+
   # Backend API
   backend:
     build:
@@ -45,10 +58,14 @@ services:
       - GOOGLE_OAUTH_CLIENT_SECRET=${GOOGLE_OAUTH_CLIENT_SECRET:-}
       - GOOGLE_OAUTH_REDIRECT_URI=${GOOGLE_OAUTH_REDIRECT_URI:-http://localhost:3000/auth/google/callback}
       - HUGGINGFACE_TOKEN=${HUGGINGFACE_TOKEN:-}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - ./apps/backend:/app
@@ -62,6 +79,36 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+
+  backend-worker:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: photo-events-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-photo_events_user}:${POSTGRES_PASSWORD:-photo_events_password}@postgres:5432/${POSTGRES_DB:-photo_events}
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-in-production}
+      - DEBUG=${DEBUG:-false}
+      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID:-}
+      - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - S3_REGION=${S3_REGION:-us-east-1}
+      - HUGGINGFACE_TOKEN=${HUGGINGFACE_TOKEN:-}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
+      - PYTHONPATH=/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./apps/backend:/app
+    command: >
+      sh -c "celery -A app.workers.celery_app worker -l info -Q photos,photo_ai --concurrency=2"
+    networks:
+      - photo-events-network
 
   # Frontend Next.js (Production Mode)
   frontend:
