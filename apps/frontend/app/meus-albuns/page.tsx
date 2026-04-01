@@ -18,6 +18,7 @@ import {
   Pencil,
   Upload,
   Trash2,
+  FolderPlus,
 } from 'lucide-react';
 import { fetchMyAlbums, deleteAlbum } from '@/lib/api';
 import type { Album } from '@/lib/types';
@@ -34,6 +35,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { fetchAlbumCategoryOptions, getCategoryLabel } from '@/lib/album-categories';
 
 export default function MeusAlbunsPage() {
   const { user } = useAuth();
@@ -46,6 +48,7 @@ export default function MeusAlbunsPage() {
   const [photoAIAlbumPhotos, setPhotoAIAlbumPhotos] = useState<any[]>([]);
   const [currentAlbum, setCurrentAlbum] = useState<Album | null>(null);
   const [albumToDelete, setAlbumToDelete] = useState<Album | null>(null);
+  const [parentForSubalbum, setParentForSubalbum] = useState<{ id: string; name: string } | null>(null);
 
   const loadAlbums = useCallback(async () => {
     try {
@@ -63,8 +66,17 @@ export default function MeusAlbunsPage() {
     loadAlbums();
   }, [loadAlbums]);
 
+  useEffect(() => {
+    fetchAlbumCategoryOptions().catch(() => {});
+  }, []);
+
   const myAlbums =
     user?.role === 'PHOTOGRAPHER' ? albums.filter((a) => a.photographerId === user.id) : [];
+
+  /** Só álbuns raiz: pastas internas em "Sessões e datas" ao abrir o álbum principal */
+  const rootAlbumsForList = myAlbums
+    .filter((a) => !a.parentAlbumId)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const handleConfirmDeleteAlbum = async () => {
     if (!albumToDelete) return;
@@ -103,6 +115,9 @@ export default function MeusAlbunsPage() {
               <p className="mt-1 text-muted-foreground">
                 Sua página. Crie, edite e envie fotos dos seus álbuns.
               </p>
+              <p className="mt-1 max-w-xl text-xs text-muted-foreground">
+                Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar, editar ou enviar fotos nelas.
+              </p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" asChild>
@@ -137,10 +152,17 @@ export default function MeusAlbunsPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {myAlbums.map((album) => (
-                <Card key={album.id} className="border-border bg-card">
-                  <div className="relative aspect-video overflow-hidden rounded-t-lg">
+            <div className="grid min-w-0 auto-rows-[1fr] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rootAlbumsForList.map((album) => {
+                const isFolderRoot = Boolean(album.allowsSubalbums);
+                const subCount = album.subalbumCount ?? 0;
+                const categoryLabel = getCategoryLabel(album.category);
+                return (
+                <Card
+                  key={album.id}
+                  className="border-border bg-card flex h-full min-h-0 w-full min-w-0 flex-col gap-0 overflow-hidden shadow-sm"
+                >
+                  <div className="relative aspect-video shrink-0 overflow-hidden">
                     <Image
                       src={album.coverImage || '/placeholder.svg'}
                       alt={album.name}
@@ -149,48 +171,93 @@ export default function MeusAlbunsPage() {
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
-                    <Badge className="absolute right-2 top-2 bg-brand text-white">
-                      {album.totalPhotos} fotos
+                    <Badge className="absolute right-2 top-2 z-10 bg-brand text-white border-0 shadow-sm">
+                      {isFolderRoot
+                        ? `${subCount} ${subCount === 1 ? 'pasta' : 'pastas'}`
+                        : `${album.totalPhotos} fotos`}
                     </Badge>
+                    {categoryLabel ? (
+                      <Badge className="absolute right-2 bottom-2 z-10 max-w-[calc(100%-1rem)] bg-brand text-white border-0 shadow-sm line-clamp-1">
+                        {categoryLabel}
+                      </Badge>
+                    ) : null}
                   </div>
-                  <CardContent className="p-4">
-                    <h3 className="font-semibold line-clamp-1">{album.name}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                  <CardContent className="flex min-h-0 flex-1 flex-col p-4">
+                    <div className="flex min-h-10 flex-wrap items-start gap-2">
+                      <h3 className="min-w-0 flex-1 font-semibold leading-snug line-clamp-2">
+                        {album.name}
+                      </h3>
+                      {album.allowsSubalbums ? (
+                        <Badge variant="outline" className="shrink-0 text-xs">
+                          Pasta
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">
                       {new Date(album.date).toLocaleDateString('pt-BR')} — {album.location}
                     </p>
-                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <Button variant="outline" size="sm" className="min-w-0 cursor-pointer" asChild>
-                        <Link href={`/album/${album.id}`} className="flex items-center justify-center gap-1">
-                          <ArrowUpRight className="h-4 w-4 shrink-0" />
-                          Ver
-                        </Link>
-                      </Button>
-                      <Button variant="outline" size="sm" className="min-w-0 cursor-pointer" onClick={() => setEditingAlbum(album)}>
-                        <Pencil className="h-4 w-4 shrink-0" />
-                        Editar
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-w-0 cursor-pointer"
-                        onClick={() => setUploadAlbumId(album.id)}
-                      >
-                        <Upload className="h-4 w-4 shrink-0" />
-                        Enviar
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-w-0 cursor-pointer hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => setAlbumToDelete(album)}
-                      >
-                        <Trash2 className="h-4 w-4 shrink-0" />
-                        Excluir
-                      </Button>
+                    <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-4">
+                      <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+                        <Button variant="outline" size="sm" className="min-w-0 w-full cursor-pointer px-1" asChild>
+                          <Link href={`/album/${album.id}`} className="flex items-center justify-center gap-1">
+                            <ArrowUpRight className="h-4 w-4 shrink-0" />
+                            Ver
+                          </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" className="min-w-0 w-full cursor-pointer px-1" onClick={() => setEditingAlbum(album)}>
+                          <Pencil className="h-4 w-4 shrink-0" />
+                          Editar
+                        </Button>
+                        {isFolderRoot ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-w-0 w-full cursor-not-allowed px-1 opacity-60"
+                            disabled
+                            title="Envie fotos apenas dentro de uma pasta"
+                          >
+                            <Upload className="h-4 w-4 shrink-0" />
+                            Enviar
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-w-0 w-full cursor-pointer px-1"
+                            onClick={() => setUploadAlbumId(album.id)}
+                          >
+                            <Upload className="h-4 w-4 shrink-0" />
+                            Enviar
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="min-w-0 w-full cursor-pointer px-1 hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setAlbumToDelete(album)}
+                        >
+                          <Trash2 className="h-4 w-4 shrink-0" />
+                          Excluir
+                        </Button>
+                      </div>
+                      {isFolderRoot ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full shrink-0"
+                          onClick={() => setParentForSubalbum({ id: album.id, name: album.name })}
+                        >
+                          <FolderPlus className="mr-2 h-4 w-4" />
+                          Nova pasta
+                        </Button>
+                      ) : (
+                        <div className="h-9 shrink-0 sm:h-10" aria-hidden />
+                      )}
                     </div>
                   </CardContent>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           )}
         </main>
@@ -208,6 +275,16 @@ export default function MeusAlbunsPage() {
         onOpenChange={(open) => !open && setEditingAlbum(null)}
         editingAlbum={editingAlbum}
         onSuccess={handleAlbumSuccess}
+      />
+
+      <AlbumFormDialog
+        open={!!parentForSubalbum}
+        onOpenChange={(open) => !open && setParentForSubalbum(null)}
+        parentForSubalbum={parentForSubalbum}
+        onSuccess={(alb) => {
+          handleAlbumSuccess(alb);
+          setParentForSubalbum(null);
+        }}
       />
 
       {/* Enviar fotos */}
@@ -241,7 +318,13 @@ export default function MeusAlbunsPage() {
         title="Excluir álbum"
         description={
           albumToDelete
-            ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"? Esta ação não pode ser desfeita.`
+            ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"?${
+                (albumToDelete.subalbumCount ?? 0) > 0
+                  ? (albumToDelete.subalbumCount ?? 0) === 1
+                    ? ' A pasta interna também será excluída.'
+                    : ` As ${albumToDelete.subalbumCount} pastas também serão excluídas.`
+                  : ''
+              } Esta ação não pode ser desfeita.`
             : ''
         }
         confirmText="Excluir"

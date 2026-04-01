@@ -13,6 +13,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 342,
     pricePerPhoto: 15,
     category: 'casamento',
+    categoryGroup: 'casamento',
   },
   {
     id: '2',
@@ -26,6 +27,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 856,
     pricePerPhoto: 12,
     category: 'formatura',
+    categoryGroup: 'formatura',
   },
   {
     id: '3',
@@ -39,6 +41,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 245,
     pricePerPhoto: 10,
     category: 'festa',
+    categoryGroup: 'festas',
   },
   {
     id: '4',
@@ -52,6 +55,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 428,
     pricePerPhoto: 8,
     category: 'corporativo',
+    categoryGroup: 'corporativo',
   },
 ]
 

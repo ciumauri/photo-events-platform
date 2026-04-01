@@ -37,26 +37,14 @@ def list_photographer_albums_by_slug(slug: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Fotógrafo não encontrado")
     album_service = AlbumService(db)
     albums = album_service.list_albums_by_photographer(user.id)
-    result = []
-    for album in albums:
-        album_dict = {
-            "id": album.id,
-            "photographer_id": album.photographer_id,
-            "photographer_slug": _photographer_slug(album.photographer),
-            "name": album.name,
-            "date": album.date,
-            "status": album.status,
-            "location": album.location,
-            "cover_image": album_service.get_resolved_cover_image(album, _storage),
-            "category": album.category,
-            "price_per_photo": album.price_per_photo,
-            "allow_free_download": album.allow_free_download,
-            "allow_progressive_discount": album.allow_progressive_discount,
-            "created_at": album.created_at,
-            "total_photos": album_service._get_photo_count(album.id),
-        }
-        result.append(AlbumResponse(**album_dict))
-    return result
+    return [
+        AlbumResponse(
+            **album_service.build_album_response_dict(
+                album, _storage, _photographer_slug(album.photographer)
+            )
+        )
+        for album in albums
+    ]
 
 
 @router.get("/{photographer_id}", response_model=PhotographerPublicProfile)
@@ -102,24 +90,11 @@ def list_photographer_albums(
 
     album_service = AlbumService(db)
     albums = album_service.list_albums_by_photographer(photographer_uuid)
-
-    result = []
-    for album in albums:
-        album_dict = {
-            "id": album.id,
-            "photographer_id": album.photographer_id,
-            "photographer_slug": _photographer_slug(album.photographer),
-            "name": album.name,
-            "date": album.date,
-            "status": album.status,
-            "location": album.location,
-            "cover_image": album_service.get_resolved_cover_image(album, _storage),
-            "category": album.category,
-            "price_per_photo": album.price_per_photo,
-            "allow_free_download": album.allow_free_download,
-            "allow_progressive_discount": album.allow_progressive_discount,
-            "created_at": album.created_at,
-            "total_photos": album_service._get_photo_count(album.id),
-        }
-        result.append(AlbumResponse(**album_dict))
-    return result
+    return [
+        AlbumResponse(
+            **album_service.build_album_response_dict(
+                album, _storage, _photographer_slug(album.photographer)
+            )
+        )
+        for album in albums
+    ]

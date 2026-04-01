@@ -23,9 +23,17 @@ export interface Album {
   photographerSlug: string // nick na URL: registraae.com/fotografo
   totalPhotos: number
   pricePerPhoto: number
+  /** Slug da opção do catálogo (ex.: mountain-bike); exibido no card/form. */
   category: string
+  /** Slug agregado para chips (corrida, festas, …) derivado do enum da API. */
+  categoryGroup: string
   allowFreeDownload?: boolean
   allowProgressiveDiscount?: boolean
+  /** Álbum-pai (pasta por data/sessão) */
+  parentAlbumId?: string | null
+  /** Se true, pode criar pastas internas (ex.: Treino Semanal → 16/04/2026) */
+  allowsSubalbums?: boolean
+  subalbumCount?: number
 }
 
 export interface Photo {

@@ -1,127 +1,79 @@
-export type AlbumCategoryOption = { value: string; label: string }
+import { API_BASE_URL, API_ENDPOINTS } from "./api/config"
 
-function slugify(input: string) {
-    return input
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim()
-        .replace(/&/g, "e")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/(^-|-$)/g, "")
+/** Resposta de GET /api/albums/categories (alinhado ao schema do backend). */
+export type AlbumCategoryOption = {
+    value: string
+    label: string
+    /** Valor do enum `AlbumCategory` na API (`CASAMENTO`, `FESTA`, …). */
+    category: string
 }
 
-const CATEGORY_LABELS = [
-    "Airsoft",
-    "Altinha",
-    "Artes Marciais",
-    "Atletismo",
-    "Automotiva",
-    "Badminton",
-    "Basquete",
-    "Batismo",
-    "Beach Soccer",
-    "Beach Tennis",
-    "BMX",
-    "Bodyboarding",
-    "Bolão",
-    "Boxe",
-    "Caminhada",
-    "Canoagem",
-    "Capoeira",
-    "Carnaval",
-    "Casamento Civil",
-    "Cavalgada",
-    "Ciclismo",
-    "Concerto",
-    "Congresso",
-    "Corrida",
-    "Corrida Fitness",
-    "Crossfit",
-    "Dança",
-    "Desfile de moda",
-    "Desfiles",
-    "E-Sports",
-    "Ensaios",
-    "Equestre",
-    "Escolar",
-    "Eucaristia",
-    "Álbuns sociais",
-    "Feiras",
-    "Festas",
-    "Festival",
-    "Fisiculturismo",
-    "Flag Football",
-    "Formatura",
-    "Funcional",
-    "Futebol",
-    "Futebol Americano",
-    "Futevôlei",
-    "Futsal",
-    "Ginástica",
-    "Grau",
-    "Handball",
-    "Hipismo",
-    "Hockey",
-    "Hyrox",
-    "Ioga",
-    "Jiu-jítsu",
-    "Judô",
-    "Karatê",
-    "Kitesurf",
-    "Mergulho",
-    "Motociclismo",
-    "Mountain Bike",
-    "Muay Thai",
-    "Música",
-    "Natação",
-    "Orientação",
-    "Outros",
-    "Padel",
-    "Paisagem",
-    "Paraquedismo",
-    "Patinação",
-    "Pedalada",
-    "Pets",
-    "Pickleball",
-    "Pilates",
-    "Poker",
-    "Produtos",
-    "Punhobol",
-    "Rafting",
-    "Retrato",
-    "Rodeio",
-    "Rugby",
-    "Show",
-    "Skate",
-    "Society",
-    "Spinning",
-    "Surf",
-    "Teatro",
-    "Tênis",
-    "Tênis de mesa",
-    "Treinamento com peso",
-    "Treino",
-    "Três tambores",
-    "Triathlon",
-    "Trilha",
-    "Vaquejada",
-    "Viagem",
-    "Vôlei",
-    "Voo livre",
-    "Workshop",
-    "Wrestling",
-    "Xadrez",
-]
+let optionsCache: AlbumCategoryOption[] | null = null
 
-export const ALBUM_CATEGORIES: AlbumCategoryOption[] = CATEGORY_LABELS.map((label) => ({
-    label,
-    value: slugify(label),
-}))
+/** Testes ou SSR: limpar cache entre casos. */
+export function resetAlbumCategoryOptionsCache(): void {
+    optionsCache = null
+}
 
-// Valores devem coincidir com backendCategoryToSlug em lib/api/albums.ts quando houver correspondência (ex.: festas <-> FESTA)
-export const MAIN_HOME_CATEGORIES: AlbumCategoryOption[] = [
+/** Testes: injetar opções sem fetch. */
+export function setAlbumCategoryOptionsCacheForTests(data: AlbumCategoryOption[]): void {
+    optionsCache = data
+}
+
+/** Sincroniza o cache após GET /api/albums/categories feito em outro módulo (ex. `lib/api/albums`). */
+export function syncAlbumCategoryOptionsCache(data: AlbumCategoryOption[]): void {
+    if (Array.isArray(data) && data.length > 0) {
+        optionsCache = data
+    }
+}
+
+export function getAlbumCategoryOptionsSync(): AlbumCategoryOption[] | null {
+    return optionsCache
+}
+
+/**
+ * Carrega e guarda em memória as categorias definidas no backend.
+ * Idempotente após o primeiro sucesso na sessão.
+ */
+export async function fetchAlbumCategoryOptions(): Promise<AlbumCategoryOption[]> {
+    if (optionsCache?.length) return optionsCache
+    const url = `${API_BASE_URL}${API_ENDPOINTS.albumCategories}`
+    const res = await fetch(url)
+    if (!res.ok) {
+        throw new Error(`Falha ao carregar categorias de álbum (${res.status})`)
+    }
+    const data = (await res.json()) as AlbumCategoryOption[]
+    if (!Array.isArray(data)) {
+        throw new Error("Resposta inválida: categorias de álbum")
+    }
+    optionsCache = data
+    return optionsCache
+}
+
+/**
+ * Slug do select → enum da API. Depende do cache preenchido por `fetchAlbumCategoryOptions`.
+ */
+export function getBackendCategoryForSlug(slug: string | undefined | null): string | undefined {
+    if (!slug?.trim()) return undefined
+    const s = slug.trim()
+    return optionsCache?.find((c) => c.value === s)?.category
+}
+
+/** Rótulos para slugs agregados (enum → chip) quando o cache ainda não carregou. */
+const AGGREGATE_SLUG_LABELS: Record<string, string> = {
+    casamento: "Casamento",
+    formatura: "Formatura",
+    festas: "Festas",
+    festival: "Festivais",
+    corporativo: "Corporativo",
+    futebol: "Futebol",
+    corrida: "Corrida",
+    crossfit: "Crossfit",
+    academia: "Academia",
+}
+
+/** Chips da home — valores são slugs que existem na API ou filtros agregados. */
+export const MAIN_HOME_CATEGORIES: { value: string; label: string }[] = [
     { value: "all", label: "Todos" },
     { value: "festas", label: "Festas" },
     { value: "festival", label: "Festivais" },
@@ -131,9 +83,13 @@ export const MAIN_HOME_CATEGORIES: AlbumCategoryOption[] = [
     { value: "futebol", label: "Futebol" },
 ]
 
+/**
+ * Rótulo amigável para o slug guardado no modelo de álbum do front.
+ */
 export function getCategoryLabel(categoryValue: string) {
-    if (!categoryValue) return "Outros"
+    if (!categoryValue) return ""
     if (categoryValue === "all") return "Todos"
-    return ALBUM_CATEGORIES.find((c) => c.value === categoryValue)?.label ?? categoryValue
+    const fromApi = optionsCache?.find((c) => c.value === categoryValue)?.label
+    if (fromApi) return fromApi
+    return AGGREGATE_SLUG_LABELS[categoryValue] ?? categoryValue
 }
-

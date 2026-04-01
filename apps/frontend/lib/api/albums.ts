@@ -5,6 +5,69 @@
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { getAccessToken } from "./auth"
 import type { Album } from "../types"
+import {
+    type AlbumCategoryOption,
+    getAlbumCategoryOptionsSync,
+    syncAlbumCategoryOptionsCache,
+} from "../album-categories"
+
+/** Valores do enum `AlbumCategory` aceitos pela API */
+const API_ALBUM_CATEGORY = new Set([
+    "CASAMENTO",
+    "FORMATURA",
+    "FESTA",
+    "FESTIVAL",
+    "CORPORATIVO",
+    "FUTEBOL",
+    "CORRIDA",
+    "CROSSFIT",
+    "ACADEMIA",
+])
+
+function pickCategoryFromOptions(
+    opts: AlbumCategoryOption[] | null | undefined,
+    slug: string,
+): string | undefined {
+    return opts?.find((c) => c.value === slug)?.category
+}
+
+/** GET /api/albums/categories neste ficheiro — não depende do singleton em `album-categories` (evita bundle duplicado com cache vazio). */
+async function fetchAlbumCategoryOptionsForApi(): Promise<AlbumCategoryOption[] | null> {
+    try {
+        const res = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albumCategories}`)
+        if (!res.ok) return null
+        const data = (await res.json()) as AlbumCategoryOption[]
+        if (!Array.isArray(data) || data.length === 0) return null
+        syncAlbumCategoryOptionsCache(data)
+        return data
+    } catch {
+        return null
+    }
+}
+
+/**
+ * Converte slug do select ou enum literal para o body da API.
+ * Tenta cache; se não achar, busca GET /api/albums/categories aqui e resolve pelo JSON (fonte de verdade).
+ */
+export async function categoryForApiRequest(category?: string | null): Promise<string> {
+    if (category == null || !String(category).trim()) {
+        throw new Error("Categoria obrigatória")
+    }
+    const trimmed = String(category).trim()
+    if (trimmed === "OUTRO") {
+        throw new Error("Use category_slug do catálogo em vez de OUTRO")
+    }
+    if (API_ALBUM_CATEGORY.has(trimmed)) return trimmed
+
+    let resolved = pickCategoryFromOptions(getAlbumCategoryOptionsSync(), trimmed)
+    if (resolved) return resolved
+
+    const fresh = await fetchAlbumCategoryOptionsForApi()
+    resolved = pickCategoryFromOptions(fresh, trimmed)
+    if (resolved) return resolved
+
+    throw new Error(`Categoria não reconhecida: ${trimmed}`)
+}
 
 const DEFAULT_COVER_IMAGE = `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`
 
@@ -25,11 +88,17 @@ export interface ApiAlbum {
     photographer_slug?: string | null // nick na URL: registraae.com/fotografo
     location?: string | null
     cover_image?: string | null
-    category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro" | null
+    /** Valor do enum na API: CASAMENTO, FESTA, FUTEBOL, … */
+    category?: string | null
+    /** Slug da opção em GET /api/albums/categories (ex.: mountain-bike). */
+    category_slug?: string | null
     price_per_photo?: string | null // Decimal como string
     allow_free_download?: boolean | null
     allow_progressive_discount?: boolean | null
     total_photos?: number // Contagem de fotos do álbum
+    allows_subalbums?: boolean | null
+    parent_album_id?: string | null
+    subalbum_count?: number | null
     created_at: string
 }
 
@@ -40,8 +109,10 @@ export interface ApiAlbum {
  * Converte categoria do backend (CASAMENTO, FESTA, FUTEBOL, etc.) para slug do frontend
  */
 function backendCategoryToSlug(backendCategory?: string | null): string {
-    if (!backendCategory) return "outros"
-    const u = backendCategory.toUpperCase()
+    const raw = backendCategory?.trim()
+    if (!raw) return ""
+    const u = raw.toUpperCase()
+    if (u === "OUTRO") return ""
     const categoryMap: Record<string, string> = {
         CASAMENTO: "casamento",
         FORMATURA: "formatura",
@@ -52,12 +123,15 @@ function backendCategoryToSlug(backendCategory?: string | null): string {
         CORRIDA: "corrida",
         CROSSFIT: "crossfit",
         ACADEMIA: "academia",
-        OUTRO: "outros",
     }
-    return categoryMap[u] ?? "outros"
+    const mapped = categoryMap[u]
+    if (mapped) return mapped
+    throw new Error(`Enum de categoria desconhecido: ${backendCategory}`)
 }
 
 export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string): Album {
+    const group = backendCategoryToSlug(apiAlbum.category)
+    const slug = apiAlbum.category_slug?.trim()
     return {
         id: apiAlbum.id,
         name: apiAlbum.name,
@@ -69,11 +143,33 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         photographerSlug: apiAlbum.photographer_slug ?? "fotografo",
         totalPhotos: apiAlbum.total_photos || 0,
         pricePerPhoto: apiAlbum.price_per_photo ? parseFloat(apiAlbum.price_per_photo) : 0,
-        // Converter categoria do backend para slug do frontend
-        category: backendCategoryToSlug(apiAlbum.category),
+        categoryGroup: group,
+        category: slug || group,
         allowFreeDownload: apiAlbum.allow_free_download ?? false,
         allowProgressiveDiscount: apiAlbum.allow_progressive_discount ?? false,
+        parentAlbumId: apiAlbum.parent_album_id ?? null,
+        allowsSubalbums: apiAlbum.allows_subalbums ?? false,
+        subalbumCount: apiAlbum.subalbum_count ?? 0,
     }
+}
+
+/**
+ * Subálbuns diretos (ordenados por data). Envia token se existir para o dono ver rascunhos.
+ */
+export async function fetchSubalbumsByAlbumId(albumId: string): Promise<Album[]> {
+    const token = getAccessToken()
+    const headers: Record<string, string> = { "Content-Type": "application/json" }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albumSubalbums(albumId)}`, {
+        method: "GET",
+        headers,
+        cache: "no-store",
+    })
+    if (!response.ok) {
+        throw new Error(`Falha ao carregar pastas: ${response.statusText}`)
+    }
+    const data: ApiAlbum[] = await response.json()
+    return data.map((a) => mapApiAlbumToAlbum(a))
 }
 
 /**
@@ -175,68 +271,23 @@ export async function fetchAlbumById(id: string): Promise<Album | null> {
     }
 }
 
-/**
- * Mapeia categoria do frontend (slug) para categoria do backend (enum).
- * Backend: CASAMENTO, FORMATURA, FESTA, FESTIVAL, CORPORATIVO, FUTEBOL, CORRIDA, CROSSFIT, ACADEMIA, OUTRO
- */
-function mapCategoryToBackend(category?: string): string | undefined {
-    if (!category) return undefined
-    const normalized = category.toLowerCase().trim()
-
-    // Correspondência exata para slugs usados nos chips e no formulário
-    const slugToBackend: Record<string, string> = {
-        casamento: "CASAMENTO",
-        formatura: "FORMATURA",
-        festas: "FESTA",
-        festival: "FESTIVAL",
-        corporativo: "CORPORATIVO",
-        futebol: "FUTEBOL",
-        corrida: "CORRIDA",
-        crossfit: "CROSSFIT",
-        academia: "ACADEMIA",
-        outros: "OUTRO",
-    }
-    if (slugToBackend[normalized]) return slugToBackend[normalized]
-
-    // Fallback por prefixo para outras opções do ALBUM_CATEGORIES
-    if (normalized.includes("casamento") || normalized.includes("batismo") || normalized.includes("eucaristia"))
-        return "CASAMENTO"
-    if (normalized.includes("formatura") || normalized.includes("ensaios") || normalized.includes("escolar"))
-        return "FORMATURA"
-    if (
-        normalized.includes("festa") ||
-        normalized.includes("show") ||
-        normalized.includes("concerto") ||
-        normalized.includes("carnaval") ||
-        normalized.includes("desfile")
-    )
-        return "FESTA"
-    if (normalized.includes("corporativo") || normalized.includes("congresso") || normalized.includes("workshop") || normalized.includes("feiras") || normalized.includes("produtos"))
-        return "CORPORATIVO"
-    if (normalized.includes("futebol") || normalized.includes("futsal") || normalized.includes("society"))
-        return "FUTEBOL"
-    if (normalized.includes("corrida") || normalized.includes("atletismo"))
-        return "CORRIDA"
-    if (normalized.includes("crossfit"))
-        return "CROSSFIT"
-    if (normalized.includes("academia") || normalized.includes("musculação") || normalized.includes("treino"))
-        return "ACADEMIA"
-    if (normalized.includes("festival"))
-        return "FESTIVAL"
-
-    return "OUTRO"
-}
-
 export interface CreateAlbumData {
     name: string
     date: string // ISO date string
     location?: string
     cover_image?: string
+    /** Slug de GET /api/albums/categories (preferencial). */
+    category_slug?: string
+    /** Legado: slug ou enum; usado se `category_slug` estiver vazio. */
     category?: string
     price_per_photo?: number
     allow_free_download?: boolean
     allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+    /** Álbum raiz com pastas por data/sessão */
+    allows_subalbums?: boolean
+    /** UUID do álbum pai (pasta interna) */
+    parent_album_id?: string
 }
 
 export interface UpdateAlbumData {
@@ -244,11 +295,13 @@ export interface UpdateAlbumData {
     date?: string // ISO date string
     location?: string
     cover_image?: string
+    category_slug?: string
     category?: string
     price_per_photo?: number
     allow_free_download?: boolean
     allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+    allows_subalbums?: boolean
 }
 
 /**
@@ -261,12 +314,15 @@ export async function createAlbum(albumData: CreateAlbumData): Promise<Album> {
     }
 
     try {
-        // Mapear categoria para formato esperado pelo backend
-        const mappedAlbumData = {
-            ...albumData,
-            category: mapCategoryToBackend(albumData.category),
+        const { category, category_slug, ...rest } = albumData
+        const slug = category_slug?.trim() || ""
+        const mappedAlbumData: Record<string, unknown> = { ...rest }
+        if (slug) {
+            mappedAlbumData.category_slug = slug
+        } else {
+            mappedAlbumData.category = await categoryForApiRequest(category)
         }
-        
+
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albums}`, {
             method: "POST",
             headers: {
@@ -314,13 +370,25 @@ export async function updateAlbum(albumId: string, albumData: UpdateAlbumData): 
     }
 
     try {
-        // Mapear categoria para formato esperado pelo backend
-        const mappedAlbumData = {
-            ...albumData,
-            category: albumData.category ? mapCategoryToBackend(albumData.category) : undefined,
-            price_per_photo: albumData.price_per_photo?.toFixed(2),
+        const { category, category_slug, ...rest } = albumData
+        const slug = category_slug?.trim() || ""
+        const hasSlug = Boolean(slug)
+        const hasCategory =
+            category !== undefined && category !== null && String(category).trim() !== ""
+
+        const mappedAlbumData: Record<string, unknown> = {
+            ...rest,
+            price_per_photo:
+                typeof albumData.price_per_photo === "number"
+                    ? albumData.price_per_photo.toFixed(2)
+                    : albumData.price_per_photo,
             allow_free_download: albumData.allow_free_download ?? false,
             allow_progressive_discount: albumData.allow_progressive_discount ?? false,
+        }
+        if (hasSlug) {
+            mappedAlbumData.category_slug = slug
+        } else if (hasCategory) {
+            mappedAlbumData.category = await categoryForApiRequest(category)
         }
         
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.album(albumId)}`, {

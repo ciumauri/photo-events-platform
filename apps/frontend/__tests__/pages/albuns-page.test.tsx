@@ -3,7 +3,25 @@ import '@testing-library/jest-dom';
 import AlbunsPage from '@/app/albuns/page';
 import { useSearchParams } from 'next/navigation';
 import { fetchAlbums } from '@/lib/api';
-import { ALBUM_CATEGORIES, MAIN_HOME_CATEGORIES } from '@/lib/album-categories';
+import { MAIN_HOME_CATEGORIES, fetchAlbumCategoryOptions } from '@/lib/album-categories';
+
+const MOCK_CATEGORY_OPTIONS = [
+  { value: 'casamento', label: 'Casamento', category: 'CASAMENTO' },
+  { value: 'festas', label: 'Festas', category: 'FESTA' },
+  { value: 'viagem', label: 'Viagem', category: 'CORPORATIVO' },
+];
+
+jest.mock('@/lib/album-categories', () => {
+  const actual = jest.requireActual<typeof import('@/lib/album-categories')>('@/lib/album-categories');
+  return {
+    ...actual,
+    fetchAlbumCategoryOptions: jest.fn(() => Promise.resolve(MOCK_CATEGORY_OPTIONS)),
+  };
+});
+
+function albumSearchInput() {
+  return screen.getByPlaceholderText((text) => /Buscar.*lbuns por nome ou local/i.test(text));
+}
 
 // Mock do next/navigation
 jest.mock('next/navigation', () => ({
@@ -31,6 +49,7 @@ const mockAlbums = [
     date: new Date('2024-01-15'),
     location: 'São Paulo, SP',
     category: 'casamento',
+    categoryGroup: 'casamento',
     photographer: { name: 'João Fotógrafo', slug: 'joao-fotografo' },
     coverUrl: 'https://example.com/cover1.jpg',
     photosCount: 200,
@@ -41,7 +60,8 @@ const mockAlbums = [
     name: 'Festa de Aniversário',
     date: new Date('2024-02-20'),
     location: 'Rio de Janeiro, RJ',
-    category: 'aniversario',
+    category: 'viagem',
+    categoryGroup: 'corporativo',
     photographer: { name: 'Maria Fotógrafa', slug: 'maria-fotografa' },
     coverUrl: 'https://example.com/cover2.jpg',
     photosCount: 150,
@@ -53,6 +73,7 @@ const mockAlbums = [
     date: new Date('2024-06-24'),
     location: 'Minas Gerais, MG',
     category: 'festas',
+    categoryGroup: 'festas',
     photographer: { name: 'José Fotógrafo', slug: 'jose-fotografo' },
     coverUrl: 'https://example.com/cover3.jpg',
     photosCount: 100,
@@ -67,6 +88,7 @@ describe('AlbunsPage', () => {
     jest.clearAllMocks();
     (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams);
     (fetchAlbums as jest.Mock).mockResolvedValue(mockAlbums);
+    (fetchAlbumCategoryOptions as jest.Mock).mockResolvedValue(MOCK_CATEGORY_OPTIONS);
   });
 
   it('renders page title and description', async () => {
@@ -83,7 +105,7 @@ describe('AlbunsPage', () => {
   it('renders search input', () => {
     render(<AlbunsPage />);
 
-    const searchInput = screen.getByPlaceholderText('Buscar álbuns por nome ou local...');
+    const searchInput = albumSearchInput();
     expect(searchInput).toBeInTheDocument();
   });
 
@@ -123,7 +145,7 @@ describe('AlbunsPage', () => {
       expect(screen.getByText('Festa de Aniversário')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText('Buscar álbuns por nome ou local...');
+    const searchInput = albumSearchInput();
     fireEvent.change(searchInput, { target: { value: 'Casamento' } });
 
     // Verifica que apenas o álbum de casamento aparece
@@ -168,7 +190,7 @@ describe('AlbunsPage', () => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText('Buscar álbuns por nome ou local...');
+    const searchInput = albumSearchInput();
     fireEvent.change(searchInput, { target: { value: 'Não existe' } });
 
     await waitFor(() => {
@@ -186,7 +208,7 @@ describe('AlbunsPage', () => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText('Buscar álbuns por nome ou local...');
+    const searchInput = albumSearchInput();
     fireEvent.change(searchInput, { target: { value: 'Não existe' } });
 
     // Espera mostrar "nenhum resultado"

@@ -14,13 +14,17 @@ class AlbumBase(BaseModel):
     location: Optional[str] = None
     cover_image: Optional[str] = None
     category: Optional[AlbumCategory] = None
+    # Slug de GET /api/albums/categories (ex. mountain-bike); se enviado, o servidor deriva `category`.
+    category_slug: Optional[str] = None
     price_per_photo: Optional[Decimal] = None
     allow_free_download: Optional[bool] = False
     allow_progressive_discount: Optional[bool] = False
+    allows_subalbums: bool = False
+    parent_album_id: Optional[UUID] = None
 
 
 class AlbumCreate(AlbumBase):
-    pass
+    """parent_album_id: se definido, cria subálbum (ex.: data da sessão). Exige allows_subalbums no pai."""
 
 
 class AlbumUpdate(BaseModel):
@@ -30,9 +34,19 @@ class AlbumUpdate(BaseModel):
     location: Optional[str] = None
     cover_image: Optional[str] = None
     category: Optional[AlbumCategory] = None
+    category_slug: Optional[str] = None
     price_per_photo: Optional[Decimal] = None
     allow_free_download: Optional[bool] = None
     allow_progressive_discount: Optional[bool] = None
+    allows_subalbums: Optional[bool] = None
+
+
+class AlbumCategoryOptionSchema(BaseModel):
+    """Uma opção do select de categoria (slug, rótulo, enum persistido)."""
+
+    value: str
+    label: str
+    category: str
 
 
 class AlbumResponse(AlbumBase):
@@ -40,7 +54,8 @@ class AlbumResponse(AlbumBase):
     photographer_id: UUID
     photographer_slug: Optional[str] = None  # nick para URL: registraae.com/fotografo
     created_at: datetime
-    total_photos: int = 0  # Contagem de fotos do álbum
+    total_photos: int = 0  # Fotos neste álbum + subálbuns diretos
+    subalbum_count: int = 0  # Número de subálbuns diretos
 
     class Config:
         from_attributes = True

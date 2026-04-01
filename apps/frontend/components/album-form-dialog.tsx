@@ -14,43 +14,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
 import { createAlbum, updateAlbum } from '@/lib/api';
 import type { Album } from '@/lib/types';
-import { ALBUM_CATEGORIES } from '@/lib/album-categories';
-
-/**
- * Converte categoria do backend para slug do frontend (deve bater com lib/api/albums.ts)
- */
-function backendCategoryToSlug(backendCategory?: string | null): string {
-  if (!backendCategory) return 'outros';
-  const u = backendCategory.toUpperCase();
-  const categoryMap: Record<string, string> = {
-    CASAMENTO: 'casamento',
-    FORMATURA: 'formatura',
-    FESTA: 'festas',
-    FESTIVAL: 'festival',
-    CORPORATIVO: 'corporativo',
-    FUTEBOL: 'futebol',
-    CORRIDA: 'corrida',
-    CROSSFIT: 'crossfit',
-    ACADEMIA: 'academia',
-    OUTRO: 'outros',
-  };
-  return categoryMap[u] ?? 'outros';
-}
+import {
+  fetchAlbumCategoryOptions,
+  type AlbumCategoryOption,
+} from '@/lib/album-categories';
 
 interface AlbumFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingAlbum?: Album | null;
+  /** Se definido, cria uma pasta dentro deste álbum (ex.: data da sessão). */
+  parentForSubalbum?: { id: string; name: string } | null;
   onSuccess?: (album: Album) => void;
 }
 
@@ -58,6 +35,7 @@ export function AlbumFormDialog({
   open,
   onOpenChange,
   editingAlbum,
+  parentForSubalbum,
   onSuccess,
 }: AlbumFormDialogProps) {
   const [albumName, setAlbumName] = useState('');
@@ -65,12 +43,43 @@ export function AlbumFormDialog({
   const [albumTime, setAlbumTime] = useState('');
   const [albumLocation, setAlbumLocation] = useState('');
   const [albumCoverImage, setAlbumCoverImage] = useState('');
-  const [albumCategory, setAlbumCategory] = useState<string>('outros');
+  const [albumCategory, setAlbumCategory] = useState<string>('');
   const [albumPricePerPhoto, setAlbumPricePerPhoto] = useState('');
   const [albumAllowFreeDownload, setAlbumAllowFreeDownload] = useState(false);
   const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false);
+  /** Apenas álbum raiz: permite criar pastas por data ou sessão. */
+  const [albumAllowsSubalbums, setAlbumAllowsSubalbums] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setCategoriesLoading(true);
+    fetchAlbumCategoryOptions()
+      .then((opts) => {
+        if (!cancelled) setCategoryOptions(opts);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) {
+          setError('Não foi possível carregar as categorias. Tente fechar e abrir de novo.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCategoriesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || editingAlbum || !categoryOptions.length) return;
+    setAlbumCategory((prev) => (prev.trim() ? prev : categoryOptions[0].value));
+  }, [open, editingAlbum, categoryOptions]);
 
   // Reset form when dialog opens/closes or editingAlbum changes
   useEffect(() => {
@@ -89,10 +98,11 @@ export function AlbumFormDialog({
         setAlbumLocation(editingAlbum.location || '');
         setAlbumCoverImage(editingAlbum.coverImage || '');
         // A categoria já vem convertida do mapApiAlbumToAlbum, mas garantimos que seja um slug válido
-        setAlbumCategory(editingAlbum.category || 'outros');
+        setAlbumCategory(editingAlbum.category || '');
         setAlbumPricePerPhoto(editingAlbum.pricePerPhoto.toString());
         setAlbumAllowFreeDownload(editingAlbum.allowFreeDownload ?? false);
         setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false);
+        setAlbumAllowsSubalbums(editingAlbum.allowsSubalbums ?? false);
       } else {
         // Reset form for new album
         setAlbumName('');
@@ -100,14 +110,15 @@ export function AlbumFormDialog({
         setAlbumTime('');
         setAlbumLocation('');
         setAlbumCoverImage('');
-        setAlbumCategory('outros');
+        setAlbumCategory('');
         setAlbumPricePerPhoto('');
         setAlbumAllowFreeDownload(false);
         setAlbumAllowProgressiveDiscount(false);
+        setAlbumAllowsSubalbums(false);
       }
       setError(null);
     }
-  }, [open, editingAlbum]);
+  }, [open, editingAlbum, parentForSubalbum]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +144,12 @@ export function AlbumFormDialog({
       return;
     }
 
+    if (!albumCategory.trim()) {
+      setError('Selecione uma categoria');
+      setIsSubmitting(false);
+      return;
+    }
+
     // Combinar data e hora e converter para ISO
     const dateValue = new Date(`${albumDate}T${albumTime}`);
     if (isNaN(dateValue.getTime())) {
@@ -142,21 +159,38 @@ export function AlbumFormDialog({
     }
 
     try {
-      const albumData = {
+      const basePayload = {
         name: albumName,
         date: dateValue.toISOString(),
         location: albumLocation || undefined,
         cover_image: albumCoverImage || undefined,
-        category: albumCategory,
+        category_slug: albumCategory,
         price_per_photo: albumPricePerPhoto ? parseFloat(albumPricePerPhoto) : undefined,
         allow_free_download: albumAllowFreeDownload,
         allow_progressive_discount: albumAllowProgressiveDiscount,
-        ...(editingAlbum ? {} : { status: 'PUBLISHED' as const }),
       };
 
-      const album = editingAlbum
-        ? await updateAlbum(editingAlbum.id, albumData)
-        : await createAlbum(albumData);
+      let album: Album;
+      if (editingAlbum) {
+        const updatePayload = {
+          ...basePayload,
+          ...(!editingAlbum.parentAlbumId ? { allows_subalbums: albumAllowsSubalbums } : {}),
+        };
+        album = await updateAlbum(editingAlbum.id, updatePayload);
+      } else if (parentForSubalbum) {
+        album = await createAlbum({
+          ...basePayload,
+          parent_album_id: parentForSubalbum.id,
+          allows_subalbums: false,
+          status: 'PUBLISHED',
+        });
+      } else {
+        album = await createAlbum({
+          ...basePayload,
+          allows_subalbums: albumAllowsSubalbums,
+          status: 'PUBLISHED',
+        });
+      }
 
       toast.success(editingAlbum ? 'Álbum atualizado com sucesso!' : 'Álbum criado com sucesso!', {
         description: editingAlbum
@@ -190,9 +224,19 @@ export function AlbumFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
         <DialogHeader>
-          <DialogTitle>{editingAlbum ? 'Editar álbum' : 'Criar novo álbum'}</DialogTitle>
+          <DialogTitle>
+            {editingAlbum
+              ? 'Editar álbum'
+              : parentForSubalbum
+                ? `Nova pasta em “${parentForSubalbum.name}”`
+                : 'Criar novo álbum'}
+          </DialogTitle>
           <DialogDescription>
-            {editingAlbum ? 'Atualize as informações do álbum.' : 'Preencha os dados do novo álbum'}
+            {editingAlbum
+              ? 'Atualize as informações do álbum.'
+              : parentForSubalbum
+                ? 'Use o nome e a data da sessão (ex.: 16/04/2026). As fotos ficam nesta pasta.'
+                : 'Preencha os dados do novo álbum'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -260,22 +304,25 @@ export function AlbumFormDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Categoria</Label>
-              <Select
+              <Label htmlFor="albumCategorySelect">Categoria</Label>
+              {/* select nativo: valor sempre reflete no estado (evita payload com categoria errada) */}
+              <select
+                id="albumCategorySelect"
                 value={albumCategory}
-                onValueChange={(v) => setAlbumCategory(String(v ?? ''))}
+                onChange={(e) => setAlbumCategory(e.target.value)}
+                disabled={categoriesLoading || categoryOptions.length === 0}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ALBUM_CATEGORIES.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>
+                {categoriesLoading && categoryOptions.length === 0 ? (
+                  <option value={albumCategory}>Carregando categorias…</option>
+                ) : (
+                  categoryOptions.map((c) => (
+                    <option key={c.value} value={c.value}>
                       {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    </option>
+                  ))
+                )}
+              </select>
             </div>
 
             <div className="space-y-2">
@@ -292,21 +339,63 @@ export function AlbumFormDialog({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <Label className="text-sm text-muted-foreground">
-              Download gratuito — Permitir download gratuito das fotos
-            </Label>
-            <Switch checked={albumAllowFreeDownload} onCheckedChange={setAlbumAllowFreeDownload} />
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <Label className="text-sm text-muted-foreground">
-              Desconto progressivo — ≥2 fotos 5%, ≥5 10%, ≥10 20%
-            </Label>
-            <Switch
-              checked={albumAllowProgressiveDiscount}
-              onCheckedChange={setAlbumAllowProgressiveDiscount}
-            />
+          <div
+            className="overflow-hidden rounded-lg border border-border bg-muted/20"
+            role="group"
+            aria-label="Opções do álbum"
+          >
+            <div className="divide-y divide-border">
+              <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
+                <Label
+                  htmlFor="album-switch-free-download"
+                  className="min-w-0 flex-1 cursor-pointer text-sm leading-snug text-muted-foreground"
+                >
+                  Download gratuito — Permitir download gratuito das fotos
+                </Label>
+                <Switch
+                  id="album-switch-free-download"
+                  checked={albumAllowFreeDownload}
+                  onCheckedChange={setAlbumAllowFreeDownload}
+                  className="shrink-0"
+                />
+              </div>
+              <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
+                <Label
+                  htmlFor="album-switch-progressive-discount"
+                  className="min-w-0 flex-1 cursor-pointer text-sm leading-snug text-muted-foreground"
+                >
+                  Desconto progressivo — ≥2 fotos 5%, ≥5 10%, ≥10 20%
+                </Label>
+                <Switch
+                  id="album-switch-progressive-discount"
+                  checked={albumAllowProgressiveDiscount}
+                  onCheckedChange={setAlbumAllowProgressiveDiscount}
+                  className="shrink-0"
+                />
+              </div>
+              {!parentForSubalbum && !editingAlbum?.parentAlbumId ? (
+                <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
+                  <div className="min-w-0 flex-1 space-y-1 pr-1">
+                    <Label
+                      htmlFor="album-switch-subalbums"
+                      className="cursor-pointer text-sm font-medium leading-snug"
+                    >
+                      Pastas por data ou sessão
+                    </Label>
+                    <p className="text-xs leading-snug text-muted-foreground">
+                      Marque se este álbum terá pastas internas (ex.: &quot;Treino Semanal&quot; com datas
+                      16/04/2026, 28/04/2026). Depois use &quot;Nova pasta&quot; na lista.
+                    </p>
+                  </div>
+                  <Switch
+                    id="album-switch-subalbums"
+                    checked={albumAllowsSubalbums}
+                    onCheckedChange={setAlbumAllowsSubalbums}
+                    className="shrink-0"
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
@@ -319,7 +408,11 @@ export function AlbumFormDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+            <Button
+              type="submit"
+              disabled={isSubmitting || categoriesLoading || categoryOptions.length === 0}
+              className="w-full sm:w-auto"
+            >
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -327,6 +420,8 @@ export function AlbumFormDialog({
                 </>
               ) : editingAlbum ? (
                 'Salvar alterações'
+              ) : parentForSubalbum ? (
+                'Criar pasta'
               ) : (
                 'Criar álbum'
               )}

@@ -32,6 +32,8 @@ export function AlbumCard({ album }: AlbumCardProps) {
     router.push(`/album/${album.id}`)
   }
 
+  const categoryLabel = getCategoryLabel(album.category)
+
   return (
     <Card
       className="group overflow-hidden border-border bg-card transition-all hover:border-brand/50 hover:shadow-lg cursor-pointer"
@@ -55,9 +57,11 @@ export function AlbumCard({ album }: AlbumCardProps) {
           <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/60 to-transparent" />
           
           {/* Badge de categoria no canto superior esquerdo */}
-          <Badge className="absolute left-1.5 top-1.5 bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 z-10">
-            {getCategoryLabel(album.category)}
-          </Badge>
+          {categoryLabel ? (
+            <Badge className="absolute left-1.5 top-1.5 bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 z-10">
+              {categoryLabel}
+            </Badge>
+          ) : null}
           
           {/* Nome do fotógrafo no canto superior direito */}
           <Link

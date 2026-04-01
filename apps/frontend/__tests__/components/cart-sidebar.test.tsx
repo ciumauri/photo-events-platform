@@ -30,6 +30,7 @@ const mockAlbum: Album = {
   totalPhotos: 100,
   pricePerPhoto: 15.5,
   category: 'casamento-civil',
+  categoryGroup: 'casamento',
   allowFreeDownload: false,
   allowProgressiveDiscount: true,
 };

@@ -41,6 +41,13 @@ class PhotoService:
             raise ValueError("Álbum não pertence ao fotógrafo")
         return album
 
+    def _ensure_album_accepts_direct_photos(self, album) -> None:
+        """Álbuns-pasta (permitem pastas internas e são raiz) não recebem fotos — só as pastas."""
+        if getattr(album, "allows_subalbums", False) and album.parent_album_id is None:
+            raise ValueError(
+                "Este álbum só organiza pastas. Adicione fotos dentro de uma pasta (sessão/data)."
+            )
+
     def _apply_ai_if_requested(
         self, file_content: bytes, treat_with_ai: bool, ai_style: str
     ) -> tuple[bytes, bool]:
@@ -194,6 +201,7 @@ class PhotoService:
         ai_style: str = "enhance",
     ) -> Photo:
         album = self._validate_album(album_id, photographer_id)
+        self._ensure_album_accepts_direct_photos(album)
         photo_id = uuid.uuid4()
         return self._persist_photo_record(
             album, photo_id, file_content, filename, treat_with_ai, ai_style, existing=None
@@ -215,6 +223,7 @@ class PhotoService:
         if not settings.celery_configured:
             raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
         album = self._validate_album(album_id, photographer_id)
+        self._ensure_album_accepts_direct_photos(album)
         photo_id = uuid.uuid4()
         staging_path = self.storage.upload_staging(photo_id, file_content, filename)
         style = (ai_style or "enhance").lower().strip()[:64] or "enhance"
@@ -248,15 +257,24 @@ class PhotoService:
         if not photo.staging_path:
             raise ValueError("Foto sem staging_path")
 
+        album = self.album_repository.get_by_id(photo.album_id)
+        if not album:
+            raise ValueError("Álbum não encontrado")
+        try:
+            self._ensure_album_accepts_direct_photos(album)
+        except ValueError as e:
+            try:
+                self.storage.delete_photo(photo.staging_path)
+            except Exception:
+                pass
+            self.mark_photo_failed(photo_id, str(e))
+            return
+
         raw = self.storage.download_file(photo.staging_path)
         try:
             self.storage.delete_photo(photo.staging_path)
         except Exception as e:
             logger.warning("Não foi possível apagar staging %s: %s", photo.staging_path, e)
-
-        album = self.album_repository.get_by_id(photo.album_id)
-        if not album:
-            raise ValueError("Álbum não encontrado")
 
         ext = photo.staging_path.rsplit(".", 1)[-1] if "." in photo.staging_path else "jpg"
         filename = f"photo.{ext}"

@@ -3,9 +3,10 @@ from sqlalchemy import select, func
 from uuid import UUID
 
 from app.repositories.album_repository import AlbumRepository
-from app.schemas.album import AlbumCreate, AlbumUpdate, AlbumResponse
-from app.models.album import Album
+from app.schemas.album import AlbumCreate, AlbumUpdate
+from app.models.album import Album, AlbumCategory
 from app.models.photo import Photo
+from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
 class AlbumService:
@@ -22,13 +23,19 @@ class AlbumService:
         stmt = select(func.count(Photo.id)).where(Photo.album_id == album_id)
         return self.db.scalar(stmt) or 0
 
+    def get_effective_photo_count(self, album_id: UUID) -> int:
+        """Fotos neste álbum + em subálbuns diretos (um nível)."""
+        total = self._get_photo_count(album_id)
+        for cid in self.repository.get_child_ids(album_id):
+            total += self._get_photo_count(cid)
+        return total
+
     def get_resolved_cover_image(self, album: Album, storage) -> str | None:
         """
         Retorna a URL da capa do álbum.
         Se album.cover_image estiver preenchido e for URL (http), usa esse valor.
         Caso contrário, usa a thumbnail da primeira foto (presigned URL).
-        Em produção, se get_presigned_url falhar, retorna None para o frontend usar imagem padrão
-        (não retorna path relativo: a API não serve arquivos estáticos do S3).
+        Se não houver fotos no álbum, tenta a primeira foto dos subálbuns (por data).
         """
         if album.cover_image and album.cover_image.strip().startswith("http"):
             return album.cover_image.strip()
@@ -37,22 +44,60 @@ class AlbumService:
             url = storage.get_presigned_url(path, expiration=3600)
             if url:
                 return url
+        for child in self.repository.get_children(album.id, published_only=False):
+            cpath = self.repository.get_first_photo_thumbnail_path(child.id)
+            if cpath:
+                url = storage.get_presigned_url(cpath, expiration=3600)
+                if url:
+                    return url
         return None
 
     def list_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
-        """Lista todos os álbuns"""
-        return self.repository.get_all(skip=skip, limit=limit)
+        """Lista álbuns raiz (subálbuns não aparecem na listagem global)."""
+        return self.repository.get_all(skip=skip, limit=limit, root_only=True)
 
     def list_albums_by_photographer(self, photographer_id: UUID) -> list[Album]:
-        """Lista apenas álbuns publicados de um fotógrafo (para página pública)."""
+        """Lista apenas álbuns publicados raiz do fotógrafo (para página pública)."""
         return self.repository.get_published_by_photographer(photographer_id)
 
     def list_all_by_photographer(self, photographer_id: UUID) -> list[Album]:
         """Lista todos os álbuns do fotógrafo (qualquer status). Para dashboard."""
         return self.repository.get_by_photographer(photographer_id)
 
+    def list_subalbums(self, parent_id: UUID, published_only: bool = False) -> list[Album]:
+        return self.repository.get_children(parent_id, published_only=published_only)
+
     def create_album(self, album_data: AlbumCreate, photographer_id: UUID) -> Album:
-        """Cria um novo álbum"""
+        """Cria um novo álbum ou subálbum."""
+        parent_id = album_data.parent_album_id
+        allows_sub = bool(album_data.allows_subalbums) if parent_id is None else False
+
+        if parent_id is not None:
+            parent = self.repository.get_by_id(parent_id)
+            if not parent:
+                raise ValueError("Álbum pai não encontrado")
+            if parent.photographer_id != photographer_id:
+                raise ValueError("Álbum pai não pertence ao fotógrafo")
+            if parent.parent_album_id is not None:
+                raise ValueError("Só é permitido um nível de subálbuns")
+            if not getattr(parent, "allows_subalbums", False):
+                raise ValueError(
+                    "Este álbum não permite subálbuns. Edite o álbum pai e ative a opção correspondente."
+                )
+            allows_sub = False
+
+        slug_raw = album_data.category_slug
+        slug = (slug_raw or "").strip() if slug_raw else None
+        if slug:
+            cat_enum, canonical_slug = resolve_slug_to_category_enum(slug)
+        else:
+            if album_data.category is None:
+                raise ValueError("Envie category_slug (lista em GET /api/albums/categories) ou category.")
+            if album_data.category == AlbumCategory.OUTRO:
+                raise ValueError("Use category_slug do catálogo; OUTRO não é permitido.")
+            cat_enum = album_data.category
+            canonical_slug = None
+
         album = Album(
             photographer_id=photographer_id,
             name=album_data.name,
@@ -60,10 +105,13 @@ class AlbumService:
             status=album_data.status,
             location=album_data.location,
             cover_image=album_data.cover_image,
-            category=album_data.category,
+            category=cat_enum,
+            category_slug=canonical_slug,
             price_per_photo=album_data.price_per_photo,
             allow_free_download=album_data.allow_free_download or False,
             allow_progressive_discount=album_data.allow_progressive_discount or False,
+            allows_subalbums=allows_sub,
+            parent_album_id=parent_id,
         )
         return self.repository.create(album)
 
@@ -76,15 +124,34 @@ class AlbumService:
         if album.photographer_id != photographer_id:
             raise ValueError("Álbum não pertence ao fotógrafo")
 
-        # Atualizar apenas campos fornecidos
         update_data = album_data.model_dump(exclude_unset=True)
+        if album.parent_album_id is not None:
+            update_data.pop("allows_subalbums", None)
+        if "allows_subalbums" in update_data and update_data["allows_subalbums"] is False:
+            if self.repository.count_direct_children(album_id) > 0:
+                raise ValueError(
+                    "Não é possível desativar subálbuns enquanto existirem subálbuns. Exclua-os primeiro."
+                )
+
+        if "category_slug" in update_data:
+            slug_raw = update_data.pop("category_slug")
+            slug = (slug_raw or "").strip() if slug_raw else None
+            if slug:
+                cat_enum, canonical = resolve_slug_to_category_enum(slug)
+                update_data["category"] = cat_enum
+                update_data["category_slug"] = canonical
+            else:
+                update_data["category_slug"] = None
+        elif "category" in update_data:
+            update_data["category_slug"] = None
+
         for field, value in update_data.items():
             setattr(album, field, value)
 
         return self.repository.update(album)
 
     def delete_album(self, album_id: UUID, photographer_id: UUID) -> None:
-        """Exclusão lógica do álbum (apenas o dono)."""
+        """Exclusão lógica do álbum e subálbuns diretos (apenas o dono)."""
         album = self.repository.get_by_id_include_deleted(album_id)
         if not album:
             raise ValueError("Álbum não encontrado")
@@ -92,4 +159,27 @@ class AlbumService:
             raise ValueError("Álbum não pertence ao fotógrafo")
         if album.deleted_at is not None:
             raise ValueError("Álbum já foi excluído")
-        self.repository.soft_delete(album)
+        self.repository.soft_delete_branch(album)
+
+    def build_album_response_dict(self, album: Album, storage, photographer_slug: str | None) -> dict:
+        """Campos comuns para AlbumResponse (inclui contagens e capa)."""
+        return {
+            "id": album.id,
+            "photographer_id": album.photographer_id,
+            "photographer_slug": photographer_slug,
+            "name": album.name,
+            "date": album.date,
+            "status": album.status,
+            "location": album.location,
+            "cover_image": self.get_resolved_cover_image(album, storage),
+            "category": album.category,
+            "category_slug": getattr(album, "category_slug", None),
+            "price_per_photo": album.price_per_photo,
+            "allow_free_download": album.allow_free_download,
+            "allow_progressive_discount": album.allow_progressive_discount,
+            "allows_subalbums": getattr(album, "allows_subalbums", False) or False,
+            "parent_album_id": getattr(album, "parent_album_id", None),
+            "created_at": album.created_at,
+            "total_photos": self.get_effective_photo_count(album.id),
+            "subalbum_count": self.repository.count_direct_children(album.id),
+        }

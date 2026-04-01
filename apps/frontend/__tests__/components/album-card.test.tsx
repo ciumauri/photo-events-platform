@@ -3,6 +3,10 @@ import '@testing-library/jest-dom';
 import { AlbumCard } from '@/components/album-card';
 import type { Album } from '@/lib/types';
 import { useRouter } from 'next/navigation';
+import {
+  resetAlbumCategoryOptionsCache,
+  setAlbumCategoryOptionsCacheForTests,
+} from '@/lib/album-categories';
 
 // Mock do next/navigation
 jest.mock('next/navigation', () => ({
@@ -27,11 +31,19 @@ const mockAlbum: Album = {
   totalPhotos: 200,
   pricePerPhoto: 10.5,
   category: 'casamento-civil',
+  categoryGroup: 'casamento',
   allowFreeDownload: false,
   allowProgressiveDiscount: true,
 };
 
 describe('AlbumCard Component', () => {
+  beforeEach(() => {
+    resetAlbumCategoryOptionsCache();
+    setAlbumCategoryOptionsCacheForTests([
+      { value: 'casamento-civil', label: 'Casamento Civil', category: 'CASAMENTO' },
+    ]);
+  });
+
   it('renders album information correctly', () => {
     render(<AlbumCard album={mockAlbum} />);
 

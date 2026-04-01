@@ -20,6 +20,7 @@ jest.mock("@/lib/api/config", () => ({
   API_BASE_URL: "http://test.api",
   API_ENDPOINTS: {
     albums: "/api/albums/",
+    albumCategories: "/api/albums/categories",
     album: (id: string) => `/api/albums/${id}`,
     albumsMine: "/api/albums/mine",
   },
@@ -72,6 +73,7 @@ describe("lib/api/albums", () => {
       expect(result.totalPhotos).toBe(100)
       expect(result.pricePerPhoto).toBe(2.5)
       expect(result.category).toBe("casamento")
+      expect(result.categoryGroup).toBe("casamento")
       expect(result.allowFreeDownload).toBe(true)
       expect(result.allowProgressiveDiscount).toBe(false)
     })
@@ -95,18 +97,44 @@ describe("lib/api/albums", () => {
       expect(result.photographerSlug).toBe("fotografo")
       expect(result.totalPhotos).toBe(0)
       expect(result.pricePerPhoto).toBe(0)
-      expect(result.category).toBe("outros")
+      expect(result.category).toBe("")
+      expect(result.categoryGroup).toBe("")
       expect(result.allowFreeDownload).toBe(false)
       expect(result.allowProgressiveDiscount).toBe(false)
     })
 
-    it("converte categorias do backend para slug (FESTA -> festas, OUTRO -> outros)", () => {
+    it("converte categorias do backend para slug (sem fallback para OUTRO ou categoria vazia)", () => {
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FESTA" }).category).toBe("festas")
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FORMATURA" }).category).toBe("formatura")
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "CORPORATIVO" }).category).toBe("corporativo")
-      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "OUTRO" }).category).toBe("outros")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "OUTRO" }).category).toBe("")
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FUTEBOL" }).category).toBe("futebol")
-      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "XYZ" }).category).toBe("outros")
+    })
+
+    it("OUTRO legado com category_slug usa o slug (grupo vazio)", () => {
+      const r = mapApiAlbumToAlbum({
+        ...minimalApiAlbum(),
+        category: "OUTRO",
+        category_slug: "mountain-bike",
+      })
+      expect(r.category).toBe("mountain-bike")
+      expect(r.categoryGroup).toBe("")
+    })
+
+    it("rejeita enum de categoria desconhecido na API", () => {
+      expect(() =>
+        mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "XYZ" }),
+      ).toThrow("desconhecido")
+    })
+
+    it("usa category_slug para o rótulo quando a API envia (ex.: mountain-bike)", () => {
+      const r = mapApiAlbumToAlbum({
+        ...minimalApiAlbum(),
+        category: "CORRIDA",
+        category_slug: "mountain-bike",
+      })
+      expect(r.category).toBe("mountain-bike")
+      expect(r.categoryGroup).toBe("corrida")
     })
   })
 
@@ -197,7 +225,7 @@ describe("lib/api/albums", () => {
       await expect(createAlbum({ name: "A", date: "2024-01-01" })).rejects.toThrow("Usuário não autenticado")
     })
 
-    it("envia categoria mapeada e retorna álbum", async () => {
+    it("envia category_slug e retorna álbum", async () => {
       mockGetAccessToken.mockReturnValue("token")
       const created: ApiAlbum = { ...minimalApiAlbum(), id: "new-1", name: "Novo" }
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(created) })
@@ -205,13 +233,15 @@ describe("lib/api/albums", () => {
         name: "Novo",
         date: "2024-06-01",
         location: "SP",
-        category: "festas",
+        category_slug: "festas",
       }
       const result = await createAlbum(data)
       expect(result.name).toBe("Novo")
-      const call = (global.fetch as jest.Mock).mock.calls[0]
-      const body = JSON.parse(call[1].body)
-      expect(body.category).toBe("FESTA")
+      const postCall = (global.fetch as jest.Mock).mock.calls.find((c) => c[1]?.method === "POST")
+      expect(postCall).toBeDefined()
+      const body = JSON.parse(postCall![1].body)
+      expect(body.category_slug).toBe("festas")
+      expect(body.category).toBeUndefined()
     })
   })
 

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Camera, ArrowLeft, Loader2 } from "lucide-react"
 import { getPhotographer, getPhotographerAlbums } from "@/lib/api"
 import type { Album } from "@/lib/types"
+import { fetchAlbumCategoryOptions } from "@/lib/album-categories"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -21,6 +22,10 @@ export default function FotografoPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void fetchAlbumCategoryOptions().catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!id) return

@@ -1,6 +1,8 @@
 version: '3.8'
 
-# Override para modo desenvolvimento
+# Override para modo desenvolvimento (use: docker compose -f docker-compose.yml -f docker-compose.dev.yml up).
+# Sem Redis: fila Celery desligada no API (upload síncrono). Produção: docker-compose.photo-events.yml.
+
 services:
   frontend:
     build:

@@ -39,6 +39,18 @@ jest.mock('@/lib/utils/toast', () => ({
   },
 }));
 
+jest.mock('@/lib/album-categories', () => {
+  const actual = jest.requireActual<typeof import('@/lib/album-categories')>('@/lib/album-categories');
+  const opts = [
+    { value: 'casamento-civil', label: 'Casamento Civil', category: 'CASAMENTO' },
+    { value: 'airsoft', label: 'Airsoft', category: 'CORRIDA' },
+  ];
+  return {
+    ...actual,
+    fetchAlbumCategoryOptions: jest.fn(() => Promise.resolve(opts)),
+  };
+});
+
 // Mock da API de álbuns
 const mockCreateAlbum = jest.fn();
 const mockUpdateAlbum = jest.fn();
@@ -59,6 +71,7 @@ const mockAlbum: Album = {
   totalPhotos: 200,
   pricePerPhoto: 10.5,
   category: 'casamento-civil',
+  categoryGroup: 'casamento',
   allowFreeDownload: false,
   allowProgressiveDiscount: true,
 };
@@ -91,7 +104,7 @@ describe('AlbumFormDialog Component', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders form fields with album data', () => {
+  it('renders form fields with album data', async () => {
     render(
       <AlbumFormDialog
         open={true}
@@ -103,11 +116,14 @@ describe('AlbumFormDialog Component', () => {
 
     expect(screen.getByDisplayValue('São Paulo, SP')).toBeInTheDocument();
     expect(screen.getByDisplayValue('10.5')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('casamento-civil')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/categoria/i)).toHaveValue('casamento-civil');
+    });
   });
 
   it('handles form submission', async () => {
     const onSuccess = jest.fn();
+    mockUpdateAlbum.mockResolvedValueOnce({ ...mockAlbum, name: 'Casamento João e Maria' });
     render(
       <AlbumFormDialog
         open={true}
@@ -117,8 +133,14 @@ describe('AlbumFormDialog Component', () => {
       />
     );
 
-    const saveButton = screen.getByRole('button', { name: /salvar/i });
-    expect(saveButton).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /salvar alterações/i })).not.toBeDisabled();
+    });
+    const saveButton = screen.getByRole('button', { name: /salvar alterações/i });
+    fireEvent.click(saveButton);
+    await waitFor(() => {
+      expect(mockUpdateAlbum).toHaveBeenCalled();
+    });
   });
 
   it('handles close button click', () => {
@@ -166,7 +188,8 @@ describe('AlbumFormDialog Component', () => {
       photographerSlug: '',
       totalPhotos: 0,
       pricePerPhoto: 0,
-      category: 'outros',
+      category: 'festas',
+      categoryGroup: 'festas',
     };
     mockCreateAlbum.mockResolvedValueOnce(newAlbum);
 
@@ -179,13 +202,18 @@ describe('AlbumFormDialog Component', () => {
       />
     );
 
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /criar álbum/i })).not.toBeDisabled();
+    });
     fireEvent.change(screen.getByLabelText(/nome do álbum/i), { target: { value: 'Novo Álbum' } });
     fireEvent.change(screen.getByLabelText(/data do álbum/i), { target: { value: '2024-06-01' } });
     fireEvent.change(screen.getByLabelText(/hora do álbum/i), { target: { value: '14:00' } });
     fireEvent.click(screen.getByRole('button', { name: /criar álbum/i }));
 
     await waitFor(() => {
-      expect(mockCreateAlbum).toHaveBeenCalled();
+      expect(mockCreateAlbum).toHaveBeenCalledWith(
+        expect.objectContaining({ category_slug: expect.stringMatching(/^[a-z0-9-]+$/) }),
+      );
     });
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledWith(newAlbum);
@@ -207,13 +235,16 @@ describe('AlbumFormDialog Component', () => {
       />
     );
 
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /salvar alterações/i })).not.toBeDisabled();
+    });
     fireEvent.change(screen.getByLabelText(/nome do álbum/i), { target: { value: 'Nome Atualizado' } });
     fireEvent.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     await waitFor(() => {
       expect(mockUpdateAlbum).toHaveBeenCalledWith(
         '1',
-        expect.objectContaining({ name: 'Nome Atualizado' })
+        expect.objectContaining({ name: 'Nome Atualizado', category_slug: 'casamento-civil' }),
       );
     });
     await waitFor(() => {
@@ -228,6 +259,9 @@ describe('AlbumFormDialog Component', () => {
       <AlbumFormDialog open={true} editingAlbum={null} onOpenChange={() => {}} onSuccess={() => {}} />
     );
 
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /criar álbum/i })).not.toBeDisabled();
+    });
     fireEvent.change(screen.getByLabelText(/nome do álbum/i), { target: { value: 'Teste' } });
     fireEvent.change(screen.getByLabelText(/data do álbum/i), { target: { value: '2024-06-01' } });
     fireEvent.change(screen.getByLabelText(/hora do álbum/i), { target: { value: '14:00' } });
