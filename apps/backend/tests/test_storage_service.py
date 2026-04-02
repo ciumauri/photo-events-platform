@@ -41,13 +41,12 @@ class TestStorageService:
 
         assert result.startswith("s3://test-bucket/photos/")
         assert "test_album" in result.lower()
-        mock_client.upload_fileobj.assert_called_once()
-        args, kwargs = mock_client.upload_fileobj.call_args
-        fileobj, bucket, key = args[0], args[1], args[2]
-        assert bucket == "test-bucket"
-        assert "photos/" in key
-        assert fileobj.getvalue() == b"fake_image_content"
-        assert kwargs.get("ExtraArgs") == {"ContentType": "image/jpeg"}
+        mock_client.put_object.assert_called_once()
+        call_kw = mock_client.put_object.call_args[1]
+        assert call_kw["Bucket"] == "test-bucket"
+        assert "photos/" in call_kw["Key"]
+        assert call_kw["Body"] == b"fake_image_content"
+        assert call_kw["ContentType"] == "image/jpeg"
 
     @patch("app.services.storage_service.build_s3_client_and_public_config")
     def test_upload_photo_no_bucket(self, mock_build):
@@ -69,7 +68,7 @@ class TestStorageService:
     @patch("app.services.storage_service.build_s3_client_and_public_config")
     def test_upload_photo_access_denied(self, mock_build):
         mock_client = Mock()
-        mock_client.upload_fileobj.side_effect = ClientError(
+        mock_client.put_object.side_effect = ClientError(
             {"Error": {"Code": "AccessDenied", "Message": "denied"}}, "PutObject"
         )
         mock_build.return_value = (mock_client, "test-bucket", _cfg())

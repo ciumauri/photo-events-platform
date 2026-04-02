@@ -57,7 +57,7 @@ staging/{photo_id}/raw.{ext}
 
 ## `StorageService`
 
-`app/services/storage_service.py`: **upload com `upload_fileobj` (boto3)**, como no tubequant `generated_image_storage` com R2. Leituras podem usar `get_presigned_url`; `get_public_url` usa `STORAGE_PUBLIC_BASE_URL` quando definido.
+`app/services/storage_service.py`: **upload com `put_object(Body=bytes)`** para garantir `Content-Length` no R2 (evita `MissingContentLength` com `upload_fileobj` atrás de alguns proxies). Leituras: `get_presigned_url`; `get_public_url` usa `STORAGE_PUBLIC_BASE_URL` quando definido.
 
 ## Segurança
 

@@ -1,7 +1,8 @@
 """
 Serviço de armazenamento de fotos.
 
-Upload via boto3 upload_fileobj (exemplo oficial Cloudflare R2). AccessDenied = permissões do token ou bucket.
+Upload via boto3 put_object(Body=bytes) para o R2/S3 receberem Content-Length.
+upload_fileobj com BytesIO pode falhar em produção com MissingContentLength.
 """
 
 import io
@@ -48,11 +49,11 @@ class StorageService:
 
     def _put_object_bytes(self, s3_key: str, body: bytes, content_type: str) -> None:
         try:
-            self.s3_client.upload_fileobj(
-                io.BytesIO(body),
-                self.bucket_name,
-                s3_key,
-                ExtraArgs={"ContentType": content_type},
+            self.s3_client.put_object(
+                Bucket=self.bucket_name,
+                Key=s3_key,
+                Body=body,
+                ContentType=content_type,
             )
         except ClientError as e:
             self._raise_s3_write_error(e)
