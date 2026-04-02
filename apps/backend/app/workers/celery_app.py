@@ -1,5 +1,9 @@
 """Aplicação Celery — broker Redis recomendado."""
 
+from app.core.ssl_bundle import ensure_default_ca_bundle
+
+ensure_default_ca_bundle()
+
 from celery import Celery
 
 from app.core.config import settings

@@ -59,6 +59,24 @@ staging/{photo_id}/raw.{ext}
 
 `app/services/storage_service.py`: **upload com `put_object(Body=bytes)`** para garantir `Content-Length` no R2 (evita `MissingContentLength` com `upload_fileobj` atrás de alguns proxies). Leituras: `get_presigned_url`; `get_public_url` usa `STORAGE_PUBLIC_BASE_URL` quando definido.
 
+## TLS / `SSLV3_ALERT_HANDSHAKE_FAILURE` (R2)
+
+O alerta menciona “SSLv3” por convenção do OpenSSL; na prática é **falha no handshake** (SNI, suites, CA, OpenSSL antigo). O código:
+
+- Arranque: `ensure_default_ca_bundle()` (`app/core/ssl_bundle.py`) define `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` com **certifi** se ainda não estiverem definidos.
+- Cliente S3: `verify=certifi.where()` no boto3 (R2, AWS e S3-compatible) para forçar o bundle Mozilla nas ligações HTTPS.
+- Docker: imagem `python:3.11-slim-bookworm`, pacotes `ca-certificates` e `openssl`, `update-ca-certificates`.
+- Dependências: `certifi` e `urllib3` 2.x (melhor TLS que stacks antigas).
+
+**Diagnóstico rápido (como no host / Mint):**
+
+```bash
+curl -vI "https://SEU_R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+```
+
+- Se **curl falhar**: rede, propagação DNS/SSL do bucket (esperar alguns minutos após criar recurso novo) ou `sudo apt install --reinstall ca-certificates && sudo update-ca-certificates`.
+- Se **curl OK** e Python falhar: `pip install -U urllib3 certifi boto3` no venv e reconstruir a imagem Docker sem cache.
+
 ## Segurança
 
 - Originais: URL pré-assinada.

@@ -15,6 +15,7 @@ import boto3
 from botocore.client import Config
 
 from app.core.config import settings
+from app.core.ssl_bundle import certifi_ca_bundle_path
 
 
 @dataclass
@@ -55,14 +56,16 @@ def _r2_configured() -> bool:
 
 
 def _get_r2_client():
-    """Cliente boto3 S3-compatible para R2 — mesmo padrão que tubequant."""
+    """Cliente boto3 S3-compatible para R2 — mesmo padrão que tubequant + verify explícito (TLS/SNI)."""
     endpoint = _r2_s3_endpoint()
+    verify = certifi_ca_bundle_path()
     return boto3.client(
         service_name="s3",
         endpoint_url=endpoint,
         aws_access_key_id=(settings.r2_access_key_id or "").strip(),
         aws_secret_access_key=(settings.r2_secret_access_key or "").strip(),
         region_name="auto",
+        verify=verify,
     )
 
 
@@ -98,6 +101,7 @@ def _build_s3_compatible() -> Tuple[Any, str, PublicUrlConfig]:
         "s3",
         endpoint_url=settings.s3_endpoint_url,
         config=config,
+        verify=certifi_ca_bundle_path(),
     )
     client = s3_resource.meta.client
 
@@ -131,6 +135,7 @@ def _build_aws() -> Tuple[Any, str, PublicUrlConfig]:
         aws_access_key_id=settings.s3_access_key_id,
         aws_secret_access_key=settings.s3_secret_access_key,
         region_name=settings.s3_region,
+        verify=certifi_ca_bundle_path(),
     )
     bucket = (settings.s3_bucket_name or "").strip()
     pub_base = (settings.storage_public_base_url or "").strip() or None
