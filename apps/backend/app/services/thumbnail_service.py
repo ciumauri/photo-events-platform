@@ -57,11 +57,17 @@ class ThumbnailService:
         # Aplicar watermark leve (mais sutil que o preview)
         thumbnail = self._apply_light_watermark(thumbnail)
         
-        # Salvar com compressão alta (qualidade baixa)
         output = BytesIO()
-        thumbnail.save(output, format='JPEG', quality=quality, optimize=True)
+        thumbnail.save(
+            output,
+            format="JPEG",
+            quality=quality,
+            optimize=True,
+            progressive=True,
+            subsampling=2,
+        )
         output.seek(0)
-        
+
         return output.getvalue()
     
     def _apply_light_watermark(self, image: Image.Image) -> Image.Image:

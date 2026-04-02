@@ -15,6 +15,7 @@ export interface ApiPhoto {
     thumbnail_url: string | null  // URL sem marca d'água para miniaturas
     ai_processed?: boolean  // Se foi processada com IA
     created_at: string
+    processing_status?: string
 }
 
 export interface PhotoUploadResponse {
@@ -54,6 +55,7 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
         price: pricePerPhoto,
         isPurchased: false,
         ai_processed: apiPhoto.ai_processed,
+        processingStatus: apiPhoto.processing_status,
     }
 }
 

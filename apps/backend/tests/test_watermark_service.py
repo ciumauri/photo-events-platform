@@ -6,7 +6,15 @@ from io import BytesIO
 from PIL import Image
 import io
 
-from app.services.watermark_service import WatermarkService
+from app.services.watermark_service import DEMO_WATERMARK_MAX_EDGE, WatermarkService
+
+
+def _expected_watermark_size(width: int, height: int) -> tuple[int, int]:
+    mw = max(width, height)
+    if mw <= DEMO_WATERMARK_MAX_EDGE or DEMO_WATERMARK_MAX_EDGE <= 0:
+        return width, height
+    scale = DEMO_WATERMARK_MAX_EDGE / float(mw)
+    return max(1, int(round(width * scale))), max(1, int(round(height * scale)))
 
 
 class TestWatermarkService:
@@ -70,7 +78,7 @@ class TestWatermarkService:
             assert isinstance(result, bytes)
             
             result_image = Image.open(BytesIO(result))
-            assert result_image.size == (width, height)
+            assert result_image.size == _expected_watermark_size(width, height)
 
     def test_apply_watermark_grayscale(self):
         """Testa aplicação de marca d'água em imagem em escala de cinza"""
@@ -113,14 +121,12 @@ class TestWatermarkService:
         assert result_image.size == (800, 600)
 
     def test_apply_watermark_preserves_quality(self):
-        """Testa que a qualidade da imagem é preservada"""
-        # Criar imagem com mais detalhes
+        """Imagens grandes são reduzidas para preview (menor que full-res)."""
         test_image = Image.new('RGB', (1920, 1080), color='white')
-        # Adicionar alguns pixels coloridos
         for x in range(0, 100, 10):
             for y in range(0, 100, 10):
                 test_image.putpixel((x, y), (255, 0, 0))
-        
+
         img_bytes = BytesIO()
         test_image.save(img_bytes, format='JPEG', quality=95)
         img_bytes.seek(0)
@@ -131,10 +137,8 @@ class TestWatermarkService:
 
         assert result is not None
         result_image = Image.open(BytesIO(result))
-        
-        # Verificar que dimensões são preservadas
-        assert result_image.size == (1920, 1080)
-        # Verificar que ainda é uma imagem válida
+
+        assert result_image.size == _expected_watermark_size(1920, 1080)
         assert result_image.mode == 'RGB'
 
     def test_apply_watermark_creates_watermark_elements(self):

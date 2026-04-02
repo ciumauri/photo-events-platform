@@ -112,18 +112,9 @@ class PhotoService:
             filename=filename,
             is_watermark=False,
         )
-        watermarked_content = self.watermark_service.apply_watermark(processed_file_content)
-        watermark_file = BytesIO(watermarked_content)
-        watermark_path = self.storage.upload_photo(
-            album_id=album.id,
-            album_name=album.name,
-            photo_id=photo_id,
-            file_content=watermark_file,
-            filename=filename,
-            is_watermark=True,
-        )
+        # Miniatura primeiro (rápida): grelha do site usa isto; qualidade só para demo.
         thumbnail_content = self.thumbnail_service.generate_thumbnail(
-            processed_file_content, max_size=800, quality=60
+            processed_file_content, max_size=480, quality=48
         )
         thumbnail_file = BytesIO(thumbnail_content)
         thumbnail_path = self.storage.upload_photo(
@@ -134,6 +125,16 @@ class PhotoService:
             filename=filename,
             is_watermark=False,
             is_thumbnail=True,
+        )
+        watermarked_content = self.watermark_service.apply_watermark(processed_file_content)
+        watermark_file = BytesIO(watermarked_content)
+        watermark_path = self.storage.upload_photo(
+            album_id=album.id,
+            album_name=album.name,
+            photo_id=photo_id,
+            file_content=watermark_file,
+            filename=filename,
+            is_watermark=True,
         )
         return original_path, watermark_path, thumbnail_path
 
@@ -279,15 +280,64 @@ class PhotoService:
         ext = photo.staging_path.rsplit(".", 1)[-1] if "." in photo.staging_path else "jpg"
         filename = f"photo.{ext}"
 
-        self._persist_photo_record(
-            album,
-            photo_id,
+        processed_file_content, ai_ok = self._apply_ai_if_requested(
             raw,
-            filename,
             photo.treat_with_ai,
             photo.ai_style or "enhance",
-            existing=photo,
         )
+
+        # Fase 1: original + miniatura → commit (URLs aparecem na API antes da marca d'água pesada)
+        original_file = BytesIO(processed_file_content)
+        original_path = self.storage.upload_photo(
+            album_id=album.id,
+            album_name=album.name,
+            photo_id=photo_id,
+            file_content=original_file,
+            filename=filename,
+            is_watermark=False,
+        )
+        thumbnail_content = self.thumbnail_service.generate_thumbnail(
+            processed_file_content, max_size=480, quality=48
+        )
+        thumbnail_file = BytesIO(thumbnail_content)
+        thumbnail_path = self.storage.upload_photo(
+            album_id=album.id,
+            album_name=album.name,
+            photo_id=photo_id,
+            file_content=thumbnail_file,
+            filename=filename,
+            is_watermark=False,
+            is_thumbnail=True,
+        )
+
+        style = (photo.ai_style or "enhance").lower().strip()[:64] or "enhance"
+        photo.original_path = original_path
+        photo.thumbnail_path = thumbnail_path
+        photo.ai_processed = ai_ok
+        photo.ai_style = style
+        photo.staging_path = None
+        photo.processing_error = None
+        self.repository.save(photo)
+
+        try:
+            watermarked_content = self.watermark_service.apply_watermark(processed_file_content)
+            watermark_file = BytesIO(watermarked_content)
+            watermark_path = self.storage.upload_photo(
+                album_id=album.id,
+                album_name=album.name,
+                photo_id=photo_id,
+                file_content=watermark_file,
+                filename=filename,
+                is_watermark=True,
+            )
+            face_embedding = self._face_embedding_from(raw)
+            photo.watermark_path = watermark_path
+            photo.face_embedding = face_embedding
+            photo.processing_status = PhotoProcessingStatus.READY.value
+            self.repository.save(photo)
+        except Exception as e:
+            logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)
+            self.mark_photo_failed(photo_id, str(e))
 
     def mark_photo_failed(self, photo_id: UUID, message: str) -> None:
         photo = self.repository.get_by_id(photo_id)

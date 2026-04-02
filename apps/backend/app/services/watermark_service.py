@@ -1,33 +1,48 @@
 """
-Serviço para aplicar marca d'água em imagens
+Serviço para aplicar marca d'água em imagens (preview público / demonstração).
+
+A versão para o bucket não precisa ser full-res: reduzimos o maior lado para
+compressão JPEG eficiente e ficheiros menores que o original.
 """
 
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 from typing import BinaryIO
 
+# Preview web: bastam ~1600px no maior lado; JPEG com mais artefatos = menos MB.
+DEMO_WATERMARK_MAX_EDGE = 1680
+DEMO_WATERMARK_JPEG_QUALITY = 70
+
 
 class WatermarkService:
     """Serviço para aplicar marca d'água em imagens"""
 
-    def apply_watermark(self, image_bytes: bytes) -> bytes:
+    def apply_watermark(self, image_bytes: bytes, max_edge: int = DEMO_WATERMARK_MAX_EDGE) -> bytes:
         """
-        Aplica marca d'água pesada na imagem
-        
+        Aplica marca d'água pesada na imagem (resolução limitada para demo).
+
         Args:
             image_bytes: Conteúdo da imagem em bytes
-            
+            max_edge: Limite do maior lado (px) antes da marca; reduz tamanho em disco vs original.
+
         Returns:
             Imagem com marca d'água em bytes
         """
         # Abrir imagem
         image = Image.open(BytesIO(image_bytes))
-        
+
         # Converter para RGBA se necessário
-        if image.mode != 'RGBA':
-            image = image.convert('RGBA')
-        
+        if image.mode != "RGBA":
+            image = image.convert("RGBA")
+
         width, height = image.size
+        if max_edge > 0:
+            mw = max(width, height)
+            if mw > max_edge:
+                scale = max_edge / float(mw)
+                width = max(1, int(round(width * scale)))
+                height = max(1, int(round(height * scale)))
+                image = image.resize((width, height), Image.Resampling.LANCZOS)
         
         # Criar camada de marca d'água
         watermark = Image.new('RGBA', (width, height), (0, 0, 0, 0))
@@ -151,9 +166,16 @@ class WatermarkService:
         from app.services.watermark_utils import anti_ai_burnin
         watermarked = anti_ai_burnin(watermarked, watermark, strength=1)
         
-        # Salvar em bytes
+        # JPEG agressivo: preview demonstrativo (menor que original na maior parte dos casos)
         output = BytesIO()
-        watermarked.save(output, format='JPEG', quality=85, optimize=True)
+        watermarked.save(
+            output,
+            format="JPEG",
+            quality=DEMO_WATERMARK_JPEG_QUALITY,
+            optimize=True,
+            progressive=True,
+            subsampling=2,
+        )
         output.seek(0)
-        
+
         return output.getvalue()

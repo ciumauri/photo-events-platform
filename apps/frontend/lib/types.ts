@@ -37,14 +37,16 @@ export interface Album {
 }
 
 export interface Photo {
-  id: string
-  albumId: string
-  thumbnailUrl: string // URL com marca d'agua
-  originalUrl?: string // URL original (so apos compra)
-  price: number
-  isPurchased: boolean
-  purchasedAt?: Date
-  ai_processed?: boolean // Processada com IA
+    id: string
+    albumId: string
+    thumbnailUrl: string // URL com marca d'agua
+    originalUrl?: string // URL original (so apos compra)
+    price: number
+    isPurchased: boolean
+    purchasedAt?: Date
+    ai_processed?: boolean // Processada com IA
+    /** pending | processing | ready | failed — fila Celery / pipeline de derivados */
+    processingStatus?: string
 }
 
 export interface CartItem {

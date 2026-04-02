@@ -34,8 +34,8 @@ class TestPhotoService:
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
             "s3://bucket/original.jpg",
-            "s3://bucket/watermark.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
 
@@ -61,6 +61,7 @@ class TestPhotoService:
         assert photo.id is not None
         assert photo.album_id == album.id
         assert photo.original_path == "s3://bucket/original.jpg"
+        assert photo.thumbnail_path == "s3://bucket/thumbnail.jpg"
         assert photo.watermark_path == "s3://bucket/watermark.jpg"
         
         # Verificar que foi salvo no banco
@@ -261,8 +262,8 @@ class TestPhotoService:
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
             "s3://bucket/original.jpg",
-            "s3://bucket/watermark.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
         mock_watermark_instance = Mock()
@@ -309,8 +310,8 @@ class TestPhotoService:
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
             "s3://bucket/original.jpg",
-            "s3://bucket/watermark.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
         mock_watermark_instance = Mock()
@@ -359,8 +360,8 @@ class TestPhotoService:
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
             "s3://bucket/original.jpg",
-            "s3://bucket/watermark.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
         mock_watermark_instance = Mock()

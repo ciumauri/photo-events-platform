@@ -52,8 +52,17 @@ S3_REGION=us-east-1
 ```
 photos/{album_safe}/{photo_id}/original.jpg
 photos/{album_safe}/{photo_id}/watermark.jpg
+photos/{album_safe}/{photo_id}/thumbnail.jpg
 staging/{photo_id}/raw.{ext}
 ```
+
+### Derivados (preview)
+
+- **original.jpg** — ficheiro completo após IA (se ativa).
+- **watermark.jpg** — só para demonstração no site: maior lado ~1680px, JPEG ~70, progressive; costuma ser **menor em MB** que o original.
+- **thumbnail.jpg** — grelha: ~480px, JPEG mais comprimido.
+
+Com **Celery**, o worker grava original + thumbnail e faz `commit` antes da marca d’água pesada, para a API já devolver URL da miniatura; o front faz *polling* enquanto `processing_status` for `pending`/`processing`.
 
 ## `StorageService`
 

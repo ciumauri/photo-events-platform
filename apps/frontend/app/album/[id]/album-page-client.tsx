@@ -130,6 +130,34 @@ export default function AlbumPageClient({ id }: { id: string }) {
     loadAlbumData()
   }, [id])
 
+  const photosStillProcessing = useMemo(
+    () =>
+      albumPhotos.some(
+        (p) =>
+          p.processingStatus === "pending" ||
+          p.processingStatus === "processing"
+      ),
+    [albumPhotos]
+  )
+
+  // Atualiza grelha enquanto Celery gera miniatura/marca d'água (evita placeholders eternos)
+  useEffect(() => {
+    if (!album || isShellParentAlbum || !photosStillProcessing) return
+    let ticks = 0
+    const maxTicks = 50
+    const iv = setInterval(async () => {
+      ticks += 1
+      try {
+        const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
+        setAlbumPhotos(photos)
+      } catch {
+        /* ignorar rede intermitente */
+      }
+      if (ticks >= maxTicks) clearInterval(iv)
+    }, 3000)
+    return () => clearInterval(iv)
+  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto])
+
   useEffect(() => {
     if (album) {
       const date = new Date(album.date)
