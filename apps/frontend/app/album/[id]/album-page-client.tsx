@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
+import { useState, useMemo, useEffect, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
@@ -58,7 +58,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
   const { user } = useAuth()
   const [isSearching, setIsSearching] = useState(false)
-  const [searchProgress, setSearchProgress] = useState(0)
+  const facialSearchAbortRef = useRef<AbortController | null>(null)
   const [facialResults, setFacialResults] = useState<string[]>([])
   const [formattedDate, setFormattedDate] = useState<string>("")
   const [isDeleting, setIsDeleting] = useState<string | null>(null) // ID da foto sendo deletada
@@ -454,35 +454,23 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
   }
 
-  const handleFacialSearch = async (file: File) => {
-    // Fechar modal ao iniciar busca
-    setFacialSearchModalOpen(false)
+  const cancelFacialSearch = () => {
+    facialSearchAbortRef.current?.abort()
+  }
 
+  const handleFacialSearch = async (file: File) => {
+    facialSearchAbortRef.current?.abort()
+    const ac = new AbortController()
+    facialSearchAbortRef.current = ac
     setIsSearching(true)
-    setSearchProgress(0)
-    let progressInterval: NodeJS.Timeout | null = null
 
     try {
-      // Simular progresso durante a busca
-      progressInterval = setInterval(() => {
-        setSearchProgress((prev) => {
-          if (prev >= 90) {
-            if (progressInterval) clearInterval(progressInterval)
-            return prev
-          }
-          return prev + 10
-        })
-      }, 300)
+      const matchingPhotos = await searchFacesInAlbum(id, file, 0.6, ac.signal)
 
-      // Fazer busca facial real
-      const matchingPhotos = await searchFacesInAlbum(id, file, 0.6)
-
-      if (progressInterval) clearInterval(progressInterval)
-      setSearchProgress(100)
-
-      // Converter resultados para IDs
       const resultIds = matchingPhotos.map((p) => p.id)
       setFacialResults(resultIds)
+
+      setFacialSearchModalOpen(false)
 
       if (resultIds.length === 0) {
         toast.info("Nenhuma foto encontrada com reconhecimento facial")
@@ -490,8 +478,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
         toast.success(`${resultIds.length} foto(s) encontrada(s) com reconhecimento facial`)
       }
     } catch (error) {
-      // Limpar intervalo de progresso em caso de erro
-      if (progressInterval) clearInterval(progressInterval)
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setFacialSearchModalOpen(false)
+        return
+      }
 
       // Não logar erros esperados (como "nenhuma face detectada")
       const isExpectedError = error instanceof Error &&
@@ -531,9 +521,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       toast.error(errorMessage)
       setFacialResults([])
+      setFacialSearchModalOpen(false)
     } finally {
+      if (facialSearchAbortRef.current === ac) {
+        facialSearchAbortRef.current = null
+      }
       setIsSearching(false)
-      setSearchProgress(0)
     }
   }
 
@@ -867,7 +860,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               onOpenChange={setFacialSearchModalOpen}
               onSearch={handleFacialSearch}
               isSearching={isSearching}
-              searchProgress={searchProgress}
+              onCancelSearch={cancelFacialSearch}
             />
 
             {facialResults.length > 0 && (

@@ -30,7 +30,8 @@ export class FacialSearchError extends Error {
 export async function searchFacesInAlbum(
     albumId: string,
     file: File,
-    tolerance: number = 0.6
+    tolerance: number = 0.6,
+    signal?: AbortSignal
 ): Promise<Photo[]> {
     try {
         const formData = new FormData()
@@ -42,6 +43,7 @@ export async function searchFacesInAlbum(
         const response = await fetch(url.toString(), {
             method: "POST",
             body: formData,
+            signal,
         })
 
         if (!response.ok) {
@@ -84,12 +86,13 @@ export async function searchFacesInAlbum(
             mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, 0)
         )
     } catch (error) {
-        // Se já for um FacialSearchError, apenas relançar
+        if (error instanceof DOMException && error.name === "AbortError") {
+            throw error
+        }
         if (error instanceof FacialSearchError) {
             throw error
         }
 
-        // Para outros erros (rede, etc), criar um erro customizado
         console.error("Error searching faces:", error)
         const errorMessage = error instanceof Error ? error.message : "Erro desconhecido"
         throw new FacialSearchError(
