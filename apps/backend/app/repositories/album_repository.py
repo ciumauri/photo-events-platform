@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_, and_
 from uuid import UUID
 from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
@@ -122,10 +122,15 @@ class AlbumRepository:
         self.db.commit()
 
     def get_first_photo_thumbnail_path(self, album_id: UUID) -> str | None:
-        """Retorna o thumbnail_path (ou watermark_path) da primeira foto do álbum por created_at."""
+        """Retorna o thumbnail_path (ou watermark_path) da primeira foto com ficheiro público, por created_at."""
+        has_public_asset = or_(
+            and_(Photo.thumbnail_path.isnot(None), Photo.thumbnail_path != ""),
+            and_(Photo.watermark_path.isnot(None), Photo.watermark_path != ""),
+        )
         stmt = (
             select(Photo.thumbnail_path, Photo.watermark_path)
             .where(Photo.album_id == album_id)
+            .where(has_public_asset)
             .order_by(Photo.created_at.asc())
             .limit(1)
         )

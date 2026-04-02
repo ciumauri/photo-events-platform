@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Calendar, MapPin, ImageIcon, User } from "lucide-react"
 import type { Album } from "@/lib/types"
 import { getCategoryLabel } from "@/lib/album-categories"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 
 interface AlbumCardProps {
   album: Album
@@ -17,6 +18,9 @@ interface AlbumCardProps {
 export function AlbumCard({ album }: AlbumCardProps) {
   const router = useRouter()
   const [formattedDate, setFormattedDate] = useState<string>("")
+  const [coverSrc, setCoverSrc] = useState(
+    () => album.coverImage || ALBUM_DEFAULT_COVER_IMAGE,
+  )
 
   useEffect(() => {
     const date = new Date(album.date)
@@ -27,6 +31,10 @@ export function AlbumCard({ album }: AlbumCardProps) {
     }).format(date)
     setFormattedDate(formatted)
   }, [album.date])
+
+  useEffect(() => {
+    setCoverSrc(album.coverImage || ALBUM_DEFAULT_COVER_IMAGE)
+  }, [album.coverImage, album.id])
 
   const handleCardClick = () => {
     router.push(`/album/${album.id}`)
@@ -46,11 +54,12 @@ export function AlbumCard({ album }: AlbumCardProps) {
     >
         <div className="relative aspect-16/10 overflow-hidden bg-secondary">
           <Image
-            src={album.coverImage || "/placeholder.svg"}
+            src={coverSrc}
             alt={album.name}
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            onError={() => setCoverSrc(ALBUM_DEFAULT_COVER_IMAGE)}
           />
           
           {/* Overlay escuro gradiente na parte inferior para legibilidade */}

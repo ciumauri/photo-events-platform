@@ -33,6 +33,7 @@ import {
   Pencil,
 } from "lucide-react"
 import { fetchAlbumById, fetchPhotosByAlbumId, deletePhoto, fetchSubalbumsByAlbumId } from "@/lib/api"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { searchFacesInAlbum } from "@/lib/api/facial-search"
 import type { Photo, Album } from "@/lib/types"
@@ -40,6 +41,37 @@ import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { toast } from "@/lib/utils/toast"
 import { Loader2 } from "lucide-react"
+
+function AlbumCoverImage({
+  coverImage,
+  alt,
+  className,
+  sizes,
+  priority,
+}: {
+  coverImage: string | undefined
+  alt: string
+  className?: string
+  sizes?: string
+  priority?: boolean
+}) {
+  const resolved = coverImage?.trim() || ALBUM_DEFAULT_COVER_IMAGE
+  const [src, setSrc] = useState(resolved)
+  useEffect(() => {
+    setSrc(coverImage?.trim() || ALBUM_DEFAULT_COVER_IMAGE)
+  }, [coverImage])
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      className={className}
+      sizes={sizes}
+      priority={priority}
+      onError={() => setSrc(ALBUM_DEFAULT_COVER_IMAGE)}
+    />
+  )
+}
 
 export default function AlbumPageClient({ id }: { id: string }) {
   const [album, setAlbum] = useState<Album | null>(null)
@@ -607,12 +639,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
       <Header />
 
       <div className="relative h-48 sm:h-64 md:h-80">
-        <Image
-          src={album.coverImage || "/placeholder.svg"}
+        <AlbumCoverImage
+          coverImage={album.coverImage}
           alt={album.name}
-          fill
           className="object-cover"
           priority
+          sizes="100vw"
         />
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
@@ -668,10 +700,9 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   >
                     <Link href={`/album/${sub.id}`} className="block shrink-0">
                       <div className="relative aspect-video">
-                        <Image
-                          src={sub.coverImage || "/placeholder.svg"}
+                        <AlbumCoverImage
+                          coverImage={sub.coverImage}
                           alt=""
-                          fill
                           className="object-cover"
                           sizes="(max-width: 640px) 100vw, 33vw"
                         />

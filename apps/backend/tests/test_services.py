@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from app.services.album_service import AlbumService
 from app.schemas.album import AlbumCreate
-from app.models.album import Album, AlbumStatus
+from app.models.album import Album, AlbumCategory, AlbumStatus
 
 
 class TestAlbumService:
@@ -88,6 +88,7 @@ class TestAlbumService:
             name="New Service Album",
             date=datetime.now() + timedelta(days=30),
             status=AlbumStatus.PUBLISHED,
+            category=AlbumCategory.FESTA,
         )
 
         created = service.create_album(album_data, sample_photographer.id)
