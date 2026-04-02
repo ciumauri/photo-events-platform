@@ -92,7 +92,7 @@ describe("lib/api/albums", () => {
       }
       const result = mapApiAlbumToAlbum(api)
       expect(result.location).toBe("Local não informado")
-      expect(result.coverImage).toContain("unsplash.com")
+      expect(result.coverImage).toBe("/album-empty-cover.svg")
       expect(result.photographerName).toBe("Fotógrafo")
       expect(result.photographerSlug).toBe("fotografo")
       expect(result.totalPhotos).toBe(0)

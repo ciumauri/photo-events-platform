@@ -69,14 +69,15 @@ export async function categoryForApiRequest(category?: string | null): Promise<s
     throw new Error(`Categoria não reconhecida: ${trimmed}`)
 }
 
-/** Capa quando o álbum não tem imagem ou a URL não é utilizável (também usada em fallback de erro no `<Image>`). */
-export const ALBUM_DEFAULT_COVER_IMAGE = `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`
+/** Capa genérica quando não há fotos (SVG estático em /public). */
+export const ALBUM_DEFAULT_COVER_IMAGE = "/album-empty-cover.svg"
 
-/** Garante URL utilizável para a capa. Em produção a API não serve arquivos do S3; path relativo → imagem padrão. */
+/** Garante URL utilizável para a capa: URL remota, path local ou placeholder. */
 function resolveCoverImageUrl(coverImage: string | null | undefined): string {
     const raw = coverImage?.trim()
     if (!raw) return ALBUM_DEFAULT_COVER_IMAGE
     if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
+    if (raw.startsWith("/")) return raw
     return ALBUM_DEFAULT_COVER_IMAGE
 }
 
@@ -276,7 +277,6 @@ export interface CreateAlbumData {
     name: string
     date: string // ISO date string
     location?: string
-    cover_image?: string
     /** Slug de GET /api/albums/categories (preferencial). */
     category_slug?: string
     /** Legado: slug ou enum; usado se `category_slug` estiver vazio. */
@@ -295,7 +295,6 @@ export interface UpdateAlbumData {
     name?: string
     date?: string // ISO date string
     location?: string
-    cover_image?: string
     category_slug?: string
     category?: string
     price_per_photo?: number

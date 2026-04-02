@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" role="img" aria-labelledby="title desc">
+  <title id="title">Álbum sem fotos</title>
+  <desc id="desc">Placeholder quando o álbum ainda não tem fotos enviadas</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#27272a"/>
+      <stop offset="100%" stop-color="#18181b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="3" fill="#22c55e"/>
+  <circle cx="400" cy="188" r="52" fill="none" stroke="#52525b" stroke-width="2"/>
+  <g transform="translate(344 132)" fill="none" stroke="#a1a1aa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="10" y="14" width="92" height="72" rx="5"/>
+    <circle cx="38" cy="46" r="9"/>
+    <path d="M14 78 L42 48 L58 66 L78 42 L98 68"/>
+  </g>
+  <text x="400" y="288" text-anchor="middle" fill="#a1a1aa" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-style="italic">
+    Este álbum ainda não tem fotos.
+  </text>
+  <text x="400" y="318" text-anchor="middle" fill="#71717a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">
+    A capa usa automaticamente a primeira foto após o envio.
+  </text>
+</svg>

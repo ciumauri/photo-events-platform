@@ -6,7 +6,7 @@ export const mockAlbums: Album[] = [
     name: 'Casamento Ana & Pedro',
     date: new Date('2026-01-15'),
     location: 'Sao Paulo, SP',
-    coverImage: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80',
+    coverImage: '/album-empty-cover.svg',
     photographerId: 'ph1',
     photographerName: 'Studio Foto Pro',
     photographerSlug: 'studio-foto-pro',

@@ -32,13 +32,10 @@ class AlbumService:
 
     def get_resolved_cover_image(self, album: Album, storage) -> str | None:
         """
-        Retorna a URL da capa do álbum.
-        Se album.cover_image estiver preenchido e for URL (http), usa esse valor.
-        Caso contrário, usa a thumbnail da primeira foto (presigned URL).
-        Se não houver fotos no álbum, tenta a primeira foto dos subálbuns (por data).
+        URL da capa: sempre a primeira foto com thumbnail/watermark (presigned).
+        Subálbuns: se o álbum não tiver fotos, tenta a primeira foto dos filhos (por data).
+        Sem fotos: None (o frontend usa imagem estática genérica).
         """
-        if album.cover_image and album.cover_image.strip().startswith("http"):
-            return album.cover_image.strip()
         path = self.repository.get_first_photo_thumbnail_path(album.id)
         if path:
             url = storage.get_presigned_url(path, expiration=3600)
@@ -104,7 +101,7 @@ class AlbumService:
             date=album_data.date,
             status=album_data.status,
             location=album_data.location,
-            cover_image=album_data.cover_image,
+            cover_image=None,
             category=cat_enum,
             category_slug=canonical_slug,
             price_per_photo=album_data.price_per_photo,
@@ -125,6 +122,8 @@ class AlbumService:
             raise ValueError("Álbum não pertence ao fotógrafo")
 
         update_data = album_data.model_dump(exclude_unset=True)
+        # Capa manual não é suportada: vem da primeira foto ou placeholder no cliente.
+        update_data.pop("cover_image", None)
         if album.parent_album_id is not None:
             update_data.pop("allows_subalbums", None)
         if "allows_subalbums" in update_data and update_data["allows_subalbums"] is False:

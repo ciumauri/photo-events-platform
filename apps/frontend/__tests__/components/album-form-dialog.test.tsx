@@ -171,7 +171,7 @@ describe('AlbumFormDialog Component', () => {
       />
     );
 
-    expect(screen.getAllByDisplayValue('')).toHaveLength(6);
+    expect(screen.getAllByDisplayValue('')).toHaveLength(5);
   });
 
   it('calls createAlbum and onSuccess when creating new album', async () => {

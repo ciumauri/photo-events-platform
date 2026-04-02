@@ -42,7 +42,6 @@ export function AlbumFormDialog({
   const [albumDate, setAlbumDate] = useState('');
   const [albumTime, setAlbumTime] = useState('');
   const [albumLocation, setAlbumLocation] = useState('');
-  const [albumCoverImage, setAlbumCoverImage] = useState('');
   const [albumCategory, setAlbumCategory] = useState<string>('');
   const [albumPricePerPhoto, setAlbumPricePerPhoto] = useState('');
   const [albumAllowFreeDownload, setAlbumAllowFreeDownload] = useState(false);
@@ -96,7 +95,6 @@ export function AlbumFormDialog({
         setAlbumDate(`${year}-${month}-${day}`);
         setAlbumTime(`${hours}:${minutes}`);
         setAlbumLocation(editingAlbum.location || '');
-        setAlbumCoverImage(editingAlbum.coverImage || '');
         // A categoria já vem convertida do mapApiAlbumToAlbum, mas garantimos que seja um slug válido
         setAlbumCategory(editingAlbum.category || '');
         setAlbumPricePerPhoto(editingAlbum.pricePerPhoto.toString());
@@ -109,7 +107,6 @@ export function AlbumFormDialog({
         setAlbumDate('');
         setAlbumTime('');
         setAlbumLocation('');
-        setAlbumCoverImage('');
         setAlbumCategory('');
         setAlbumPricePerPhoto('');
         setAlbumAllowFreeDownload(false);
@@ -163,7 +160,6 @@ export function AlbumFormDialog({
         name: albumName,
         date: dateValue.toISOString(),
         location: albumLocation || undefined,
-        cover_image: albumCoverImage || undefined,
         category_slug: albumCategory,
         price_per_photo: albumPricePerPhoto ? parseFloat(albumPricePerPhoto) : undefined,
         allow_free_download: albumAllowFreeDownload,
@@ -289,16 +285,6 @@ export function AlbumFormDialog({
               value={albumLocation}
               onChange={(e) => setAlbumLocation(e.target.value)}
               placeholder="Ex: São Paulo, SP"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="albumCoverImage">URL da imagem de capa</Label>
-            <Input
-              id="albumCoverImage"
-              value={albumCoverImage}
-              onChange={(e) => setAlbumCoverImage(e.target.value)}
-              placeholder="https://..."
             />
           </div>
 
