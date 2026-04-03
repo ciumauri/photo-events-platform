@@ -3,13 +3,13 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Calendar, MapPin, ImageIcon, User } from "lucide-react"
 import type { Album } from "@/lib/types"
 import { getCategoryLabel } from "@/lib/album-categories"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
+import { AlbumCoverMedia } from "@/components/album-cover-media"
 
 interface AlbumCardProps {
   album: Album
@@ -18,10 +18,6 @@ interface AlbumCardProps {
 export function AlbumCard({ album }: AlbumCardProps) {
   const router = useRouter()
   const [formattedDate, setFormattedDate] = useState<string>("")
-  const [coverSrc, setCoverSrc] = useState(
-    () => album.coverImage || ALBUM_DEFAULT_COVER_IMAGE,
-  )
-
   useEffect(() => {
     const date = new Date(album.date)
     const formatted = new Intl.DateTimeFormat("pt-BR", {
@@ -31,10 +27,6 @@ export function AlbumCard({ album }: AlbumCardProps) {
     }).format(date)
     setFormattedDate(formatted)
   }, [album.date])
-
-  useEffect(() => {
-    setCoverSrc(album.coverImage || ALBUM_DEFAULT_COVER_IMAGE)
-  }, [album.coverImage, album.id])
 
   const handleCardClick = () => {
     router.push(`/album/${album.id}`)
@@ -53,13 +45,11 @@ export function AlbumCard({ album }: AlbumCardProps) {
       }}
     >
         <div className="relative aspect-16/10 overflow-hidden bg-secondary">
-          <Image
-            src={coverSrc}
+          <AlbumCoverMedia
+            src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
             alt={album.name}
-            fill
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            imageClassName="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-            onError={() => setCoverSrc(ALBUM_DEFAULT_COVER_IMAGE)}
           />
           
           {/* Overlay escuro gradiente na parte inferior para legibilidade */}

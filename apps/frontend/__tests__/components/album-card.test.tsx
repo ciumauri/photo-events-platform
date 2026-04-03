@@ -73,8 +73,22 @@ describe('AlbumCard Component', () => {
 
   it('renders cover image when available', () => {
     render(<AlbumCard album={mockAlbum} />);
-    const image = screen.getByRole('img');
+    const image = screen.getByRole('img', { name: 'Casamento João e Maria' });
     expect(image).toHaveAttribute('src', 'https://example.com/cover.jpg');
+  });
+
+  it('mostra ilustração quando não há capa remota (álbum sem fotos)', () => {
+    render(
+      <AlbumCard
+        album={{
+          ...mockAlbum,
+          coverImage: '/album-empty-cover.svg',
+          totalPhotos: 0,
+        }}
+      />,
+    );
+    expect(screen.getByLabelText(/ainda não tem fotos/i)).toBeInTheDocument();
+    expect(screen.getByText(/Este álbum ainda não tem fotos/i)).toBeInTheDocument();
   });
 
   it('handles click events', () => {

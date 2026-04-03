@@ -1,0 +1,79 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import Image from "next/image"
+import { ImageIcon } from "lucide-react"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
+import { cn } from "@/lib/utils"
+
+/** URLs presigned / remotas — o resto (path local, vazio) usa ilustração inline (next/image falha com SVG em muitos setups). */
+export function isAlbumCoverRemoteUrl(src: string | undefined | null): boolean {
+  const s = (src || "").trim()
+  return s.startsWith("http://") || s.startsWith("https://")
+}
+
+export function AlbumEmptyCoverIllustration({ className }: { className?: string }) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center bg-linear-to-b from-zinc-800 via-zinc-900 to-zinc-950 border-t-[3px] border-emerald-500",
+        className,
+      )}
+      role="img"
+      aria-label="Este álbum ainda não tem fotos"
+    >
+      <div className="mb-3 flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full border-2 border-zinc-500/80 bg-zinc-900/50">
+        <ImageIcon className="h-9 w-9 text-zinc-400" strokeWidth={1.5} />
+      </div>
+      <p className="px-6 text-center text-sm italic text-zinc-300">
+        Este álbum ainda não tem fotos.
+      </p>
+      <p className="mt-2 max-w-[16rem] px-4 text-center text-xs leading-snug text-zinc-500">
+        A capa aparece automaticamente após o primeiro envio.
+      </p>
+    </div>
+  )
+}
+
+type AlbumCoverMediaProps = {
+  src: string
+  alt: string
+  imageClassName?: string
+  sizes?: string
+  priority?: boolean
+}
+
+/**
+ * Capa: remoto → next/image; local/vazio/SVG padrão → ilustração (evita área preta com next/image + SVG).
+ */
+export function AlbumCoverMedia({
+  src,
+  alt,
+  imageClassName = "object-cover",
+  sizes,
+  priority,
+}: AlbumCoverMediaProps) {
+  const normalized = src.trim() || ALBUM_DEFAULT_COVER_IMAGE
+  const [showRemote, setShowRemote] = useState(() => isAlbumCoverRemoteUrl(normalized))
+
+  useEffect(() => {
+    const n = src.trim() || ALBUM_DEFAULT_COVER_IMAGE
+    setShowRemote(isAlbumCoverRemoteUrl(n))
+  }, [src])
+
+  if (!showRemote) {
+    return <AlbumEmptyCoverIllustration className="absolute inset-0" />
+  }
+
+  return (
+    <Image
+      src={normalized}
+      alt={alt}
+      fill
+      className={imageClassName}
+      sizes={sizes}
+      priority={priority}
+      onError={() => setShowRemote(false)}
+    />
+  )
+}

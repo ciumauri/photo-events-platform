@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
-import Image from "next/image"
 import { toast } from "@/lib/utils/toast"
 import { Header } from "@/components/header"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -51,6 +50,8 @@ import {
   FolderPlus,
 } from "lucide-react"
 import { fetchMyAlbums, deleteAlbum, fetchDashboardStats, fetchDashboardWallet, updateMySlug } from "@/lib/api"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
+import { AlbumCoverMedia } from "@/components/album-cover-media"
 import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2 } from "lucide-react"
@@ -347,12 +348,11 @@ export default function DashboardPage() {
                       key={album.id}
                       className="border-border bg-card flex h-full min-h-0 min-w-0 w-full max-w-full flex-col gap-0 overflow-hidden shadow-sm"
                     >
-                      <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-t-lg sm:h-40">
-                        <Image
-                          src={album.coverImage || "/placeholder.svg"}
+                      <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-t-lg bg-secondary sm:h-40">
+                        <AlbumCoverMedia
+                          src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                           alt={album.name}
-                          fill
-                          className="object-cover"
+                          imageClassName="object-cover"
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />

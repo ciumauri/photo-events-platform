@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { toast } from '@/lib/utils/toast';
 import { Header } from '@/components/header';
 import { ProtectedRoute } from '@/components/protected-route';
@@ -21,6 +20,8 @@ import {
   FolderPlus,
 } from 'lucide-react';
 import { fetchMyAlbums, deleteAlbum } from '@/lib/api';
+import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
+import { AlbumCoverMedia } from '@/components/album-cover-media';
 import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { PhotoUpload } from '@/components/photo-upload';
@@ -162,12 +163,11 @@ export default function MeusAlbunsPage() {
                   key={album.id}
                   className="border-border bg-card flex h-full min-h-0 w-full min-w-0 flex-col gap-0 overflow-hidden shadow-sm"
                 >
-                  <div className="relative aspect-video shrink-0 overflow-hidden">
-                    <Image
-                      src={album.coverImage || '/placeholder.svg'}
+                  <div className="relative aspect-video shrink-0 overflow-hidden bg-secondary">
+                    <AlbumCoverMedia
+                      src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                       alt={album.name}
-                      fill
-                      className="object-cover"
+                      imageClassName="object-cover"
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
