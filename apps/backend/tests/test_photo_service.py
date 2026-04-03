@@ -33,8 +33,8 @@ class TestPhotoService:
         # Mock dos serviços
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
-            "s3://bucket/original.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/original.jpg",
             "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
@@ -261,8 +261,8 @@ class TestPhotoService:
 
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
-            "s3://bucket/original.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/original.jpg",
             "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
@@ -309,8 +309,8 @@ class TestPhotoService:
 
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
-            "s3://bucket/original.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/original.jpg",
             "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance
@@ -359,8 +359,8 @@ class TestPhotoService:
 
         mock_storage_instance = Mock()
         mock_storage_instance.upload_photo.side_effect = [
-            "s3://bucket/original.jpg",
             "s3://bucket/thumbnail.jpg",
+            "s3://bucket/original.jpg",
             "s3://bucket/watermark.jpg",
         ]
         mock_storage.return_value = mock_storage_instance

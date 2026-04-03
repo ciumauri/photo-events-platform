@@ -14,7 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 @celery_app.task(name="photos.process_upload", bind=True)
-def process_photo_upload(self, photo_id: str) -> None:
+def process_photo_upload(self, photo_id: str) -> str:
+    """
+    Fase 1: staging → miniatura (+ original) sem marca d'água.
+    Devolve photo_id para a cadeia Celery enfileirar `photos.apply_watermark`.
+    """
     from uuid import UUID
 
     pid = UUID(photo_id)
@@ -23,15 +27,39 @@ def process_photo_upload(self, photo_id: str) -> None:
         repo_photo = PhotoRepository(db)
         if not repo_photo.claim_photo_for_processing(pid):
             logger.info("Upload %s: claim ignorado (já processado ou outro worker)", photo_id)
-            return
+            return photo_id
         service = PhotoService(db)
-        service.finalize_queued_upload(pid)
+        service.finalize_queued_upload_fast(pid)
+        # Segunda fase em fila separada: liberta o worker e a UI vê miniatura antes da marca d'água.
+        apply_photo_watermark_task.delay(photo_id)
+        return photo_id
     except Exception as e:
-        logger.exception("Falha no processamento da foto %s", photo_id)
+        logger.exception("Falha na fase 1 (derivados) da foto %s", photo_id)
         try:
             PhotoService(db).mark_photo_failed(pid, str(e))
         except Exception:
             logger.exception("mark_photo_failed falhou para %s", photo_id)
+        raise
+    finally:
+        db.close()
+
+
+@celery_app.task(name="photos.apply_watermark", bind=True)
+def apply_photo_watermark_task(self, photo_id: str) -> None:
+    """Fase 2: marca d'água e embedding (enfileirada ao fim da fase 1 com sucesso)."""
+    from uuid import UUID
+
+    pid = UUID(photo_id)
+    db = SessionLocal()
+    try:
+        PhotoService(db).apply_watermark_for_queued_photo(pid)
+    except Exception as e:
+        logger.exception("Falha na marca d'água da foto %s", photo_id)
+        try:
+            PhotoService(db).mark_photo_failed(pid, str(e))
+        except Exception:
+            logger.exception("mark_photo_failed falhou para %s", photo_id)
+        raise
     finally:
         db.close()
 

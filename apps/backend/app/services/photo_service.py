@@ -3,6 +3,7 @@ import logging
 import os
 import tempfile
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -103,16 +104,7 @@ class PhotoService:
         processed_file_content: bytes,
         filename: str,
     ) -> tuple[str, str, str]:
-        original_file = BytesIO(processed_file_content)
-        original_path = self.storage.upload_photo(
-            album_id=album.id,
-            album_name=album.name,
-            photo_id=photo_id,
-            file_content=original_file,
-            filename=filename,
-            is_watermark=False,
-        )
-        # Miniatura primeiro (rápida): grelha do site usa isto; qualidade só para demo.
+        # Miniatura primeiro (menos bytes ao R2), depois original; marca d'água por último (mais pesada).
         thumbnail_content = self.thumbnail_service.generate_thumbnail(
             processed_file_content, max_size=480, quality=48
         )
@@ -125,6 +117,15 @@ class PhotoService:
             filename=filename,
             is_watermark=False,
             is_thumbnail=True,
+        )
+        original_file = BytesIO(processed_file_content)
+        original_path = self.storage.upload_photo(
+            album_id=album.id,
+            album_name=album.name,
+            photo_id=photo_id,
+            file_content=original_file,
+            filename=filename,
+            is_watermark=False,
         )
         watermarked_content = self.watermark_service.apply_watermark(processed_file_content)
         watermark_file = BytesIO(watermarked_content)
@@ -249,11 +250,16 @@ class PhotoService:
         self.repository.save(photo)
         return photo, async_result.id
 
-    def finalize_queued_upload(self, photo_id: UUID) -> None:
-        """Executado pelo worker após claim (status processing)."""
+    def finalize_queued_upload_fast(self, photo_id: UUID) -> None:
+        """
+        Worker fase 1: staging → miniatura cedo → original (sem marca d'água).
+        Grava no DB sem marca d'água; `processing_status` mantém-se `processing`.
+        Sem IA: o upload do original para o R2 corre em paralelo com a geração/envio da miniatura.
+        A tarefa `apply_photo_watermark_task` é enfileirada ao fim desta fase.
+        """
         photo = self.repository.get_by_id(photo_id)
         if not photo or photo.processing_status != PhotoProcessingStatus.PROCESSING.value:
-            logger.info("finalize_queued_upload: foto %s ignorada (estado inválido)", photo_id)
+            logger.info("finalize_queued_upload_fast: foto %s ignorada (estado inválido)", photo_id)
             return
         if not photo.staging_path:
             raise ValueError("Foto sem staging_path")
@@ -279,50 +285,140 @@ class PhotoService:
 
         ext = photo.staging_path.rsplit(".", 1)[-1] if "." in photo.staging_path else "jpg"
         filename = f"photo.{ext}"
-
-        processed_file_content, ai_ok = self._apply_ai_if_requested(
-            raw,
-            photo.treat_with_ai,
-            photo.ai_style or "enhance",
-        )
-
-        # Fase 1: original + miniatura → commit (URLs aparecem na API antes da marca d'água pesada)
-        original_file = BytesIO(processed_file_content)
-        original_path = self.storage.upload_photo(
-            album_id=album.id,
-            album_name=album.name,
-            photo_id=photo_id,
-            file_content=original_file,
-            filename=filename,
-            is_watermark=False,
-        )
-        thumbnail_content = self.thumbnail_service.generate_thumbnail(
-            processed_file_content, max_size=480, quality=48
-        )
-        thumbnail_file = BytesIO(thumbnail_content)
-        thumbnail_path = self.storage.upload_photo(
-            album_id=album.id,
-            album_name=album.name,
-            photo_id=photo_id,
-            file_content=thumbnail_file,
-            filename=filename,
-            is_watermark=False,
-            is_thumbnail=True,
-        )
-
         style = (photo.ai_style or "enhance").lower().strip()[:64] or "enhance"
-        photo.original_path = original_path
-        photo.thumbnail_path = thumbnail_path
-        photo.ai_processed = ai_ok
+
+        old_thumb_s3: str | None = None
+
+        if photo.treat_with_ai:
+            # Miniatura a partir do bruto antes do Hugging Face — a grelha deixa de esperar pela IA.
+            early_thumb = self.thumbnail_service.generate_thumbnail(raw, max_size=480, quality=48)
+            early_thumb_io = BytesIO(early_thumb)
+            photo.thumbnail_path = self.storage.upload_photo(
+                album_id=album.id,
+                album_name=album.name,
+                photo_id=photo_id,
+                file_content=early_thumb_io,
+                filename=filename,
+                is_watermark=False,
+                is_thumbnail=True,
+            )
+            photo.staging_path = None
+            photo.processing_error = None
+            self.repository.save(photo)
+
+            processed_file_content, ai_ok = self._apply_ai_if_requested(
+                raw,
+                True,
+                photo.ai_style or "enhance",
+            )
+        else:
+            processed_file_content = raw
+            ai_ok = False
+
+            def _upload_original_from_raw() -> str:
+                return self.storage.upload_photo(
+                    album_id=album.id,
+                    album_name=album.name,
+                    photo_id=photo_id,
+                    file_content=BytesIO(raw),
+                    filename=filename,
+                    is_watermark=False,
+                )
+
+            # Original (ficheiro grande → R2) em paralelo com miniatura (CPU + upload pequeno).
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                fut_original = pool.submit(_upload_original_from_raw)
+                thumb_io = BytesIO(
+                    self.thumbnail_service.generate_thumbnail(
+                        raw, max_size=480, quality=48
+                    )
+                )
+                photo.thumbnail_path = self.storage.upload_photo(
+                    album_id=album.id,
+                    album_name=album.name,
+                    photo_id=photo_id,
+                    file_content=thumb_io,
+                    filename=filename,
+                    is_watermark=False,
+                    is_thumbnail=True,
+                )
+                photo.staging_path = None
+                photo.processing_error = None
+                self.repository.save(photo)
+                photo.original_path = fut_original.result()
+
+        if photo.treat_with_ai:
+            original_file = BytesIO(processed_file_content)
+            photo.original_path = self.storage.upload_photo(
+                album_id=album.id,
+                album_name=album.name,
+                photo_id=photo_id,
+                file_content=original_file,
+                filename=filename,
+                is_watermark=False,
+            )
+            old_thumb_s3 = photo.thumbnail_path
+            final_thumb = self.thumbnail_service.generate_thumbnail(
+                processed_file_content, max_size=480, quality=48
+            )
+            final_thumb_io = BytesIO(final_thumb)
+            photo.thumbnail_path = self.storage.upload_photo(
+                album_id=album.id,
+                album_name=album.name,
+                photo_id=photo_id,
+                file_content=final_thumb_io,
+                filename=filename,
+                is_watermark=False,
+                is_thumbnail=True,
+            )
+
+        photo.ai_processed = ai_ok if photo.treat_with_ai else False
         photo.ai_style = style
         photo.staging_path = None
         photo.processing_error = None
         self.repository.save(photo)
 
+        if old_thumb_s3:
+            try:
+                self.storage.delete_photo(old_thumb_s3)
+            except Exception as ex:
+                logger.warning("Não apagou miniatura antiga %s: %s", old_thumb_s3, ex)
+
+    def apply_watermark_for_queued_photo(self, photo_id: UUID) -> None:
+        """
+        Worker fase 2: gera marca d'água e embedding a partir do original já no storage.
+        Idempotente se `watermark_path` já existir.
+        """
+        photo = self.repository.get_by_id(photo_id)
+        if not photo:
+            logger.info("apply_watermark: foto %s inexistente", photo_id)
+            return
+        if photo.watermark_path:
+            return
+        if not photo.original_path:
+            logger.warning("apply_watermark: foto %s sem original_path", photo_id)
+            return
+        if photo.processing_status != PhotoProcessingStatus.PROCESSING.value:
+            logger.info(
+                "apply_watermark: foto %s estado %s — ignorado",
+                photo_id,
+                photo.processing_status,
+            )
+            return
+
+        album = self.album_repository.get_by_id(photo.album_id)
+        if not album:
+            self.mark_photo_failed(photo_id, "Álbum não encontrado")
+            return
+
+        ext = photo.original_path.rsplit(".", 1)[-1] if "." in photo.original_path else "jpg"
+        filename = f"photo.{ext}"
+
         try:
-            watermarked_content = self.watermark_service.apply_watermark(processed_file_content)
+            processed_bytes = self.storage.download_file(photo.original_path)
+            watermarked_content = self.watermark_service.apply_watermark(processed_bytes)
             watermark_file = BytesIO(watermarked_content)
-            watermark_path = self.storage.upload_photo(
+            photo.watermark_path = self.storage.upload_photo(
                 album_id=album.id,
                 album_name=album.name,
                 photo_id=photo_id,
@@ -330,10 +426,10 @@ class PhotoService:
                 filename=filename,
                 is_watermark=True,
             )
-            face_embedding = self._face_embedding_from(raw)
-            photo.watermark_path = watermark_path
-            photo.face_embedding = face_embedding
+            # Embedding a partir do bruto processado (original no bucket)
+            photo.face_embedding = self._face_embedding_from(processed_bytes)
             photo.processing_status = PhotoProcessingStatus.READY.value
+            photo.processing_error = None
             self.repository.save(photo)
         except Exception as e:
             logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)

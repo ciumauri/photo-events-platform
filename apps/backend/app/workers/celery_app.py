@@ -30,6 +30,7 @@ def create_celery() -> Celery:
         task_default_queue="photos",
         task_routes={
             "app.workers.tasks.process_photo_upload": {"queue": "photos"},
+            "photos.apply_watermark": {"queue": "photos"},
             "app.workers.tasks.process_photo_ai_edit": {"queue": "photo_ai"},
         },
     )
