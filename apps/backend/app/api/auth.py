@@ -14,11 +14,11 @@ from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdateSlug
 from app.api.dependencies import get_current_user, require_role
 from app.api.auth_helpers import user_response_with_badge
 from app.models.user import User
+from app.services.badge_image_service import normalize_photographer_badge_jpeg
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _storage = StorageService()
-_MAX_BADGE_BYTES = 2 * 1024 * 1024
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -92,24 +92,30 @@ async def upload_badge_image(
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
     db: Session = Depends(get_db),
 ):
-    """Envia imagem do badge (listagem de álbuns). Máx. 2 MB; JPG, PNG, GIF ou WebP."""
+    """Envia imagem do badge; é redimensionada e guardada como JPEG (~256px, leve)."""
     content = await file.read()
-    if len(content) > _MAX_BADGE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Imagem muito grande (máximo 2 MB)",
-        )
     if len(content) == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Arquivo vazio",
         )
-    filename = file.filename or "badge.jpg"
+    try:
+        jpeg_bytes = normalize_photographer_badge_jpeg(content)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from e
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Não foi possível processar a imagem. Use JPG, PNG, GIF ou WebP.",
+        )
 
     if current_user.badge_image_path:
         _storage.delete_photo(current_user.badge_image_path)
 
-    new_path = _storage.upload_photographer_badge(current_user.id, content, filename)
+    new_path = _storage.upload_photographer_badge_jpeg(current_user.id, jpeg_bytes)
     current_user.badge_image_path = new_path
     db.add(current_user)
     db.commit()

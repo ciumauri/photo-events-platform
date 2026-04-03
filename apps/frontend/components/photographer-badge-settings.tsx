@@ -29,8 +29,8 @@ export function PhotographerBadgeSettings() {
       toast.error("Escolha um arquivo de imagem")
       return
     }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Imagem muito grande (máximo 2 MB)")
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Imagem muito grande (máximo 10 MB para envio)")
       return
     }
     setUploading(true)
@@ -67,7 +67,8 @@ export function PhotographerBadgeSettings() {
         </h3>
         <p className="text-xs text-muted-foreground mb-3">
           Esta imagem aparece no canto dos seus álbuns na listagem pública, ao lado do seu nome.
-          Formatos: JPG, PNG, GIF ou WebP. Até 2 MB.
+          Formatos: JPG, PNG, GIF ou WebP. Ficheiros grandes são redimensionados automaticamente
+          (máx. 20 MB para envio).
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <span className="relative flex h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
