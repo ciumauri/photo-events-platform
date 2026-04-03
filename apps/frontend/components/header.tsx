@@ -35,6 +35,7 @@ export function Header() {
   const isAdmin = user?.role === "ADMIN"
   const hasAiAccess = user?.plan != null && user.plan !== "FREE"
   const userName = user?.email?.split("@")[0] || ""
+  const profileImageUrl = user?.badge_image_url || user?.avatar || undefined
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -151,7 +152,7 @@ export function Header() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
-                    <AvatarImage src={user?.avatar} alt={userName} />
+                    <AvatarImage src={profileImageUrl} alt={userName} />
                     <AvatarFallback className="bg-brand text-white">
                       {userName.charAt(0).toUpperCase()}
                     </AvatarFallback>
@@ -159,9 +160,15 @@ export function Header() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end">
-                <div className="flex items-center justify-start gap-2 p-2">
-                  <div className="flex flex-col space-y-1 leading-none">
-                    <p className="font-medium">{userName}</p>
+                <div className="flex items-center gap-2 p-2">
+                  <Avatar className="h-9 w-9 shrink-0">
+                    <AvatarImage src={profileImageUrl} alt={userName} />
+                    <AvatarFallback className="bg-brand text-white text-sm">
+                      {userName.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex flex-col space-y-1 leading-none">
+                    <p className="truncate font-medium">{userName}</p>
                   </div>
                 </div>
                 {isPhotographer ? (
