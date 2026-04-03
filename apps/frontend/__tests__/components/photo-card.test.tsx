@@ -104,6 +104,15 @@ describe('PhotoCard Component', () => {
     expect(onDelete).toHaveBeenCalledWith(mockPhoto);
   });
 
+  it('como dono, clique na foto abre preview (onView), não só o botão olho', () => {
+    const onView = jest.fn();
+    render(
+      <PhotoCard photo={mockPhoto} isOwner={true} onView={onView} onDelete={jest.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('img'));
+    expect(onView).toHaveBeenCalledWith(mockPhoto);
+  });
+
   it('shows in cart state when isInCart is true', () => {
     render(<PhotoCard photo={mockPhoto} isInCart={true} />);
 
