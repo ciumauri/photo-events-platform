@@ -107,7 +107,7 @@ export default function AlbunsPage() {
 
       {/* Hero Section */}
       <section className="border-b border-border bg-card/50">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto w-full max-w-[min(100%,100rem)] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-2xl text-center">
             <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
               {"Encontre suas fotos de \u00e1lbuns"}
@@ -222,7 +222,7 @@ export default function AlbunsPage() {
       </section>
 
       {/* Events Grid */}
-      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[min(100%,100rem)] px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
             {isLoading ? (
@@ -259,7 +259,7 @@ export default function AlbunsPage() {
             </Button>
           </div>
         ) : filteredAlbums.length > 0 ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
             {filteredAlbums.map((album) => (
               <AlbumCard key={album.id} album={album} />
             ))}

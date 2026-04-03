@@ -47,7 +47,7 @@ describe('AlbumCard Component', () => {
   it('renders album information correctly', () => {
     render(<AlbumCard album={mockAlbum} />);
 
-    expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(mockAlbum.name);
     expect(screen.getByText('São Paulo, SP')).toBeInTheDocument();
   });
 
@@ -56,9 +56,9 @@ describe('AlbumCard Component', () => {
     expect(screen.queryByText(/R\$ 10\.50\/foto/)).not.toBeInTheDocument();
   });
 
-  it('displays photographer slug', () => {
+  it('exibe o nome do fotógrafo em destaque (pill claro)', () => {
     render(<AlbumCard album={mockAlbum} />);
-    expect(screen.getByText('fotografo-teste')).toBeInTheDocument();
+    expect(screen.getByText(mockAlbum.photographerName)).toBeInTheDocument();
   });
 
   it('displays category correctly', () => {
@@ -66,14 +66,14 @@ describe('AlbumCard Component', () => {
     expect(screen.getByText('Casamento Civil')).toBeInTheDocument();
   });
 
-  it('displays total photos count', () => {
+  it('não exibe contagem de fotos no card da listagem', () => {
     render(<AlbumCard album={mockAlbum} />);
-    expect(screen.getByText('200 fotos')).toBeInTheDocument();
+    expect(screen.queryByText('200 fotos')).not.toBeInTheDocument();
   });
 
   it('renders cover image when available', () => {
     render(<AlbumCard album={mockAlbum} />);
-    const image = screen.getByRole('img', { name: 'Casamento João e Maria' });
+    const image = screen.getByRole('img', { name: /Casamento João e Maria/i });
     expect(image).toHaveAttribute('src', 'https://example.com/cover.jpg');
   });
 
@@ -98,9 +98,7 @@ describe('AlbumCard Component', () => {
     });
 
     render(<AlbumCard album={mockAlbum} />);
-    const links = screen.getAllByRole('link');
-    const card = links[0]; // O primeiro link deve ser o card principal
-    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('img', { name: 'Casamento João e Maria' }));
 
     expect(mockPush).toHaveBeenCalledWith('/album/1');
   });

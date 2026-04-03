@@ -158,7 +158,7 @@ export default function FotografoPage() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 lg:gap-4">
             {albums.map((album) => (
               <AlbumCard key={album.id} album={album} />
             ))}
