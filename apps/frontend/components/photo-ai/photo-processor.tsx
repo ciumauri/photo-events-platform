@@ -78,7 +78,7 @@ export function PhotoProcessor({ photoId, onSuccess, onClose }: PhotoProcessorPr
         <button
           onClick={handleProcess}
           disabled={loading}
-          className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 px-4 rounded transition flex items-center justify-center gap-2"
+          className="flex-1 bg-brand hover:bg-brand/90 disabled:bg-gray-400 text-white font-semibold py-2 px-4 rounded transition flex items-center justify-center gap-2"
         >
           {loading ? (
             <>

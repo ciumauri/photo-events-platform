@@ -824,8 +824,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="flex items-center gap-3">
                       {/* Ícone circular azul/claro */}
-                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-brand/20">
-                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-brand" />
+                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-brand/10">
+                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-brand" />
                       </div>
 
                       {/* Texto */}
@@ -844,7 +844,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                       <Button
                         variant="default"
                         size="sm"
-                        className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white dark:hover:text-white text-sm h-10 px-5"
+                        className="w-full sm:w-auto bg-brand text-white hover:bg-brand/90 hover:text-white text-sm h-10 px-5"
                         onClick={() => setFacialSearchModalOpen(true)}
                       >
                         Encontrar
@@ -1091,14 +1091,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   type="button"
                   onClick={handleSelectAllPhotos}
                   disabled={selectedPhotosForDelete.size === albumPhotos.length}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0 disabled:opacity-50 disabled:pointer-events-none"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0 disabled:opacity-50 disabled:pointer-events-none"
                 >
                   Selecionar todas
                 </button>
                 <button
                   type="button"
                   onClick={handleDeselectAllPhotos}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -1142,7 +1142,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </span>
                 <button
                   onClick={handleDeselectAllForCart}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -1151,7 +1151,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               {/* Botão adicionar ao carrinho - à direita */}
               <Button
                 size="sm"
-                className="bg-blue-600 hover:bg-blue-700 text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                className="bg-brand hover:bg-brand/90 text-white px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
                 onClick={handleAddSelectedToCart}
               >
                 <ShoppingCart className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
@@ -1175,7 +1175,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </span>
                 <button
                   onClick={handleDeselectAllForCart}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -1202,7 +1202,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
           <Button
             size="lg"
-            className="shadow-lg bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white dark:hover:text-white px-5"
+            className="shadow-lg bg-brand hover:bg-brand/90 hover:text-white text-white px-5"
             onClick={() => setCartOpen(true)}
           >
             <ShoppingCart className="mr-2 h-4 w-4" />

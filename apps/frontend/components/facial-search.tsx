@@ -259,8 +259,8 @@ export function FacialSearch({
         <div className="space-y-3 sm:space-y-5 md:space-y-6">
           {/* Header */}
           <div className="text-center">
-            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-brand/10">
-              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-brand" />
+            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-brand/10">
+              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-brand" />
             </div>
             <h2 className="text-base sm:text-xl md:text-2xl font-semibold">
               {isSearching && preview && !isCameraOpen
@@ -311,7 +311,7 @@ export function FacialSearch({
                   <Button
                     variant="default"
                     size="lg"
-                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white dark:hover:text-white text-sm sm:text-base h-11 sm:h-12"
+                        className="w-full sm:flex-1 bg-brand hover:bg-brand/90 text-white text-sm sm:text-base h-11 sm:h-12"
                     onClick={startCamera}
                   >
                     Tirar foto
@@ -376,7 +376,7 @@ export function FacialSearch({
                     sizes="208px"
                   />
                   {isSearching ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-t from-background/95 via-background/80 to-background/60 px-4">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-linear-to-t from-background/95 via-background/80 to-background/60 px-4">
                       <div className="relative">
                         <div className="absolute inset-0 animate-ping rounded-full bg-brand/20" aria-hidden />
                         <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-background shadow-md ring-2 ring-brand/30">

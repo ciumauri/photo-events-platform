@@ -34,7 +34,7 @@ export function QualityChecker({ photoId, onProcessClick }: QualityCheckerProps)
         <button
           onClick={checkQuality}
           disabled={loading}
-          className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 px-4 rounded transition"
+          className="w-full bg-brand hover:bg-brand/90 disabled:bg-gray-400 text-white font-semibold py-2 px-4 rounded transition"
         >
           {loading ? 'Analisando...' : 'Verificar Qualidade'}
         </button>
@@ -69,7 +69,7 @@ export function QualityChecker({ photoId, onProcessClick }: QualityCheckerProps)
       )}
 
       {result.recommendation && (
-        <div className="bg-blue-50 border border-blue-200 rounded p-3 text-blue-800 text-sm mb-4">
+        <div className="bg-brand/10 border border-brand/20 rounded p-3 text-foreground text-sm mb-4">
           💡 <strong>Recomendação:</strong> {result.recommendation}
         </div>
       )}
