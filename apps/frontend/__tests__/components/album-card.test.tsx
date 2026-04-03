@@ -51,9 +51,9 @@ describe('AlbumCard Component', () => {
     expect(screen.getByText('São Paulo, SP')).toBeInTheDocument();
   });
 
-  it('displays price per photo correctly', () => {
+  it('não exibe preço no card da listagem (só na página do álbum)', () => {
     render(<AlbumCard album={mockAlbum} />);
-    expect(screen.getByText('R$ 10.50/foto')).toBeInTheDocument();
+    expect(screen.queryByText(/R\$ 10\.50\/foto/)).not.toBeInTheDocument();
   });
 
   it('displays photographer slug', () => {

@@ -57,7 +57,7 @@ export function AlbumCard({ album }: AlbumCardProps) {
           
           {/* Badge de categoria no canto superior esquerdo */}
           {categoryLabel ? (
-            <Badge className="absolute left-1.5 top-1.5 bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 z-10">
+            <Badge className="absolute left-1.5 top-1.5 z-10 border-0 bg-brand text-white shadow-sm text-[10px] px-1.5 py-0.5">
               {categoryLabel}
             </Badge>
           ) : null}
@@ -68,20 +68,17 @@ export function AlbumCard({ album }: AlbumCardProps) {
             onClick={(e) => e.stopPropagation()}
             className="absolute right-1.5 top-1.5 z-10"
           >
-            <Badge className="bg-background/95 text-foreground border border-border shadow-sm text-[10px] px-1.5 py-0.5 hover:bg-background transition-colors">
+            <Badge className="border-0 bg-brand text-white shadow-sm text-[10px] px-1.5 py-0.5 transition-colors hover:bg-brand/90">
               <User className="h-2.5 w-2.5 shrink-0 mr-0.5" />
               <span className="line-clamp-1">{album.photographerSlug}</span>
             </Badge>
           </Link>
           
-          {/* Título e badge de preço sobre a imagem */}
+          {/* Título sobre a imagem (preço só na página do álbum) */}
           <div className="absolute inset-0 flex flex-col justify-end p-2.5">
-            <h3 className="line-clamp-2 text-sm font-semibold text-white leading-tight mb-1.5">
+            <h3 className="line-clamp-2 text-sm font-semibold text-white leading-tight">
               {album.name}
             </h3>
-            <Badge className="bg-brand text-white border-0 shadow-sm text-[11px] px-2.5 py-0.5 rounded-full w-fit">
-              R$ {album.pricePerPhoto.toFixed(2)}/foto
-            </Badge>
           </div>
         </div>
 
