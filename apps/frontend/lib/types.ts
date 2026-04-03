@@ -5,6 +5,8 @@ export interface User {
   name?: string
   email: string
   avatar?: string
+  /** URL da foto do badge (API /me); também pode vir como badge_image_url da API */
+  badge_image_url?: string | null
   role: 'customer' | 'photographer' | 'CLIENT' | 'PHOTOGRAPHER' | 'ADMIN'
   plan?: UserPlan
   slug?: string | null
@@ -21,6 +23,8 @@ export interface Album {
   photographerId: string
   photographerName: string
   photographerSlug: string // nick na URL: registraae.com/fotografo
+  /** Foto do fotógrafo no pill do badge (URL assinada da API) */
+  photographerBadgeUrl?: string | null
   totalPhotos: number
   pricePerPhoto: number
   /** Slug da opção do catálogo (ex.: mountain-bike); exibido no card/form. */

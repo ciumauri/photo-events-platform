@@ -34,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         plan: storedUser.plan as User['plan'],
         slug: storedUser.slug ?? undefined,
         created_at: storedUser.created_at,
+        badge_image_url: storedUser.badge_image_url ?? undefined,
       }
       setUser(user)
       // Verificar se token ainda é válido
@@ -47,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               plan: currentUser.plan as User['plan'],
               slug: currentUser.slug ?? undefined,
               created_at: currentUser.created_at,
+              badge_image_url: currentUser.badge_image_url ?? undefined,
             }
             setUser(mappedUser)
           } else {
@@ -102,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         plan: currentUser.plan as User['plan'],
         created_at: currentUser.created_at,
         slug: currentUser.slug ?? undefined,
+        badge_image_url: currentUser.badge_image_url ?? undefined,
       }
       setUser(mappedUser)
     } else {

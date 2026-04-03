@@ -68,7 +68,16 @@ export function AlbumCard({ album }: AlbumCardProps) {
           className="pointer-events-auto absolute left-4 top-4 z-30 flex max-w-[min(100%-2rem,calc(100%-5rem))] items-center gap-2 rounded-lg border border-border/20 bg-white/95 px-2 py-1.5 text-[#282F3D] shadow-sm transition-colors hover:bg-white dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-50"
         >
           <span className="relative flex h-5 w-5 shrink-0 overflow-hidden rounded-md bg-zinc-200 dark:bg-zinc-300">
-            <User className="m-auto h-3 w-3 text-zinc-600" strokeWidth={2} aria-hidden />
+            {album.photographerBadgeUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={album.photographerBadgeUrl}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <User className="m-auto h-3 w-3 text-zinc-600" strokeWidth={2} aria-hidden />
+            )}
           </span>
           <p className="truncate text-left text-xs font-medium leading-5">{photographerDisplay}</p>
         </Link>

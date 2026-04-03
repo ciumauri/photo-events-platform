@@ -30,6 +30,7 @@ class UserResponse(UserBase):
     slug: str | None = None  # nick para página: registraae.com/nick
     plan: UserPlan = UserPlan.FREE
     created_at: datetime
+    badge_image_url: str | None = None  # URL assinada; preenchida na API, não vem do ORM
 
     class Config:
         from_attributes = True

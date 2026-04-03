@@ -48,6 +48,7 @@ export interface User {
   plan?: string
   slug?: string | null
   created_at: string
+  badge_image_url?: string | null
 }
 
 /**
@@ -269,6 +270,66 @@ export async function updateMySlug(slug: string): Promise<User> {
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     throw new Error(data.detail || "Erro ao atualizar nick")
+  }
+
+  const user = await response.json()
+  if (typeof window !== "undefined") {
+    localStorage.setItem("user", JSON.stringify(user))
+  }
+  return user
+}
+
+/**
+ * Envia imagem do badge do fotógrafo (Configurações). Máx. 2 MB.
+ */
+export async function uploadBadgeImage(file: File): Promise<User> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const form = new FormData()
+  form.append("file", file)
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/badge-image`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: form,
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(
+      typeof data.detail === "string" ? data.detail : "Erro ao enviar imagem do badge",
+    )
+  }
+
+  const user = await response.json()
+  if (typeof window !== "undefined") {
+    localStorage.setItem("user", JSON.stringify(user))
+  }
+  return user
+}
+
+/**
+ * Remove a imagem do badge do fotógrafo.
+ */
+export async function deleteBadgeImage(): Promise<User> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/badge-image`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(
+      typeof data.detail === "string" ? data.detail : "Erro ao remover imagem do badge",
+    )
   }
 
   const user = await response.json()

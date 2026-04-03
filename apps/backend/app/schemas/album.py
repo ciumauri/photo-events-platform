@@ -53,6 +53,7 @@ class AlbumResponse(AlbumBase):
     id: UUID
     photographer_id: UUID
     photographer_slug: Optional[str] = None  # nick para URL: registraae.com/fotografo
+    photographer_badge_url: Optional[str] = None  # foto do fotógrafo no badge (URL assinada)
     created_at: datetime
     total_photos: int = 0  # Fotos neste álbum + subálbuns diretos
     subalbum_count: int = 0  # Número de subálbuns diretos

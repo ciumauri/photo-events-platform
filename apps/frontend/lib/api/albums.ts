@@ -88,6 +88,7 @@ export interface ApiAlbum {
     status: "DRAFT" | "PUBLISHED" | "ARCHIVED"
     photographer_id: string // UUID como string
     photographer_slug?: string | null // nick na URL: registraae.com/fotografo
+    photographer_badge_url?: string | null
     location?: string | null
     cover_image?: string | null
     /** Valor do enum na API: CASAMENTO, FESTA, FUTEBOL, … */
@@ -143,6 +144,7 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         photographerId: apiAlbum.photographer_id,
         photographerName: photographerName || apiAlbum.photographer_slug || "Fotógrafo",
         photographerSlug: apiAlbum.photographer_slug ?? "fotografo",
+        photographerBadgeUrl: apiAlbum.photographer_badge_url ?? null,
         totalPhotos: apiAlbum.total_photos || 0,
         pricePerPhoto: apiAlbum.price_per_photo ? parseFloat(apiAlbum.price_per_photo) : 0,
         categoryGroup: group,

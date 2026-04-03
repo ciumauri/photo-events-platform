@@ -45,7 +45,6 @@ import {
   Settings,
   Pencil,
   Globe,
-  Sparkles,
   Trash2,
   FolderPlus,
 } from "lucide-react"
@@ -58,7 +57,7 @@ import { Loader2 } from "lucide-react"
 import { PhotoUpload } from "@/components/photo-upload"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { GeminiApiKeySettings } from "@/components/gemini-api-key-settings"
+import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -549,20 +548,7 @@ export default function DashboardPage() {
 
                     <Separator />
 
-                    {/* API Key do Gemini */}
-                    <div className="space-y-4">
-                      <div>
-                        <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                          <Sparkles className="h-4 w-4 text-brand" />
-                          API Key do Google Gemini (BYOK)
-                        </h3>
-                        <p className="text-xs text-muted-foreground mb-3">
-                          Use sua própria API Key do Google Gemini para não gastar a cota do sistema.
-                          A chave é criptografada e armazenada com segurança.
-                        </p>
-                        <GeminiApiKeySettings />
-                      </div>
-                    </div>
+                    <PhotographerBadgeSettings />
                   </div>
                 </CardContent>
               </Card>

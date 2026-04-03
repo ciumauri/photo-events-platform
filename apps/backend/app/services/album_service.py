@@ -162,10 +162,15 @@ class AlbumService:
 
     def build_album_response_dict(self, album: Album, storage, photographer_slug: str | None) -> dict:
         """Campos comuns para AlbumResponse (inclui contagens e capa)."""
+        badge_url = None
+        ph = getattr(album, "photographer", None)
+        if ph is not None and getattr(ph, "badge_image_path", None):
+            badge_url = storage.get_presigned_url(ph.badge_image_path, 604800)
         return {
             "id": album.id,
             "photographer_id": album.photographer_id,
             "photographer_slug": photographer_slug,
+            "photographer_badge_url": badge_url,
             "name": album.name,
             "date": album.date,
             "status": album.status,

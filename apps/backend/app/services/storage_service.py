@@ -186,3 +186,14 @@ class StorageService:
         s3_key = f"jobs/{job_id}/out.{suffix}"
         self._put_object_bytes(s3_key, file_content, self._image_content_type(suffix))
         return f"s3://{self.bucket_name}/{s3_key}"
+
+    def upload_photographer_badge(self, user_id: UUID, file_content: bytes, filename: str) -> str:
+        if not self.bucket_name:
+            raise ValueError("S3 bucket não configurado")
+        file_ext = filename.rsplit(".", 1)[-1] if "." in filename else "jpg"
+        file_ext = file_ext.lower()
+        if file_ext not in ("jpg", "jpeg", "png", "gif", "webp"):
+            file_ext = "jpg"
+        s3_key = f"photographers/{user_id}/badge.{file_ext}"
+        self._put_object_bytes(s3_key, file_content, self._image_content_type(file_ext))
+        return f"s3://{self.bucket_name}/{s3_key}"
