@@ -35,6 +35,7 @@ jest.mock('next/image', () => ({
 jest.mock('next-themes', () => ({
   useTheme: () => ({
     theme: 'light',
+    resolvedTheme: 'light',
     setTheme: jest.fn(),
   }),
 }));

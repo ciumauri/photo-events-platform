@@ -26,7 +26,7 @@ import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, Shoppin
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, resolvedTheme } = useTheme()
   const { user, logout, isLoading } = useAuth()
   const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
 
@@ -236,6 +236,22 @@ export function Header() {
               <Button size="sm" asChild>
                 <Link href="/cadastro">Cadastrar</Link>
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label={
+                  resolvedTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+                }
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              >
+                {resolvedTheme === "dark" ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </Button>
             </div>
           )}
         </div>
@@ -345,12 +361,35 @@ export function Header() {
             )}
             {!isLoggedIn && (
               <div className="flex flex-col gap-1.5 pt-3">
-                <Button variant="outline" size="sm" className="w-full h-8 text-sm bg-transparent hover:text-brand" asChild>
-                  <Link href="/login">Entrar</Link>
-                </Button>
-                <Button size="sm" className="w-full h-8 text-sm" asChild>
-                  <Link href="/cadastro">Cadastrar</Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 flex-1 text-sm bg-transparent hover:text-brand"
+                    asChild
+                  >
+                    <Link href="/login">Entrar</Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    aria-label={
+                      resolvedTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+                    }
+                    onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                  >
+                    {resolvedTheme === "dark" ? (
+                      <Sun className="h-3.5 w-3.5" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                  <Button size="sm" className="h-8 flex-1 text-sm" asChild>
+                    <Link href="/cadastro">Cadastrar</Link>
+                  </Button>
+                </div>
               </div>
             )}
             {isLoggedIn && (
