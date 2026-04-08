@@ -48,6 +48,8 @@ export function AlbumFormDialog({
   const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false);
   /** Apenas álbum raiz: permite criar pastas por data ou sessão. */
   const [albumAllowsSubalbums, setAlbumAllowsSubalbums] = useState(false);
+  /** Apenas álbum raiz: aparece em /albuns e no perfil público. Novos álbuns começam desligado. */
+  const [albumVisibleInPublicList, setAlbumVisibleInPublicList] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([]);
@@ -101,6 +103,7 @@ export function AlbumFormDialog({
         setAlbumAllowFreeDownload(editingAlbum.allowFreeDownload ?? false);
         setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false);
         setAlbumAllowsSubalbums(editingAlbum.allowsSubalbums ?? false);
+        setAlbumVisibleInPublicList(editingAlbum.visibleInPublicList ?? false);
       } else {
         // Reset form for new album
         setAlbumName('');
@@ -112,6 +115,7 @@ export function AlbumFormDialog({
         setAlbumAllowFreeDownload(false);
         setAlbumAllowProgressiveDiscount(false);
         setAlbumAllowsSubalbums(false);
+        setAlbumVisibleInPublicList(false);
       }
       setError(null);
     }
@@ -166,10 +170,16 @@ export function AlbumFormDialog({
         allow_progressive_discount: albumAllowProgressiveDiscount,
       };
 
+      const isRootAlbum = !parentForSubalbum && !editingAlbum?.parentAlbumId;
+      const visibilityPayload = isRootAlbum
+        ? { visible_in_public_list: albumVisibleInPublicList }
+        : {};
+
       let album: Album;
       if (editingAlbum) {
         const updatePayload = {
           ...basePayload,
+          ...visibilityPayload,
           ...(!editingAlbum.parentAlbumId ? { allows_subalbums: albumAllowsSubalbums } : {}),
         };
         album = await updateAlbum(editingAlbum.id, updatePayload);
@@ -183,6 +193,7 @@ export function AlbumFormDialog({
       } else {
         album = await createAlbum({
           ...basePayload,
+          ...visibilityPayload,
           allows_subalbums: albumAllowsSubalbums,
           status: 'PUBLISHED',
         });
@@ -359,6 +370,28 @@ export function AlbumFormDialog({
                   className="shrink-0"
                 />
               </div>
+              {!parentForSubalbum && !editingAlbum?.parentAlbumId ? (
+                <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
+                  <div className="min-w-0 flex-1 space-y-1 pr-1">
+                    <Label
+                      htmlFor="album-switch-visible-public"
+                      className="cursor-pointer text-sm font-medium leading-snug"
+                    >
+                      Exibir na lista pública
+                    </Label>
+                    <p className="text-xs leading-snug text-muted-foreground">
+                      Quando desligado, o álbum não aparece na página &quot;Álbuns&quot; nem na vitrine do seu
+                      perfil. Você ainda pode abrir e compartilhar o link direto.
+                    </p>
+                  </div>
+                  <Switch
+                    id="album-switch-visible-public"
+                    checked={albumVisibleInPublicList}
+                    onCheckedChange={setAlbumVisibleInPublicList}
+                    className="shrink-0"
+                  />
+                </div>
+              ) : null}
               {!parentForSubalbum && !editingAlbum?.parentAlbumId ? (
                 <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
                   <div className="min-w-0 flex-1 space-y-1 pr-1">

@@ -38,6 +38,8 @@ export interface Album {
   /** Se true, pode criar pastas internas (ex.: Treino Semanal → 16/04/2026) */
   allowsSubalbums?: boolean
   subalbumCount?: number
+  /** Aparece em /albuns e na listagem pública do perfil do fotógrafo */
+  visibleInPublicList?: boolean
 }
 
 export interface Photo {

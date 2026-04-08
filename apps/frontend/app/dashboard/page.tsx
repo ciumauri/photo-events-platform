@@ -369,6 +369,11 @@ export default function DashboardPage() {
                               Pasta
                             </Badge>
                           ) : null}
+                          {!album.parentAlbumId && album.visibleInPublicList === false ? (
+                            <Badge variant="secondary" className="text-xs">
+                              Fora da lista pública
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {new Date(album.date).toLocaleDateString("pt-BR")} - {album.location}

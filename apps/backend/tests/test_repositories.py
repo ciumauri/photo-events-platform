@@ -110,6 +110,7 @@ class TestAlbumRepository:
             name="Album 1",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
+            visible_in_public_list=True,
         )
         album2 = Album(
             id=uuid4(),
@@ -117,6 +118,7 @@ class TestAlbumRepository:
             name="Album 2",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
+            visible_in_public_list=True,
         )
         db_session.add_all([album1, album2])
         db_session.commit()
@@ -141,6 +143,7 @@ class TestAlbumRepository:
                 name=f"Album {i}",
                 date=datetime.now(),
                 status=AlbumStatus.PUBLISHED,
+                visible_in_public_list=True,
             )
             albums.append(album)
         db_session.add_all(albums)
@@ -183,6 +186,7 @@ class TestAlbumRepository:
             name="Published Album",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
+            visible_in_public_list=True,
         )
         album_draft = Album(
             id=uuid4(),

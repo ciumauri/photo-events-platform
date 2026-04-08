@@ -102,6 +102,7 @@ export interface ApiAlbum {
     allows_subalbums?: boolean | null
     parent_album_id?: string | null
     subalbum_count?: number | null
+    visible_in_public_list?: boolean | null
     created_at: string
 }
 
@@ -154,6 +155,7 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         parentAlbumId: apiAlbum.parent_album_id ?? null,
         allowsSubalbums: apiAlbum.allows_subalbums ?? false,
         subalbumCount: apiAlbum.subalbum_count ?? 0,
+        visibleInPublicList: apiAlbum.visible_in_public_list ?? false,
     }
 }
 
@@ -291,6 +293,7 @@ export interface CreateAlbumData {
     allows_subalbums?: boolean
     /** UUID do álbum pai (pasta interna) */
     parent_album_id?: string
+    visible_in_public_list?: boolean
 }
 
 export interface UpdateAlbumData {
@@ -304,6 +307,7 @@ export interface UpdateAlbumData {
     allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
     allows_subalbums?: boolean
+    visible_in_public_list?: boolean
 }
 
 /**

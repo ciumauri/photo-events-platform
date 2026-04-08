@@ -88,6 +88,7 @@ class TestAlbum:
         assert album.photographer_id == sample_photographer.id
         assert album.status == AlbumStatus.PUBLISHED
         assert album.created_at is not None
+        assert album.visible_in_public_list is False
 
     def test_album_default_status(self, db_session, sample_photographer):
         """Testa que status padrão é DRAFT"""

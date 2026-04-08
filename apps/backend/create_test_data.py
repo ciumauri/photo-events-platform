@@ -56,6 +56,7 @@ def create_test_data():
                 "cover_image": "https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80",
                 "category": AlbumCategory.CASAMENTO,
                 "price_per_photo": Decimal("15.00"),
+                "visible_in_public_list": True,
             },
             {
                 "name": "Formatura Turma 2025 - Direito USP",
@@ -65,6 +66,7 @@ def create_test_data():
                 "cover_image": "https://images.unsplash.com/photo-1527529482837-4698179dc6ce?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
                 "category": AlbumCategory.FORMATURA,
                 "price_per_photo": Decimal("12.00"),
+                "visible_in_public_list": True,
             },
             {
                 "name": "Festa de 15 Anos - Julia",
@@ -74,6 +76,7 @@ def create_test_data():
                 "cover_image": "https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=800&q=80",
                 "category": AlbumCategory.FESTA,
                 "price_per_photo": Decimal("10.00"),
+                "visible_in_public_list": True,
             },
             {
                 "name": "Conferência Tech 2026",
@@ -83,6 +86,7 @@ def create_test_data():
                 "cover_image": "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80",
                 "category": AlbumCategory.CORPORATIVO,
                 "price_per_photo": Decimal("8.00"),
+                "visible_in_public_list": True,
             },
         ]
 

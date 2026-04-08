@@ -50,8 +50,8 @@ class AlbumService:
         return None
 
     def list_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
-        """Lista álbuns raiz (subálbuns não aparecem na listagem global)."""
-        return self.repository.get_all(skip=skip, limit=limit, root_only=True)
+        """Lista álbuns raiz visíveis na home (publicados + switch de exibição)."""
+        return self.repository.get_public_root_albums(skip=skip, limit=limit)
 
     def list_albums_by_photographer(self, photographer_id: UUID) -> list[Album]:
         """Lista apenas álbuns publicados raiz do fotógrafo (para página pública)."""
@@ -126,6 +126,7 @@ class AlbumService:
         update_data.pop("cover_image", None)
         if album.parent_album_id is not None:
             update_data.pop("allows_subalbums", None)
+            update_data.pop("visible_in_public_list", None)
         if "allows_subalbums" in update_data and update_data["allows_subalbums"] is False:
             if self.repository.count_direct_children(album_id) > 0:
                 raise ValueError(
@@ -183,6 +184,7 @@ class AlbumService:
             "allow_progressive_discount": album.allow_progressive_discount,
             "allows_subalbums": getattr(album, "allows_subalbums", False) or False,
             "parent_album_id": getattr(album, "parent_album_id", None),
+            "visible_in_public_list": getattr(album, "visible_in_public_list", False) or False,
             "created_at": album.created_at,
             "total_photos": self.get_effective_photo_count(album.id),
             "subalbum_count": self.repository.count_direct_children(album.id),

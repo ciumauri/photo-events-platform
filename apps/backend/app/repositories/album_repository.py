@@ -37,6 +37,19 @@ class AlbumRepository:
         stmt = stmt.offset(skip).limit(limit)
         return list(self.db.scalars(stmt).all())
 
+    def get_public_root_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
+        """Álbuns raiz na home: publicados e com exibição na lista pública ativa."""
+        stmt = (
+            select(Album)
+            .options(joinedload(Album.photographer))
+            .where(Album.parent_album_id.is_(None))
+            .where(Album.status == AlbumStatus.PUBLISHED)
+            .where(Album.visible_in_public_list.is_(True))
+        )
+        stmt = self._not_deleted(stmt)
+        stmt = stmt.offset(skip).limit(limit)
+        return list(self.db.scalars(stmt).all())
+
     def get_by_photographer(self, photographer_id: UUID) -> list[Album]:
         stmt = (
             select(Album)
@@ -54,6 +67,7 @@ class AlbumRepository:
             .where(Album.photographer_id == photographer_id)
             .where(Album.status == AlbumStatus.PUBLISHED)
             .where(Album.parent_album_id.is_(None))
+            .where(Album.visible_in_public_list.is_(True))
         )
         stmt = self._not_deleted(stmt)
         return list(self.db.scalars(stmt).all())

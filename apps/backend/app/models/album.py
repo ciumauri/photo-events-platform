@@ -70,6 +70,8 @@ class Album(Base):
     allow_free_download = Column(Boolean, nullable=False, default=False)  # Permite download gratuito das fotos
     allow_progressive_discount = Column(Boolean, nullable=False, default=False)  # >=2 5%, >=5 10%, >=10 20%
     allows_subalbums = Column(Boolean, nullable=False, default=False)  # Álbum-pasta: pode ter subálbuns (ex.: por data)
+    # Listagem pública (home / álbuns do fotógrafo): só aparece se True; novos álbuns começam ocultos.
+    visible_in_public_list = Column(Boolean, nullable=False, default=False)
     parent_album_id = Column(
         PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
         ForeignKey("albums.id", ondelete="RESTRICT"),
