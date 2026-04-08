@@ -76,6 +76,7 @@ class ThumbnailService:
         Proteção reforçada mantendo aspecto limpo.
         """
         width, height = image.size
+        short_edge = min(width, height)
         
         watermark = Image.new('RGBA', (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(watermark)
@@ -84,8 +85,8 @@ class ThumbnailService:
         text_opacity = 90
         text_color = (255, 255, 255, text_opacity)
         
-        font_size = max(int(height * 0.045), 14)
-        font_size_small = max(int(height * 0.04), 13)
+        font_size = max(int(short_edge * 0.030), 14)
+        font_size_small = max(int(short_edge * 0.026), 12)
         try:
             font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", font_size)
             font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", font_size_small)
@@ -149,7 +150,7 @@ class ThumbnailService:
             watermark.paste(txt_img, (px, py), txt_img)
         
         # Traços diagonais mais sutis (duas direções, opacidade baixa)
-        line_spacing = 45  # mais linhas
+        line_spacing = max(20, int(short_edge * 0.055))
         # Direção 1 — muito sutil
         line_color_1 = (255, 255, 255, 18)
         for i in range(-height, width + height, line_spacing):
@@ -159,7 +160,7 @@ class ThumbnailService:
         for i in range(-height, width + height, line_spacing):
             draw.line([(i, height), (i + height, 0)], fill=line_color_2, width=1)
         # Grade fina extra (traços ainda mais sutis)
-        line_spacing_fine = 22
+        line_spacing_fine = max(12, int(short_edge * 0.028))
         line_color_fine = (255, 255, 255, 8)
         for i in range(-height, width + height, line_spacing_fine):
             draw.line([(i, 0), (i + height, height)], fill=line_color_fine, width=1)
