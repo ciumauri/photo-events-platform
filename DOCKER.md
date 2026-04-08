@@ -123,9 +123,13 @@ Para desenvolvimento com hot-reload, o backend está configurado para recarregar
 
 ## Produção
 
-Para produção, considere:
-1. Usar variáveis de ambiente seguras
-2. Configurar HTTPS/SSL
-3. Usar secrets do Docker ou um gerenciador de secrets
+Para produção, use o script `deploy-to-production.sh` e o Compose `docker-compose.photo-events.yml`.
+
+**Documentação detalhada de produção (HTTPS, certificados, CORS):** **[PRODUCTION.md](PRODUCTION.md)** — contém o que foi feito no servidor e como repetir ou corrigir se certificado expirar ou erro de CORS voltar.
+
+Resumo do que considerar:
+1. Usar variáveis de ambiente seguras (`.env` no servidor)
+2. HTTPS/SSL: Certbot no host, Nginx com certificados em `/etc/letsencrypt` (ver PRODUCTION.md)
+3. **CORS:** não configurar headers CORS no Nginx do host; deixar apenas o backend (FastAPI) enviar CORS
 4. Configurar backup automático do PostgreSQL
-5. Usar um proxy reverso (nginx/traefik)
+5. Nginx no host como proxy reverso para os containers (portas 80/443 → 8001)

@@ -117,13 +117,13 @@ export function PhotoAIModal({
             </CardContent>
           </Card>
 
-          <Card className="bg-blue-50 border-blue-200">
+          <Card className="bg-brand/10 border border-brand/20">
             <CardContent className="pt-4">
               <div className="flex gap-3">
-                <AlertCircle className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                <AlertCircle className="h-5 w-5 text-brand shrink-0 mt-0.5" />
                 <div className="text-sm">
-                  <p className="font-medium text-blue-900">Como funciona:</p>
-                  <ul className="mt-2 space-y-1 text-blue-800">
+                  <p className="font-medium text-foreground">Como funciona:</p>
+                  <ul className="mt-2 space-y-1 text-muted-foreground">
                     <li>✓ Melhora automática de iluminação, cores e contraste</li>
                     <li>✓ Processamento rápido em batch</li>
                     <li>✓ Fotos originais são preservadas</li>

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from app.services.album_service import AlbumService
 from app.schemas.album import AlbumCreate
-from app.models.album import Album, AlbumStatus
+from app.models.album import Album, AlbumCategory, AlbumStatus
 
 
 class TestAlbumService:
@@ -39,6 +39,7 @@ class TestAlbumService:
             name="Album 1",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
+            visible_in_public_list=True,
         )
         album2 = Album(
             id=uuid4(),
@@ -46,6 +47,7 @@ class TestAlbumService:
             name="Album 2",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
+            visible_in_public_list=True,
         )
         db_session.add_all([album1, album2])
         db_session.commit()
@@ -69,6 +71,7 @@ class TestAlbumService:
                 name=f"Album {i}",
                 date=datetime.now(),
                 status=AlbumStatus.PUBLISHED,
+                visible_in_public_list=True,
             )
             db_session.add(album)
         db_session.commit()
@@ -88,6 +91,7 @@ class TestAlbumService:
             name="New Service Album",
             date=datetime.now() + timedelta(days=30),
             status=AlbumStatus.PUBLISHED,
+            category=AlbumCategory.FESTA,
         )
 
         created = service.create_album(album_data, sample_photographer.id)
@@ -96,6 +100,7 @@ class TestAlbumService:
         assert created.name == "New Service Album"
         assert created.photographer_id == sample_photographer.id
         assert created.status == AlbumStatus.PUBLISHED
+        assert created.visible_in_public_list is False
 
         # Verificar que foi salvo
         found = service.get_album(created.id)

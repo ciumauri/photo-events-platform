@@ -163,18 +163,23 @@ export function PhotoCard({
 
           {/* Hover overlay - apenas para ações do dono */}
           {isOwner && (isHovered || showActions) && (
-            <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
-              <Button size="icon" variant="secondary" onClick={(e) => { e.stopPropagation(); if (onView) onView(photo); }}>
-                <Eye className="h-4 w-4" />
-              </Button>
-              <Button
-                size="icon"
-                variant="destructive"
-                onClick={handleDelete}
-                className="bg-destructive/80 hover:bg-destructive"
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">
+              <div
+                className="pointer-events-auto flex gap-2"
+                onClick={(e) => e.stopPropagation()}
               >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                <Button size="icon" variant="secondary" onClick={(e) => { e.stopPropagation(); if (onView) onView(photo); }}>
+                  <Eye className="h-4 w-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="destructive"
+                  onClick={handleDelete}
+                  className="bg-destructive/80 hover:bg-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           )}
       </div>

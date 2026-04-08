@@ -1,31 +1,40 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import { Loader2 } from "lucide-react"
 import { getApiBaseUrl } from "@/lib/api/config"
 
 export default function GoogleCallbackPage() {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const [error, setError] = useState<string | null>(null)
+  const processedRef = useRef(false)
 
   useEffect(() => {
     const handleCallback = async () => {
+      // Ler da URL diretamente: useSearchParams() no Next pode não estar pronto no primeiro render
+      const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
+      const code = params?.get("code") ?? null
+      const state = params?.get("state") ?? ""
+
+      if (!code) {
+        const msg = "Nenhum código de autorização recebido do Google"
+        setError(msg)
+        toast.error("Erro ao fazer login com Google", { description: msg })
+        setTimeout(() => router.push("/login"), 3000)
+        return
+      }
+
+      // O código do Google é de uso único. Evitar processar duas vezes (ex.: React Strict Mode).
+      if (processedRef.current) return
+      processedRef.current = true
+
       try {
-        // Pegar código de autorização da URL
-        const code = searchParams.get("code")
-        const state = searchParams.get("state")
-
-        if (!code) {
-          throw new Error("Nenhum código de autorização recebido do Google")
-        }
-
         // Trocar código por JWT no backend
         const apiUrl = getApiBaseUrl()
         const response = await fetch(
-          `${apiUrl}/api/auth/google/callback?code=${code}&state=${state || ""}`,
+          `${apiUrl}/api/auth/google/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`,
           {
             method: "POST",
           }
@@ -50,8 +59,8 @@ export default function GoogleCallbackPage() {
           description: `Bem-vindo, ${data.user.email}!`,
         })
 
-        // Redirecionar para dashboard
-        router.push("/")
+        // Redirecionar com reload para o AuthProvider ler o token (já está montado e não reexecuta useEffect)
+        window.location.href = "/"
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Erro desconhecido ao fazer login com Google"
         setError(errorMessage)
@@ -67,7 +76,7 @@ export default function GoogleCallbackPage() {
     }
 
     handleCallback()
-  }, [searchParams, router])
+  }, [router])
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4">

@@ -8,8 +8,12 @@ import {
   fetchAlbumById,
   createAlbum,
   updateAlbum,
+  deleteAlbum,
   fetchEvents,
   fetchEventById,
+  createEvent,
+  updateEvent,
+  mapApiEventToEvent,
   type ApiAlbum,
   type CreateAlbumData,
   type UpdateAlbumData,
@@ -20,6 +24,7 @@ jest.mock("@/lib/api/config", () => ({
   API_BASE_URL: "http://test.api",
   API_ENDPOINTS: {
     albums: "/api/albums/",
+    albumCategories: "/api/albums/categories",
     album: (id: string) => `/api/albums/${id}`,
     albumsMine: "/api/albums/mine",
   },
@@ -72,6 +77,7 @@ describe("lib/api/albums", () => {
       expect(result.totalPhotos).toBe(100)
       expect(result.pricePerPhoto).toBe(2.5)
       expect(result.category).toBe("casamento")
+      expect(result.categoryGroup).toBe("casamento")
       expect(result.allowFreeDownload).toBe(true)
       expect(result.allowProgressiveDiscount).toBe(false)
     })
@@ -90,23 +96,49 @@ describe("lib/api/albums", () => {
       }
       const result = mapApiAlbumToAlbum(api)
       expect(result.location).toBe("Local não informado")
-      expect(result.coverImage).toContain("unsplash.com")
+      expect(result.coverImage).toBe("/album-empty-cover.svg")
       expect(result.photographerName).toBe("Fotógrafo")
       expect(result.photographerSlug).toBe("fotografo")
       expect(result.totalPhotos).toBe(0)
       expect(result.pricePerPhoto).toBe(0)
-      expect(result.category).toBe("outros")
+      expect(result.category).toBe("")
+      expect(result.categoryGroup).toBe("")
       expect(result.allowFreeDownload).toBe(false)
       expect(result.allowProgressiveDiscount).toBe(false)
     })
 
-    it("converte categorias do backend para slug (FESTA -> festas, OUTRO -> outros)", () => {
+    it("converte categorias do backend para slug (sem fallback para OUTRO ou categoria vazia)", () => {
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FESTA" }).category).toBe("festas")
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FORMATURA" }).category).toBe("formatura")
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "CORPORATIVO" }).category).toBe("corporativo")
-      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "OUTRO" }).category).toBe("outros")
+      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "OUTRO" }).category).toBe("")
       expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "FUTEBOL" }).category).toBe("futebol")
-      expect(mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "XYZ" }).category).toBe("outros")
+    })
+
+    it("OUTRO legado com category_slug usa o slug (grupo vazio)", () => {
+      const r = mapApiAlbumToAlbum({
+        ...minimalApiAlbum(),
+        category: "OUTRO",
+        category_slug: "mountain-bike",
+      })
+      expect(r.category).toBe("mountain-bike")
+      expect(r.categoryGroup).toBe("")
+    })
+
+    it("rejeita enum de categoria desconhecido na API", () => {
+      expect(() =>
+        mapApiAlbumToAlbum({ ...minimalApiAlbum(), category: "XYZ" }),
+      ).toThrow("desconhecido")
+    })
+
+    it("usa category_slug para o rótulo quando a API envia (ex.: mountain-bike)", () => {
+      const r = mapApiAlbumToAlbum({
+        ...minimalApiAlbum(),
+        category: "CORRIDA",
+        category_slug: "mountain-bike",
+      })
+      expect(r.category).toBe("mountain-bike")
+      expect(r.categoryGroup).toBe("corrida")
     })
   })
 
@@ -197,7 +229,7 @@ describe("lib/api/albums", () => {
       await expect(createAlbum({ name: "A", date: "2024-01-01" })).rejects.toThrow("Usuário não autenticado")
     })
 
-    it("envia categoria mapeada e retorna álbum", async () => {
+    it("envia category_slug e retorna álbum", async () => {
       mockGetAccessToken.mockReturnValue("token")
       const created: ApiAlbum = { ...minimalApiAlbum(), id: "new-1", name: "Novo" }
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(created) })
@@ -205,13 +237,15 @@ describe("lib/api/albums", () => {
         name: "Novo",
         date: "2024-06-01",
         location: "SP",
-        category: "festas",
+        category_slug: "festas",
       }
       const result = await createAlbum(data)
       expect(result.name).toBe("Novo")
-      const call = (global.fetch as jest.Mock).mock.calls[0]
-      const body = JSON.parse(call[1].body)
-      expect(body.category).toBe("FESTA")
+      const postCall = (global.fetch as jest.Mock).mock.calls.find((c) => c[1]?.method === "POST")
+      expect(postCall).toBeDefined()
+      const body = JSON.parse(postCall![1].body)
+      expect(body.category_slug).toBe("festas")
+      expect(body.category).toBeUndefined()
     })
   })
 
@@ -236,6 +270,103 @@ describe("lib/api/albums", () => {
         })
       )
     })
+
+    it("lança com detail string quando PUT falha", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad Request",
+        json: () => Promise.resolve({ detail: "Nome inválido" }),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("Nome inválido")
+    })
+
+    it("lança com detail serializado quando não é string", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Error",
+        json: () => Promise.resolve({ detail: [{ msg: "erro" }] }),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow(
+        `[{"msg":"erro"}]`,
+      )
+    })
+
+    it("usa message quando detail ausente", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "ignored",
+        json: () => Promise.resolve({ message: "Algo falhou" }),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("Algo falhou")
+    })
+
+    it("usa statusText quando JSON de erro não parseia", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Server Error",
+        json: () => Promise.reject(new SyntaxError("bad json")),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("Server Error")
+    })
+
+    it("repropaga erro de rede no catch externo", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const err = new TypeError("network down")
+      ;(global.fetch as jest.Mock).mockRejectedValueOnce(err)
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("network down")
+    })
+  })
+
+  describe("deleteAlbum", () => {
+    it("lança quando não autenticado", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      await expect(deleteAlbum("album-1")).rejects.toThrow("Usuário não autenticado")
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it("resolve quando DELETE ok", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true })
+      await expect(deleteAlbum("album-1")).resolves.toBeUndefined()
+      expect(global.fetch).toHaveBeenCalledWith(
+        "http://test.api/api/albums/album-1",
+        expect.objectContaining({ method: "DELETE", headers: { Authorization: "Bearer token" } }),
+      )
+    })
+
+    it("lança com detail string quando DELETE falha", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Forbidden",
+        json: () => Promise.resolve({ detail: "Sem permissão" }),
+      })
+      await expect(deleteAlbum("album-1")).rejects.toThrow("Sem permissão")
+    })
+
+    it("lança com detail JSON quando não é string", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Error",
+        json: () => Promise.resolve({ detail: { code: 1 } }),
+      })
+      await expect(deleteAlbum("album-1")).rejects.toThrow('{"code":1}')
+    })
+
+    it("usa statusText quando corpo de erro não é JSON", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Gateway Timeout",
+        json: () => Promise.reject(new Error("not json")),
+      })
+      await expect(deleteAlbum("album-1")).rejects.toThrow("Gateway Timeout")
+    })
   })
 
   describe("aliases deprecated", () => {
@@ -244,6 +375,15 @@ describe("lib/api/albums", () => {
     })
     it("fetchEventById é fetchAlbumById", () => {
       expect(fetchEventById).toBe(fetchAlbumById)
+    })
+    it("createEvent é createAlbum", () => {
+      expect(createEvent).toBe(createAlbum)
+    })
+    it("updateEvent é updateAlbum", () => {
+      expect(updateEvent).toBe(updateAlbum)
+    })
+    it("mapApiEventToEvent é mapApiAlbumToAlbum", () => {
+      expect(mapApiEventToEvent).toBe(mapApiAlbumToAlbum)
     })
   })
 })

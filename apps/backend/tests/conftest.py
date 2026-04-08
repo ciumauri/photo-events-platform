@@ -133,6 +133,7 @@ def sample_album(db_session, sample_photographer):
         date=datetime.now() + timedelta(days=30),
         status=AlbumStatus.PUBLISHED,
         price_per_photo=10.0,
+        visible_in_public_list=True,
     )
     db_session.add(album)
     db_session.flush()

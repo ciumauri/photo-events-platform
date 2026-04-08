@@ -35,11 +35,21 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 1440  # 24 horas (era 30 minutos)
     refresh_token_expire_days: int = 30  # 30 dias (era 7 dias)
 
-    # S3 Storage (Tebi ou AWS S3)
-    # Para Tebi: configure s3_endpoint_url com https://s3.tebi.io
-    # Para AWS S3: deixe s3_endpoint_url vazio
-    # Documentação Tebi: https://docs.tebi.io/guides/python-boto3
-    s3_endpoint_url: str = ""  # URL do Tebi (https://s3.tebi.io) ou vazio para AWS S3
+    # Storage de ficheiros — R2 como no tubequant (Manage R2 API Tokens).
+    # STORAGE_PROVIDER: auto | r2 | s3_compatible | aws
+    storage_provider: str = "auto"
+    # R2 (nomes iguais ao tubequant apps/api .env)
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket_name: str = ""
+    storage_public_base_url: str = ""
+    # Reservado (tubequant); não usado pelo pipeline de fotos deste projeto
+    generated_images_storage_path: str = ""
+    generated_videos_storage_path: str = ""
+
+    # Alternativa: S3-compatible (S3_ENDPOINT_URL) ou AWS
+    s3_endpoint_url: str = ""
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     s3_bucket_name: str = ""
@@ -67,6 +77,14 @@ class Settings(BaseSettings):
 
     # CORS
     cors_origins: str = "http://localhost:3000"
+
+    # Celery (Redis como broker; vazio = upload síncrono no processo da API)
+    celery_broker_url: str = ""
+    celery_result_backend: str = ""
+
+    @property
+    def celery_configured(self) -> bool:
+        return bool(self.celery_broker_url and self.celery_broker_url.strip())
 
     @property
     def cors_origins_list(self) -> list[str]:

@@ -17,8 +17,14 @@ def anti_ai_burnin(rgb_image: Image.Image, watermark_rgba: Image.Image, strength
     pixels = rgb_image.load()
     alpha_pixels = alpha_layer.load()
     w, h = rgb_image.size
-    for y in range(h):
-        for x in range(w):
+    # Em imagens grandes o loop pixel-a-pixel fica muito lento; passo > 1 mantém efeito semelhante.
+    step = 1
+    if w * h > 900_000:
+        step = 2
+    if w * h > 2_500_000:
+        step = 3
+    for y in range(0, h, step):
+        for x in range(0, w, step):
             if alpha_pixels[x, y] <= 12:
                 continue
             delta = ((x + y) % 3 - 1) * strength

@@ -48,7 +48,7 @@ export default function PhotoAITutorialPage() {
     {
       number: 4,
       title: 'Clique em "Melhorar com IA"',
-      description: "Botão roxo com ✨ no canto inferior direito",
+      description: "Botão laranja com ✨ no canto inferior direito",
       details:
         "Este botão só aparece para você (o dono do álbum). Ao clicar, abre um modal onde você pode selecionar várias fotos para processar em batch.",
       icon: <Sparkles className="h-6 w-6 text-brand" />,
@@ -59,7 +59,7 @@ export default function PhotoAITutorialPage() {
       description: "Escolha quais fotos processar",
       details:
         "No modal que abre, você vê todas as fotos do álbum em miniaturas. Clique nas fotos que deseja melhorar com IA. Use 'Selecionar Todas' para escolher todas de uma vez.",
-      icon: <CheckCircle className="h-6 w-6 text-blue-500" />,
+      icon: <CheckCircle className="h-6 w-6 text-brand" />,
     },
     {
       number: 6,
@@ -82,7 +82,7 @@ export default function PhotoAITutorialPage() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      <main className="min-h-screen bg-linear-to-b from-background to-muted/20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -94,32 +94,32 @@ export default function PhotoAITutorialPage() {
             <Badge className="bg-brand text-white">Para Fotógrafos</Badge>
           </div>
 
-          <Card className="mb-8 border-blue-200 bg-blue-50">
+          <Card className="mb-8 border-brand/20 bg-brand/10">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-blue-900">
-                <AlertCircle className="h-5 w-5" />
+              <CardTitle className="flex items-center gap-2 text-foreground">
+                <AlertCircle className="h-5 w-5 text-brand" />
                 O que é Melhorar com IA?
               </CardTitle>
             </CardHeader>
-            <CardContent className="text-blue-900">
+            <CardContent className="text-foreground">
               <p className="mb-3">
                 Melhorar com IA é um recurso que <strong>melhora suas fotos automaticamente usando IA</strong> (Hugging Face ou processamento local). Ajusta:
               </p>
               <ul className="space-y-2 ml-4">
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
                   <span>
                     <strong>Iluminação:</strong> Corrige fotos escuras ou muito claras
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
                   <span>
                     <strong>Cores:</strong> Intensifica e equilibra as cores
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
                   <span>
                     <strong>Contraste:</strong> Melhora a definição da imagem
                   </span>
@@ -131,7 +131,7 @@ export default function PhotoAITutorialPage() {
             </CardContent>
           </Card>
 
-          <Card className="mb-8 border-brand/20 bg-brand/10 dark:bg-brand/20 dark:border-brand/80">
+          <Card className="mb-8 border-brand/20 bg-brand/10">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">
                 <Sparkles className="h-5 w-5 text-brand" />
@@ -162,7 +162,7 @@ export default function PhotoAITutorialPage() {
                 }
               >
                 <div className="p-4 sm:p-6 flex items-start gap-4">
-                  <div className="flex-shrink-0 mt-1">
+                  <div className="shrink-0 mt-1">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-white font-bold">
                       {step.number}
                     </div>
@@ -182,7 +182,7 @@ export default function PhotoAITutorialPage() {
                     )}
                   </div>
 
-                  <div className="flex-shrink-0">
+                  <div className="shrink-0">
                     {expandedStep === step.number - 1 ? (
                       <ChevronUp className="h-5 w-5 text-muted-foreground" />
                     ) : (
@@ -225,7 +225,7 @@ export default function PhotoAITutorialPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex gap-3">
-                <CheckCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-brand shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-sm mb-1">Processe em Batch</p>
                   <p className="text-sm text-muted-foreground">
@@ -234,7 +234,7 @@ export default function PhotoAITutorialPage() {
                 </div>
               </div>
               <div className="flex gap-3">
-                <CheckCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-brand shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-sm mb-1">Fotos Originais Preservadas</p>
                   <p className="text-sm text-muted-foreground">
@@ -243,7 +243,7 @@ export default function PhotoAITutorialPage() {
                 </div>
               </div>
               <div className="flex gap-3">
-                <CheckCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-brand shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-sm mb-1">Incluído no plano</p>
                   <p className="text-sm text-muted-foreground">
@@ -252,7 +252,7 @@ export default function PhotoAITutorialPage() {
                 </div>
               </div>
               <div className="flex gap-3">
-                <CheckCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-brand shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-sm mb-1">Fotos Melhores = Mais Vendas</p>
                   <p className="text-sm text-muted-foreground">

@@ -300,21 +300,23 @@ export function PhotoModal({
                   )}
                 </>
               )}
-              {/* Opções de compra - não mostrar para o dono */}
-              {!isOwner && (
+              {/* Download / partilha: qualquer utilizador (incl. dono) quando o álbum permitir ou preço zero / comprada */}
+              {canDownload() && !multiSelectMode && (
                 <>
-                  {photo.isPurchased || isPurchasedView || canDownload() ? (
-                    <>
-                      <Button variant="outline" size="sm">
-                        <Share2 className="mr-2 h-4 w-4" />
-                        Compartilhar
-                      </Button>
-                      <Button size="sm" onClick={handleDownload}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Download
-                      </Button>
-                    </>
-                  ) : isInCart ? (
+                  <Button variant="outline" size="sm">
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Compartilhar
+                  </Button>
+                  <Button size="sm" onClick={handleDownload}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Download
+                  </Button>
+                </>
+              )}
+              {/* Carrinho: só visitantes e quando ainda não há direito a download direto */}
+              {!isOwner && !canDownload() && !multiSelectMode && (
+                <>
+                  {isInCart ? (
                     <Button
                       variant="outline"
                       size="sm"

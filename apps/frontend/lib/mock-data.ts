@@ -6,13 +6,14 @@ export const mockAlbums: Album[] = [
     name: 'Casamento Ana & Pedro',
     date: new Date('2026-01-15'),
     location: 'Sao Paulo, SP',
-    coverImage: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80',
+    coverImage: '/album-empty-cover.svg',
     photographerId: 'ph1',
     photographerName: 'Studio Foto Pro',
     photographerSlug: 'studio-foto-pro',
     totalPhotos: 342,
     pricePerPhoto: 15,
     category: 'casamento',
+    categoryGroup: 'casamento',
   },
   {
     id: '2',
@@ -26,6 +27,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 856,
     pricePerPhoto: 12,
     category: 'formatura',
+    categoryGroup: 'formatura',
   },
   {
     id: '3',
@@ -39,6 +41,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 245,
     pricePerPhoto: 10,
     category: 'festa',
+    categoryGroup: 'festas',
   },
   {
     id: '4',
@@ -52,6 +55,7 @@ export const mockAlbums: Album[] = [
     totalPhotos: 428,
     pricePerPhoto: 8,
     category: 'corporativo',
+    categoryGroup: 'corporativo',
   },
 ]
 

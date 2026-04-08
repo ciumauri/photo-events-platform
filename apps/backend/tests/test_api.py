@@ -2,7 +2,7 @@
 
 import pytest
 from uuid import uuid4
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.models.album import Album, AlbumStatus
 from app.models.user import User, UserRole
@@ -38,6 +38,66 @@ class TestAlbumsEndpoint:
         assert response.status_code == 200
         assert response.json() == []
 
+    def test_list_album_categories(self, client):
+        """Lista opções de categoria (slug, label, enum) definidas no backend."""
+        response = client.get("/api/albums/categories")
+        assert response.status_code == 200
+        data = response.json()
+        assert isinstance(data, list)
+        assert len(data) >= 50
+        first = data[0]
+        assert set(first.keys()) == {"value", "label", "category"}
+        orientacao = next(x for x in data if x["value"] == "orientacao")
+        assert orientacao["label"] == "Orientação"
+        assert orientacao["category"] == "CORRIDA"
+        festival = next(x for x in data if x["value"] == "festival")
+        assert festival["category"] == "FESTIVAL"
+        mountain_bike = next(x for x in data if x["value"] == "mountain-bike")
+        assert mountain_bike["category"] == "CORRIDA"
+        assert all(x["category"] != "OUTRO" for x in data)
+
+    def test_create_album_with_category_slug(self, client, sample_photographer_token):
+        """Persiste o slug exato da opção (ex.: mountain-bike) e deriva o enum."""
+        response = client.post(
+            "/api/albums/",
+            json={
+                "name": "MTB",
+                "date": datetime.now(timezone.utc).isoformat(),
+                "status": "PUBLISHED",
+                "category_slug": "mountain-bike",
+            },
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 201
+        data = response.json()
+        assert data["category"] == "CORRIDA"
+        assert data["category_slug"] == "mountain-bike"
+
+    def test_create_album_rejects_outro_only(self, client, sample_photographer_token):
+        response = client.post(
+            "/api/albums/",
+            json={
+                "name": "X",
+                "date": datetime.now(timezone.utc).isoformat(),
+                "status": "PUBLISHED",
+                "category": "OUTRO",
+            },
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 400
+
+    def test_create_album_requires_category_or_slug(self, client, sample_photographer_token):
+        response = client.post(
+            "/api/albums/",
+            json={
+                "name": "Sem categoria",
+                "date": datetime.now(timezone.utc).isoformat(),
+                "status": "PUBLISHED",
+            },
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 400
+
     def test_list_albums(self, client, sample_album):
         """Testa listagem de álbuns"""
         response = client.get("/api/albums")
@@ -66,6 +126,7 @@ class TestAlbumsEndpoint:
                 name=f"Album {i}",
                 date=datetime.now(),
                 status=AlbumStatus.PUBLISHED,
+                visible_in_public_list=True,
             )
             db_session.add(album)
         db_session.commit()
@@ -125,6 +186,7 @@ class TestAlbumsEndpoint:
             "date": (datetime.now() + timedelta(days=30)).isoformat(),
             "status": "PUBLISHED",
             "location": "Test Location",
+            "category_slug": "futebol",
         }
         response = client.post(
             "/api/albums/",
@@ -135,6 +197,49 @@ class TestAlbumsEndpoint:
         data = response.json()
         assert data["name"] == "New Album"
         assert data["location"] == "Test Location"
+        assert data.get("visible_in_public_list") is False
+
+    def test_new_album_not_in_public_list_but_in_mine(self, client, sample_photographer_token):
+        """Álbum novo fica oculto na listagem pública até ativar o switch."""
+        response = client.post(
+            "/api/albums/",
+            json={
+                "name": "Oculto",
+                "date": datetime.now(timezone.utc).isoformat(),
+                "status": "PUBLISHED",
+                "category_slug": "futebol",
+            },
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 201
+        album_id = response.json()["id"]
+
+        pub = client.get("/api/albums")
+        assert pub.status_code == 200
+        assert not any(a["id"] == album_id for a in pub.json())
+
+        mine = client.get(
+            "/api/albums/mine",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert mine.status_code == 200
+        assert any(a["id"] == album_id for a in mine.json())
+
+    def test_create_album_persists_category(self, client, sample_photographer_token):
+        """Categoria enviada como enum da API é persistida na resposta"""
+        album_data = {
+            "name": "Album Futebol",
+            "date": (datetime.now() + timedelta(days=30)).isoformat(),
+            "status": "PUBLISHED",
+            "category": "FUTEBOL",
+        }
+        response = client.post(
+            "/api/albums/",
+            json=album_data,
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 201
+        assert response.json()["category"] == "FUTEBOL"
 
     def test_update_album_invalid_uuid(self, client, sample_photographer_token):
         """Testa atualização com UUID inválido"""

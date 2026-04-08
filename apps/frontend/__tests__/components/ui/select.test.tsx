@@ -72,8 +72,9 @@ describe('Select Components', () => {
     const trigger = screen.getByRole('combobox');
     await user.click(trigger);
 
-    const option = screen.getByText('Option 1');
-    await user.click(option);
+    const item = screen.getByText('Option 1').closest('[data-slot="select-item"]');
+    expect(item).toBeTruthy();
+    await user.click(item!);
 
     // Verifica se o select foi interagido (não verifica o texto exato)
     expect(trigger).toBeInTheDocument();
@@ -130,7 +131,7 @@ describe('Select Components', () => {
     );
 
     await user.click(screen.getByRole('combobox'));
-    await user.click(screen.getByText('Option B'));
+    await user.click(screen.getByText('Option B').closest('[data-slot="select-item"]')!);
 
     expect(onValueChange).toHaveBeenCalled();
     expect(onValueChange.mock.calls[0][0]).toBe('b');
@@ -185,7 +186,7 @@ describe('Select Components', () => {
 
     expect(screen.getByRole('combobox').textContent).toMatch(/One|one/);
     await user.click(screen.getByRole('combobox'));
-    await user.click(screen.getByText('Two'));
+    await user.click(screen.getByText('Two').closest('[data-slot="select-item"]')!);
     expect(onValueChange).toHaveBeenCalled();
     expect(onValueChange.mock.calls[0][0]).toBe('two');
 

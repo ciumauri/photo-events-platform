@@ -79,6 +79,62 @@ describe("lib/api/dashboard", () => {
       })
       await expect(fetchDashboardStats()).rejects.toThrow("Acesso negado")
     })
+
+    it("usa statusText quando resposta não ok e corpo não é JSON", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad Gateway",
+        json: () => Promise.reject(new SyntaxError("invalid json")),
+      })
+      await expect(fetchDashboardStats()).rejects.toThrow("Bad Gateway")
+    })
+
+    it("mapeia receitas inválidas como 0, vendas sem photo_id e amount inválido", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const dto = {
+        total_albums: 1,
+        total_photos: 1,
+        total_sales: 0,
+        total_revenue: "não-número",
+        pending_withdrawal: "",
+        recent_sales: [
+          {
+            id: "s1",
+            album_name: "A",
+            amount: "x",
+            date: "2024-01-01T00:00:00Z",
+          },
+        ],
+      }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(dto),
+      })
+      const result = await fetchDashboardStats()
+      expect(result.totalRevenue).toBe(0)
+      expect(result.pendingWithdrawal).toBe(0)
+      expect(result.recentSales[0].photoId).toBe("")
+      expect(result.recentSales[0].amount).toBe(0)
+      expect(result.recentSales[0].customerName).toBeUndefined()
+    })
+
+    it("aceita recent_sales ausente", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const dto = {
+        total_albums: 0,
+        total_photos: 0,
+        total_sales: 0,
+        total_revenue: "0",
+        pending_withdrawal: "0",
+      }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(dto),
+      })
+      const result = await fetchDashboardStats()
+      expect(result.recentSales).toEqual([])
+    })
   })
 
   describe("fetchDashboardWallet", () => {
@@ -127,6 +183,64 @@ describe("lib/api/dashboard", () => {
         json: () => Promise.resolve({ detail: "Wallet não encontrada" }),
       })
       await expect(fetchDashboardWallet()).rejects.toThrow("Wallet não encontrada")
+    })
+
+    it("usa statusText quando não ok e json falha", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Service Unavailable",
+        json: () => Promise.reject(new Error("parse")),
+      })
+      await expect(fetchDashboardWallet()).rejects.toThrow("Service Unavailable")
+    })
+
+    it("mapeia saldos inválidos como 0 e albums ausente", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const dto = {
+        photographer_id: "p1",
+        total_balance: "bad",
+        available_balance: "",
+        pending_balance: "NaN",
+        albums: [
+          {
+            album_id: "a1",
+            album_name: "A",
+            total_sales: "?",
+            pending_amount: "?",
+            available_amount: "?",
+            withdrawn_amount: "?",
+          },
+        ],
+      }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(dto),
+      })
+      const result = await fetchDashboardWallet()
+      expect(result.totalBalance).toBe(0)
+      expect(result.availableBalance).toBe(0)
+      expect(result.pendingBalance).toBe(0)
+      expect(result.albums[0].totalSales).toBe(0)
+      expect(result.albums[0].pendingAmount).toBe(0)
+      expect(result.albums[0].availableAmount).toBe(0)
+      expect(result.albums[0].withdrawnAmount).toBe(0)
+    })
+
+    it("aceita lista de albums ausente no DTO", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const dto = {
+        photographer_id: "p1",
+        total_balance: "0",
+        available_balance: "0",
+        pending_balance: "0",
+      }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(dto),
+      })
+      const result = await fetchDashboardWallet()
+      expect(result.albums).toEqual([])
     })
   })
 })

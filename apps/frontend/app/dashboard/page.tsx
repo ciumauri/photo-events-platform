@@ -1,8 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
-import Image from "next/image"
 import { toast } from "@/lib/utils/toast"
 import { Header } from "@/components/header"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -46,17 +45,19 @@ import {
   Settings,
   Pencil,
   Globe,
-  Sparkles,
   Trash2,
+  FolderPlus,
 } from "lucide-react"
 import { fetchMyAlbums, deleteAlbum, fetchDashboardStats, fetchDashboardWallet, updateMySlug } from "@/lib/api"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
+import { AlbumCoverMedia } from "@/components/album-cover-media"
 import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2 } from "lucide-react"
 import { PhotoUpload } from "@/components/photo-upload"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { GeminiApiKeySettings } from "@/components/gemini-api-key-settings"
+import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -70,6 +71,7 @@ export default function DashboardPage() {
   const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null)
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
   const [albumToDelete, setAlbumToDelete] = useState<Album | null>(null)
+  const [parentForSubalbum, setParentForSubalbum] = useState<{ id: string; name: string } | null>(null)
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
@@ -160,6 +162,13 @@ export default function DashboardPage() {
     loadAlbums()
     loadDashboardData()
   }
+
+  /** Só raiz na lista; pastas na página do álbum pai (Sessões e datas) */
+  const rootAlbumsForList = useMemo(() => {
+    return photographerAlbums
+      .filter((a) => !a.parentAlbumId)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  }, [photographerAlbums])
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
@@ -328,26 +337,44 @@ export default function DashboardPage() {
             </TabsContent>
 
             <TabsContent value="albums" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-              <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {photographerAlbums.map((album) => {
+              <div className="grid w-full max-w-full min-w-0 auto-rows-[1fr] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {rootAlbumsForList.map((album) => {
                   const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
+                  const isFolderRoot = Boolean(album.allowsSubalbums)
+                  const subCount = album.subalbumCount ?? 0
                   return (
-                    <Card key={album.id} className="border-border bg-card min-w-0 w-full max-w-full overflow-hidden">
-                      <div className="relative h-36 w-full overflow-hidden rounded-t-lg sm:h-40">
-                        <Image
-                          src={album.coverImage || "/placeholder.svg"}
+                    <Card
+                      key={album.id}
+                      className="border-border bg-card flex h-full min-h-0 min-w-0 w-full max-w-full flex-col gap-0 overflow-hidden shadow-sm"
+                    >
+                      <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-t-lg bg-secondary sm:h-40">
+                        <AlbumCoverMedia
+                          src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                           alt={album.name}
-                          fill
-                          className="object-cover"
+                          imageClassName="object-cover"
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
                         <Badge className="absolute right-2 top-2 bg-brand text-white">
-                          {album.totalPhotos} fotos
+                          {isFolderRoot
+                            ? `${subCount} ${subCount === 1 ? "pasta" : "pastas"}`
+                            : `${album.totalPhotos} fotos`}
                         </Badge>
                       </div>
-                      <CardContent className="p-4">
-                        <h3 className="font-semibold line-clamp-1">{album.name}</h3>
+                      <CardContent className="flex min-h-0 flex-1 flex-col p-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-semibold line-clamp-1">{album.name}</h3>
+                          {album.allowsSubalbums ? (
+                            <Badge variant="outline" className="text-xs">
+                              Pasta
+                            </Badge>
+                          ) : null}
+                          {!album.parentAlbumId && album.visibleInPublicList === false ? (
+                            <Badge variant="secondary" className="text-xs">
+                              Fora da lista pública
+                            </Badge>
+                          ) : null}
+                        </div>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {new Date(album.date).toLocaleDateString("pt-BR")} - {album.location}
                         </p>
@@ -377,40 +404,68 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         )}
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <Button variant="outline" size="sm" className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0" asChild>
-                            <Link href={`/album/${album.id}`}>
-                              <ArrowUpRight className="h-4 w-4 shrink-0" />
-                              Ver
-                            </Link>
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0"
-                            onClick={() => setEditingAlbum(album)}
-                          >
-                            <Pencil className="h-4 w-4 shrink-0" />
-                            Editar
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0"
-                            onClick={() => setUploadAlbumId(album.id)}
-                          >
-                            <Upload className="h-4 w-4 shrink-0" />
-                            Enviar
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="flex-1 min-w-0 bg-transparent cursor-pointer shrink-0 hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => setAlbumToDelete(album)}
-                          >
-                            <Trash2 className="h-4 w-4 shrink-0" />
-                            Excluir
-                          </Button>
+                        <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-4">
+                          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+                            <Button variant="outline" size="sm" className="min-w-0 w-full bg-transparent px-1 cursor-pointer" asChild>
+                              <Link href={`/album/${album.id}`} className="flex items-center justify-center gap-1">
+                                <ArrowUpRight className="h-4 w-4 shrink-0" />
+                                Ver
+                              </Link>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="min-w-0 w-full bg-transparent px-1 cursor-pointer"
+                              onClick={() => setEditingAlbum(album)}
+                            >
+                              <Pencil className="h-4 w-4 shrink-0" />
+                              Editar
+                            </Button>
+                            {isFolderRoot ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="min-w-0 w-full bg-transparent px-1 shrink-0 cursor-not-allowed opacity-60"
+                                disabled
+                                title="Envie fotos apenas dentro de uma pasta"
+                              >
+                                <Upload className="h-4 w-4 shrink-0" />
+                                Enviar
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="min-w-0 w-full bg-transparent px-1 cursor-pointer"
+                                onClick={() => setUploadAlbumId(album.id)}
+                              >
+                                <Upload className="h-4 w-4 shrink-0" />
+                                Enviar
+                              </Button>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="min-w-0 w-full bg-transparent px-1 cursor-pointer hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => setAlbumToDelete(album)}
+                            >
+                              <Trash2 className="h-4 w-4 shrink-0" />
+                              Excluir
+                            </Button>
+                          </div>
+                          {isFolderRoot ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="w-full shrink-0"
+                              onClick={() => setParentForSubalbum({ id: album.id, name: album.name })}
+                            >
+                              <FolderPlus className="mr-2 h-4 w-4" />
+                              Nova pasta
+                            </Button>
+                          ) : (
+                            <div className="h-9 shrink-0 sm:h-10" aria-hidden />
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -426,7 +481,13 @@ export default function DashboardPage() {
               title="Excluir álbum"
               description={
                 albumToDelete
-                  ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"? Esta ação não pode ser desfeita.`
+                  ? `Tem certeza que deseja excluir o álbum "${albumToDelete.name}"?${
+                      (albumToDelete.subalbumCount ?? 0) > 0
+                        ? (albumToDelete.subalbumCount ?? 0) === 1
+                          ? " A pasta interna também será excluída."
+                          : ` As ${albumToDelete.subalbumCount} pastas também serão excluídas.`
+                        : ""
+                    } Esta ação não pode ser desfeita.`
                   : ""
               }
               confirmText="Excluir"
@@ -492,20 +553,7 @@ export default function DashboardPage() {
 
                     <Separator />
 
-                    {/* API Key do Gemini */}
-                    <div className="space-y-4">
-                      <div>
-                        <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                          <Sparkles className="h-4 w-4 text-brand" />
-                          API Key do Google Gemini (BYOK)
-                        </h3>
-                        <p className="text-xs text-muted-foreground mb-3">
-                          Use sua própria API Key do Google Gemini para não gastar a cota do sistema.
-                          A chave é criptografada e armazenada com segurança.
-                        </p>
-                        <GeminiApiKeySettings />
-                      </div>
-                    </div>
+                    <PhotographerBadgeSettings />
                   </div>
                 </CardContent>
               </Card>
@@ -646,6 +694,16 @@ export default function DashboardPage() {
           onOpenChange={(open) => !open && setEditingAlbum(null)}
           editingAlbum={editingAlbum}
           onSuccess={handleAlbumSuccess}
+        />
+
+        <AlbumFormDialog
+          open={!!parentForSubalbum}
+          onOpenChange={(open) => !open && setParentForSubalbum(null)}
+          parentForSubalbum={parentForSubalbum}
+          onSuccess={(alb) => {
+            handleAlbumSuccess(alb)
+            setParentForSubalbum(null)
+          }}
         />
 
         {/* Upload Photos Dialog */}

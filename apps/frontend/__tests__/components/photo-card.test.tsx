@@ -104,6 +104,15 @@ describe('PhotoCard Component', () => {
     expect(onDelete).toHaveBeenCalledWith(mockPhoto);
   });
 
+  it('como dono, clique na foto abre preview (onView), não só o botão olho', () => {
+    const onView = jest.fn();
+    render(
+      <PhotoCard photo={mockPhoto} isOwner={true} onView={onView} onDelete={jest.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('img'));
+    expect(onView).toHaveBeenCalledWith(mockPhoto);
+  });
+
   it('shows in cart state when isInCart is true', () => {
     render(<PhotoCard photo={mockPhoto} isInCart={true} />);
 
@@ -111,5 +120,119 @@ describe('PhotoCard Component', () => {
     const image = screen.getByRole('img');
     expect(image).toBeInTheDocument();
     expect(image).toHaveAttribute('src', 'https://example.com/thumbnail.jpg');
+  });
+
+  it('usa placeholder quando thumbnail é s3://', () => {
+    const s3Photo: Photo = {
+      ...mockPhoto,
+      thumbnailUrl: 's3://bucket/key.jpg',
+    };
+    render(<PhotoCard photo={s3Photo} />);
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/placeholder.svg');
+  });
+
+  it('em erro da imagem tenta originalUrl e depois placeholder', () => {
+    const photo: Photo = {
+      ...mockPhoto,
+      thumbnailUrl: 'https://example.com/broken-thumb.jpg',
+      originalUrl: 'https://example.com/fallback.jpg',
+    };
+    render(<PhotoCard photo={photo} />);
+    const img = screen.getByRole('img');
+    expect(img).toHaveAttribute('src', 'https://example.com/broken-thumb.jpg');
+
+    fireEvent.error(img);
+    expect(img).toHaveAttribute('src', 'https://example.com/fallback.jpg');
+
+    fireEvent.error(img);
+    expect(img).toHaveAttribute('src', '/placeholder.svg');
+  });
+
+  it('em erro sem originalUrl vai direto ao placeholder', () => {
+    const photo: Photo = {
+      id: mockPhoto.id,
+      albumId: mockPhoto.albumId,
+      thumbnailUrl: 'https://example.com/broken.jpg',
+      price: mockPhoto.price,
+      isPurchased: false,
+    };
+    render(<PhotoCard photo={photo} />);
+    const img = screen.getByRole('img');
+    fireEvent.error(img);
+    expect(img).toHaveAttribute('src', '/placeholder.svg');
+  });
+
+  it('handleSelect chama onToggleSelection quando definido', () => {
+    const onToggleSelection = jest.fn();
+    const { container } = render(
+      <PhotoCard photo={mockPhoto} onToggleSelection={onToggleSelection} />,
+    );
+    const checkbox = container.querySelector('.absolute.bottom-2.left-2');
+    expect(checkbox).toBeTruthy();
+    fireEvent.click(checkbox!);
+    expect(onToggleSelection).toHaveBeenCalledWith('photo-1');
+  });
+
+  it('handleSelect chama onDeselect quando já selecionada', () => {
+    const onDeselect = jest.fn();
+    const { container } = render(
+      <PhotoCard photo={mockPhoto} isSelected onDeselect={onDeselect} />,
+    );
+    fireEvent.click(container.querySelector('.absolute.bottom-2.left-2')!);
+    expect(onDeselect).toHaveBeenCalledWith('photo-1');
+  });
+
+  it('handleSelect chama onSelect quando não selecionada', () => {
+    const onSelect = jest.fn();
+    const { container } = render(<PhotoCard photo={mockPhoto} onSelect={onSelect} />);
+    fireEvent.click(container.querySelector('.absolute.bottom-2.left-2')!);
+    expect(onSelect).toHaveBeenCalledWith(mockPhoto);
+  });
+
+  it('botão Eye no overlay do dono chama onView', () => {
+    const onView = jest.fn();
+    render(<PhotoCard photo={mockPhoto} isOwner onView={onView} onDelete={jest.fn()} />);
+    fireEvent.mouseEnter(screen.getByRole('img'));
+    const buttons = screen.getAllByRole('button');
+    fireEvent.click(buttons[0]);
+    expect(onView).toHaveBeenCalledWith(mockPhoto);
+  });
+
+  it('sem thumbnailUrl usa placeholder inicial', () => {
+    const photo: Photo = { ...mockPhoto, thumbnailUrl: '' };
+    render(<PhotoCard photo={photo} />);
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/placeholder.svg');
+  });
+
+  it('overlay do dono visível com showActions sem depender só do hover', () => {
+    render(
+      <PhotoCard photo={mockPhoto} isOwner showActions onView={jest.fn()} onDelete={jest.fn()} />,
+    );
+    expect(screen.getAllByRole('button').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('checkbox no carrinho: selecionada e não selecionada', () => {
+    const { rerender, container } = render(
+      <PhotoCard photo={mockPhoto} isInCart isSelected={false} onToggleSelection={jest.fn()} />,
+    );
+    let box = container.querySelector('.absolute.bottom-2.left-2');
+    expect(box?.className).toMatch(/border-border/);
+
+    rerender(
+      <PhotoCard photo={mockPhoto} isInCart isSelected onToggleSelection={jest.fn()} />,
+    );
+    box = container.querySelector('.absolute.bottom-2.left-2');
+    expect(box?.className).toMatch(/bg-brand/);
+  });
+
+  it('previne menu de contexto e arrastar na imagem', () => {
+    const { container } = render(<PhotoCard photo={mockPhoto} />);
+    const img = screen.getByRole('img');
+    const ctx = fireEvent.contextMenu(img);
+    expect(ctx).toBe(false);
+    const drag = fireEvent.dragStart(img);
+    expect(drag).toBe(false);
+    const outer = container.firstElementChild;
+    if (outer) expect(fireEvent.contextMenu(outer)).toBe(false);
   });
 });

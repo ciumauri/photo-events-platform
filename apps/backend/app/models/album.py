@@ -64,12 +64,33 @@ class Album(Base):
         ) if not _use_sqlite() else String(30),
         nullable=True,
     )
+    # Slug da opção em GET /api/albums/categories (ex.: mountain-bike); enum `category` é o agrupamento.
+    category_slug = Column(String(128), nullable=True)
     price_per_photo = Column(Numeric(10, 2), nullable=True)  # Preço por foto em reais
     allow_free_download = Column(Boolean, nullable=False, default=False)  # Permite download gratuito das fotos
     allow_progressive_discount = Column(Boolean, nullable=False, default=False)  # >=2 5%, >=5 10%, >=10 20%
+    allows_subalbums = Column(Boolean, nullable=False, default=False)  # Álbum-pasta: pode ter subálbuns (ex.: por data)
+    # Listagem pública (home / álbuns do fotógrafo): só aparece se True; novos álbuns começam ocultos.
+    visible_in_public_list = Column(Boolean, nullable=False, default=False)
+    parent_album_id = Column(
+        PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
+        ForeignKey("albums.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     deleted_at = Column(DateTime(timezone=True), nullable=True)  # Exclusão lógica (soft delete)
 
     # Relationships
     photographer = relationship("User", backref="albums")
     photos = relationship("Photo", back_populates="album", cascade="all, delete-orphan")
+    parent_album = relationship(
+        "Album",
+        remote_side=[id],
+        foreign_keys=[parent_album_id],
+        back_populates="subalbums",
+    )
+    subalbums = relationship(
+        "Album",
+        foreign_keys=[parent_album_id],
+        back_populates="parent_album",
+    )

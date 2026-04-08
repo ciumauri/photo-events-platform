@@ -7,6 +7,7 @@ import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { deleteAccount } from "@/lib/api/auth"
+import { navigateToCheckout, navigateToHome } from "@/lib/window-navigation"
 import type { Album } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,7 +27,7 @@ import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, Shoppin
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, resolvedTheme } = useTheme()
   const { user, logout, isLoading } = useAuth()
   const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
 
@@ -35,6 +36,7 @@ export function Header() {
   const isAdmin = user?.role === "ADMIN"
   const hasAiAccess = user?.plan != null && user.plan !== "FREE"
   const userName = user?.email?.split("@")[0] || ""
+  const profileImageUrl = user?.badge_image_url || user?.avatar || undefined
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -60,14 +62,14 @@ export function Header() {
       const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
-      window.location.href = `/pagamento?album=${albumId}&items=${itemsParam}`
+      navigateToCheckout(albumId, itemsParam)
     } else {
       // Múltiplos álbuns - passar via state ou criar uma página de resumo
       // Por enquanto, vamos usar o primeiro álbum
       const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
-      window.location.href = `/pagamento?album=${albumId}&items=${itemsParam}`
+      navigateToCheckout(albumId, itemsParam)
       toast.info("Múltiplos álbuns", {
         description: "Por enquanto, apenas o primeiro álbum será processado.",
       })
@@ -151,7 +153,7 @@ export function Header() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
-                    <AvatarImage src="/placeholder.svg" alt={userName} />
+                    <AvatarImage src={profileImageUrl} alt={userName} />
                     <AvatarFallback className="bg-brand text-white">
                       {userName.charAt(0).toUpperCase()}
                     </AvatarFallback>
@@ -159,9 +161,15 @@ export function Header() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end">
-                <div className="flex items-center justify-start gap-2 p-2">
-                  <div className="flex flex-col space-y-1 leading-none">
-                    <p className="font-medium">{userName}</p>
+                <div className="flex items-center gap-2 p-2">
+                  <Avatar className="h-9 w-9 shrink-0">
+                    <AvatarImage src={profileImageUrl} alt={userName} />
+                    <AvatarFallback className="bg-brand text-white text-sm">
+                      {userName.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex flex-col space-y-1 leading-none">
+                    <p className="truncate font-medium">{userName}</p>
                   </div>
                 </div>
                 {isPhotographer ? (
@@ -235,6 +243,22 @@ export function Header() {
               </Button>
               <Button size="sm" asChild>
                 <Link href="/cadastro">Cadastrar</Link>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label={
+                  resolvedTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+                }
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              >
+                {resolvedTheme === "dark" ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
               </Button>
             </div>
           )}
@@ -345,12 +369,35 @@ export function Header() {
             )}
             {!isLoggedIn && (
               <div className="flex flex-col gap-1.5 pt-3">
-                <Button variant="outline" size="sm" className="w-full h-8 text-sm bg-transparent hover:text-brand" asChild>
-                  <Link href="/login">Entrar</Link>
-                </Button>
-                <Button size="sm" className="w-full h-8 text-sm" asChild>
-                  <Link href="/cadastro">Cadastrar</Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 flex-1 text-sm bg-transparent hover:text-brand"
+                    asChild
+                  >
+                    <Link href="/login">Entrar</Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    aria-label={
+                      resolvedTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
+                    }
+                    onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                  >
+                    {resolvedTheme === "dark" ? (
+                      <Sun className="h-3.5 w-3.5" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                  <Button size="sm" className="h-8 flex-1 text-sm" asChild>
+                    <Link href="/cadastro">Cadastrar</Link>
+                  </Button>
+                </div>
               </div>
             )}
             {isLoggedIn && (
@@ -380,10 +427,9 @@ export function Header() {
           try {
             await deleteAccount()
             toast.success("Conta excluída")
-            window.location.href = "/"
+            navigateToHome()
           } catch (e) {
             toast.error(e instanceof Error ? e.message : "Erro ao excluir conta")
-            throw e
           }
         }}
       />

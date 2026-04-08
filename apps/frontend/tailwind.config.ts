@@ -45,7 +45,7 @@ const config: Config = {
         },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
+        ring: 'var(--ring)',
         surface: {
           DEFAULT: 'var(--surface)',
           raised: 'var(--surface-raised)',

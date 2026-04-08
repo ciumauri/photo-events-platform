@@ -1,3 +1,7 @@
+from app.core.ssl_bundle import ensure_default_ca_bundle
+
+ensure_default_ca_bundle()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings

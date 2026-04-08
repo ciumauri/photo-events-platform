@@ -52,7 +52,8 @@ const mockAlbum: Album = {
   photographerSlug: '',
   totalPhotos: 10,
   pricePerPhoto: 15.5,
-  category: 'outros',
+  category: 'festas',
+  categoryGroup: 'festas',
   allowFreeDownload: false,
 };
 

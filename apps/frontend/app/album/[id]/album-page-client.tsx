@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
+import { useState, useMemo, useEffect, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
@@ -29,8 +29,13 @@ import {
   ScanFace,
   Trash2,
   Settings2,
+  FolderPlus,
+  Pencil,
 } from "lucide-react"
-import { fetchAlbumById, fetchPhotosByAlbumId, deletePhoto } from "@/lib/api"
+import { fetchAlbumById, fetchPhotosByAlbumId, deletePhoto, fetchSubalbumsByAlbumId } from "@/lib/api"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
+import { AlbumCoverMedia } from "@/components/album-cover-media"
+import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { searchFacesInAlbum } from "@/lib/api/facial-search"
 import type { Photo, Album } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
@@ -55,7 +60,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const { cart, cartOpen, setCartOpen, addToCart, removeFromCart, isInCart, cartTotal, cartCount } = useCart()
   const { user } = useAuth()
   const [isSearching, setIsSearching] = useState(false)
-  const [searchProgress, setSearchProgress] = useState(0)
+  const facialSearchAbortRef = useRef<AbortController | null>(null)
   const [facialResults, setFacialResults] = useState<string[]>([])
   const [formattedDate, setFormattedDate] = useState<string>("")
   const [isDeleting, setIsDeleting] = useState<string | null>(null) // ID da foto sendo deletada
@@ -66,9 +71,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
   const [isRefreshingPhotosAfterUpload, setIsRefreshingPhotosAfterUpload] = useState(false)
+  const [subalbums, setSubalbums] = useState<Album[]>([])
+  const [parentForSubalbumDialog, setParentForSubalbumDialog] = useState<{ id: string; name: string } | null>(null)
+  const [editingSubalbum, setEditingSubalbum] = useState<Album | null>(null)
 
   // Verificar se o usuário é o fotógrafo dono do álbum
   const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
+  /** Álbum raiz que só agrupa subpastas — não recebe fotos diretas */
+  const isShellParentAlbum = Boolean(album?.allowsSubalbums && !album?.parentAlbumId)
   // Reconhecimento facial: apenas para cliente, não para fotógrafo/admin
   const isClient = !user || (user.role !== "PHOTOGRAPHER" && user.role !== "ADMIN")
 
@@ -86,13 +96,28 @@ export default function AlbumPageClient({ id }: { id: string }) {
       }
       setAlbum(albumData)
 
-      // Buscar fotos (após ter o álbum para usar o preço)
-      try {
-        const photos = await fetchPhotosByAlbumId(id, albumData.pricePerPhoto)
-        setAlbumPhotos(photos)
-      } catch (photoError) {
-        console.warn("Error loading photos:", photoError)
+      let subs: Album[] = []
+      if (albumData.allowsSubalbums || (albumData.subalbumCount ?? 0) > 0) {
+        try {
+          subs = await fetchSubalbumsByAlbumId(id)
+        } catch (e) {
+          console.warn("Error loading subalbums:", e)
+        }
+      }
+      setSubalbums(subs)
+
+      // Álbum-pasta na raiz: não há fotos diretas; não chama a API de fotos
+      const folderRoot = Boolean(albumData.allowsSubalbums && !albumData.parentAlbumId)
+      if (folderRoot) {
         setAlbumPhotos([])
+      } else {
+        try {
+          const photos = await fetchPhotosByAlbumId(id, albumData.pricePerPhoto)
+          setAlbumPhotos(photos)
+        } catch (photoError) {
+          console.warn("Error loading photos:", photoError)
+          setAlbumPhotos([])
+        }
       }
     } catch (err) {
       console.error("Error loading album:", err)
@@ -106,6 +131,34 @@ export default function AlbumPageClient({ id }: { id: string }) {
   useEffect(() => {
     loadAlbumData()
   }, [id])
+
+  const photosStillProcessing = useMemo(
+    () =>
+      albumPhotos.some(
+        (p) =>
+          p.processingStatus === "pending" ||
+          p.processingStatus === "processing"
+      ),
+    [albumPhotos]
+  )
+
+  // Atualiza grelha enquanto Celery gera miniatura/marca d'água (evita placeholders eternos)
+  useEffect(() => {
+    if (!album || isShellParentAlbum || !photosStillProcessing) return
+    let ticks = 0
+    const maxTicks = 50
+    const iv = setInterval(async () => {
+      ticks += 1
+      try {
+        const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
+        setAlbumPhotos(photos)
+      } catch {
+        /* ignorar rede intermitente */
+      }
+      if (ticks >= maxTicks) clearInterval(iv)
+    }, 3000)
+    return () => clearInterval(iv)
+  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto])
 
   useEffect(() => {
     if (album) {
@@ -403,35 +456,23 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
   }
 
-  const handleFacialSearch = async (file: File) => {
-    // Fechar modal ao iniciar busca
-    setFacialSearchModalOpen(false)
+  const cancelFacialSearch = () => {
+    facialSearchAbortRef.current?.abort()
+  }
 
+  const handleFacialSearch = async (file: File) => {
+    facialSearchAbortRef.current?.abort()
+    const ac = new AbortController()
+    facialSearchAbortRef.current = ac
     setIsSearching(true)
-    setSearchProgress(0)
-    let progressInterval: NodeJS.Timeout | null = null
 
     try {
-      // Simular progresso durante a busca
-      progressInterval = setInterval(() => {
-        setSearchProgress((prev) => {
-          if (prev >= 90) {
-            if (progressInterval) clearInterval(progressInterval)
-            return prev
-          }
-          return prev + 10
-        })
-      }, 300)
+      const matchingPhotos = await searchFacesInAlbum(id, file, 0.6, ac.signal)
 
-      // Fazer busca facial real
-      const matchingPhotos = await searchFacesInAlbum(id, file, 0.6)
-
-      if (progressInterval) clearInterval(progressInterval)
-      setSearchProgress(100)
-
-      // Converter resultados para IDs
       const resultIds = matchingPhotos.map((p) => p.id)
       setFacialResults(resultIds)
+
+      setFacialSearchModalOpen(false)
 
       if (resultIds.length === 0) {
         toast.info("Nenhuma foto encontrada com reconhecimento facial")
@@ -439,8 +480,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
         toast.success(`${resultIds.length} foto(s) encontrada(s) com reconhecimento facial`)
       }
     } catch (error) {
-      // Limpar intervalo de progresso em caso de erro
-      if (progressInterval) clearInterval(progressInterval)
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setFacialSearchModalOpen(false)
+        return
+      }
 
       // Não logar erros esperados (como "nenhuma face detectada")
       const isExpectedError = error instanceof Error &&
@@ -480,9 +523,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       toast.error(errorMessage)
       setFacialResults([])
+      setFacialSearchModalOpen(false)
     } finally {
+      if (facialSearchAbortRef.current === ac) {
+        facialSearchAbortRef.current = null
+      }
       setIsSearching(false)
-      setSearchProgress(0)
     }
   }
 
@@ -563,24 +609,35 @@ export default function AlbumPageClient({ id }: { id: string }) {
       <Header />
 
       <div className="relative h-48 sm:h-64 md:h-80">
-        <Image
-          src={album.coverImage || "/placeholder.svg"}
+        <AlbumCoverMedia
+          src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
           alt={album.name}
-          fill
-          className="object-cover"
+          imageClassName="object-cover"
           priority
+          sizes="100vw"
         />
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
-            <Link
-              href="/albuns"
-              className="mb-2 sm:mb-4 inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Voltar para álbuns</span>
-              <span className="sm:hidden">Voltar</span>
-            </Link>
+            <div className="mb-2 sm:mb-4 flex flex-wrap items-center gap-3">
+              <Link
+                href="/albuns"
+                className="inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
+              >
+                <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Voltar para álbuns</span>
+                <span className="sm:hidden">Voltar</span>
+              </Link>
+              {album.parentAlbumId ? (
+                <Link
+                  href={`/album/${album.parentAlbumId}`}
+                  className="inline-flex items-center text-xs sm:text-sm text-brand hover:underline"
+                >
+                  <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
+                  Álbum principal
+                </Link>
+              ) : null}
+            </div>
             <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{album.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
@@ -601,8 +658,78 @@ export default function AlbumPageClient({ id }: { id: string }) {
       </div>
 
       <main className="w-full min-w-0 mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8 overflow-x-hidden">
-        {/* Gerenciar Fotos - inline na página para fotógrafo dono (como concorrente) */}
-        {isOwner && (
+        {(isShellParentAlbum || subalbums.length > 0) && (
+          <section className="mb-6 sm:mb-8" aria-label="Subálbuns">
+            <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Sessões e datas</h2>
+            {subalbums.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {subalbums.map((sub) => (
+                  <Card
+                    key={sub.id}
+                    className="flex h-full flex-col overflow-hidden border-border transition-colors hover:border-brand"
+                  >
+                    <Link href={`/album/${sub.id}`} className="block shrink-0">
+                      <div className="relative aspect-video">
+                        <AlbumCoverMedia
+                          src={sub.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
+                          alt=""
+                          imageClassName="object-cover"
+                          sizes="(max-width: 640px) 100vw, 33vw"
+                        />
+                      </div>
+                    </Link>
+                    <CardContent className="flex flex-1 flex-col p-3">
+                      <Link
+                        href={`/album/${sub.id}`}
+                        className="font-medium line-clamp-2 text-foreground hover:text-brand"
+                      >
+                        {sub.name}
+                      </Link>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {new Date(sub.date).toLocaleDateString("pt-BR")} · {sub.totalPhotos} fotos
+                      </p>
+                      {isOwner ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button variant="secondary" size="sm" className="min-w-0 flex-1" asChild>
+                            <Link href={`/album/${sub.id}`}>Abrir álbum</Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-w-0 flex-1"
+                            onClick={() => setEditingSubalbum(sub)}
+                          >
+                            <Pencil className="mr-1 h-3.5 w-3.5" />
+                            Editar
+                          </Button>
+                        </div>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : isShellParentAlbum ? (
+              <p className="text-sm text-muted-foreground rounded-lg border border-dashed border-border bg-card/40 px-4 py-6 text-center">
+                {isOwner
+                  ? "Ainda não há sessões. Use o botão abaixo para criar uma pasta (data ou sessão) e enviar as fotos lá."
+                  : "Este álbum agrupa sessões por data. Ainda não há sessões publicadas."}
+              </p>
+            ) : null}
+          </section>
+        )}
+
+        {isOwner && album.allowsSubalbums && !album.parentAlbumId && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setParentForSubalbumDialog({ id: album.id, name: album.name })}>
+              <FolderPlus className="mr-2 h-4 w-4" />
+              Nova pasta (data / sessão)
+            </Button>
+          </div>
+        )}
+
+        {/* Gerenciar fotos: oculto no álbum-pasta (fotos só nas pastas internas) */}
+        {isOwner && !isShellParentAlbum && (
           <Card className="mb-4 sm:mb-6 border-border bg-card w-full min-w-0 overflow-hidden">
             <CardContent className="p-4 sm:p-6 min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-4 min-w-0">
@@ -687,8 +814,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </Card>
         )}
 
-        {/* Card de reconhecimento facial - apenas para cliente (não fotógrafo/admin) */}
-        {isClient && (
+        {/* Card de reconhecimento facial — sem fotos no álbum-pasta */}
+        {isClient && !isShellParentAlbum && (
           <>
             <div className="mb-4 sm:mb-6 flex justify-center">
               <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
@@ -697,8 +824,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="flex items-center gap-3">
                       {/* Ícone circular azul/claro */}
-                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-brand/20">
-                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-brand" />
+                      <div className="shrink-0 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-brand/10">
+                        <ScanFace className="h-5 w-5 sm:h-6 sm:w-6 text-brand" />
                       </div>
 
                       {/* Texto */}
@@ -717,7 +844,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                       <Button
                         variant="default"
                         size="sm"
-                        className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white dark:hover:text-white text-sm h-10 px-5"
+                        className="w-full sm:w-auto bg-brand text-white hover:bg-brand/90 hover:text-white text-sm h-10 px-5"
                         onClick={() => setFacialSearchModalOpen(true)}
                       >
                         Encontrar
@@ -734,7 +861,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               onOpenChange={setFacialSearchModalOpen}
               onSearch={handleFacialSearch}
               isSearching={isSearching}
-              searchProgress={searchProgress}
+              onCancelSearch={cancelFacialSearch}
             />
 
             {facialResults.length > 0 && (
@@ -764,138 +891,132 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </>
         )}
 
-        {/* Fotos carregadas no álbum (abaixo do envio para o dono) */}
-        <div className="min-h-[320px] md:min-h-[400px] flex flex-col">
-          {isOwner && (
-            <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">
-              Fotos carregadas no álbum
-            </h2>
-          )}
-          <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
-            {/* Badges de informações - à esquerda no desktop, acima no mobile */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-                <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                {displayPhotos.length} fotos
-              </Badge>
-              {!isOwner && (
+        {!isShellParentAlbum && (
+          <div className="min-h-[320px] md:min-h-[400px] flex flex-col">
+            {isOwner && (
+              <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">
+                Fotos carregadas no álbum
+              </h2>
+            )}
+            <div className="mb-3 sm:mb-4 md:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-                  R$ {album.pricePerPhoto.toFixed(2)}/foto
+                  <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                  {displayPhotos.length} fotos
                 </Badge>
-              )}
-            </div>
-
-            {/* Botões de compartilhamento - à direita no desktop, abaixo no mobile (3 na mesma linha) */}
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
-              <Button
-                variant="outline"
-                size="sm"
-                className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-                onClick={handleShareWhatsapp}
-              >
-                <Share2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                <span className="truncate">WhatsApp</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-                onClick={handleCopyLink}
-              >
-                <Copy className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                <span className="truncate">Copiar</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-brand text-white hover:bg-brand/90" : "bg-transparent"}`}
-                onClick={() => setShowShareQr((prev) => !prev)}
-              >
-                <QrCode className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                <span className="truncate">QR Code</span>
-              </Button>
-            </div>
-          </div>
-
-          {showShareQr && (
-            <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
-              <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
-                Escaneie o QR Code para abrir o álbum em outro dispositivo ou compartilhe a imagem.
-              </p>
-              <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
-                {/* QR Code gerado via serviço externo, sem dependência extra */}
-                <Image
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
-                    albumShareUrl,
-                  )}`}
-                  alt="QR Code do álbum"
-                  width={320}
-                  height={320}
-                  className="w-full h-auto"
-                />
+                {!isOwner && (
+                  <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
+                    R$ {album.pricePerPhoto.toFixed(2)}/foto
+                  </Badge>
+                )}
               </div>
-              <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
-                {albumShareUrl}
-              </p>
+
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
+                  onClick={handleShareWhatsapp}
+                >
+                  <Share2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span className="truncate">WhatsApp</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
+                  onClick={handleCopyLink}
+                >
+                  <Copy className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span className="truncate">Copiar</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-brand text-white hover:bg-brand/90" : "bg-transparent"}`}
+                  onClick={() => setShowShareQr((prev) => !prev)}
+                >
+                  <QrCode className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span className="truncate">QR Code</span>
+                </Button>
+              </div>
             </div>
-          )}
 
-          <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {displayPhotos.map((photo) => {
-              // Para dono: seleção é para deletar
-              // Para usuário comum: seleção é para adicionar ao carrinho (se não estiver no carrinho) ou remover (se estiver no carrinho)
-              const photoIsInCart = isInCart(photo.id)
-              // Se está no carrinho, verificar selectedPhotosForRemoveFromCart, senão selectedPhotosForCart
-              const isSelected = isOwner
-                ? selectedPhotosForDelete.has(photo.id)
-                : photoIsInCart
-                  ? selectedPhotosForRemoveFromCart.has(photo.id)
-                  : selectedPhotosForCart.has(photo.id)
+            {showShareQr && (
+              <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 p-3 sm:p-4 md:p-6">
+                <p className="mb-2 sm:mb-3 text-xs sm:text-sm text-muted-foreground text-center px-2">
+                  Escaneie o QR Code para abrir o álbum em outro dispositivo ou compartilhe a imagem.
+                </p>
+                <div className="rounded-lg bg-background p-2 sm:p-3 shadow-sm w-full max-w-[280px] sm:max-w-[320px]">
+                  <Image
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
+                      albumShareUrl,
+                    )}`}
+                    alt="QR Code do álbum"
+                    width={320}
+                    height={320}
+                    className="w-full h-auto"
+                  />
+                </div>
+                <p className="mt-2 sm:mt-3 break-all text-[10px] sm:text-xs text-muted-foreground text-center px-2">
+                  {albumShareUrl}
+                </p>
+              </div>
+            )}
 
-              return (
-                <PhotoCard
-                  key={photo.id}
-                  photo={photo}
-                  isSelected={isSelected}
-                  isInCart={photoIsInCart}
-                  onSelect={undefined} // Não adicionar diretamente ao carrinho pelo checkbox
-                  onDeselect={undefined} // Não remover diretamente do carrinho pelo checkbox
-                  onView={setViewingPhoto}
-                  onDelete={isOwner ? handleDeletePhoto : undefined}
-                  isOwner={!!isOwner}
-                  // Sempre passar onToggleSelection para permitir seleção (adicionar ou remover)
-                  onToggleSelection={isOwner
-                    ? handleTogglePhotoSelection
-                    : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
-                />
-              )
-            })}
+            <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {displayPhotos.map((photo) => {
+                const photoIsInCart = isInCart(photo.id)
+                const isSelected = isOwner
+                  ? selectedPhotosForDelete.has(photo.id)
+                  : photoIsInCart
+                    ? selectedPhotosForRemoveFromCart.has(photo.id)
+                    : selectedPhotosForCart.has(photo.id)
+
+                return (
+                  <PhotoCard
+                    key={photo.id}
+                    photo={photo}
+                    isSelected={isSelected}
+                    isInCart={photoIsInCart}
+                    onSelect={undefined}
+                    onDeselect={undefined}
+                    onView={setViewingPhoto}
+                    onDelete={isOwner ? handleDeletePhoto : undefined}
+                    isOwner={!!isOwner}
+                    onToggleSelection={isOwner
+                      ? handleTogglePhotoSelection
+                      : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
+                  />
+                )
+              })}
+            </div>
+
+            {displayPhotos.length === 0 && (
+              <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+                {isRefreshingPhotosAfterUpload ? (
+                  <>
+                    <Loader2 className="h-12 w-12 text-muted-foreground animate-spin" />
+                    <h3 className="mt-4 font-medium">Atualizando fotos...</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      As fotos enviadas aparecerão aqui em instantes.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <ImageIcon className="h-12 w-12 text-muted-foreground" />
+                    <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {facialResults.length > 0
+                        ? "Não encontramos fotos com seu rosto neste álbum"
+                        : "Este álbum ainda não tem fotos. Envie as primeiras acima."}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-
-          {displayPhotos.length === 0 && (
-            <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-              {isRefreshingPhotosAfterUpload ? (
-                <>
-                  <Loader2 className="h-12 w-12 text-muted-foreground animate-spin" />
-                  <h3 className="mt-4 font-medium">Atualizando fotos...</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    As fotos enviadas aparecerão aqui em instantes.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <ImageIcon className="h-12 w-12 text-muted-foreground" />
-                  <h3 className="mt-4 font-medium">Nenhuma foto encontrada</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {facialResults.length > 0
-                      ? "Não encontramos fotos com seu rosto neste álbum"
-                      : "Este álbum ainda não tem fotos. Envie as primeiras acima."}
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+        )}
       </main>
 
       <PhotoModal
@@ -970,14 +1091,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   type="button"
                   onClick={handleSelectAllPhotos}
                   disabled={selectedPhotosForDelete.size === albumPhotos.length}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0 disabled:opacity-50 disabled:pointer-events-none"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0 disabled:opacity-50 disabled:pointer-events-none"
                 >
                   Selecionar todas
                 </button>
                 <button
                   type="button"
                   onClick={handleDeselectAllPhotos}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -1021,7 +1142,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </span>
                 <button
                   onClick={handleDeselectAllForCart}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -1030,7 +1151,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               {/* Botão adicionar ao carrinho - à direita */}
               <Button
                 size="sm"
-                className="bg-blue-600 hover:bg-blue-700 text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                className="bg-brand hover:bg-brand/90 text-white px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
                 onClick={handleAddSelectedToCart}
               >
                 <ShoppingCart className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
@@ -1054,7 +1175,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </span>
                 <button
                   onClick={handleDeselectAllForCart}
-                  className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-brand dark:hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
+                  className="text-xs sm:text-sm text-brand hover:text-brand/80 underline-offset-4 hover:underline shrink-0"
                 >
                   Deselecionar
                 </button>
@@ -1081,7 +1202,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
           <Button
             size="lg"
-            className="shadow-lg bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white dark:hover:text-white px-5"
+            className="shadow-lg bg-brand hover:bg-brand/90 hover:text-white text-white px-5"
             onClick={() => setCartOpen(true)}
           >
             <ShoppingCart className="mr-2 h-4 w-4" />
@@ -1102,8 +1223,28 @@ export default function AlbumPageClient({ id }: { id: string }) {
         variant="destructive"
       />
 
-      {/* Modal Melhorar com IA */}
-      {isOwner && album && (
+      <AlbumFormDialog
+        open={!!parentForSubalbumDialog}
+        onOpenChange={(open) => !open && setParentForSubalbumDialog(null)}
+        parentForSubalbum={parentForSubalbumDialog}
+        onSuccess={async () => {
+          setParentForSubalbumDialog(null)
+          await loadAlbumData()
+        }}
+      />
+
+      <AlbumFormDialog
+        open={!!editingSubalbum}
+        onOpenChange={(open) => !open && setEditingSubalbum(null)}
+        editingAlbum={editingSubalbum}
+        onSuccess={async () => {
+          setEditingSubalbum(null)
+          await loadAlbumData()
+        }}
+      />
+
+      {/* Modal Melhorar com IA — não aplicável ao álbum-pasta */}
+      {isOwner && album && !isShellParentAlbum && (
         <PhotoAIModal
           isOpen={photoAIModalOpen}
           onClose={() => setPhotoAIModalOpen(false)}

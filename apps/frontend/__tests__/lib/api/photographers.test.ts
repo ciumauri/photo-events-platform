@@ -33,7 +33,8 @@ jest.mock("@/lib/api/albums", () => ({
     photographerSlug: "",
     totalPhotos: 0,
     pricePerPhoto: 0,
-    category: "outros",
+    category: "festas",
+    categoryGroup: "festas",
   }),
 }))
 

@@ -9,14 +9,19 @@ jest.mock('next/link', () => {
   );
 });
 
-// Mock do auth context
+const mockUseAuth = jest.fn(() => ({
+  user: null as { role?: string } | null,
+}));
+
 jest.mock('@/lib/contexts/auth-context', () => ({
-  useAuth: () => ({
-    user: null,
-  }),
+  useAuth: () => mockUseAuth(),
 }));
 
 describe('Footer Component', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({ user: null });
+  });
+
   it('renders footer with logo', () => {
     render(<Footer />);
 
@@ -67,5 +72,17 @@ describe('Footer Component', () => {
     expect(screen.getByText('Legal')).toBeInTheDocument();
     expect(screen.getByText('Termos de Uso')).toBeInTheDocument();
     expect(screen.getByText('Política de Privacidade')).toBeInTheDocument();
+  });
+
+  it('com fotógrafo logado mostra links de meus álbuns e dashboard', () => {
+    mockUseAuth.mockReturnValue({ user: { role: 'PHOTOGRAPHER' } });
+    render(<Footer />);
+
+    const logoLink = screen.getByText('Registraaê').closest('a');
+    expect(logoLink).toHaveAttribute('href', '/meus-albuns');
+
+    expect(screen.getByRole('link', { name: 'Meus álbuns' })).toHaveAttribute('href', '/meus-albuns');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+    expect(screen.queryByRole('link', { name: 'Minhas Fotos' })).not.toBeInTheDocument();
   });
 });

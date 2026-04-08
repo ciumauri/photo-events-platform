@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Camera, ArrowLeft, Loader2 } from "lucide-react"
 import { getPhotographerBySlug, getPhotographerAlbumsBySlug } from "@/lib/api"
 import type { Album } from "@/lib/types"
+import { fetchAlbumCategoryOptions } from "@/lib/album-categories"
 
 interface PhotographerSlugPageProps {
   slug: string
@@ -20,6 +21,10 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
   const [isLoading, setIsLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void fetchAlbumCategoryOptions().catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!slug) return
@@ -140,7 +145,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 lg:gap-4">
             {albums.map((album) => (
               <AlbumCard key={album.id} album={album} />
             ))}

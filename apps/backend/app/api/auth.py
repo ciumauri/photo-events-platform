@@ -2,18 +2,23 @@
 Rotas de autenticação e cadastro
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from app.core.database import get_db
 from app.services.auth_service import AuthService
-from app.services.encryption_service import encrypt_api_key, decrypt_api_key
+from app.services.encryption_service import encrypt_api_key
+from app.services.storage_service import StorageService
 from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdateSlug
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_role
+from app.api.auth_helpers import user_response_with_badge
 from app.models.user import User
+from app.services.badge_image_service import normalize_photographer_badge_jpeg
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+_storage = StorageService()
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -28,7 +33,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     service = AuthService(db)
     try:
         user = service.register_user(user_data)
-        return user
+        return user_response_with_badge(user, _storage)
     except HTTPException:
         raise
     except Exception as e:
@@ -62,7 +67,7 @@ def get_current_user_info(current_user: User = Depends(get_current_user)):
     
     Requer autenticação via Bearer token
     """
-    return current_user
+    return user_response_with_badge(current_user, _storage)
 
 
 @router.patch("/slug", response_model=UserResponse)
@@ -78,7 +83,59 @@ def update_my_slug(
     """
     service = AuthService(db)
     updated = service.update_user_slug(current_user.id, data.slug)
-    return updated
+    return user_response_with_badge(updated, _storage)
+
+
+@router.post("/badge-image", response_model=UserResponse)
+async def upload_badge_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Envia imagem do badge; é redimensionada e guardada como JPEG (~256px, leve)."""
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Arquivo vazio",
+        )
+    try:
+        jpeg_bytes = normalize_photographer_badge_jpeg(content)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from e
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Não foi possível processar a imagem. Use JPG, PNG, GIF ou WebP.",
+        )
+
+    if current_user.badge_image_path:
+        _storage.delete_photo(current_user.badge_image_path)
+
+    new_path = _storage.upload_photographer_badge_jpeg(current_user.id, jpeg_bytes)
+    current_user.badge_image_path = new_path
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return user_response_with_badge(current_user, _storage)
+
+
+@router.delete("/badge-image", response_model=UserResponse)
+def delete_badge_image(
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Remove a imagem do badge do fotógrafo."""
+    if current_user.badge_image_path:
+        _storage.delete_photo(current_user.badge_image_path)
+        current_user.badge_image_path = None
+        db.add(current_user)
+        db.commit()
+        db.refresh(current_user)
+    return user_response_with_badge(current_user, _storage)
 
 
 class GeminiApiKeyRequest(BaseModel):

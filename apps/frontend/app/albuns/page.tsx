@@ -10,7 +10,11 @@ import { Badge } from "@/components/ui/badge"
 import { Search, SlidersHorizontal, Loader2 } from "lucide-react"
 import { fetchAlbums } from "@/lib/api"
 import type { Album } from "@/lib/types"
-import { ALBUM_CATEGORIES, MAIN_HOME_CATEGORIES } from "@/lib/album-categories"
+import {
+  MAIN_HOME_CATEGORIES,
+  fetchAlbumCategoryOptions,
+  type AlbumCategoryOption,
+} from "@/lib/album-categories"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,6 +29,13 @@ export default function AlbunsPage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [filterDialogOpen, setFilterDialogOpen] = useState(false)
   const [categorySearch, setCategorySearch] = useState("")
+  const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([])
+
+  useEffect(() => {
+    void fetchAlbumCategoryOptions()
+      .then(setCategoryOptions)
+      .catch((err) => console.error("Error loading album categories:", err))
+  }, [])
 
   useEffect(() => {
     async function loadAlbums() {
@@ -35,7 +46,7 @@ export default function AlbunsPage() {
         setAlbums(data)
       } catch (err) {
         console.error("Error loading albums:", err)
-        setError("Erro ao carregar álbuns. Tente novamente mais tarde.")
+        setError("Erro ao carregar \u00e1lbuns. Tente novamente mais tarde.")
       } finally {
         setIsLoading(false)
       }
@@ -55,7 +66,7 @@ export default function AlbunsPage() {
 
   const hasCategoryFilter = selectedCategories.length > 0
 
-  const filteredCategoryOptions = ALBUM_CATEGORIES.filter((c) =>
+  const filteredCategoryOptions = categoryOptions.filter((c) =>
     c.label.toLowerCase().includes(categorySearch.toLowerCase()),
   )
 
@@ -64,7 +75,10 @@ export default function AlbunsPage() {
       album.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       album.location.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesCategory =
-      !hasCategoryFilter || selectedCategories.includes(album.category)
+      !hasCategoryFilter ||
+      selectedCategories.some(
+        (sel) => sel === album.category || sel === album.categoryGroup,
+      )
     return matchesSearch && matchesCategory
   })
 
@@ -93,14 +107,15 @@ export default function AlbunsPage() {
 
       {/* Hero Section */}
       <section className="border-b border-border bg-card/50">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto w-full max-w-[min(100%,100rem)] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-2xl text-center">
             <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-              Encontre suas fotos de álbuns
+              {"Encontre suas fotos de \u00e1lbuns"}
             </h1>
             <p className="mt-4 text-pretty text-lg text-muted-foreground">
-              Busque pelo álbum, encontre suas melhores fotos e faça download instantâneo após o
-              pagamento.
+              {
+                "Busque pelo \u00e1lbum, encontre suas melhores fotos e fa\u00e7a download instant\u00e2neo ap\u00f3s o pagamento."
+              }
             </p>
           </div>
 
@@ -111,7 +126,7 @@ export default function AlbunsPage() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={searchInputRef}
-                  placeholder="Buscar álbuns por nome ou local..."
+                  placeholder={"Buscar \u00e1lbuns por nome ou local..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="bg-secondary pl-10"
@@ -132,7 +147,7 @@ export default function AlbunsPage() {
                     Filtrar por categoria
                   </DialogTitle>
                   <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-                    Selecione uma ou mais categorias para filtrar os álbuns.
+                    {"Selecione uma ou mais categorias para filtrar os \u00e1lbuns."}
                   </p>
 
                   <div className="mt-3">
@@ -207,17 +222,18 @@ export default function AlbunsPage() {
       </section>
 
       {/* Events Grid */}
-      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[min(100%,100rem)] px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
             {isLoading ? (
-              "Carregando álbuns..."
+              "Carregando \u00e1lbuns..."
             ) : error ? (
-              "Erro ao carregar álbuns"
+              "Erro ao carregar \u00e1lbuns"
             ) : (
               <>
-                {filteredAlbums.length} álbum{filteredAlbums.length !== 1 ? "s" : ""} encontrado
-                {filteredAlbums.length !== 1 ? "s" : ""}
+                {`${filteredAlbums.length} \u00e1lbum${filteredAlbums.length !== 1 ? "s" : ""} encontrado${
+                  filteredAlbums.length !== 1 ? "s" : ""
+                }`}
               </>
             )}
           </h2>
@@ -232,7 +248,7 @@ export default function AlbunsPage() {
             <div className="rounded-full bg-destructive/10 p-4">
               <Search className="h-8 w-8 text-destructive" />
             </div>
-            <h3 className="mt-4 font-medium">Erro ao carregar álbuns</h3>
+            <h3 className="mt-4 font-medium">{"Erro ao carregar \u00e1lbuns"}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{error}</p>
             <Button
               variant="outline"
@@ -243,7 +259,7 @@ export default function AlbunsPage() {
             </Button>
           </div>
         ) : filteredAlbums.length > 0 ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
             {filteredAlbums.map((album) => (
               <AlbumCard key={album.id} album={album} />
             ))}
@@ -253,7 +269,7 @@ export default function AlbunsPage() {
             <div className="rounded-full bg-secondary p-4">
               <Search className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="mt-4 font-medium">Nenhum álbum encontrado</h3>
+            <h3 className="mt-4 font-medium">{"Nenhum \u00e1lbum encontrado"}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Tente ajustar sua busca ou filtros
             </p>

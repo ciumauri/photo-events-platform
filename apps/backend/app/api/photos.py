@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
+
+from app.core.config import settings
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from uuid import UUID
@@ -13,15 +14,21 @@ from app.services.storage_service import StorageService
 from app.schemas.photo import PhotoResponse, PhotoUploadResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User, UserPlan
-from app.models.photo import Photo
+from app.models.photo import Photo, PhotoProcessingStatus
 from app.models.order import OrderItem, Order, OrderStatus
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
 
-@router.post("/upload/{album_id}", response_model=PhotoUploadResponse, status_code=201)
+def _photo_paths_ready(photo: Photo) -> bool:
+    st = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
+    return st == PhotoProcessingStatus.READY.value and bool(photo.watermark_path)
+
+
+@router.post("/upload/{album_id}", response_model=PhotoUploadResponse)
 async def upload_photo(
     album_id: UUID,
+    response: Response,
     file: UploadFile = File(...),
     treat_with_ai: str = "false",
     ai_style: str = "enhance",
@@ -31,6 +38,8 @@ async def upload_photo(
     """
     Faz upload de uma foto para um álbum.
     Apenas fotógrafos podem fazer upload.
+
+    Com `CELERY_BROKER_URL` definido, o upload é enfileirado (HTTP 202): use GET na foto para acompanhar `processing_status`.
 
     Query Parameters:
     - treat_with_ai: Se "true", processa com IA antes de salvar.
@@ -57,8 +66,29 @@ async def upload_photo(
         # Ler conteúdo do arquivo
         file_content = await file.read()
 
-        # Criar serviço e fazer upload
         service = PhotoService(db)
+        storage = StorageService()
+
+        if settings.celery_configured:
+            photo, task_id = service.enqueue_upload_photo(
+                album_id=album_id,
+                file_content=file_content,
+                filename=file.filename or "photo.jpg",
+                photographer_id=current_user.id,
+                treat_with_ai=treat_with_ai_bool,
+                ai_style=ai_style or "enhance",
+            )
+            response.status_code = 202
+            return PhotoUploadResponse(
+                id=photo.id,
+                album_id=photo.album_id,
+                watermark_url=None,
+                ai_processed=False,
+                created_at=photo.created_at,
+                processing_status=photo.processing_status,
+                celery_task_id=task_id,
+            )
+
         photo = service.upload_photo(
             album_id=album_id,
             file_content=file_content,
@@ -68,34 +98,25 @@ async def upload_photo(
             ai_style=ai_style or "enhance",
         )
 
-        # Extrair atributos diretamente para evitar problemas de serialização
-        photo_id = photo.id
-        photo_album_id = photo.album_id
-        photo_created_at = photo.created_at
-        photo_ai_processed = photo.ai_processed or False
-        watermark_path = photo.watermark_path
+        watermark_url = None
+        if photo.watermark_path:
+            watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)
 
-        # Gerar URL pré-assinada para watermark (preview)
-        # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
-        storage = StorageService()
-        watermark_url = storage.get_presigned_url(
-            watermark_path, expiration=3600
-        )  # 1 hora (mais seguro)
-
-        # Criar resposta explicitamente a partir dos atributos para evitar recursão
-        # Não usar from_attributes=True diretamente no objeto Photo para evitar
-        # carregar relacionamentos que podem causar recursão infinita
-        response_data = PhotoUploadResponse(
-            id=photo_id,
-            album_id=photo_album_id,
+        response.status_code = 201
+        return PhotoUploadResponse(
+            id=photo.id,
+            album_id=photo.album_id,
             watermark_url=watermark_url,
-            ai_processed=photo_ai_processed,
-            created_at=photo_created_at,
+            ai_processed=photo.ai_processed or False,
+            created_at=photo.created_at,
+            processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
+            celery_task_id=None,
         )
-        return response_data
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except Exception as e:
         import traceback
 
@@ -118,17 +139,13 @@ def list_photos_by_album(
     # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
     result = []
     for photo in photos:
-        # URL com marca d'água pesada (para visualização ampliada/preview)
-        watermark_url = storage.get_presigned_url(
-            photo.watermark_path, expiration=3600
-        )  # 1 hora (mais seguro)
-
-        # URL para miniatura degradada com watermark leve (para grid)
-        # Se não tiver thumbnail_path, usar watermark_path como fallback (fotos antigas)
+        watermark_url = None
+        thumbnail_url = None
+        if photo.watermark_path:
+            watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)
         thumbnail_path = photo.thumbnail_path or photo.watermark_path
-        thumbnail_url = storage.get_presigned_url(
-            thumbnail_path, expiration=3600
-        )  # 1 hora (mais seguro)
+        if thumbnail_path:
+            thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600)
 
         # Garantir que sempre temos URLs válidas - usar watermark_url como fallback se thumbnail_url falhar
         if not watermark_url:
@@ -166,6 +183,9 @@ def list_photos_by_album(
                 watermark_url=watermark_url,
                 thumbnail_url=thumbnail_url,
                 ai_processed=photo.ai_processed or False,
+                processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
+                processing_error=getattr(photo, "processing_error", None),
+                celery_task_id=getattr(photo, "celery_task_id", None),
                 created_at=photo.created_at,
             )
         )
@@ -184,10 +204,11 @@ def get_photo(
     if not photo:
         raise HTTPException(status_code=404, detail="Foto não encontrada")
 
-    # Gerar URLs pré-assinadas (expiração curta para segurança)
-    watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)  # 1 hora
+    watermark_url = (
+        storage.get_presigned_url(photo.watermark_path, expiration=3600) if photo.watermark_path else None
+    )
     thumbnail_path = photo.thumbnail_path or photo.watermark_path
-    thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600)  # 1 hora
+    thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600) if thumbnail_path else None
 
     return PhotoResponse(
         id=photo.id,
@@ -198,6 +219,9 @@ def get_photo(
         watermark_url=watermark_url,
         thumbnail_url=thumbnail_url,
         ai_processed=photo.ai_processed or False,
+        processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
+        processing_error=getattr(photo, "processing_error", None),
+        celery_task_id=getattr(photo, "celery_task_id", None),
         created_at=photo.created_at,
     )
 
@@ -232,6 +256,12 @@ def get_photo_original_image(
         raise HTTPException(
             status_code=403,
             detail="Apenas o fotógrafo dono do álbum pode acessar a imagem original para edição.",
+        )
+
+    if not _photo_paths_ready(photo):
+        raise HTTPException(
+            status_code=409,
+            detail="Foto ainda em processamento ou falhou. Tente novamente quando processing_status for ready.",
         )
 
     try:
@@ -319,6 +349,12 @@ def download_photo(
         raise HTTPException(
             status_code=403,
             detail="Você não tem permissão para fazer download desta foto. Compre a foto ou verifique se o álbum permite download gratuito.",
+        )
+
+    if not _photo_paths_ready(photo):
+        raise HTTPException(
+            status_code=409,
+            detail="Foto ainda em processamento. Aguarde até estar pronta.",
         )
 
     # Gerar URL pré-assinada para a foto original (sem watermark)

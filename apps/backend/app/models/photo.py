@@ -1,9 +1,11 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Numeric, Boolean, LargeBinary
+import enum
+import os
+import uuid
+
+from sqlalchemy import Column, String, DateTime, ForeignKey, Boolean, LargeBinary, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID, BYTEA
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-import uuid
-import os
 
 from app.core.database import Base
 from app.core.db_compat import CompatUUID
@@ -11,6 +13,15 @@ from app.core.db_compat import CompatUUID
 
 def _use_sqlite():
     return "sqlite" in (os.environ.get("DATABASE_URL") or "").lower()
+
+
+class PhotoProcessingStatus(str, enum.Enum):
+    """Estado do pipeline de upload (fila Celery)."""
+
+    PENDING = "pending"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
 
 
 class Photo(Base):
@@ -26,12 +37,21 @@ class Photo(Base):
         ForeignKey("albums.id"),
         nullable=False,
     )
-    original_path = Column(String, nullable=False)  # PRIVATE - nunca público
-    watermark_path = Column(String, nullable=False)  # PUBLIC - com watermark pesado (preview)
+    original_path = Column(String, nullable=True)  # PRIVATE — null enquanto pending na fila
+    watermark_path = Column(String, nullable=True)  # PUBLIC — null enquanto pending
     thumbnail_path = Column(String, nullable=True)  # PUBLIC - miniatura degradada com watermark leve
     face_embedding = Column(BYTEA if not _use_sqlite() else LargeBinary(), nullable=True)  # Vector para reconhecimento facial
     treat_with_ai = Column(Boolean, default=False, nullable=False)  # Se deve processar com IA (Hugging Face/Pillow)
     ai_processed = Column(Boolean, default=False, nullable=True)  # Marcado após processar com IA com sucesso
+    ai_style = Column(String(64), default="enhance", nullable=False)  # Estilo IA usado no upload (worker)
+    processing_status = Column(
+        String(32),
+        default=PhotoProcessingStatus.READY.value,
+        nullable=False,
+    )
+    staging_path = Column(String, nullable=True)  # S3: ficheiro bruto antes do worker finalizar
+    processing_error = Column(Text, nullable=True)
+    celery_task_id = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

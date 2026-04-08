@@ -6,15 +6,80 @@ import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { coerceBooleanish } from "@/lib/utils"
 import { getAccessToken } from "./auth"
 import type { Album } from "../types"
+import {
+    type AlbumCategoryOption,
+    getAlbumCategoryOptionsSync,
+    syncAlbumCategoryOptionsCache,
+} from "../album-categories"
 
-const DEFAULT_COVER_IMAGE = `https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80`
+/** Valores do enum `AlbumCategory` aceitos pela API */
+const API_ALBUM_CATEGORY = new Set([
+    "CASAMENTO",
+    "FORMATURA",
+    "FESTA",
+    "FESTIVAL",
+    "CORPORATIVO",
+    "FUTEBOL",
+    "CORRIDA",
+    "CROSSFIT",
+    "ACADEMIA",
+])
 
-/** Garante URL utilizável para a capa. Em produção a API não serve arquivos do S3; path relativo → imagem padrão. */
+function pickCategoryFromOptions(
+    opts: AlbumCategoryOption[] | null | undefined,
+    slug: string,
+): string | undefined {
+    return opts?.find((c) => c.value === slug)?.category
+}
+
+/** GET /api/albums/categories neste ficheiro — não depende do singleton em `album-categories` (evita bundle duplicado com cache vazio). */
+async function fetchAlbumCategoryOptionsForApi(): Promise<AlbumCategoryOption[] | null> {
+    try {
+        const res = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albumCategories}`)
+        if (!res.ok) return null
+        const data = (await res.json()) as AlbumCategoryOption[]
+        if (!Array.isArray(data) || data.length === 0) return null
+        syncAlbumCategoryOptionsCache(data)
+        return data
+    } catch {
+        return null
+    }
+}
+
+/**
+ * Converte slug do select ou enum literal para o body da API.
+ * Tenta cache; se não achar, busca GET /api/albums/categories aqui e resolve pelo JSON (fonte de verdade).
+ */
+export async function categoryForApiRequest(category?: string | null): Promise<string> {
+    if (category == null || !String(category).trim()) {
+        throw new Error("Categoria obrigatória")
+    }
+    const trimmed = String(category).trim()
+    if (trimmed === "OUTRO") {
+        throw new Error("Use category_slug do catálogo em vez de OUTRO")
+    }
+    if (API_ALBUM_CATEGORY.has(trimmed)) return trimmed
+
+    let resolved = pickCategoryFromOptions(getAlbumCategoryOptionsSync(), trimmed)
+    if (resolved) return resolved
+
+    const fresh = await fetchAlbumCategoryOptionsForApi()
+    resolved = pickCategoryFromOptions(fresh, trimmed)
+    if (resolved) return resolved
+
+    throw new Error(`Categoria não reconhecida: ${trimmed}`)
+}
+
+/** Capa genérica quando não há fotos (SVG estático em /public). */
+export const ALBUM_DEFAULT_COVER_IMAGE = "/album-empty-cover.svg"
+
+/** Garante URL utilizável para a capa: URL remota, path local ou placeholder. */
 function resolveCoverImageUrl(coverImage: string | null | undefined): string {
     const raw = coverImage?.trim()
-    if (!raw) return DEFAULT_COVER_IMAGE
+    if (!raw) return ALBUM_DEFAULT_COVER_IMAGE
     if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
-    return DEFAULT_COVER_IMAGE
+    if (raw.startsWith("/")) return raw
+    return ALBUM_DEFAULT_COVER_IMAGE
 }
 
 export interface ApiAlbum {
@@ -24,13 +89,21 @@ export interface ApiAlbum {
     status: "DRAFT" | "PUBLISHED" | "ARCHIVED"
     photographer_id: string // UUID como string
     photographer_slug?: string | null // nick na URL: registraae.com/fotografo
+    photographer_badge_url?: string | null
     location?: string | null
     cover_image?: string | null
-    category?: "casamento" | "formatura" | "festa" | "corporativo" | "outro" | null
+    /** Valor do enum na API: CASAMENTO, FESTA, FUTEBOL, … */
+    category?: string | null
+    /** Slug da opção em GET /api/albums/categories (ex.: mountain-bike). */
+    category_slug?: string | null
     price_per_photo?: string | null // Decimal como string
     allow_free_download?: boolean | null
     allow_progressive_discount?: boolean | null
     total_photos?: number // Contagem de fotos do álbum
+    allows_subalbums?: boolean | null
+    parent_album_id?: string | null
+    subalbum_count?: number | null
+    visible_in_public_list?: boolean | null
     created_at: string
 }
 
@@ -41,8 +114,10 @@ export interface ApiAlbum {
  * Converte categoria do backend (CASAMENTO, FESTA, FUTEBOL, etc.) para slug do frontend
  */
 function backendCategoryToSlug(backendCategory?: string | null): string {
-    if (!backendCategory) return "outros"
-    const u = backendCategory.toUpperCase()
+    const raw = backendCategory?.trim()
+    if (!raw) return ""
+    const u = raw.toUpperCase()
+    if (u === "OUTRO") return ""
     const categoryMap: Record<string, string> = {
         CASAMENTO: "casamento",
         FORMATURA: "formatura",
@@ -53,12 +128,15 @@ function backendCategoryToSlug(backendCategory?: string | null): string {
         CORRIDA: "corrida",
         CROSSFIT: "crossfit",
         ACADEMIA: "academia",
-        OUTRO: "outros",
     }
-    return categoryMap[u] ?? "outros"
+    const mapped = categoryMap[u]
+    if (mapped) return mapped
+    throw new Error(`Enum de categoria desconhecido: ${backendCategory}`)
 }
 
 export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string): Album {
+    const group = backendCategoryToSlug(apiAlbum.category)
+    const slug = apiAlbum.category_slug?.trim()
     const raw = apiAlbum as ApiAlbum & { allowFreeDownload?: unknown; allowProgressiveDiscount?: unknown }
     return {
         id: apiAlbum.id,
@@ -69,16 +147,40 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         photographerId: apiAlbum.photographer_id,
         photographerName: photographerName || apiAlbum.photographer_slug || "Fotógrafo",
         photographerSlug: apiAlbum.photographer_slug ?? "fotografo",
+        photographerBadgeUrl: apiAlbum.photographer_badge_url ?? null,
         totalPhotos: apiAlbum.total_photos || 0,
         pricePerPhoto: apiAlbum.price_per_photo ? parseFloat(apiAlbum.price_per_photo) : 0,
-        // Converter categoria do backend para slug do frontend
-        category: backendCategoryToSlug(apiAlbum.category),
+        categoryGroup: group,
+        category: slug || group,
         allowFreeDownload:
             coerceBooleanish(apiAlbum.allow_free_download) || coerceBooleanish(raw.allowFreeDownload),
         allowProgressiveDiscount:
             coerceBooleanish(apiAlbum.allow_progressive_discount) ||
             coerceBooleanish(raw.allowProgressiveDiscount),
+        parentAlbumId: apiAlbum.parent_album_id ?? null,
+        allowsSubalbums: apiAlbum.allows_subalbums ?? false,
+        subalbumCount: apiAlbum.subalbum_count ?? 0,
+        visibleInPublicList: apiAlbum.visible_in_public_list ?? false,
     }
+}
+
+/**
+ * Subálbuns diretos (ordenados por data). Envia token se existir para o dono ver rascunhos.
+ */
+export async function fetchSubalbumsByAlbumId(albumId: string): Promise<Album[]> {
+    const token = getAccessToken()
+    const headers: Record<string, string> = { "Content-Type": "application/json" }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albumSubalbums(albumId)}`, {
+        method: "GET",
+        headers,
+        cache: "no-store",
+    })
+    if (!response.ok) {
+        throw new Error(`Falha ao carregar pastas: ${response.statusText}`)
+    }
+    const data: ApiAlbum[] = await response.json()
+    return data.map((a) => mapApiAlbumToAlbum(a))
 }
 
 /**
@@ -180,80 +282,37 @@ export async function fetchAlbumById(id: string): Promise<Album | null> {
     }
 }
 
-/**
- * Mapeia categoria do frontend (slug) para categoria do backend (enum).
- * Backend: CASAMENTO, FORMATURA, FESTA, FESTIVAL, CORPORATIVO, FUTEBOL, CORRIDA, CROSSFIT, ACADEMIA, OUTRO
- */
-function mapCategoryToBackend(category?: string): string | undefined {
-    if (!category) return undefined
-    const normalized = category.toLowerCase().trim()
-
-    // Correspondência exata para slugs usados nos chips e no formulário
-    const slugToBackend: Record<string, string> = {
-        casamento: "CASAMENTO",
-        formatura: "FORMATURA",
-        festas: "FESTA",
-        festival: "FESTIVAL",
-        corporativo: "CORPORATIVO",
-        futebol: "FUTEBOL",
-        corrida: "CORRIDA",
-        crossfit: "CROSSFIT",
-        academia: "ACADEMIA",
-        outros: "OUTRO",
-    }
-    if (slugToBackend[normalized]) return slugToBackend[normalized]
-
-    // Fallback por prefixo para outras opções do ALBUM_CATEGORIES
-    if (normalized.includes("casamento") || normalized.includes("batismo") || normalized.includes("eucaristia"))
-        return "CASAMENTO"
-    if (normalized.includes("formatura") || normalized.includes("ensaios") || normalized.includes("escolar"))
-        return "FORMATURA"
-    if (
-        normalized.includes("festa") ||
-        normalized.includes("show") ||
-        normalized.includes("concerto") ||
-        normalized.includes("carnaval") ||
-        normalized.includes("desfile")
-    )
-        return "FESTA"
-    if (normalized.includes("corporativo") || normalized.includes("congresso") || normalized.includes("workshop") || normalized.includes("feiras") || normalized.includes("produtos"))
-        return "CORPORATIVO"
-    if (normalized.includes("futebol") || normalized.includes("futsal") || normalized.includes("society"))
-        return "FUTEBOL"
-    if (normalized.includes("corrida") || normalized.includes("atletismo"))
-        return "CORRIDA"
-    if (normalized.includes("crossfit"))
-        return "CROSSFIT"
-    if (normalized.includes("academia") || normalized.includes("musculação") || normalized.includes("treino"))
-        return "ACADEMIA"
-    if (normalized.includes("festival"))
-        return "FESTIVAL"
-
-    return "OUTRO"
-}
-
 export interface CreateAlbumData {
     name: string
     date: string // ISO date string
     location?: string
-    cover_image?: string
+    /** Slug de GET /api/albums/categories (preferencial). */
+    category_slug?: string
+    /** Legado: slug ou enum; usado se `category_slug` estiver vazio. */
     category?: string
     price_per_photo?: number
     allow_free_download?: boolean
     allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+    /** Álbum raiz com pastas por data/sessão */
+    allows_subalbums?: boolean
+    /** UUID do álbum pai (pasta interna) */
+    parent_album_id?: string
+    visible_in_public_list?: boolean
 }
 
 export interface UpdateAlbumData {
     name?: string
     date?: string // ISO date string
     location?: string
-    cover_image?: string
+    category_slug?: string
     category?: string
     price_per_photo?: number
     allow_free_download?: boolean
     allow_progressive_discount?: boolean
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+    allows_subalbums?: boolean
+    visible_in_public_list?: boolean
 }
 
 /**
@@ -266,12 +325,15 @@ export async function createAlbum(albumData: CreateAlbumData): Promise<Album> {
     }
 
     try {
-        // Mapear categoria para formato esperado pelo backend
-        const mappedAlbumData = {
-            ...albumData,
-            category: mapCategoryToBackend(albumData.category),
+        const { category, category_slug, ...rest } = albumData
+        const slug = category_slug?.trim() || ""
+        const mappedAlbumData: Record<string, unknown> = { ...rest }
+        if (slug) {
+            mappedAlbumData.category_slug = slug
+        } else {
+            mappedAlbumData.category = await categoryForApiRequest(category)
         }
-        
+
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albums}`, {
             method: "POST",
             headers: {
@@ -319,13 +381,25 @@ export async function updateAlbum(albumId: string, albumData: UpdateAlbumData): 
     }
 
     try {
-        // Mapear categoria para formato esperado pelo backend
-        const mappedAlbumData = {
-            ...albumData,
-            category: albumData.category ? mapCategoryToBackend(albumData.category) : undefined,
-            price_per_photo: albumData.price_per_photo?.toFixed(2),
+        const { category, category_slug, ...rest } = albumData
+        const slug = category_slug?.trim() || ""
+        const hasSlug = Boolean(slug)
+        const hasCategory =
+            category !== undefined && category !== null && String(category).trim() !== ""
+
+        const mappedAlbumData: Record<string, unknown> = {
+            ...rest,
+            price_per_photo:
+                typeof albumData.price_per_photo === "number"
+                    ? albumData.price_per_photo.toFixed(2)
+                    : albumData.price_per_photo,
             allow_free_download: albumData.allow_free_download ?? false,
             allow_progressive_discount: albumData.allow_progressive_discount ?? false,
+        }
+        if (hasSlug) {
+            mappedAlbumData.category_slug = slug
+        } else if (hasCategory) {
+            mappedAlbumData.category = await categoryForApiRequest(category)
         }
         
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.album(albumId)}`, {

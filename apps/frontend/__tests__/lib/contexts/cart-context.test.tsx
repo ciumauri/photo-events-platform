@@ -56,7 +56,8 @@ describe("cart-context", () => {
         photographerSlug: "",
         totalPhotos: 0,
         pricePerPhoto: 10,
-        category: "outros",
+        category: "festas",
+        categoryGroup: "festas",
         allowProgressiveDiscount: allowProgressive,
       })
 
@@ -120,7 +121,8 @@ describe("cart-context", () => {
               photographerSlug: "",
               totalPhotos: 0,
               pricePerPhoto: 10,
-              category: "outros",
+              category: "festas",
+              categoryGroup: "festas",
             }
           )}>
             Adicionar

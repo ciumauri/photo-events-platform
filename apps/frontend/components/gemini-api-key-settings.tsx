@@ -197,7 +197,7 @@ export function GeminiApiKeySettings({ onApiKeySaved }: GeminiApiKeySettingsProp
                 </li>
                 <li>Copie a chave gerada e cole no campo abaixo</li>
               </ol>
-              <div className="rounded-lg bg-brand/10 dark:bg-brand/20 p-3 border border-brand/20 dark:border-brand/80">
+              <div className="rounded-lg bg-brand/10 p-3 border border-brand/20">
                 <p className="text-xs text-foreground">
                   💡 <strong>Dica:</strong> O Google oferece uma cota gratuita
                   generosa, então você provavelmente não vai pagar nada para

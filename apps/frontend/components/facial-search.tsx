@@ -5,21 +5,26 @@ import React from "react"
 import { useState, useRef, useEffect } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
-import { Camera, Upload, X, ScanFace, Loader2 } from "lucide-react"
+import { Camera, X, ScanFace, Loader2 } from "lucide-react"
 
 interface FacialSearchProps {
   onSearch: (file: File) => void
   isSearching?: boolean
-  searchProgress?: number
   isOpen?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Chamado ao fechar o diálogo ou em "Cancelar" durante a busca (ex.: abortar o fetch). */
+  onCancelSearch?: () => void
 }
 
-export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0, isOpen = false, onOpenChange }: FacialSearchProps) {
+export function FacialSearch({
+  onSearch,
+  isSearching = false,
+  isOpen = false,
+  onOpenChange,
+  onCancelSearch,
+}: FacialSearchProps) {
   const [preview, setPreview] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
@@ -237,7 +242,15 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && isSearching) {
+          onCancelSearch?.()
+        }
+        onOpenChange?.(open)
+      }}
+    >
       <DialogContent className="max-w-sm sm:max-w-md w-[calc(100vw-1.5rem)] sm:w-full border-border bg-white dark:bg-card p-3 sm:p-5 md:p-6 max-h-[80vh] overflow-y-auto">
         <VisuallyHidden>
           <DialogTitle>Reconhecimento Facial</DialogTitle>
@@ -246,14 +259,21 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
         <div className="space-y-3 sm:space-y-5 md:space-y-6">
           {/* Header */}
           <div className="text-center">
-            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-brand/10">
-              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-blue-600 dark:text-brand" />
+            <div className="mx-auto mb-2 sm:mb-4 flex h-9 w-9 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-brand/10">
+              <ScanFace className="h-4.5 w-4.5 sm:h-7 sm:w-7 md:h-8 md:w-8 text-brand" />
             </div>
-            <h2 className="text-base sm:text-xl md:text-2xl font-semibold">Reconhecimento Facial</h2>
-            {/* No modo câmera, encurtar texto para caber em telas menores */}
+            <h2 className="text-base sm:text-xl md:text-2xl font-semibold">
+              {isSearching && preview && !isCameraOpen
+                ? "Buscando suas fotos"
+                : "Reconhecimento Facial"}
+            </h2>
             {isCameraOpen ? (
               <p className="mt-1 text-[11px] sm:text-sm text-muted-foreground">
                 Centralize o rosto e toque em “Capturar Foto”.
+              </p>
+            ) : isSearching && preview ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Comparando seu rosto com as fotos deste álbum.
               </p>
             ) : (
               <>
@@ -291,7 +311,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                   <Button
                     variant="default"
                     size="lg"
-                        className="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 hover:text-white dark:bg-brand dark:hover:bg-brand/90 dark:text-white dark:hover:text-white text-sm sm:text-base h-11 sm:h-12"
+                        className="w-full sm:flex-1 bg-brand hover:bg-brand/90 text-white text-sm sm:text-base h-11 sm:h-12"
                     onClick={startCamera}
                   >
                     Tirar foto
@@ -342,13 +362,45 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="relative mx-auto aspect-square w-48 overflow-hidden rounded-lg">
-                  <Image src={preview || "/placeholder.svg"} alt="Preview" fill className="object-cover" sizes="192px" />
-                  {!isSearching && (
+                <div
+                  className="relative mx-auto aspect-square w-52 max-w-full overflow-hidden rounded-xl border border-border/80 shadow-sm"
+                  role={isSearching ? "status" : undefined}
+                  aria-live={isSearching ? "polite" : undefined}
+                  aria-busy={isSearching ? true : undefined}
+                >
+                  <Image
+                    src={preview || "/placeholder.svg"}
+                    alt=""
+                    fill
+                    className={`object-cover transition-[filter,opacity] duration-300 ${isSearching ? "scale-105 blur-[2px] opacity-60" : ""}`}
+                    sizes="208px"
+                  />
+                  {isSearching ? (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-linear-to-t from-background/95 via-background/80 to-background/60 px-4">
+                      <div className="relative">
+                        <div className="absolute inset-0 animate-ping rounded-full bg-brand/20" aria-hidden />
+                        <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-background shadow-md ring-2 ring-brand/30">
+                          <Loader2 className="h-7 w-7 animate-spin text-brand" aria-hidden />
+                        </div>
+                      </div>
+                      <p className="text-center text-sm font-medium text-foreground">
+                        Um instante…
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() => onCancelSearch?.()}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  ) : (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="absolute right-1 top-1 h-6 w-6 bg-background/80 hover:bg-background"
+                      className="absolute right-1 top-1 h-7 w-7 rounded-full bg-background/90 shadow-sm hover:bg-background"
                       onClick={clearPreview}
                     >
                       <X className="h-4 w-4" />
@@ -356,15 +408,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                   )}
                 </div>
 
-                {isSearching ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Buscando suas fotos...</span>
-                      <span className="font-medium">{searchProgress}%</span>
-                    </div>
-                    <Progress value={searchProgress} className="h-2" />
-                  </div>
-                ) : (
+                {!isSearching ? (
                   <div className="flex justify-center gap-2">
                     <Button variant="outline" onClick={clearPreview}>
                       Trocar Foto
@@ -374,7 +418,7 @@ export function FacialSearch({ onSearch, isSearching = false, searchProgress = 0
                       Encontrar
                     </Button>
                   </div>
-                )}
+                ) : null}
               </div>
             )}
           </div>

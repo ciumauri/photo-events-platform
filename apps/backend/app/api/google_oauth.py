@@ -45,7 +45,7 @@ def get_google_authorization_url(
 @router.post("/callback", summary="Callback OAuth Google")
 def handle_google_callback(
     code: str = Query(..., description="Código de autorização do Google"),
-    state: str = Query(..., description="Token de estado CSRF"),
+    state: str = Query("", description="Token de estado CSRF (opcional)"),
     db: Session = Depends(get_db),
 ):
     """
