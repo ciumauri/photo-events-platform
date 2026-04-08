@@ -1,16 +1,30 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { Header } from '@/components/header';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { useCart } from '@/lib/contexts/cart-context';
 import { toast } from '@/lib/utils/toast';
+import { deleteAccount } from '@/lib/api/auth';
 
 // Mock do toast
 jest.mock('@/lib/utils/toast', () => ({
   toast: {
     error: jest.fn(),
     info: jest.fn(),
+    success: jest.fn(),
   },
+}));
+
+jest.mock('@/lib/api/auth', () => ({
+  deleteAccount: jest.fn(),
+}));
+
+const mockNavigateToCheckout = jest.fn();
+const mockNavigateToHome = jest.fn();
+jest.mock('@/lib/window-navigation', () => ({
+  navigateToCheckout: (albumId: string, items: string) => mockNavigateToCheckout(albumId, items),
+  navigateToHome: () => mockNavigateToHome(),
 }));
 
 // Mock do next/router
@@ -31,13 +45,14 @@ jest.mock('next/image', () => ({
   default: (props: any) => <img {...props} />,
 }));
 
-// Mock do next-themes
+const themeMock = {
+  theme: 'light' as string,
+  resolvedTheme: 'light' as string,
+  setTheme: jest.fn(),
+};
+
 jest.mock('next-themes', () => ({
-  useTheme: () => ({
-    theme: 'light',
-    resolvedTheme: 'light',
-    setTheme: jest.fn(),
-  }),
+  useTheme: () => themeMock,
 }));
 
 // Mock do computeCartTotals
@@ -55,6 +70,7 @@ jest.mock('@/lib/contexts/auth-context', () => ({
   useAuth: jest.fn(),
 }));
 
+
 // Mock do CartSidebar para poder testar onCheckout com carrinho vazio
 jest.mock('@/components/cart-sidebar', () => ({
   CartSidebar: ({ isOpen, onCheckout }: { isOpen: boolean; onCheckout: () => void }) =>
@@ -70,6 +86,11 @@ jest.mock('@/components/cart-sidebar', () => ({
 describe('Header Component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockNavigateToCheckout.mockClear();
+    mockNavigateToHome.mockClear();
+    themeMock.theme = 'light';
+    themeMock.resolvedTheme = 'light';
+    themeMock.setTheme.mockClear();
     (useAuth as jest.Mock).mockReturnValue({
       user: null,
       logout: jest.fn(),
@@ -114,10 +135,35 @@ describe('Header Component', () => {
   });
 
   it('handles cart button click', () => {
+    const setCartOpen = jest.fn();
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [],
+      cartOpen: false,
+      setCartOpen,
+      cartCount: 0,
+      removeFromCart: jest.fn(),
+      cartTotal: 0,
+    });
     render(<Header />);
 
     const cartButton = screen.getByRole('button', { name: /carrinho/i });
-    expect(cartButton).toBeInTheDocument();
+    fireEvent.click(cartButton);
+    expect(setCartOpen).toHaveBeenCalledWith(true);
+  });
+
+  it('alterna tema (visitante) ao clicar no botão sol/lua', () => {
+    themeMock.resolvedTheme = 'light';
+    render(<Header />);
+    const themeBtn = screen.getByRole('button', { name: /Ativar tema escuro/i });
+    fireEvent.click(themeBtn);
+    expect(themeMock.setTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('alterna tema visitante quando já está escuro', () => {
+    themeMock.resolvedTheme = 'dark';
+    render(<Header />);
+    fireEvent.click(screen.getByRole('button', { name: /Ativar tema claro/i }));
+    expect(themeMock.setTheme).toHaveBeenCalledWith('light');
   });
 
   it('renders without crashing', () => {
@@ -177,6 +223,8 @@ describe('Header Component - Logged In User', () => {
 describe('Header Component - Cart Items', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockNavigateToCheckout.mockClear();
+    mockNavigateToHome.mockClear();
     (useAuth as jest.Mock).mockReturnValue({
       user: null,
       logout: jest.fn(),
@@ -276,6 +324,97 @@ describe('Header Component - Cart Items', () => {
     expect(toast.error).toHaveBeenCalledWith('Carrinho vazio', {
       description: 'Adicione fotos ao carrinho antes de finalizar a compra.',
     });
+  });
+
+  it('handleCheckout redireciona para pagamento com um álbum e itens', () => {
+    const mockSetCartOpen = jest.fn();
+    const cartItem = {
+      photo: {
+        id: 'p1',
+        albumId: 'a1',
+        thumbnailUrl: '/thumb.jpg',
+        price: 10,
+        isPurchased: false,
+      },
+      album: {
+        id: 'a1',
+        name: 'Álbum Teste',
+        date: new Date(),
+        location: '',
+        coverImage: '',
+        photographerId: '',
+        photographerName: '',
+        photographerSlug: '',
+        totalPhotos: 0,
+        pricePerPhoto: 10,
+        category: 'festas',
+        categoryGroup: 'festas',
+      },
+    };
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [cartItem],
+      cartOpen: true,
+      setCartOpen: mockSetCartOpen,
+      cartCount: 1,
+      removeFromCart: jest.fn(),
+      cartTotal: 10,
+    });
+
+    render(<Header />);
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar compra/i }));
+    expect(mockSetCartOpen).toHaveBeenCalledWith(false);
+    expect(mockNavigateToCheckout).toHaveBeenCalledWith('a1', 'p1');
+  });
+
+  it('handleCheckout com vários álbuns navega e avisa com toast.info', () => {
+    const mockSetCartOpen = jest.fn();
+    const itemA = {
+      photo: {
+        id: 'p1',
+        albumId: 'a1',
+        thumbnailUrl: '/1.jpg',
+        price: 10,
+        isPurchased: false,
+      },
+      album: {
+        id: 'a1',
+        name: 'A',
+        date: new Date(),
+        location: '',
+        coverImage: '',
+        photographerId: '',
+        photographerName: '',
+        photographerSlug: '',
+        totalPhotos: 0,
+        pricePerPhoto: 10,
+        category: 'festas',
+        categoryGroup: 'festas',
+      },
+    };
+    const itemB = {
+      ...itemA,
+      photo: { ...itemA.photo, id: 'p2', albumId: 'a2' },
+      album: { ...itemA.album, id: 'a2', name: 'B' },
+    };
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [itemA, itemB],
+      cartOpen: true,
+      setCartOpen: mockSetCartOpen,
+      cartCount: 2,
+      removeFromCart: jest.fn(),
+      cartTotal: 20,
+    });
+
+    render(<Header />);
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar compra/i }));
+    expect(toast.info).toHaveBeenCalledWith(
+      'Múltiplos álbuns',
+      expect.objectContaining({
+        description: expect.stringContaining('primeiro álbum'),
+      }),
+    );
+    expect(mockNavigateToCheckout).toHaveBeenCalledWith('a1', 'p1');
+    expect(mockSetCartOpen).toHaveBeenCalledWith(false);
   });
 });
 
@@ -395,5 +534,123 @@ describe('Header Component - Mobile Menu', () => {
     fireEvent.click(toggleBtn);
 
     expect(screen.getAllByText('Sair').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('mobile (visitante) alterna tema ao abrir menu e clicar no botão', () => {
+    themeMock.resolvedTheme = 'light';
+    render(<Header />);
+    fireEvent.click(screen.getAllByRole('button').at(-1)!);
+    const temaBtns = screen.getAllByRole('button', { name: /Ativar tema escuro/i });
+    fireEvent.click(temaBtns[temaBtns.length - 1]);
+    expect(themeMock.setTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('mobile (visitante) com tema escuro mostra sol e alterna para claro', () => {
+    themeMock.resolvedTheme = 'dark';
+    render(<Header />);
+    fireEvent.click(screen.getAllByRole('button').at(-1)!);
+    const temaBtns = screen.getAllByRole('button', { name: /Ativar tema claro/i });
+    fireEvent.click(temaBtns[temaBtns.length - 1]);
+    expect(themeMock.setTheme).toHaveBeenCalledWith('light');
+  });
+
+  it('mobile carrinho com badge quando cartCount > 0', () => {
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [],
+      cartOpen: false,
+      setCartOpen: jest.fn(),
+      cartCount: 2,
+      removeFromCart: jest.fn(),
+      cartTotal: 0,
+    });
+    render(<Header />);
+    fireEvent.click(screen.getAllByRole('button').at(-1)!);
+    expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Header — fotógrafo: tema no menu e exclusão de conta', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockNavigateToCheckout.mockClear();
+    mockNavigateToHome.mockClear();
+    themeMock.theme = 'light';
+    themeMock.resolvedTheme = 'light';
+    themeMock.setTheme.mockClear();
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { email: 'foto@example.com', role: 'PHOTOGRAPHER' },
+      logout: jest.fn(),
+      isLoading: false,
+    });
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [],
+      cartOpen: false,
+      setCartOpen: jest.fn(),
+      cartCount: 0,
+      removeFromCart: jest.fn(),
+      cartTotal: 0,
+    });
+  });
+
+  it('Switch de tema no dropdown chama setTheme', async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+    await user.click(screen.getByText('F'));
+    const themeSwitch = screen.getByRole('switch');
+    await user.click(themeSwitch);
+    expect(themeMock.setTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('com tema escuro no menu mostra ícone lua e Switch ligado', async () => {
+    themeMock.theme = 'dark';
+    const user = userEvent.setup();
+    render(<Header />);
+    await user.click(screen.getByText('F'));
+    const sw = await screen.findByRole('switch');
+    expect(sw).toHaveAttribute('data-state', 'checked');
+  });
+
+  it('confirmar exclusão de conta chama deleteAccount e toast de sucesso', async () => {
+    (deleteAccount as jest.Mock).mockResolvedValue(undefined);
+
+    const user = userEvent.setup();
+    render(<Header />);
+    await user.click(screen.getByText('F'));
+    await user.click(await screen.findByText('Excluir minha conta'));
+    await user.click(screen.getByRole('button', { name: /Excluir conta/i }));
+
+    await waitFor(() => {
+      expect(deleteAccount).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Conta excluída');
+      expect(mockNavigateToHome).toHaveBeenCalled();
+    });
+  });
+
+  it('erro ao excluir conta mostra toast.error', async () => {
+    (deleteAccount as jest.Mock).mockRejectedValue(new Error('Falha no servidor'));
+
+    const user = userEvent.setup();
+    render(<Header />);
+    await user.click(screen.getByText('F'));
+    await user.click(await screen.findByText('Excluir minha conta'));
+    await user.click(screen.getByRole('button', { name: /Excluir conta/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Falha no servidor');
+    });
+  });
+
+  it('logout no desktop chama função do auth', async () => {
+    const logout = jest.fn();
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { email: 'foto@example.com', role: 'PHOTOGRAPHER' },
+      logout,
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    render(<Header />);
+    await user.click(screen.getByText('F'));
+    await user.click(screen.getByText('Sair'));
+    expect(logout).toHaveBeenCalled();
   });
 });

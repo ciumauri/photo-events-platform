@@ -7,6 +7,7 @@ import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { deleteAccount } from "@/lib/api/auth"
+import { navigateToCheckout, navigateToHome } from "@/lib/window-navigation"
 import type { Album } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -61,14 +62,14 @@ export function Header() {
       const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
-      window.location.href = `/pagamento?album=${albumId}&items=${itemsParam}`
+      navigateToCheckout(albumId, itemsParam)
     } else {
       // Múltiplos álbuns - passar via state ou criar uma página de resumo
       // Por enquanto, vamos usar o primeiro álbum
       const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
       const itemsParam = photoIds.join(",")
       setCartOpen(false)
-      window.location.href = `/pagamento?album=${albumId}&items=${itemsParam}`
+      navigateToCheckout(albumId, itemsParam)
       toast.info("Múltiplos álbuns", {
         description: "Por enquanto, apenas o primeiro álbum será processado.",
       })
@@ -426,10 +427,9 @@ export function Header() {
           try {
             await deleteAccount()
             toast.success("Conta excluída")
-            window.location.href = "/"
+            navigateToHome()
           } catch (e) {
             toast.error(e instanceof Error ? e.message : "Erro ao excluir conta")
-            throw e
           }
         }}
       />

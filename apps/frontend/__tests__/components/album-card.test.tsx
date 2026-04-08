@@ -108,4 +108,82 @@ describe('AlbumCard Component', () => {
     // Verifica se a data formatada aparece (formato pode variar)
     expect(screen.getByText(/2024/)).toBeInTheDocument();
   });
+
+  it('navega ao álbum com Enter ou Espaço no card', () => {
+    const mockPush = jest.fn();
+    (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
+    const { container } = render(<AlbumCard album={mockAlbum} />);
+    const card = container.querySelector('[data-slot="card"][role="link"]');
+    expect(card).toBeTruthy();
+    fireEvent.keyDown(card!, { key: 'Enter' });
+    expect(mockPush).toHaveBeenCalledWith('/album/1');
+    mockPush.mockClear();
+    fireEvent.keyDown(card!, { key: ' ' });
+    expect(mockPush).toHaveBeenCalledWith('/album/1');
+  });
+
+  it('mostra badge do fotógrafo quando photographerBadgeUrl existe', () => {
+    const { container } = render(
+      <AlbumCard
+        album={{
+          ...mockAlbum,
+          photographerBadgeUrl: 'https://example.com/badge.png',
+        }}
+      />,
+    );
+    expect(container.querySelector('img[src="https://example.com/badge.png"]')).toBeTruthy();
+  });
+
+  it('mostra ícone User quando não há badge do fotógrafo', () => {
+    const { container } = render(<AlbumCard album={{ ...mockAlbum, photographerBadgeUrl: undefined }} />);
+    const photographerLink = container.querySelector('a[href="/fotografo-teste"]');
+    expect(photographerLink).toBeTruthy();
+    expect(photographerLink!.querySelector('img')).toBeNull();
+    expect(photographerLink!.querySelector('svg')).toBeTruthy();
+  });
+
+  it('não exibe chip de categoria quando category está vazio', () => {
+    render(<AlbumCard album={{ ...mockAlbum, category: '' }} />);
+    expect(screen.queryByText('Casamento Civil')).not.toBeInTheDocument();
+  });
+
+  it('pill do fotógrafo usa slug quando nome está vazio', () => {
+    render(
+      <AlbumCard
+        album={{
+          ...mockAlbum,
+          photographerName: '',
+          photographerSlug: 'apenas-slug',
+        }}
+      />,
+    );
+    expect(screen.getByText('apenas-slug')).toBeInTheDocument();
+  });
+
+  it('pill do fotógrafo fica vazio quando nome e slug estão vazios', () => {
+    const { container } = render(
+      <AlbumCard
+        album={{
+          ...mockAlbum,
+          photographerName: '',
+          photographerSlug: '',
+        }}
+      />,
+    );
+    const pillText = container.querySelector('a[href="/"] p');
+    expect(pillText).toBeTruthy();
+    expect(pillText).toHaveTextContent('');
+  });
+
+  it('usa capa padrão quando coverImage está vazio', () => {
+    render(
+      <AlbumCard
+        album={{
+          ...mockAlbum,
+          coverImage: '',
+        }}
+      />,
+    );
+    expect(screen.getByLabelText(/ainda não tem fotos/i)).toBeInTheDocument();
+  });
 });

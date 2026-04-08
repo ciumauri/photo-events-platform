@@ -14,6 +14,9 @@ import {
   saveGeminiApiKey,
   getGeminiApiKeyStatus,
   deleteGeminiApiKey,
+  deleteAccount,
+  uploadBadgeImage,
+  deleteBadgeImage,
   type RegisterData,
   type LoginData,
 } from "@/lib/api/auth"
@@ -89,6 +92,13 @@ describe("lib/api/auth", () => {
       })
       await expect(register({ email: "a@b.com", password: "x" })).rejects.toThrow("Bad Request")
     })
+
+    it("converte TypeError de rede em mensagem amigável", async () => {
+      ;(global.fetch as jest.Mock).mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      await expect(register({ email: "a@b.com", password: "x" })).rejects.toThrow(
+        "Verifique sua internet",
+      )
+    })
   })
 
   describe("login", () => {
@@ -117,10 +127,48 @@ describe("lib/api/auth", () => {
       await expect(login({ email: "a@b.com", password: "x" })).rejects.toThrow("Email ou senha incorretos")
     })
 
+    it("usa Erro status: statusText quando JSON de erro do login falha", async () => {
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 502,
+        statusText: "Bad Gateway",
+        json: () => Promise.reject(new Error("no json")),
+      })
+      try {
+        await login({ email: "a@b.com", password: "x" })
+        expect.fail("deveria lançar")
+      } catch (e) {
+        expect(e).toBeInstanceOf(AuthError)
+        expect((e as Error).message).toBe("Erro 502: Bad Gateway")
+      }
+    })
+
     it("lança AuthError para erro de rede (TypeError fetch)", async () => {
       ;(global.fetch as jest.Mock).mockRejectedValue(new TypeError("fetch failed"))
       await expect(login({ email: "a@b.com", password: "x" })).rejects.toThrow(AuthError)
       await expect(login({ email: "a@b.com", password: "x" })).rejects.toThrow("Erro de conexão")
+    })
+
+    it("AuthError com mensagem quando JSON de sucesso falha", async () => {
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.reject(new Error("corpo inválido")),
+      })
+      await expect(login({ email: "a@b.com", password: "x" })).rejects.toThrow("corpo inválido")
+    })
+
+    it("em development, avisa no console em erro inesperado no login", async () => {
+      const prev = process.env.NODE_ENV
+      process.env.NODE_ENV = "development"
+      const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {})
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.reject(new Error("oops")),
+      })
+      await expect(login({ email: "a@b.com", password: "x" })).rejects.toThrow(AuthError)
+      expect(warnSpy).toHaveBeenCalled()
+      warnSpy.mockRestore()
+      process.env.NODE_ENV = prev
     })
   })
 
@@ -191,6 +239,14 @@ describe("lib/api/auth", () => {
       expect(result).toBeNull()
       expect(window.localStorage.getItem("access_token")).toBeNull()
     })
+
+    it("em erro de rede no fetch, faz logout e retorna null", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockRejectedValueOnce(new Error("network"))
+      const result = await getCurrentUser()
+      expect(result).toBeNull()
+      expect(window.localStorage.getItem("access_token")).toBeNull()
+    })
   })
 
   describe("updateMySlug", () => {
@@ -219,6 +275,131 @@ describe("lib/api/auth", () => {
       })
       await expect(updateMySlug("nick")).rejects.toThrow("Slug já em uso")
     })
+
+    it("lança mensagem genérica quando JSON de erro falha", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.reject(new Error("bad")),
+      })
+      await expect(updateMySlug("nick")).rejects.toThrow("Erro ao atualizar nick")
+    })
+
+    it("atualiza localStorage após sucesso", async () => {
+      window.localStorage.setItem("access_token", "token")
+      const user = { id: "1", email: "a@b.com", role: "PHOTOGRAPHER" as const, created_at: "2024-01-01" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(user) })
+      const result = await updateMySlug("novo-nick")
+      expect(result).toEqual(user)
+      expect(JSON.parse(window.localStorage.getItem("user")!)).toEqual(user)
+    })
+  })
+
+  describe("deleteAccount", () => {
+    it("lança quando não há token", async () => {
+      await expect(deleteAccount()).rejects.toThrow("Usuário não autenticado")
+    })
+
+    it("chama logout após DELETE ok", async () => {
+      window.localStorage.setItem("access_token", "t")
+      window.localStorage.setItem("refresh_token", "r")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true })
+      await deleteAccount()
+      expect(window.localStorage.getItem("access_token")).toBeNull()
+    })
+
+    it("lança com detail do JSON quando não ok", async () => {
+      window.localStorage.setItem("access_token", "t")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        statusText: "Bad",
+        json: () => Promise.resolve({ detail: "Conta bloqueada" }),
+      })
+      await expect(deleteAccount()).rejects.toThrow("Conta bloqueada")
+    })
+
+    it("usa status quando JSON de erro falha", async () => {
+      window.localStorage.setItem("access_token", "t")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: "Down",
+        json: () => Promise.reject(new Error("x")),
+      })
+      await expect(deleteAccount()).rejects.toThrow("503: Down")
+    })
+  })
+
+  describe("uploadBadgeImage", () => {
+    it("lança quando não autenticado", async () => {
+      const file = new File([""], "b.png", { type: "image/png" })
+      await expect(uploadBadgeImage(file)).rejects.toThrow("Usuário não autenticado")
+    })
+
+    it("envia POST FormData e atualiza user no storage", async () => {
+      window.localStorage.setItem("access_token", "token")
+      const user = { id: "1", email: "a@b.com", role: "PHOTOGRAPHER" as const, created_at: "2024-01-01" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(user) })
+      const file = new File([new Uint8Array([1, 2, 3])], "badge.png", { type: "image/png" })
+      const result = await uploadBadgeImage(file)
+      expect(result).toEqual(user)
+      expect(global.fetch).toHaveBeenCalledWith(
+        "http://test.api/api/auth/badge-image",
+        expect.objectContaining({ method: "POST", body: expect.any(FormData) }),
+      )
+    })
+
+    it("lança com detail string quando não ok", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ detail: "Arquivo grande demais" }),
+      })
+      const file = new File([""], "x.png", { type: "image/png" })
+      await expect(uploadBadgeImage(file)).rejects.toThrow("Arquivo grande demais")
+    })
+
+    it("lança mensagem genérica quando detail não é string", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ detail: { x: 1 } }),
+      })
+      const file = new File([""], "x.png", { type: "image/png" })
+      await expect(uploadBadgeImage(file)).rejects.toThrow("Erro ao enviar imagem do badge")
+    })
+  })
+
+  describe("deleteBadgeImage", () => {
+    it("lança quando não autenticado", async () => {
+      await expect(deleteBadgeImage()).rejects.toThrow("Usuário não autenticado")
+    })
+
+    it("DELETE ok retorna user e atualiza storage", async () => {
+      window.localStorage.setItem("access_token", "token")
+      const user = { id: "1", email: "a@b.com", role: "PHOTOGRAPHER" as const, created_at: "2024-01-01" }
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(user) })
+      expect(await deleteBadgeImage()).toEqual(user)
+    })
+
+    it("lança com detail quando não ok", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ detail: "Falhou" }),
+      })
+      await expect(deleteBadgeImage()).rejects.toThrow("Falhou")
+    })
+
+    it("lança mensagem genérica quando detail não é string", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ detail: 123 }),
+      })
+      await expect(deleteBadgeImage()).rejects.toThrow("Erro ao remover imagem do badge")
+    })
   })
 
   describe("saveGeminiApiKey", () => {
@@ -228,6 +409,10 @@ describe("lib/api/auth", () => {
     it("lança quando API Key inválida (menos de 10 caracteres)", async () => {
       window.localStorage.setItem("access_token", "token")
       await expect(saveGeminiApiKey("short")).rejects.toThrow("API Key inválida")
+    })
+    it("lança quando API Key vazia ou só espaços", async () => {
+      window.localStorage.setItem("access_token", "token")
+      await expect(saveGeminiApiKey("   ")).rejects.toThrow("API Key inválida")
     })
     it("envia PUT e retorna status", async () => {
       window.localStorage.setItem("access_token", "token")
@@ -239,6 +424,30 @@ describe("lib/api/auth", () => {
       expect(result).toEqual({ has_api_key: true, message: "OK" })
       const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)
       expect(body.api_key).toBe("my-key-12345")
+    })
+    it("lança com detail quando PUT não ok", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ detail: "Chave rejeitada" }),
+      })
+      await expect(saveGeminiApiKey("12345678901")).rejects.toThrow("Chave rejeitada")
+    })
+    it("lança mensagem genérica quando não ok e sem detail", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({}),
+      })
+      await expect(saveGeminiApiKey("12345678901")).rejects.toThrow("Erro ao salvar API Key")
+    })
+    it("lança mensagem genérica quando JSON de erro falha", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.reject(new Error("parse")),
+      })
+      await expect(saveGeminiApiKey("12345678901")).rejects.toThrow("Erro ao salvar API Key")
     })
   })
 
@@ -270,6 +479,30 @@ describe("lib/api/auth", () => {
       const result = await deleteGeminiApiKey()
       expect(result.has_api_key).toBe(false)
       expect((global.fetch as jest.Mock).mock.calls[0][1].method).toBe("DELETE")
+    })
+    it("lança com detail quando DELETE não ok", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ detail: "Não autorizado" }),
+      })
+      await expect(deleteGeminiApiKey()).rejects.toThrow("Não autorizado")
+    })
+    it("lança mensagem padrão quando não ok sem detail", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({}),
+      })
+      await expect(deleteGeminiApiKey()).rejects.toThrow("Erro ao remover API Key")
+    })
+    it("lança mensagem padrão quando JSON de erro falha", async () => {
+      window.localStorage.setItem("access_token", "token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.reject(new Error("bad")),
+      })
+      await expect(deleteGeminiApiKey()).rejects.toThrow("Erro ao remover API Key")
     })
   })
 })

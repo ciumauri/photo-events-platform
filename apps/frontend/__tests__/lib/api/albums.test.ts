@@ -8,8 +8,12 @@ import {
   fetchAlbumById,
   createAlbum,
   updateAlbum,
+  deleteAlbum,
   fetchEvents,
   fetchEventById,
+  createEvent,
+  updateEvent,
+  mapApiEventToEvent,
   type ApiAlbum,
   type CreateAlbumData,
   type UpdateAlbumData,
@@ -266,6 +270,103 @@ describe("lib/api/albums", () => {
         })
       )
     })
+
+    it("lança com detail string quando PUT falha", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad Request",
+        json: () => Promise.resolve({ detail: "Nome inválido" }),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("Nome inválido")
+    })
+
+    it("lança com detail serializado quando não é string", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Error",
+        json: () => Promise.resolve({ detail: [{ msg: "erro" }] }),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow(
+        `[{"msg":"erro"}]`,
+      )
+    })
+
+    it("usa message quando detail ausente", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "ignored",
+        json: () => Promise.resolve({ message: "Algo falhou" }),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("Algo falhou")
+    })
+
+    it("usa statusText quando JSON de erro não parseia", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Server Error",
+        json: () => Promise.reject(new SyntaxError("bad json")),
+      })
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("Server Error")
+    })
+
+    it("repropaga erro de rede no catch externo", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      const err = new TypeError("network down")
+      ;(global.fetch as jest.Mock).mockRejectedValueOnce(err)
+      await expect(updateAlbum("id-1", { name: "X" })).rejects.toThrow("network down")
+    })
+  })
+
+  describe("deleteAlbum", () => {
+    it("lança quando não autenticado", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      await expect(deleteAlbum("album-1")).rejects.toThrow("Usuário não autenticado")
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it("resolve quando DELETE ok", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true })
+      await expect(deleteAlbum("album-1")).resolves.toBeUndefined()
+      expect(global.fetch).toHaveBeenCalledWith(
+        "http://test.api/api/albums/album-1",
+        expect.objectContaining({ method: "DELETE", headers: { Authorization: "Bearer token" } }),
+      )
+    })
+
+    it("lança com detail string quando DELETE falha", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Forbidden",
+        json: () => Promise.resolve({ detail: "Sem permissão" }),
+      })
+      await expect(deleteAlbum("album-1")).rejects.toThrow("Sem permissão")
+    })
+
+    it("lança com detail JSON quando não é string", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Error",
+        json: () => Promise.resolve({ detail: { code: 1 } }),
+      })
+      await expect(deleteAlbum("album-1")).rejects.toThrow('{"code":1}')
+    })
+
+    it("usa statusText quando corpo de erro não é JSON", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Gateway Timeout",
+        json: () => Promise.reject(new Error("not json")),
+      })
+      await expect(deleteAlbum("album-1")).rejects.toThrow("Gateway Timeout")
+    })
   })
 
   describe("aliases deprecated", () => {
@@ -274,6 +375,15 @@ describe("lib/api/albums", () => {
     })
     it("fetchEventById é fetchAlbumById", () => {
       expect(fetchEventById).toBe(fetchAlbumById)
+    })
+    it("createEvent é createAlbum", () => {
+      expect(createEvent).toBe(createAlbum)
+    })
+    it("updateEvent é updateAlbum", () => {
+      expect(updateEvent).toBe(updateAlbum)
+    })
+    it("mapApiEventToEvent é mapApiAlbumToAlbum", () => {
+      expect(mapApiEventToEvent).toBe(mapApiAlbumToAlbum)
     })
   })
 })
