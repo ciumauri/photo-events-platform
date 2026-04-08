@@ -142,13 +142,16 @@ export function PhotoModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-hidden border-border bg-card p-0">
+      <DialogContent className="flex h-[min(85dvh,85vh)] max-h-[min(85dvh,85vh)] w-[min(calc(100vw-1rem),56rem)] max-w-4xl flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:h-[min(90dvh,90vh)] sm:max-h-[min(90dvh,90vh)]">
         <VisuallyHidden>
           <DialogTitle>Visualizacao da foto</DialogTitle>
         </VisuallyHidden>
-        <div className="flex flex-col">
-          {/* Image */}
-          <div className="relative aspect-4/3 w-full shrink-0 bg-secondary" onContextMenu={(e) => e.preventDefault()}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Imagem: ocupa o espaço restante; object-contain encaixa em qualquer ecrã */}
+          <div
+            className="relative min-h-0 min-w-0 flex-1 bg-secondary"
+            onContextMenu={(e) => e.preventDefault()}
+          >
             <Image
               src={imageSrc}
               alt="Foto do álbum"
@@ -209,30 +212,10 @@ export function PhotoModal({
                 <ChevronRight className="h-6 w-6" />
               </Button>
             )}
-
-            {/* Download no próprio preview — sempre visível quando o álbum permite ou foto grátis/comprada */}
-            {canDownload() && !multiSelectMode && (
-              <div className="pointer-events-auto absolute right-3 top-3 z-20 flex flex-col items-end gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="h-9 gap-1.5 border border-border bg-background/95 shadow-md backdrop-blur-sm hover:bg-background"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    void handleDownload()
-                  }}
-                  aria-label="Baixar foto original"
-                >
-                  <Download className="h-4 w-4 shrink-0" />
-                  <span className="text-sm font-medium">Baixar</span>
-                </Button>
-              </div>
-            )}
           </div>
 
-          {/* Actions bar */}
-          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 shrink-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          {/* Barra fixa no fundo do modal — sempre visível (não depende de zoom) */}
+          <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               {multiSelectMode && selectedPhotos.size > 0 ? (
                 <span className="text-sm font-medium text-muted-foreground">
@@ -250,7 +233,7 @@ export function PhotoModal({
                 </>
               )}
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 sm:max-w-[min(100%,36rem)]">
+            <div className="flex w-full flex-wrap items-stretch justify-end gap-2 sm:w-auto sm:max-w-[min(100%,36rem)] sm:items-center">
               {isOwner && (
                 <>
                   {multiSelectMode ? (
