@@ -101,19 +101,21 @@ export function PhotoModal({
     }
   }
 
-  // Verificar se a foto pode ser baixada
+  // Verificar se a foto pode ser baixada (alinha com GET /api/photos/:id/download)
   const canDownload = () => {
-    if (!photo || !album) return false
-    // Pode baixar se:
-    // 1. Foi comprada, OU
-    // 2. O álbum permite download gratuito, OU
-    // 3. O preço por foto é 0.00
-    return (
-      photo.isPurchased ||
-      isPurchasedView ||
+    if (!photo) return false
+    if (photo.isPurchased || isPurchasedView) return true
+    if (!album) return false
+    const priceZero =
+      album.pricePerPhoto == null ||
+      Number(album.pricePerPhoto) === 0 ||
+      Math.abs(Number(album.pricePerPhoto)) < 1e-9
+    const allowFree =
       album.allowFreeDownload === true ||
-      album.pricePerPhoto === 0
-    )
+      (album.allowFreeDownload as unknown) === 1 ||
+      (typeof album.allowFreeDownload === "string" &&
+        String(album.allowFreeDownload).toLowerCase() === "true")
+    return allowFree || priceZero
   }
 
   const handleDownload = async () => {
@@ -275,21 +277,23 @@ export function PhotoModal({
                   )}
                 </>
               )}
-              {/* Opções de compra - não mostrar para o dono */}
-              {!isOwner && (
+              {/* Download / partilha: qualquer utilizador (incl. dono) quando o álbum permitir ou preço zero / comprada */}
+              {canDownload() && !multiSelectMode && (
                 <>
-                  {photo.isPurchased || isPurchasedView || canDownload() ? (
-                    <>
-                      <Button variant="outline" size="sm">
-                        <Share2 className="mr-2 h-4 w-4" />
-                        Compartilhar
-                      </Button>
-                      <Button size="sm" onClick={handleDownload}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Download
-                      </Button>
-                    </>
-                  ) : isInCart ? (
+                  <Button variant="outline" size="sm">
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Compartilhar
+                  </Button>
+                  <Button size="sm" onClick={handleDownload}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Download
+                  </Button>
+                </>
+              )}
+              {/* Carrinho: só visitantes e quando ainda não há direito a download direto */}
+              {!isOwner && !canDownload() && !multiSelectMode && (
+                <>
+                  {isInCart ? (
                     <Button
                       variant="outline"
                       size="sm"
