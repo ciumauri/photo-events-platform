@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2, Check, Sparkles } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, coerceBooleanish } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { downloadPhoto } from "@/lib/api/photos"
@@ -101,19 +101,24 @@ export function PhotoModal({
     }
   }
 
-  // Verificar se a foto pode ser baixada
+  // Alinhado a GET /api/photos/:id/download — não exigir `album` se comprada / vista comprada / preço da foto zero
   const canDownload = () => {
-    if (!photo || !album) return false
-    // Pode baixar se:
-    // 1. Foi comprada, OU
-    // 2. O álbum permite download gratuito, OU
-    // 3. O preço por foto é 0.00
-    return (
-      photo.isPurchased ||
-      isPurchasedView ||
-      album.allowFreeDownload === true ||
-      album.pricePerPhoto === 0
-    )
+    if (!photo) return false
+    if (photo.isPurchased || isPurchasedView) return true
+    const photoPriceZero =
+      photo.price == null ||
+      Number(photo.price) === 0 ||
+      Math.abs(Number(photo.price)) < 1e-9
+    if (photoPriceZero) return true
+    if (!album) return false
+    const rawAlbum = album as Album & { allow_free_download?: unknown }
+    const albumPriceZero =
+      album.pricePerPhoto == null ||
+      Number(album.pricePerPhoto) === 0 ||
+      Math.abs(Number(album.pricePerPhoto)) < 1e-9
+    const allowFree =
+      coerceBooleanish(album.allowFreeDownload) || coerceBooleanish(rawAlbum.allow_free_download)
+    return allowFree || albumPriceZero
   }
 
   const handleDownload = async () => {
@@ -204,11 +209,31 @@ export function PhotoModal({
                 <ChevronRight className="h-6 w-6" />
               </Button>
             )}
+
+            {/* Download no próprio preview — sempre visível quando o álbum permite ou foto grátis/comprada */}
+            {canDownload() && !multiSelectMode && (
+              <div className="pointer-events-auto absolute right-3 top-3 z-20 flex flex-col items-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="h-9 gap-1.5 border border-border bg-background/95 shadow-md backdrop-blur-sm hover:bg-background"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void handleDownload()
+                  }}
+                  aria-label="Baixar foto original"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span className="text-sm font-medium">Baixar</span>
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Actions bar */}
-          <div className="flex items-center justify-between border-t border-border px-4 py-3 shrink-0">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 shrink-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               {multiSelectMode && selectedPhotos.size > 0 ? (
                 <span className="text-sm font-medium text-muted-foreground">
                   {selectedPhotos.size} foto{selectedPhotos.size !== 1 ? "s" : ""} selecionada{selectedPhotos.size !== 1 ? "s" : ""}
@@ -225,7 +250,7 @@ export function PhotoModal({
                 </>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:max-w-[min(100%,36rem)]">
               {isOwner && (
                 <>
                   {multiSelectMode ? (
