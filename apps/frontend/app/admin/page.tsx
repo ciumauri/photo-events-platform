@@ -133,6 +133,15 @@ export default function AdminPage() {
     | "test_webhook_secret_configured"
   > | null>(null)
 
+  const [albumsData, setAlbumsData] = useState<AdminAlbumListResponse | null>(null)
+  const [albumsLoading, setAlbumsLoading] = useState(false)
+  const [albumSearch, setAlbumSearch] = useState("")
+  const [albumSearchDebounced, setAlbumSearchDebounced] = useState("")
+  const [albumsSkip, setAlbumsSkip] = useState(0)
+  const [albumsLimit] = useState(20)
+  const [albumActionLoading, setAlbumActionLoading] = useState<string | null>(null)
+  const [albumDeleteConfirm, setAlbumDeleteConfirm] = useState<AdminAlbumItem | null>(null)
+
   const loadUsers = useCallback(async () => {
     setUsersLoading(true)
     try {
