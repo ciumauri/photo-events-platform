@@ -11,9 +11,16 @@ from app.core.database import get_db
 from app.api.dependencies import require_role
 from app.models.user import User
 from app.services.admin_service import AdminService
+from app.services.album_service import AlbumService
 from app.services.stripe_settings_service import StripeSettingsService
 from app.schemas.user import AdminUserResponse, AdminUserUpdate
 from app.schemas.admin_stripe import AdminStripeSettingsResponse, AdminStripeSettingsUpdate
+from app.schemas.admin_album import (
+    AdminAlbumListResponse,
+    AdminAlbumItem,
+    AdminAlbumVisibilityUpdate,
+    album_to_admin_item,
+)
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -152,3 +159,69 @@ def patch_stripe_settings(
 ):
     """Grava chaves live/test, modo ativo (produção vs sandbox) e faixas de comissão."""
     return StripeSettingsService(db).update(data)
+
+
+@router.get(
+    "/albums",
+    response_model=AdminAlbumListResponse,
+    summary="Listar álbuns (admin)",
+)
+def list_albums_admin(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    search: str | None = Query(None, description="Nome do álbum ou email do fotógrafo"),
+    photographer_id: UUID | None = Query(None, description="Filtrar por fotógrafo"),
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Álbuns ativos (não excluídos logicamente) de qualquer utilizador."""
+    service = AlbumService(db)
+    albums, total = service.admin_list_albums(
+        skip=skip, limit=limit, search=search, photographer_id=photographer_id
+    )
+    return AdminAlbumListResponse(
+        items=[album_to_admin_item(a) for a in albums],
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
+
+
+@router.patch(
+    "/albums/{album_id}/visibility",
+    response_model=AdminAlbumItem,
+    summary="Ocultar ou mostrar álbum na listagem pública (admin)",
+)
+def admin_patch_album_visibility(
+    album_id: UUID,
+    data: AdminAlbumVisibilityUpdate,
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Altera `visible_in_public_list` no álbum raiz (home e perfil público do fotógrafo).
+    Subálbuns não são alterados por aqui.
+    """
+    service = AlbumService(db)
+    try:
+        album = service.admin_set_public_visibility(album_id, data.visible_in_public_list)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return album_to_admin_item(album)
+
+
+@router.delete("/albums/{album_id}", status_code=204, summary="Excluir álbum (admin, exclusão lógica)")
+def admin_delete_album(
+    album_id: UUID,
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Soft delete do álbum e subálbuns diretos, independentemente do dono."""
+    service = AlbumService(db)
+    try:
+        service.admin_soft_delete_album(album_id)
+    except ValueError as e:
+        low = str(e).lower()
+        code = status.HTTP_404_NOT_FOUND if "não encontrado" in low else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(status_code=code, detail=str(e))
+    return None

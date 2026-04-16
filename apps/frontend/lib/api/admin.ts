@@ -180,3 +180,66 @@ export async function adminPatchStripeSettings(
     body: JSON.stringify(data),
   })
 }
+
+export interface AdminAlbumItem {
+  id: string
+  name: string
+  photographer_id: string
+  photographer_email: string
+  status: string
+  visible_in_public_list: boolean
+  parent_album_id: string | null
+  allows_subalbums: boolean
+  date: string
+}
+
+export interface AdminAlbumListResponse {
+  items: AdminAlbumItem[]
+  total: number
+  skip: number
+  limit: number
+}
+
+export async function adminListAlbums(options: {
+  skip?: number
+  limit?: number
+  search?: string
+  photographer_id?: string
+}): Promise<AdminAlbumListResponse> {
+  const params = new URLSearchParams()
+  if (options.skip !== undefined) params.append("skip", String(options.skip))
+  if (options.limit !== undefined) params.append("limit", String(options.limit))
+  if (options.search?.trim()) params.append("search", options.search.trim())
+  if (options.photographer_id) params.append("photographer_id", options.photographer_id)
+  const q = params.toString()
+  return adminFetch(`${ADMIN_API}/albums${q ? `?${q}` : ""}`)
+}
+
+export async function adminPatchAlbumVisibility(
+  albumId: string,
+  visible_in_public_list: boolean,
+): Promise<AdminAlbumItem> {
+  return adminFetch(`${ADMIN_API}/albums/${albumId}/visibility`, {
+    method: "PATCH",
+    body: JSON.stringify({ visible_in_public_list }),
+  })
+}
+
+export async function adminDeleteAlbum(albumId: string): Promise<void> {
+  const response = await fetch(`${ADMIN_API}/albums/${albumId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const data = await response.json()
+      errorMessage = data.detail || data.message || errorMessage
+    } catch {
+      // ignore
+    }
+    throw new Error(errorMessage)
+  }
+}

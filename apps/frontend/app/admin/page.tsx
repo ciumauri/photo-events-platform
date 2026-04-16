@@ -49,6 +49,7 @@ import {
   Camera,
   User,
   CreditCard,
+  FolderOpen,
 } from "lucide-react"
 import {
   adminListUsers,
@@ -57,11 +58,16 @@ import {
   adminGetStorageStats,
   adminGetStripeSettings,
   adminPatchStripeSettings,
+  adminListAlbums,
+  adminPatchAlbumVisibility,
+  adminDeleteAlbum,
   type AdminUser,
   type AdminStorageStats,
   type AdminUserRole,
   type AdminStripeSettings,
   type StripeMode,
+  type AdminAlbumItem,
+  type AdminAlbumListResponse,
 } from "@/lib/api/admin"
 import type { UserPlan } from "@/lib/types"
 
@@ -96,7 +102,7 @@ export default function AdminPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null)
   const [blockReasonOpen, setBlockReasonOpen] = useState<AdminUser | null>(null)
   const [blockReasonValue, setBlockReasonValue] = useState("")
-  const [activeTab, setActiveTab] = useState<"users" | "storage" | "stripe">("users")
+  const [activeTab, setActiveTab] = useState<"users" | "storage" | "albums" | "stripe">("users")
 
   const [stripeLoading, setStripeLoading] = useState(false)
   const [stripeSaving, setStripeSaving] = useState(false)
@@ -156,6 +162,29 @@ export default function AdminPage() {
     const t = setTimeout(() => setSearchEmailDebounced(searchEmail), 400)
     return () => clearTimeout(t)
   }, [searchEmail])
+
+  useEffect(() => {
+    const t = setTimeout(() => setAlbumSearchDebounced(albumSearch), 400)
+    return () => clearTimeout(t)
+  }, [albumSearch])
+
+  const loadAlbums = useCallback(async () => {
+    setAlbumsLoading(true)
+    try {
+      const res = await adminListAlbums({
+        skip: albumsSkip,
+        limit: albumsLimit,
+        search: albumSearchDebounced || undefined,
+      })
+      setAlbumsData(res)
+    } catch (err) {
+      toast.error("Erro ao carregar álbuns", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setAlbumsLoading(false)
+    }
+  }, [albumsSkip, albumsLimit, albumSearchDebounced])
 
   const loadStripeSettings = useCallback(async () => {
     setStripeLoading(true)
@@ -318,6 +347,16 @@ export default function AdminPage() {
     }
   }, [activeTab, loadStripeSettings])
 
+  useEffect(() => {
+    if (activeTab !== "albums") return
+    setAlbumsSkip(0)
+  }, [activeTab, albumSearchDebounced])
+
+  useEffect(() => {
+    if (activeTab !== "albums") return
+    void loadAlbums()
+  }, [activeTab, albumsSkip, loadAlbums])
+
   return (
     <ProtectedRoute allowedRoles={["ADMIN"]}>
       <div className="flex min-h-screen flex-col bg-background">
@@ -336,7 +375,7 @@ export default function AdminPage() {
 
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "users" | "storage" | "stripe")}
+            onValueChange={(v) => setActiveTab(v as "users" | "storage" | "albums" | "stripe")}
             className="space-y-6"
           >
             <TabsList className="bg-secondary flex-wrap h-auto gap-1 py-1">
@@ -347,6 +386,10 @@ export default function AdminPage() {
               <TabsTrigger value="storage" className="gap-2">
                 <HardDrive className="h-4 w-4" />
                 Armazenamento
+              </TabsTrigger>
+              <TabsTrigger value="albums" className="gap-2">
+                <FolderOpen className="h-4 w-4" />
+                Álbuns
               </TabsTrigger>
               <TabsTrigger value="stripe" className="gap-2">
                 <CreditCard className="h-4 w-4" />
@@ -663,6 +706,180 @@ export default function AdminPage() {
               )}
             </TabsContent>
 
+            <TabsContent value="albums" className="space-y-6">
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle>Álbuns de todos os utilizadores</CardTitle>
+                  <CardDescription>
+                    Excluir aplica exclusão lógica (LGPD). Ocultar remove o álbum da listagem pública (home e perfil
+                    do fotógrafo); só é permitido em álbuns raiz.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="flex-1 space-y-2">
+                      <Label htmlFor="album-search">Buscar por nome do álbum ou email do fotógrafo</Label>
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="album-search"
+                          type="search"
+                          placeholder="ex: Casamento ou foto@..."
+                          value={albumSearch}
+                          onChange={(e) => setAlbumSearch(e.target.value)}
+                          className="pl-9"
+                        />
+                      </div>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void loadAlbums()}>
+                      Atualizar
+                    </Button>
+                  </div>
+
+                  {albumsLoading ? (
+                    <div className="flex justify-center py-12">
+                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : albumsData ? (
+                    <>
+                      <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 rounded-md border border-border">
+                        <Table className="min-w-[720px]">
+                          <TableHeader>
+                            <TableRow className="border-border">
+                              <TableHead className="text-xs sm:text-sm">Álbum</TableHead>
+                              <TableHead className="text-xs sm:text-sm">Fotógrafo</TableHead>
+                              <TableHead className="text-xs sm:text-sm whitespace-nowrap">Data</TableHead>
+                              <TableHead className="text-xs sm:text-sm">Listagem</TableHead>
+                              <TableHead className="text-right text-xs sm:text-sm">Ações</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {albumsData.items.length === 0 ? (
+                              <TableRow>
+                                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                                  Nenhum álbum encontrado.
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              albumsData.items.map((album) => {
+                                const isRoot = !album.parent_album_id
+                                return (
+                                  <TableRow key={album.id} className="border-border">
+                                    <TableCell className="max-w-[200px]">
+                                      <p className="truncate font-medium text-sm" title={album.name}>
+                                        {album.name}
+                                      </p>
+                                      {!isRoot ? (
+                                        <Badge variant="outline" className="mt-1 text-[10px]">
+                                          Pasta
+                                        </Badge>
+                                      ) : null}
+                                    </TableCell>
+                                    <TableCell className="text-xs sm:text-sm text-muted-foreground truncate max-w-[180px]">
+                                      {album.photographer_email}
+                                    </TableCell>
+                                    <TableCell className="whitespace-nowrap text-xs sm:text-sm text-muted-foreground">
+                                      {formatDate(album.date)}
+                                    </TableCell>
+                                    <TableCell>
+                                      {isRoot ? (
+                                        album.visible_in_public_list ? (
+                                          <Badge variant="secondary">Visível</Badge>
+                                        ) : (
+                                          <Badge variant="outline">Oculto</Badge>
+                                        )
+                                      ) : (
+                                        <span className="text-xs text-muted-foreground">—</span>
+                                      )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      <div className="flex flex-wrap justify-end gap-1">
+                                        {isRoot ? (
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-8 text-xs"
+                                            disabled={!!albumActionLoading}
+                                            onClick={async () => {
+                                              setAlbumActionLoading(album.id)
+                                              try {
+                                                await adminPatchAlbumVisibility(
+                                                  album.id,
+                                                  !album.visible_in_public_list,
+                                                )
+                                                toast.success(
+                                                  album.visible_in_public_list
+                                                    ? "Álbum oculto da listagem pública"
+                                                    : "Álbum visível na listagem pública",
+                                                )
+                                                await loadAlbums()
+                                              } catch (err) {
+                                                toast.error("Erro ao atualizar visibilidade", {
+                                                  description:
+                                                    err instanceof Error ? err.message : "Tente novamente.",
+                                                })
+                                              } finally {
+                                                setAlbumActionLoading(null)
+                                              }
+                                            }}
+                                          >
+                                            {album.visible_in_public_list ? "Ocultar" : "Mostrar"}
+                                          </Button>
+                                        ) : null}
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                                          disabled={!!albumActionLoading}
+                                          onClick={() => setAlbumDeleteConfirm(album)}
+                                        >
+                                          <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                      </div>
+                                    </TableCell>
+                                  </TableRow>
+                                )
+                              })
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                      {albumsData.total > albumsLimit ? (
+                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                          <span>
+                            {albumsData.total} álbum(ns) · página {Math.floor(albumsSkip / albumsLimit) + 1} de{" "}
+                            {Math.max(1, Math.ceil(albumsData.total / albumsLimit))}
+                          </span>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setAlbumsSkip(Math.max(0, albumsSkip - albumsLimit))}
+                              disabled={albumsSkip === 0}
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                              Anterior
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setAlbumsSkip(albumsSkip + albumsLimit)}
+                              disabled={albumsSkip + albumsLimit >= albumsData.total}
+                            >
+                              Próxima
+                              <ChevronRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
             <TabsContent value="stripe" className="space-y-6">
               <Card className="border-border bg-card">
                 <CardHeader>
@@ -935,6 +1152,36 @@ export default function AdminPage() {
         cancelText="Cancelar"
         variant="destructive"
         onConfirm={() => { if (deleteConfirm) return handleDelete(deleteConfirm) }}
+      />
+
+      <ConfirmDialog
+        open={!!albumDeleteConfirm}
+        onOpenChange={(open) => !open && setAlbumDeleteConfirm(null)}
+        title="Excluir álbum"
+        description={
+          albumDeleteConfirm
+            ? `Exclusão lógica do álbum «${albumDeleteConfirm.name}» (${albumDeleteConfirm.photographer_email}). Subpastas diretas também serão marcadas como excluídas.`
+            : ""
+        }
+        confirmText="Excluir álbum"
+        cancelText="Cancelar"
+        variant="destructive"
+        onConfirm={async () => {
+          if (!albumDeleteConfirm) return
+          setAlbumActionLoading(albumDeleteConfirm.id)
+          try {
+            await adminDeleteAlbum(albumDeleteConfirm.id)
+            toast.success("Álbum excluído (exclusão lógica)")
+            setAlbumDeleteConfirm(null)
+            await loadAlbums()
+          } catch (err) {
+            toast.error("Erro ao excluir álbum", {
+              description: err instanceof Error ? err.message : "Tente novamente.",
+            })
+          } finally {
+            setAlbumActionLoading(null)
+          }
+        }}
       />
     </ProtectedRoute>
   )
