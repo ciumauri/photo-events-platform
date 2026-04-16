@@ -9,6 +9,7 @@ from app.models.wallet import (
     WalletTransaction,
     TransactionType,
 )
+from app.models.platform_stripe_settings import PlatformStripeSettings
 
 __all__ = [
     "Base",
@@ -25,4 +26,5 @@ __all__ = [
     "WalletAlbumBalance",
     "WalletTransaction",
     "TransactionType",
+    "PlatformStripeSettings",
 ]

@@ -1,8 +1,10 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import select, func, or_, and_
 from uuid import UUID
+
 from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
+from app.models.user import User
 
 
 def _photographer_slug(user) -> str | None:
@@ -134,6 +136,43 @@ class AlbumRepository:
         album.deleted_at = now
         self.db.add(album)
         self.db.commit()
+
+    def admin_list_albums(
+        self,
+        *,
+        skip: int = 0,
+        limit: int = 50,
+        search: str | None = None,
+        photographer_id: UUID | None = None,
+    ) -> tuple[list[Album], int]:
+        """Lista álbuns não apagados para o painel admin (nome ou email do fotógrafo)."""
+        filters = [Album.deleted_at.is_(None)]
+        if photographer_id is not None:
+            filters.append(Album.photographer_id == photographer_id)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            filters.append(or_(Album.name.ilike(term), User.email.ilike(term)))
+
+        base_join = Album.photographer_id == User.id
+        count_stmt = (
+            select(func.count(Album.id))
+            .select_from(Album)
+            .join(User, base_join)
+            .where(and_(*filters))
+        )
+        total = self.db.scalar(count_stmt) or 0
+
+        stmt = (
+            select(Album)
+            .options(joinedload(Album.photographer))
+            .join(User, base_join)
+            .where(and_(*filters))
+            .order_by(Album.date.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        rows = list(self.db.scalars(stmt).all())
+        return rows, int(total)
 
     def get_first_photo_thumbnail_path(self, album_id: UUID) -> str | None:
         """Retorna o thumbnail_path (ou watermark_path) da primeira foto com ficheiro público, por created_at."""

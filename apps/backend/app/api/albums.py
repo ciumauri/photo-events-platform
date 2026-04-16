@@ -147,7 +147,7 @@ def delete_album(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
-    """Exclui um álbum (exclusão lógica; apenas o fotógrafo dono)."""
+    """Exclui um álbum (exclusão lógica): fotógrafo dono ou administrador."""
     try:
         album_uuid = UUID(album_id)
     except ValueError:
@@ -157,7 +157,7 @@ def delete_album(
 
     service = AlbumService(db)
     try:
-        service.delete_album(album_uuid, current_user.id)
+        service.delete_album(album_uuid, current_user.id, actor_role=current_user.role)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     return None

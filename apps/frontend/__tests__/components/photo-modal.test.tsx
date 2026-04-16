@@ -1,8 +1,14 @@
+import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { PhotoModal } from '@/components/photo-modal';
+import { CartProvider } from '@/lib/contexts/cart-context';
 import type { Photo, Album } from '@/lib/types';
 import { toast } from '@/lib/utils/toast';
+
+function renderWithCart(ui: React.ReactElement) {
+  return render(ui, { wrapper: ({ children }) => <CartProvider>{children}</CartProvider> });
+}
 
 // Mock download photo API
 const mockDownloadPhoto = jest.fn();
@@ -64,27 +70,27 @@ describe('PhotoModal Component', () => {
   });
 
   it('renders modal when open', () => {
-    render(<PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} />);
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/original.jpg');
   });
 
   it('does not render when closed', () => {
-    render(<PhotoModal isOpen={false} photo={mockPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={false} photo={mockPhoto} onClose={() => {}} />);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('displays photo price when not purchased', () => {
-    render(<PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} />);
 
     expect(screen.getByText('R$ 15.50')).toBeInTheDocument();
   });
 
   it('shows purchased status when photo is bought', () => {
     const purchasedPhoto = { ...mockPhoto, isPurchased: true };
-    render(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
 
     expect(screen.getByText('Download')).toBeInTheDocument();
     expect(screen.queryByText('R$ 15.50')).not.toBeInTheDocument();
@@ -92,7 +98,7 @@ describe('PhotoModal Component', () => {
 
   it('handles close button click', () => {
     const onClose = jest.fn();
-    render(<PhotoModal isOpen={true} photo={mockPhoto} onClose={onClose} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={mockPhoto} onClose={onClose} />);
 
     const closeButton = screen.getByRole('button', { name: /fechar/i });
     fireEvent.click(closeButton);
@@ -102,7 +108,7 @@ describe('PhotoModal Component', () => {
 
   it('handles escape key press', () => {
     const onClose = jest.fn();
-    render(<PhotoModal isOpen={true} photo={mockPhoto} onClose={onClose} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={mockPhoto} onClose={onClose} />);
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -110,14 +116,14 @@ describe('PhotoModal Component', () => {
 
   it('shows download button for purchased photos', () => {
     const purchasedPhoto = { ...mockPhoto, isPurchased: true };
-    render(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
 
     expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
   });
 
   it('calls downloadPhoto when Download button is clicked', async () => {
     const purchasedPhoto = { ...mockPhoto, isPurchased: true };
-    render(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
 
     fireEvent.click(screen.getByRole('button', { name: /download/i }));
 
@@ -126,7 +132,7 @@ describe('PhotoModal Component', () => {
 
   it('shows add to cart button for unpurchased photos', () => {
     const onAddToCart = jest.fn();
-    render(
+    renderWithCart(
       <PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} onAddToCart={onAddToCart} />
     );
 
@@ -138,7 +144,7 @@ describe('PhotoModal Component', () => {
 
   it('prevents event propagation on modal content click', () => {
     const onClose = jest.fn();
-    render(<PhotoModal isOpen={true} photo={mockPhoto} onClose={onClose} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={mockPhoto} onClose={onClose} />);
 
     const modalContent = screen.getByRole('img').closest('div');
     if (modalContent) {
@@ -148,7 +154,7 @@ describe('PhotoModal Component', () => {
   });
 
   it('displays photo actions', () => {
-    render(<PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} />);
 
     expect(screen.getByRole('button', { name: /fechar/i })).toBeInTheDocument();
   });
@@ -156,7 +162,7 @@ describe('PhotoModal Component', () => {
   it('calls toast.error when download fails', async () => {
     mockDownloadPhoto.mockRejectedValueOnce(new Error('Erro de rede'));
     const purchasedPhoto = { ...mockPhoto, isPurchased: true };
-    render(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
+    renderWithCart(<PhotoModal isOpen={true} photo={purchasedPhoto} onClose={() => {}} />);
 
     fireEvent.click(screen.getByRole('button', { name: /download/i }));
 
@@ -167,7 +173,7 @@ describe('PhotoModal Component', () => {
 
   it('shows Download when album allows free download', () => {
     const albumFree = { ...mockAlbum, allowFreeDownload: true };
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -180,7 +186,7 @@ describe('PhotoModal Component', () => {
 
   it('shows Download when album pricePerPhoto is 0', () => {
     const albumZero = { ...mockAlbum, pricePerPhoto: 0 };
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={{ ...mockPhoto, price: 0 }}
@@ -192,7 +198,7 @@ describe('PhotoModal Component', () => {
   });
 
   it('shows isPurchasedView as Comprada and Download', () => {
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -206,7 +212,7 @@ describe('PhotoModal Component', () => {
 
   it('shows Remover do Carrinho when isInCart and calls onRemoveFromCart', () => {
     const onRemoveFromCart = jest.fn();
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -221,7 +227,7 @@ describe('PhotoModal Component', () => {
   });
 
   it('shows owner badge and Selecionar Fotos when isOwner', () => {
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -236,7 +242,7 @@ describe('PhotoModal Component', () => {
 
   it('calls onDelete when owner clicks Deletar Foto', () => {
     const onDelete = jest.fn();
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -250,7 +256,7 @@ describe('PhotoModal Component', () => {
   });
 
   it('enters multiSelect mode and shows selection count', () => {
-    const { container } = render(
+    const { container } = renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -268,7 +274,7 @@ describe('PhotoModal Component', () => {
 
   it('calls onDeleteMultiple when owner excludes selected in multiSelect', () => {
     const onDeleteMultiple = jest.fn();
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -286,7 +292,7 @@ describe('PhotoModal Component', () => {
   });
 
   it('cancels multiSelect and clears selection', () => {
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -301,7 +307,7 @@ describe('PhotoModal Component', () => {
 
   it('calls onImproveWithAI when owner with hasAiAccess clicks Melhorar com IA', () => {
     const onImproveWithAI = jest.fn();
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -317,7 +323,7 @@ describe('PhotoModal Component', () => {
   });
 
   it('does not show Melhorar com IA when not owner', () => {
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -329,9 +335,9 @@ describe('PhotoModal Component', () => {
     expect(screen.queryByRole('button', { name: /melhorar com ia/i })).not.toBeInTheDocument();
   });
 
-  it('shows Compartilhar when canDownload', () => {
+  it('mostra partilhar na barra superior quando canDownload', () => {
     const albumFree = { ...mockAlbum, allowFreeDownload: true };
-    render(
+    renderWithCart(
       <PhotoModal
         isOpen={true}
         photo={mockPhoto}
@@ -339,6 +345,40 @@ describe('PhotoModal Component', () => {
         album={albumFree}
       />
     );
-    expect(screen.getByRole('button', { name: /compartilhar/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /partilhar foto ou link/i })).toBeInTheDocument();
+  });
+
+  it('abre painel Partilhar com link e Copiar link', async () => {
+    const shareUrl = 'https://example.com/album/abc';
+    renderWithCart(
+      <PhotoModal
+        isOpen={true}
+        photo={mockPhoto}
+        onClose={() => {}}
+        album={mockAlbum}
+        sharePageUrl={shareUrl}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /partilhar foto ou link/i }));
+    expect(screen.getByRole('heading', { name: /^partilhar$/i })).toBeInTheDocument();
+    const urlField = screen.getByRole('textbox', { name: /url para partilhar/i });
+    expect(urlField).toHaveValue(shareUrl);
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(screen.getByRole('button', { name: /^copiar link$/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(shareUrl);
+      expect(toast.success).toHaveBeenCalled();
+    });
+  });
+
+  it('fecha o painel Partilhar com o segundo botão Fechar', () => {
+    renderWithCart(
+      <PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} sharePageUrl="https://x.test/a" />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /partilhar foto ou link/i }));
+    const closeShareButtons = screen.getAllByRole('button', { name: /^fechar$/i });
+    fireEvent.click(closeShareButtons[closeShareButtons.length - 1]);
+    expect(screen.queryByRole('heading', { name: /^partilhar$/i })).not.toBeInTheDocument();
   });
 });

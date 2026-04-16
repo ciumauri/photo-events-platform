@@ -11,12 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import {
   Calendar,
   Plus,
-  ArrowUpRight,
   LayoutDashboard,
   Loader2,
-  Pencil,
-  Upload,
-  Trash2,
   FolderPlus,
 } from 'lucide-react';
 import { fetchMyAlbums, deleteAlbum } from '@/lib/api';
@@ -36,6 +32,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { PhotographerAlbumCardFooter } from '@/components/photographer-album-card-footer';
 import { fetchAlbumCategoryOptions, getCategoryLabel } from '@/lib/album-categories';
 
 export default function MeusAlbunsPage() {
@@ -196,50 +193,14 @@ export default function MeusAlbunsPage() {
                     <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">
                       {new Date(album.date).toLocaleDateString('pt-BR')} — {album.location}
                     </p>
-                    <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-4">
-                      <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
-                        <Button variant="outline" size="sm" className="min-w-0 w-full cursor-pointer px-1" asChild>
-                          <Link href={`/album/${album.id}`} className="flex items-center justify-center gap-1">
-                            <ArrowUpRight className="h-4 w-4 shrink-0" />
-                            Ver
-                          </Link>
-                        </Button>
-                        <Button variant="outline" size="sm" className="min-w-0 w-full cursor-pointer px-1" onClick={() => setEditingAlbum(album)}>
-                          <Pencil className="h-4 w-4 shrink-0" />
-                          Editar
-                        </Button>
-                        {isFolderRoot ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="min-w-0 w-full cursor-not-allowed px-1 opacity-60"
-                            disabled
-                            title="Envie fotos apenas dentro de uma pasta"
-                          >
-                            <Upload className="h-4 w-4 shrink-0" />
-                            Enviar
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="min-w-0 w-full cursor-pointer px-1"
-                            onClick={() => setUploadAlbumId(album.id)}
-                          >
-                            <Upload className="h-4 w-4 shrink-0" />
-                            Enviar
-                          </Button>
-                        )}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="min-w-0 w-full cursor-pointer px-1 hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => setAlbumToDelete(album)}
-                        >
-                          <Trash2 className="h-4 w-4 shrink-0" />
-                          Excluir
-                        </Button>
-                      </div>
+                    <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-2">
+                      <PhotographerAlbumCardFooter
+                        albumId={album.id}
+                        isFolderRoot={isFolderRoot}
+                        onEdit={() => setEditingAlbum(album)}
+                        onUpload={() => setUploadAlbumId(album.id)}
+                        onDelete={() => setAlbumToDelete(album)}
+                      />
                       {isFolderRoot ? (
                         <Button
                           variant="secondary"

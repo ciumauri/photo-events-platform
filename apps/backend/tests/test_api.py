@@ -563,3 +563,93 @@ class TestAdminEndpoint:
         assert data["total_events"] >= 1
         assert data["total_photos"] >= 1
         assert isinstance(data["by_photographer"], list)
+
+    def test_get_stripe_settings_unauthorized(self, client):
+        response = client.get("/api/admin/stripe-settings")
+        assert response.status_code == 401
+
+    def test_get_stripe_settings_forbidden(self, client, sample_photographer_token):
+        response = client.get(
+            "/api/admin/stripe-settings",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 403
+
+    def test_get_stripe_settings_success(self, client, sample_admin_token):
+        response = client.get(
+            "/api/admin/stripe-settings",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["stripe_mode"] in ("live", "test")
+        assert "live_secret_configured" in data
+        assert "test_secret_configured" in data
+        assert "commission_tiers" in data
+        assert len(data["commission_tiers"]) >= 1
+
+    def test_patch_stripe_settings_success(self, client, sample_admin_token, db_session):
+        from app.models.platform_stripe_settings import PlatformStripeSettings
+        from app.core.secret_crypto import decrypt_secret
+
+        response = client.patch(
+            "/api/admin/stripe-settings",
+            json={
+                "stripe_mode": "test",
+                "stripe_test_publishable_key": "pk_test_abc",
+                "stripe_test_secret": "sk_test_secret123",
+                "stripe_live_publishable_key": "pk_live_xyz",
+            },
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["stripe_mode"] == "test"
+        assert data["stripe_test_publishable_key"] == "pk_test_abc"
+        assert data["stripe_live_publishable_key"] == "pk_live_xyz"
+        assert data["test_secret_configured"] is True
+
+        row = db_session.get(PlatformStripeSettings, 1)
+        assert row is not None
+        assert decrypt_secret(row.stripe_test_secret_encrypted) == "sk_test_secret123"
+
+    def test_list_albums_admin_success(self, client, sample_admin_token, sample_album):
+        response = client.get(
+            "/api/admin/albums",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] >= 1
+        assert any(item["id"] == str(sample_album.id) for item in data["items"])
+
+    def test_list_albums_admin_forbidden(self, client, sample_photographer_token):
+        response = client.get(
+            "/api/admin/albums",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 403
+
+    def test_admin_hide_album_visibility(self, client, sample_admin_token, sample_album):
+        assert sample_album.parent_album_id is None
+        response = client.patch(
+            f"/api/admin/albums/{sample_album.id}/visibility",
+            json={"visible_in_public_list": False},
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        assert response.json()["visible_in_public_list"] is False
+
+    def test_admin_delete_album_soft(self, client, sample_admin_token, sample_album, db_session):
+        from app.repositories.album_repository import AlbumRepository
+
+        response = client.delete(
+            f"/api/admin/albums/{sample_album.id}",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 204
+        repo = AlbumRepository(db_session)
+        gone = repo.get_by_id(sample_album.id)
+        assert gone is None
+        inc = repo.get_by_id_include_deleted(sample_album.id)
+        assert inc is not None and inc.deleted_at is not None

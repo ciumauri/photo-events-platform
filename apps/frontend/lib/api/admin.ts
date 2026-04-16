@@ -42,6 +42,36 @@ export interface AdminStorageStats {
   }>
 }
 
+export type StripeMode = "live" | "test"
+
+export interface AdminStripeCommissionTier {
+  sales_min_brl: number
+  sales_max_brl: number | null
+  platform_fee_percent: number
+}
+
+export interface AdminStripeSettings {
+  stripe_mode: StripeMode
+  stripe_live_publishable_key: string | null
+  stripe_test_publishable_key: string | null
+  live_secret_configured: boolean
+  test_secret_configured: boolean
+  live_webhook_secret_configured: boolean
+  test_webhook_secret_configured: boolean
+  commission_tiers: AdminStripeCommissionTier[]
+}
+
+export type AdminStripeSettingsPatch = {
+  stripe_mode?: StripeMode
+  stripe_live_publishable_key?: string | null
+  stripe_test_publishable_key?: string | null
+  stripe_live_secret?: string | null
+  stripe_test_secret?: string | null
+  stripe_live_webhook_secret?: string | null
+  stripe_test_webhook_secret?: string | null
+  commission_tiers?: AdminStripeCommissionTier[]
+}
+
 const ADMIN_API = `${API_BASE_URL}/api/admin`
 
 async function adminFetch(url: string, options: RequestInit = {}) {
@@ -136,4 +166,80 @@ export async function adminDeleteUser(userId: string): Promise<void> {
  */
 export async function adminGetStorageStats(): Promise<AdminStorageStats> {
   return adminFetch(`${ADMIN_API}/storage`)
+}
+
+export async function adminGetStripeSettings(): Promise<AdminStripeSettings> {
+  return adminFetch(`${ADMIN_API}/stripe-settings`)
+}
+
+export async function adminPatchStripeSettings(
+  data: AdminStripeSettingsPatch,
+): Promise<AdminStripeSettings> {
+  return adminFetch(`${ADMIN_API}/stripe-settings`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
+}
+
+export interface AdminAlbumItem {
+  id: string
+  name: string
+  photographer_id: string
+  photographer_email: string
+  status: string
+  visible_in_public_list: boolean
+  parent_album_id: string | null
+  allows_subalbums: boolean
+  date: string
+}
+
+export interface AdminAlbumListResponse {
+  items: AdminAlbumItem[]
+  total: number
+  skip: number
+  limit: number
+}
+
+export async function adminListAlbums(options: {
+  skip?: number
+  limit?: number
+  search?: string
+  photographer_id?: string
+}): Promise<AdminAlbumListResponse> {
+  const params = new URLSearchParams()
+  if (options.skip !== undefined) params.append("skip", String(options.skip))
+  if (options.limit !== undefined) params.append("limit", String(options.limit))
+  if (options.search?.trim()) params.append("search", options.search.trim())
+  if (options.photographer_id) params.append("photographer_id", options.photographer_id)
+  const q = params.toString()
+  return adminFetch(`${ADMIN_API}/albums${q ? `?${q}` : ""}`)
+}
+
+export async function adminPatchAlbumVisibility(
+  albumId: string,
+  visible_in_public_list: boolean,
+): Promise<AdminAlbumItem> {
+  return adminFetch(`${ADMIN_API}/albums/${albumId}/visibility`, {
+    method: "PATCH",
+    body: JSON.stringify({ visible_in_public_list }),
+  })
+}
+
+export async function adminDeleteAlbum(albumId: string): Promise<void> {
+  const response = await fetch(`${ADMIN_API}/albums/${albumId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const data = await response.json()
+      errorMessage = data.detail || data.message || errorMessage
+    } catch {
+      // ignore
+    }
+    throw new Error(errorMessage)
+  }
 }

@@ -3,6 +3,7 @@
  */
 
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
+import { coerceBooleanish } from "@/lib/utils"
 import { getAccessToken } from "./auth"
 import type { Album } from "../types"
 import {
@@ -136,6 +137,7 @@ function backendCategoryToSlug(backendCategory?: string | null): string {
 export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string): Album {
     const group = backendCategoryToSlug(apiAlbum.category)
     const slug = apiAlbum.category_slug?.trim()
+    const raw = apiAlbum as ApiAlbum & { allowFreeDownload?: unknown; allowProgressiveDiscount?: unknown }
     return {
         id: apiAlbum.id,
         name: apiAlbum.name,
@@ -150,8 +152,11 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         pricePerPhoto: apiAlbum.price_per_photo ? parseFloat(apiAlbum.price_per_photo) : 0,
         categoryGroup: group,
         category: slug || group,
-        allowFreeDownload: apiAlbum.allow_free_download ?? false,
-        allowProgressiveDiscount: apiAlbum.allow_progressive_discount ?? false,
+        allowFreeDownload:
+            coerceBooleanish(apiAlbum.allow_free_download) || coerceBooleanish(raw.allowFreeDownload),
+        allowProgressiveDiscount:
+            coerceBooleanish(apiAlbum.allow_progressive_discount) ||
+            coerceBooleanish(raw.allowProgressiveDiscount),
         parentAlbumId: apiAlbum.parent_album_id ?? null,
         allowsSubalbums: apiAlbum.allows_subalbums ?? false,
         subalbumCount: apiAlbum.subalbum_count ?? 0,

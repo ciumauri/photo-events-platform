@@ -109,16 +109,15 @@ describe('AlbumCard Component', () => {
     expect(screen.getByText(/2024/)).toBeInTheDocument();
   });
 
-  it('navega ao álbum com Enter ou Espaço no card', () => {
+  it('navega ao álbum com Enter ou Espaço na área da capa', () => {
     const mockPush = jest.fn();
     (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
-    const { container } = render(<AlbumCard album={mockAlbum} />);
-    const card = container.querySelector('[data-slot="card"][role="link"]');
-    expect(card).toBeTruthy();
-    fireEvent.keyDown(card!, { key: 'Enter' });
+    render(<AlbumCard album={mockAlbum} />);
+    const hit = screen.getByRole('link', { name: /abrir álbum:/i });
+    fireEvent.keyDown(hit, { key: 'Enter' });
     expect(mockPush).toHaveBeenCalledWith('/album/1');
     mockPush.mockClear();
-    fireEvent.keyDown(card!, { key: ' ' });
+    fireEvent.keyDown(hit, { key: ' ' });
     expect(mockPush).toHaveBeenCalledWith('/album/1');
   });
 

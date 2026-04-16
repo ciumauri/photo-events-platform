@@ -1022,6 +1022,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       <PhotoModal
         photo={viewingPhoto}
         isOpen={!!viewingPhoto}
+        sharePageUrl={albumShareUrl}
         onClose={() => setViewingPhoto(null)}
         onAddToCart={!isOwner && viewingPhoto && album ? () => handleAddToCart(viewingPhoto) : undefined}
         onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}

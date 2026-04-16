@@ -6,6 +6,7 @@ from app.repositories.album_repository import AlbumRepository
 from app.schemas.album import AlbumCreate, AlbumUpdate
 from app.models.album import Album, AlbumCategory
 from app.models.photo import Photo
+from app.models.user import UserRole
 from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
@@ -150,16 +151,57 @@ class AlbumService:
 
         return self.repository.update(album)
 
-    def delete_album(self, album_id: UUID, photographer_id: UUID) -> None:
-        """Exclusão lógica do álbum e subálbuns diretos (apenas o dono)."""
+    def delete_album(
+        self,
+        album_id: UUID,
+        photographer_id: UUID,
+        *,
+        actor_role: UserRole | None = None,
+    ) -> None:
+        """Exclusão lógica do álbum e subálbuns diretos (dono ou administrador)."""
         album = self.repository.get_by_id_include_deleted(album_id)
         if not album:
             raise ValueError("Álbum não encontrado")
-        if album.photographer_id != photographer_id:
+        is_admin = actor_role == UserRole.ADMIN
+        if not is_admin and album.photographer_id != photographer_id:
             raise ValueError("Álbum não pertence ao fotógrafo")
         if album.deleted_at is not None:
             raise ValueError("Álbum já foi excluído")
         self.repository.soft_delete_branch(album)
+
+    def admin_list_albums(
+        self,
+        *,
+        skip: int = 0,
+        limit: int = 50,
+        search: str | None = None,
+        photographer_id: UUID | None = None,
+    ) -> tuple[list[Album], int]:
+        return self.repository.admin_list_albums(
+            skip=skip, limit=limit, search=search, photographer_id=photographer_id
+        )
+
+    def admin_soft_delete_album(self, album_id: UUID) -> None:
+        """Exclusão lógica por administrador (qualquer fotógrafo)."""
+        album = self.repository.get_by_id_include_deleted(album_id)
+        if not album:
+            raise ValueError("Álbum não encontrado")
+        if album.deleted_at is not None:
+            raise ValueError("Álbum já foi excluído")
+        self.repository.soft_delete_branch(album)
+
+    def admin_set_public_visibility(self, album_id: UUID, visible: bool) -> Album:
+        """Ocultar / mostrar na listagem pública (só álbum raiz)."""
+        album = self.repository.get_by_id(album_id)
+        if not album:
+            raise ValueError("Álbum não encontrado")
+        if album.parent_album_id is not None:
+            raise ValueError(
+                "A visibilidade na listagem pública só pode ser alterada no álbum raiz. "
+                "Abra o álbum principal ou altere a pasta pelo contexto do pai."
+            )
+        album.visible_in_public_list = visible
+        return self.repository.update(album)
 
     def build_album_response_dict(self, album: Album, storage, photographer_slug: str | None) -> dict:
         """Campos comuns para AlbumResponse (inclui contagens e capa)."""

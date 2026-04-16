@@ -43,12 +43,15 @@ export function AlbumCard({ album }: AlbumCardProps) {
       onClick={handleCardClick}
       role="link"
       tabIndex={0}
+      aria-label={`Abrir álbum: ${album.name}`}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") handleCardClick()
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          handleCardClick()
+        }
       }}
     >
-      {/* Quadrado: largura ≈ altura */}
-      <div className="relative aspect-square w-full min-h-0 overflow-hidden">
+      <div className="relative aspect-square w-full min-h-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
         <AlbumCoverMedia
           src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
           alt={album.name}
@@ -61,7 +64,6 @@ export function AlbumCard({ album }: AlbumCardProps) {
           aria-hidden
         />
 
-        {/* Fotógrafo — pill claro, canto superior esquerdo (estilo concorrente) */}
         <Link
           href={`/${album.photographerSlug}`}
           onClick={(e) => e.stopPropagation()}
@@ -88,7 +90,6 @@ export function AlbumCard({ album }: AlbumCardProps) {
           </Badge>
         ) : null}
 
-        {/* Texto só visual: cliques passam para abrir o álbum (exceto link do fotógrafo) */}
         <div className="pointer-events-none absolute inset-0 z-2 flex flex-col p-5 sm:p-6">
           <div className="flex flex-1 flex-col justify-end">
             <h3 className="text-balance text-xl font-semibold leading-snug text-white sm:text-2xl sm:leading-9">
