@@ -142,8 +142,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       
       // Verificar se a foto realmente está no carrinho
       if (cart.some((item) => item.photo.id === photoId)) {
-        toast.success("Foto adicionada ao carrinho!", {
-          description: `R$ ${price.toFixed(2)} - ${albumName}`,
+        toast.success("Foto adicionada ao carrinho", {
+          description: `R$ ${price.toFixed(2)} · ${albumName}`,
+          duration: 8000,
+          position: "bottom-left",
+          action: {
+            label: "Ver carrinho",
+            onClick: () => setCartOpen(true),
+          },
         })
       }
       
