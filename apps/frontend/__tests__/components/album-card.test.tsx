@@ -103,23 +103,50 @@ describe('AlbumCard Component', () => {
     expect(mockPush).toHaveBeenCalledWith('/album/1');
   });
 
+  it('navega ao álbum ao clicar em Ver detalhes', () => {
+    const mockPush = jest.fn();
+    (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
+    render(<AlbumCard album={mockAlbum} />);
+    fireEvent.click(screen.getByRole('button', { name: /ver detalhes/i }));
+    expect(mockPush).toHaveBeenCalledWith('/album/1');
+  });
+
   it('formats date correctly', () => {
     render(<AlbumCard album={mockAlbum} />);
     // Verifica se a data formatada aparece (formato pode variar)
     expect(screen.getByText(/2024/)).toBeInTheDocument();
   });
 
-  it('navega ao álbum com Enter ou Espaço no card', () => {
+  it('navega ao álbum com Enter ou Espaço na área da capa', () => {
     const mockPush = jest.fn();
     (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
-    const { container } = render(<AlbumCard album={mockAlbum} />);
-    const card = container.querySelector('[data-slot="card"][role="link"]');
-    expect(card).toBeTruthy();
-    fireEvent.keyDown(card!, { key: 'Enter' });
+    render(<AlbumCard album={mockAlbum} />);
+    const hit = screen.getByRole('link', { name: /abrir álbum:/i });
+    fireEvent.keyDown(hit, { key: 'Enter' });
     expect(mockPush).toHaveBeenCalledWith('/album/1');
     mockPush.mockClear();
-    fireEvent.keyDown(card!, { key: ' ' });
+    fireEvent.keyDown(hit, { key: ' ' });
     expect(mockPush).toHaveBeenCalledWith('/album/1');
+  });
+
+  it('mostra editar, partilhar e excluir quando callbacks são passados', () => {
+    const onEdit = jest.fn();
+    const onShare = jest.fn();
+    const onDelete = jest.fn();
+    render(
+      <AlbumCard
+        album={mockAlbum}
+        onEditAlbum={onEdit}
+        onShareAlbum={onShare}
+        onDeleteAlbum={onDelete}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /editar álbum/i }));
+    fireEvent.click(screen.getByRole('button', { name: /partilhar álbum/i }));
+    fireEvent.click(screen.getByRole('button', { name: /excluir álbum/i }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onShare).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
   it('mostra badge do fotógrafo quando photographerBadgeUrl existe', () => {
