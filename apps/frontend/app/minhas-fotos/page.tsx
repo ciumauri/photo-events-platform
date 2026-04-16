@@ -17,7 +17,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Search, Download, ImageIcon, Calendar, Filter, Loader2 } from "lucide-react"
-import { fetchPurchasedPhotos, downloadPhoto } from "@/lib/api"
+import { fetchPurchasedPhotos, downloadPhoto, downloadPhotosAsZip } from "@/lib/api"
+import { getSiteUrl } from "@/lib/site-url"
+import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import { toast } from "@/lib/utils/toast"
 import type { Photo, Album } from "@/lib/types"
 import { Suspense } from "react"
@@ -82,6 +84,13 @@ export default function MyPhotosPage() {
     return allPhotos.findIndex((p) => p.id === viewingPhoto.id)
   }, [viewingPhoto, filteredPhotos])
 
+  const viewingRow = useMemo(() => {
+    if (!viewingPhoto) return null
+    return purchasedPhotos.find((p) => p.photo.id === viewingPhoto.id) ?? null
+  }, [viewingPhoto, purchasedPhotos])
+
+  const viewingAlbum = viewingRow?.album ?? null
+
   const handlePreviousPhoto = () => {
     const allPhotos = filteredPhotos.map((p) => p.photo)
     if (currentPhotoIndex > 0) {
@@ -100,26 +109,19 @@ export default function MyPhotosPage() {
     const list = filteredPhotos.length > 0 ? filteredPhotos : purchasedPhotos
     if (list.length === 0) return
     setIsDownloadingAll(true)
-    let ok = 0
-    for (const item of list) {
-      try {
-        await downloadPhoto(item.photo.id)
-        ok++
-      } catch (err) {
-        toast.error(`Falha ao baixar foto`, {
-          description: err instanceof Error ? err.message : undefined,
-        })
-      }
-      await new Promise((r) => setTimeout(r, 400))
-    }
-    if (ok === list.length) {
-      toast.success(`${ok} download(s) iniciado(s)`)
-    } else if (ok > 0) {
-      toast.error("Alguns downloads falharam", {
-        description: `${ok} de ${list.length}.`,
+    try {
+      await downloadPhotosAsZip(list.map((item) => item.photo.id))
+      toast.success("ZIP a descarregar", {
+        description: `${list.length} foto(s) num único ficheiro.`,
       })
+    } catch (err) {
+      toast.error("Não foi possível gerar o ZIP", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+        duration: 6000,
+      })
+    } finally {
+      setIsDownloadingAll(false)
     }
-    setIsDownloadingAll(false)
   }
 
   if (isLoading) {
@@ -306,6 +308,15 @@ export default function MyPhotosPage() {
           hasPrevious={currentPhotoIndex > 0}
           hasNext={currentPhotoIndex < filteredPhotos.length - 1}
           isPurchasedView
+          album={viewingAlbum}
+          sharePageUrl={
+            viewingPhoto && viewingAlbum && albumAllowsPublicAlbumSharePage(viewingAlbum)
+              ? `${getSiteUrl()}/album/${viewingAlbum.id}?foto=${viewingPhoto.id}`
+              : null
+          }
+          purchasedShareUsesExpiringLink={
+            !!viewingPhoto && !!viewingAlbum && !albumAllowsPublicAlbumSharePage(viewingAlbum)
+          }
         />
       </Suspense>
       </div>

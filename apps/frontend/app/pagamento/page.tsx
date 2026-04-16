@@ -11,9 +11,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2, Trash2 } from "lucide-react"
-import { fetchAlbumById, fetchPhotosByAlbumId, createOrder, createGuestOrder, downloadPhoto } from "@/lib/api"
+import {
+  fetchAlbumById,
+  fetchPhotosByAlbumId,
+  createOrder,
+  createGuestOrder,
+  downloadPhoto,
+  downloadPhotosAsZip,
+  createShareDownloadLink,
+} from "@/lib/api"
 import { getAccessToken } from "@/lib/api/auth"
 import { getSiteUrl } from "@/lib/site-url"
+import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
@@ -219,37 +228,41 @@ function PaymentContent() {
   const handleDownloadAll = async () => {
     if (!requireAuthForDownload()) return
     setIsDownloadingAll(true)
-    let success = 0
-    for (const item of cartItems) {
-      try {
-        await downloadPhoto(item.photo.id)
-        success++
-      } catch (err) {
-        toast.error(`Falha ao baixar foto #${item.photo.id.slice(0, 8)}…`, {
-          description: err instanceof Error ? err.message : undefined,
-        })
-      }
-      await new Promise((r) => setTimeout(r, 400))
-    }
-    if (success === cartItems.length) {
-      toast.success(`${success} download(s) iniciado(s)`)
-    } else if (success > 0) {
-      toast.error("Alguns downloads falharam", {
-        description: `${success} de ${cartItems.length}.`,
+    try {
+      await downloadPhotosAsZip(cartItems.map((item) => item.photo.id))
+      toast.success("ZIP a descarregar", {
+        description: `${cartItems.length} foto(s) num único ficheiro.`,
       })
-    } else if (cartItems.length > 0) {
-      toast.error("Não foi possível iniciar os downloads", {
-        description: "Verifique a sessão ou tente baixar uma foto de cada vez.",
+    } catch (err) {
+      toast.error("Não foi possível gerar o ZIP", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
         duration: 6000,
       })
+    } finally {
+      setIsDownloadingAll(false)
     }
-    setIsDownloadingAll(false)
   }
 
   const handleSharePhoto = async (item: { photo: Photo; album: Album }) => {
-    const url = `${getSiteUrl()}/album/${item.album.id}?foto=${item.photo.id}`
     const title = item.album.name
-    const text = `Foto em ${item.album.name}`
+    let url: string
+    let text: string
+    if (albumAllowsPublicAlbumSharePage(item.album)) {
+      url = `${getSiteUrl()}/album/${item.album.id}?foto=${item.photo.id}`
+      text = `Foto em ${item.album.name}`
+    } else {
+      try {
+        const res = await createShareDownloadLink([item.photo.id])
+        url = `${getSiteUrl()}/partilha-fotos?t=${encodeURIComponent(res.token)}`
+        const exp = new Date(res.expires_at)
+        text = `Descarregue a foto original (ZIP). O link expira em ${exp.toLocaleString("pt-PT")}.`
+      } catch (err) {
+        toast.error("Não foi possível gerar o link de partilha", {
+          description: err instanceof Error ? err.message : "Tente novamente.",
+        })
+        return
+      }
+    }
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({ title, text, url })
@@ -260,7 +273,11 @@ function PaymentContent() {
     }
     try {
       await navigator.clipboard.writeText(url)
-      toast.success("Link copiado", { description: "Cole onde quiser partilhar." })
+      toast.success("Link copiado", {
+        description: albumAllowsPublicAlbumSharePage(item.album)
+          ? "Cole onde quiser partilhar."
+          : "Válido só por algumas horas; quem abrir descarrega o ZIP.",
+      })
     } catch {
       toast.error("Não foi possível copiar o link")
     }

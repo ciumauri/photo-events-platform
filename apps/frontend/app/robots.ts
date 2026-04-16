@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
         "/meus-albuns",
         "/meus-eventos",
         "/minhas-fotos",
+        "/partilha-fotos",
         "/login",
         "/cadastro",
         "/auth/",

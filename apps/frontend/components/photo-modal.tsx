@@ -10,7 +10,8 @@ import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2, C
 import { cn, coerceBooleanish } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
-import { downloadPhoto } from "@/lib/api/photos"
+import { createShareDownloadLink, downloadPhoto } from "@/lib/api/photos"
+import { getSiteUrl } from "@/lib/site-url"
 import { toast } from "@/lib/utils/toast"
 import { useCart } from "@/lib/contexts/cart-context"
 
@@ -35,6 +36,8 @@ interface PhotoModalProps {
   hasAiAccess?: boolean // Se o usuário tem plano PRO ou superior
   /** URL da página (ex.: álbum) para partilhar / copiar link desta foto */
   sharePageUrl?: string | null
+  /** Álbum pago: gera link temporário para ZIP ao abrir o painel de partilha. */
+  purchasedShareUsesExpiringLink?: boolean
 }
 
 export function PhotoModal({
@@ -57,9 +60,13 @@ export function PhotoModal({
   onImproveWithAI,
   hasAiAccess = false,
   sharePageUrl = null,
+  purchasedShareUsesExpiringLink = false,
 }: PhotoModalProps) {
   const { setCartOpen, cartCount } = useCart()
   const [shareSheetOpen, setShareSheetOpen] = useState(false)
+  const [expiringShareUrl, setExpiringShareUrl] = useState<string | null>(null)
+  const [shareLinkLoading, setShareLinkLoading] = useState(false)
+  const [shareLinkError, setShareLinkError] = useState<string | null>(null)
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set())
   const [imageError, setImageError] = useState(false)
@@ -73,8 +80,41 @@ export function PhotoModal({
       setSelectedPhotos(new Set())
       setImageError(false)
       setImageSrc("/placeholder.svg")
+      setExpiringShareUrl(null)
+      setShareLinkLoading(false)
+      setShareLinkError(null)
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (!shareSheetOpen) {
+      setExpiringShareUrl(null)
+      setShareLinkError(null)
+      setShareLinkLoading(false)
+      return
+    }
+    if (!purchasedShareUsesExpiringLink || !photo) return
+    let cancelled = false
+    setShareLinkLoading(true)
+    setShareLinkError(null)
+    setExpiringShareUrl(null)
+    void createShareDownloadLink([photo.id])
+      .then((res) => {
+        const u = `${getSiteUrl()}/partilha-fotos?t=${encodeURIComponent(res.token)}`
+        if (!cancelled) setExpiringShareUrl(u)
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setShareLinkError(e instanceof Error ? e.message : "Erro ao gerar link.")
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setShareLinkLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [shareSheetOpen, purchasedShareUsesExpiringLink, photo?.id])
 
   useEffect(() => {
     if (!shareSheetOpen) return
@@ -143,6 +183,7 @@ export function PhotoModal({
 
   const resolveShareUrl = () => {
     if (sharePageUrl?.trim()) return sharePageUrl.trim()
+    if (purchasedShareUsesExpiringLink) return expiringShareUrl?.trim() ?? ""
     if (typeof window !== "undefined") return window.location.href
     return ""
   }
@@ -154,6 +195,9 @@ export function PhotoModal({
 
   const getShareMessage = () => {
     const url = getShareUrl()
+    if (purchasedShareUsesExpiringLink && url) {
+      return `Descarregue a foto original (ZIP). O link expira em algumas horas: ${url}`
+    }
     if (album?.name) {
       return `Veja as fotos do álbum «${album.name}»: ${url}`
     }
@@ -161,6 +205,14 @@ export function PhotoModal({
   }
 
   const handleCopyShareLink = async () => {
+    if (shareLinkLoading) {
+      toast.info("A gerar o link…", { description: "Aguarde um instante." })
+      return
+    }
+    if (shareLinkError) {
+      toast.error("Não foi possível copiar", { description: shareLinkError })
+      return
+    }
     const url = getShareUrl()
     if (!url) {
       toast.error("Não foi possível copiar", { description: "URL indisponível." })
@@ -511,10 +563,21 @@ export function PhotoModal({
                 </button>
               </div>
               <p className="mb-5 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-                Partilhe com os seus amigos usando o link abaixo ou pelas redes sociais.
+                {purchasedShareUsesExpiringLink
+                  ? "Este link permite que outra pessoa descarregue a foto original (ZIP) sem iniciar sessão. Expira ao fim de algumas horas."
+                  : "Partilhe com os seus amigos usando o link abaixo ou pelas redes sociais."}
               </p>
+              {shareLinkLoading ? (
+                <p className="mb-3 flex items-center justify-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+                  A gerar link seguro…
+                </p>
+              ) : null}
+              {shareLinkError ? (
+                <p className="mb-3 text-sm text-destructive">{shareLinkError}</p>
+              ) : null}
               <p className="mb-1.5 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-                Link da página:
+                {purchasedShareUsesExpiringLink ? "Link de download (temporário):" : "Link da página:"}
               </p>
               <Input
                 readOnly
@@ -526,6 +589,7 @@ export function PhotoModal({
               <Button
                 type="button"
                 className="h-11 w-full rounded-xl bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
+                disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
                 onClick={() => void handleCopyShareLink()}
               >
                 Copiar link
@@ -535,7 +599,8 @@ export function PhotoModal({
                 <button
                   type="button"
                   aria-label="Partilhar no WhatsApp"
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition-opacity hover:opacity-90 sm:h-14 sm:w-14"
+                  disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
+                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition-opacity hover:opacity-90 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-14"
                   onClick={openWhatsappShare}
                 >
                   <span className="sr-only">WhatsApp</span>
@@ -546,7 +611,8 @@ export function PhotoModal({
                 <button
                   type="button"
                   aria-label="Partilhar no Facebook"
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1877F2] text-white shadow-sm transition-opacity hover:opacity-90 sm:h-14 sm:w-14"
+                  disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
+                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1877F2] text-white shadow-sm transition-opacity hover:opacity-90 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-14"
                   onClick={openFacebookShare}
                 >
                   <span className="sr-only">Facebook</span>
@@ -557,7 +623,8 @@ export function PhotoModal({
                 <button
                   type="button"
                   aria-label="Partilhar no X"
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-white shadow-sm transition-opacity hover:opacity-90 sm:h-14 sm:w-14 dark:bg-white dark:text-neutral-900"
+                  disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
+                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-white shadow-sm transition-opacity hover:opacity-90 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-14 dark:bg-white dark:text-neutral-900"
                   onClick={openXShare}
                 >
                   <span className="sr-only">X</span>

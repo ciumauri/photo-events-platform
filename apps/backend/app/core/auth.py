@@ -4,6 +4,7 @@ Utilitários de autenticação: hash de senha e JWT
 
 from datetime import datetime, timedelta
 from typing import Optional
+from uuid import UUID
 from jose import JWTError, jwt
 import bcrypt
 
@@ -68,3 +69,18 @@ def decode_token(token: str) -> Optional[dict]:
         return payload
     except JWTError:
         return None
+
+
+def create_share_download_token(
+    buyer_id: UUID, photo_ids: list[UUID], expires_hours: int
+) -> tuple[str, datetime]:
+    """JWT de curta duração para descarregar ZIP das fotos partilhadas por quem comprou."""
+    expire = datetime.utcnow() + timedelta(hours=expires_hours)
+    to_encode = {
+        "sub": str(buyer_id),
+        "pids": [str(x) for x in photo_ids],
+        "exp": expire,
+        "type": "share_download",
+    }
+    encoded_jwt = jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+    return encoded_jwt, expire

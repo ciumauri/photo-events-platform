@@ -7,6 +7,9 @@ import {
   fetchPhotosByAlbumId,
   uploadPhoto,
   downloadPhoto,
+  downloadPhotosAsZip,
+  createShareDownloadLink,
+  downloadSharedPhotosZip,
   deletePhoto,
   type ApiPhoto,
 } from "@/lib/api/photos"
@@ -17,6 +20,9 @@ jest.mock("@/lib/api/config", () => ({
     photosByAlbum: (id: string) => `/api/photos/album/${id}`,
     photo: (id: string) => `/api/photos/${id}`,
     photoDownload: (id: string) => `/api/photos/${id}/download`,
+    photosDownloadZip: "/api/photos/download-zip",
+    photosShareDownloadLink: "/api/photos/share-download-link",
+    photosShareDownload: "/api/photos/share-download",
     uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
   },
 }))
@@ -25,6 +31,17 @@ const mockGetAccessToken = jest.fn()
 jest.mock("@/lib/api/auth", () => ({
   getAccessToken: () => mockGetAccessToken(),
 }))
+
+function stubUrlObjectApi() {
+  const prevCreate = window.URL.createObjectURL
+  const prevRevoke = window.URL.revokeObjectURL
+  window.URL.createObjectURL = jest.fn(() => "blob:http://localhost/mock") as typeof window.URL.createObjectURL
+  window.URL.revokeObjectURL = jest.fn() as typeof window.URL.revokeObjectURL
+  return () => {
+    window.URL.createObjectURL = prevCreate
+    window.URL.revokeObjectURL = prevRevoke
+  }
+}
 
 describe("lib/api/photos", () => {
   beforeEach(() => {
@@ -165,6 +182,7 @@ describe("lib/api/photos", () => {
 
   describe("downloadPhoto", () => {
     it("chama endpoint de download", async () => {
+      mockGetAccessToken.mockReturnValue("token")
       ;(global.fetch as jest.Mock)
         .mockResolvedValueOnce({
           ok: true,
@@ -182,6 +200,7 @@ describe("lib/api/photos", () => {
     })
 
     it("lança quando response não ok", async () => {
+      mockGetAccessToken.mockReturnValue("token")
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: false,
         statusText: "Forbidden",
@@ -191,11 +210,100 @@ describe("lib/api/photos", () => {
     })
 
     it("lança quando download_url não vem na resposta", async () => {
+      mockGetAccessToken.mockReturnValue("token")
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve({}),
       })
       await expect(downloadPhoto("p1")).rejects.toThrow("URL de download não retornada")
+    })
+  })
+
+  describe("downloadPhotosAsZip", () => {
+    it("POST zip e dispara download do blob", async () => {
+      const restoreUrl = stubUrlObjectApi()
+      mockGetAccessToken.mockReturnValue("token")
+      const zipBytes = new Uint8Array([80, 75, 3, 4]).buffer
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        blob: () => Promise.resolve(new Blob([zipBytes], { type: "application/zip" })),
+      })
+      const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+      try {
+        await downloadPhotosAsZip(["id-1", "id-2"])
+        expect(global.fetch).toHaveBeenCalledWith(
+          "http://test.api/api/photos/download-zip",
+          expect.objectContaining({
+            method: "POST",
+            body: JSON.stringify({ photo_ids: ["id-1", "id-2"] }),
+          }),
+        )
+        expect(clickSpy).toHaveBeenCalled()
+      } finally {
+        clickSpy.mockRestore()
+        restoreUrl()
+      }
+    })
+
+    it("lança quando resposta não ok", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad",
+        json: () => Promise.resolve({ detail: "ZIP recusado" }),
+      })
+      await expect(downloadPhotosAsZip(["a"])).rejects.toThrow("ZIP recusado")
+    })
+  })
+
+  describe("createShareDownloadLink", () => {
+    it("lança quando não autenticado", async () => {
+      mockGetAccessToken.mockReturnValue(null)
+      await expect(createShareDownloadLink(["p1"])).rejects.toThrow("sessão")
+    })
+
+    it("POST e devolve token", async () => {
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            token: "jwt-here",
+            expires_at: "2026-04-02T12:00:00Z",
+          }),
+      })
+      const r = await createShareDownloadLink(["p1", "p1"], 12)
+      expect(r.token).toBe("jwt-here")
+      expect(global.fetch).toHaveBeenCalledWith(
+        "http://test.api/api/photos/share-download-link",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ photo_ids: ["p1"], ttl_hours: 12 }),
+        }),
+      )
+    })
+  })
+
+  describe("downloadSharedPhotosZip", () => {
+    it("GET share-download e dispara download", async () => {
+      const restoreUrl = stubUrlObjectApi()
+      const zipBytes = new Uint8Array([80, 75, 3, 4]).buffer
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        blob: () => Promise.resolve(new Blob([zipBytes], { type: "application/zip" })),
+      })
+      const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+      try {
+        await downloadSharedPhotosZip("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake")
+        expect(global.fetch).toHaveBeenCalledWith(
+          expect.stringContaining("/api/photos/share-download?token="),
+          expect.objectContaining({ method: "GET" }),
+        )
+        expect(clickSpy).toHaveBeenCalled()
+      } finally {
+        clickSpy.mockRestore()
+        restoreUrl()
+      }
     })
   })
 

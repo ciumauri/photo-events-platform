@@ -1,5 +1,6 @@
-import { twMerge as twMergeFn } from 'tailwind-merge';
-import { clsx, type ClassValue } from 'clsx';
+import { twMerge as twMergeFn } from 'tailwind-merge'
+import { clsx, type ClassValue } from 'clsx'
+import type { Album } from './types'
 
 export function cn(...inputs: ClassValue[]) {
   return twMergeFn(clsx(inputs));
@@ -17,4 +18,14 @@ export function coerceBooleanish(value: unknown): boolean {
     return s === "true" || s === "1" || s === "yes" || s === "on"
   }
   return false
+}
+
+/** Álbum em que o link público da página do álbum já permite ver/descarregar sem compra. */
+export function albumAllowsPublicAlbumSharePage(album: Album): boolean {
+  const raw = album as Album & { allow_free_download?: unknown }
+  const allowFree =
+    coerceBooleanish(album.allowFreeDownload) || coerceBooleanish(raw.allow_free_download)
+  const price = album.pricePerPhoto ?? 0
+  const priceZero = price === 0 || Math.abs(Number(price)) < 1e-9
+  return allowFree || priceZero
 }
