@@ -37,15 +37,11 @@ import {
   DollarSign,
   TrendingUp,
   Plus,
-  ArrowUpRight,
   Wallet as WalletIcon,
   Clock,
   CheckCircle2,
-  Upload,
   Settings,
-  Pencil,
   Globe,
-  Trash2,
   FolderPlus,
 } from "lucide-react"
 import { fetchMyAlbums, deleteAlbum, fetchDashboardStats, fetchDashboardWallet, updateMySlug } from "@/lib/api"
@@ -58,6 +54,7 @@ import { PhotoUpload } from "@/components/photo-upload"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
+import { PhotographerAlbumCardFooter } from "@/components/photographer-album-card-footer"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -404,55 +401,14 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         )}
-                        <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-4">
-                          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
-                            <Button variant="outline" size="sm" className="min-w-0 w-full bg-transparent px-1 cursor-pointer" asChild>
-                              <Link href={`/album/${album.id}`} className="flex items-center justify-center gap-1">
-                                <ArrowUpRight className="h-4 w-4 shrink-0" />
-                                Ver
-                              </Link>
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="min-w-0 w-full bg-transparent px-1 cursor-pointer"
-                              onClick={() => setEditingAlbum(album)}
-                            >
-                              <Pencil className="h-4 w-4 shrink-0" />
-                              Editar
-                            </Button>
-                            {isFolderRoot ? (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="min-w-0 w-full bg-transparent px-1 shrink-0 cursor-not-allowed opacity-60"
-                                disabled
-                                title="Envie fotos apenas dentro de uma pasta"
-                              >
-                                <Upload className="h-4 w-4 shrink-0" />
-                                Enviar
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="min-w-0 w-full bg-transparent px-1 cursor-pointer"
-                                onClick={() => setUploadAlbumId(album.id)}
-                              >
-                                <Upload className="h-4 w-4 shrink-0" />
-                                Enviar
-                              </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="min-w-0 w-full bg-transparent px-1 cursor-pointer hover:bg-destructive/10 hover:text-destructive"
-                              onClick={() => setAlbumToDelete(album)}
-                            >
-                              <Trash2 className="h-4 w-4 shrink-0" />
-                              Excluir
-                            </Button>
-                          </div>
+                        <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-2">
+                          <PhotographerAlbumCardFooter
+                            albumId={album.id}
+                            isFolderRoot={isFolderRoot}
+                            onEdit={() => setEditingAlbum(album)}
+                            onUpload={() => setUploadAlbumId(album.id)}
+                            onDelete={() => setAlbumToDelete(album)}
+                          />
                           {isFolderRoot ? (
                             <Button
                               variant="secondary"

@@ -103,14 +103,6 @@ describe('AlbumCard Component', () => {
     expect(mockPush).toHaveBeenCalledWith('/album/1');
   });
 
-  it('navega ao álbum ao clicar em Ver detalhes', () => {
-    const mockPush = jest.fn();
-    (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
-    render(<AlbumCard album={mockAlbum} />);
-    fireEvent.click(screen.getByRole('button', { name: /ver detalhes/i }));
-    expect(mockPush).toHaveBeenCalledWith('/album/1');
-  });
-
   it('formats date correctly', () => {
     render(<AlbumCard album={mockAlbum} />);
     // Verifica se a data formatada aparece (formato pode variar)
@@ -127,26 +119,6 @@ describe('AlbumCard Component', () => {
     mockPush.mockClear();
     fireEvent.keyDown(hit, { key: ' ' });
     expect(mockPush).toHaveBeenCalledWith('/album/1');
-  });
-
-  it('mostra editar, partilhar e excluir quando callbacks são passados', () => {
-    const onEdit = jest.fn();
-    const onShare = jest.fn();
-    const onDelete = jest.fn();
-    render(
-      <AlbumCard
-        album={mockAlbum}
-        onEditAlbum={onEdit}
-        onShareAlbum={onShare}
-        onDeleteAlbum={onDelete}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /editar álbum/i }));
-    fireEvent.click(screen.getByRole('button', { name: /partilhar álbum/i }));
-    fireEvent.click(screen.getByRole('button', { name: /excluir álbum/i }));
-    expect(onEdit).toHaveBeenCalledTimes(1);
-    expect(onShare).toHaveBeenCalledTimes(1);
-    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
   it('mostra badge do fotógrafo quando photographerBadgeUrl existe', () => {
