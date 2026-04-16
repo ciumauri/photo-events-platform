@@ -179,6 +179,9 @@ export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUpl
  */
 export async function downloadPhoto(photoId: string): Promise<void> {
     const token = getAccessToken()
+    if (!token) {
+        throw new Error("É preciso iniciar sessão para baixar. Se comprou como convidado, use o mesmo e-mail na página de login.")
+    }
 
     try {
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photoDownload(photoId)}`, {
