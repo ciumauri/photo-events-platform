@@ -60,6 +60,7 @@ export const API_ENDPOINTS = {
   photoDownload: (id: string) => `/api/photos/${id}/download`,
   uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
   photosByAlbum: (albumId: string) => `/api/photos/album/${albumId}`,
+  photosPurchased: "/api/photos/purchased",
   orders: "/api/orders/",
   dashboardStats: "/api/dashboard/stats",
   dashboardWallet: "/api/dashboard/wallet",

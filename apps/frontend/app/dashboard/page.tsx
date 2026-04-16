@@ -50,7 +50,6 @@ import { AlbumCoverMedia } from "@/components/album-cover-media"
 import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2 } from "lucide-react"
-import { PhotoUpload } from "@/components/photo-upload"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
@@ -65,7 +64,6 @@ export default function DashboardPage() {
   const [isSavingSlug, setIsSavingSlug] = useState(false)
   const [slugError, setSlugError] = useState<string | null>(null)
   const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false)
-  const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null)
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
   const [albumToDelete, setAlbumToDelete] = useState<Album | null>(null)
   const [parentForSubalbum, setParentForSubalbum] = useState<{ id: string; name: string } | null>(null)
@@ -401,12 +399,11 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         )}
-                        <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-2">
+                        <div className="mt-auto flex w-full min-w-0 flex-col gap-3">
                           <PhotographerAlbumCardFooter
                             albumId={album.id}
-                            isFolderRoot={isFolderRoot}
+                            albumName={album.name}
                             onEdit={() => setEditingAlbum(album)}
-                            onUpload={() => setUploadAlbumId(album.id)}
                             onDelete={() => setAlbumToDelete(album)}
                           />
                           {isFolderRoot ? (
@@ -662,32 +659,6 @@ export default function DashboardPage() {
           }}
         />
 
-        {/* Upload Photos Dialog */}
-        <Dialog open={!!uploadAlbumId} onOpenChange={(open) => !open && setUploadAlbumId(null)}>
-          <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
-            <DialogHeader>
-              <DialogTitle>Enviar Fotos</DialogTitle>
-              <DialogDescription>
-                Selecione as fotos para enviar ao álbum
-              </DialogDescription>
-            </DialogHeader>
-            {uploadAlbumId && (
-              <PhotoUpload
-                albumId={uploadAlbumId}
-                onUploadSuccess={async () => {
-                  setUploadAlbumId(null)
-                  await loadAlbums()
-                  await loadDashboardData()
-                }}
-              />
-            )}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setUploadAlbumId(null)}>
-                Fechar
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
     </ProtectedRoute>
   )

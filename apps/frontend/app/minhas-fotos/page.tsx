@@ -16,33 +16,38 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, Download, ImageIcon, Calendar, Filter } from "lucide-react"
-import { fetchAlbums, fetchPhotosByAlbumId } from "@/lib/api"
+import { Search, Download, ImageIcon, Calendar, Filter, Loader2 } from "lucide-react"
+import { fetchPurchasedPhotos, downloadPhoto } from "@/lib/api"
+import { toast } from "@/lib/utils/toast"
 import type { Photo, Album } from "@/lib/types"
-import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import Loading from "./loading"
 
 export default function MyPhotosPage() {
-  const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedAlbum, setSelectedAlbum] = useState<string>("all")
   const [viewingPhoto, setViewingPhoto] = useState<Photo | null>(null)
   const [purchasedPhotos, setPurchasedPhotos] = useState<{ photo: Photo; album: Album }[]>([])
   const [albums, setAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false)
 
-  // Carregar fotos compradas (TODO: Implementar endpoint no backend)
   useEffect(() => {
     async function loadPurchasedPhotos() {
       try {
         setIsLoading(true)
-        // Por enquanto, não há endpoint para fotos compradas
-        // TODO: Implementar endpoint /api/photos/purchased
-        setPurchasedPhotos([])
-        setAlbums([])
+        const rows = await fetchPurchasedPhotos()
+        setPurchasedPhotos(rows)
+        const byId = new Map<string, Album>()
+        rows.forEach((r) => byId.set(r.album.id, r.album))
+        setAlbums(Array.from(byId.values()))
       } catch (error) {
         console.error("Error loading purchased photos:", error)
+        toast.error("Não foi possível carregar as fotos compradas", {
+          description: error instanceof Error ? error.message : "Tente novamente.",
+        })
+        setPurchasedPhotos([])
+        setAlbums([])
       } finally {
         setIsLoading(false)
       }
@@ -91,6 +96,45 @@ export default function MyPhotosPage() {
     }
   }
 
+  const handleDownloadAll = async () => {
+    const list = filteredPhotos.length > 0 ? filteredPhotos : purchasedPhotos
+    if (list.length === 0) return
+    setIsDownloadingAll(true)
+    let ok = 0
+    for (const item of list) {
+      try {
+        await downloadPhoto(item.photo.id)
+        ok++
+      } catch (err) {
+        toast.error(`Falha ao baixar foto`, {
+          description: err instanceof Error ? err.message : undefined,
+        })
+      }
+      await new Promise((r) => setTimeout(r, 400))
+    }
+    if (ok === list.length) {
+      toast.success(`${ok} download(s) iniciado(s)`)
+    } else if (ok > 0) {
+      toast.error("Alguns downloads falharam", {
+        description: `${ok} de ${list.length}.`,
+      })
+    }
+    setIsDownloadingAll(false)
+  }
+
+  if (isLoading) {
+    return (
+      <ProtectedRoute>
+        <div className="flex min-h-screen flex-col bg-background">
+          <Header />
+          <div className="flex flex-1 items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-brand" />
+          </div>
+        </div>
+      </ProtectedRoute>
+    )
+  }
+
   return (
     <ProtectedRoute>
       <div className="flex flex-col min-h-screen bg-background">
@@ -135,7 +179,18 @@ export default function MyPhotosPage() {
                 <Download className="h-5 w-5 text-brand" />
               </div>
               <div>
-                <Button size="sm" variant="outline">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isLoading || purchasedPhotos.length === 0 || isDownloadingAll}
+                  onClick={() => void handleDownloadAll()}
+                >
+                  {isDownloadingAll ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
                   Baixar Todas
                 </Button>
               </div>

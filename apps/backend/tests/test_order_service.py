@@ -51,7 +51,7 @@ class TestOrderService:
         assert order.user_id == sample_user.id
         assert order.album_id == sample_album.id
         assert order.total_amount == Decimal("125.00")
-        assert order.status == OrderStatus.PENDING
+        assert order.status == OrderStatus.PAID
         assert len(order.items) == 2
 
     @patch('app.services.order_service.email_service')

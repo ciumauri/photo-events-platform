@@ -11,7 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2, Trash2 } from "lucide-react"
-import { fetchAlbumById, fetchPhotosByAlbumId, createOrder, createGuestOrder } from "@/lib/api"
+import { fetchAlbumById, fetchPhotosByAlbumId, createOrder, createGuestOrder, downloadPhoto } from "@/lib/api"
+import { getSiteUrl } from "@/lib/site-url"
 import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
@@ -182,7 +183,7 @@ function PaymentContent() {
                 {cartItems.map((item) => (
                   <div
                     key={item.photo.id}
-                    className="group relative overflow-hidden rounded-lg border border-border"
+                    className="relative overflow-hidden rounded-lg border border-border"
                   >
                     <div className="relative aspect-square" onContextMenu={(e) => e.preventDefault()}>
                       <Image
