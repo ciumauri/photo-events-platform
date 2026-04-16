@@ -26,7 +26,8 @@ export interface Album {
   /** Foto do fotógrafo no pill do badge (URL assinada da API) */
   photographerBadgeUrl?: string | null
   totalPhotos: number
-  pricePerPhoto: number
+  /** Ausente quando a API envia `price_per_photo` null (não confundir com gratuito). */
+  pricePerPhoto?: number
   /** Slug da opção do catálogo (ex.: mountain-bike); exibido no card/form. */
   category: string
   /** Slug agregado para chips (corrida, festas, …) derivado do enum da API. */

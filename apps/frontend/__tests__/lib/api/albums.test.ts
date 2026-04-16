@@ -100,7 +100,7 @@ describe("lib/api/albums", () => {
       expect(result.photographerName).toBe("Fotógrafo")
       expect(result.photographerSlug).toBe("fotografo")
       expect(result.totalPhotos).toBe(0)
-      expect(result.pricePerPhoto).toBe(0)
+      expect(result.pricePerPhoto).toBeUndefined()
       expect(result.category).toBe("")
       expect(result.categoryGroup).toBe("")
       expect(result.allowFreeDownload).toBe(false)

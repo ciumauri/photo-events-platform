@@ -1,3 +1,4 @@
+from decimal import Decimal
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import select, func, or_, and_
 from uuid import UUID
@@ -192,3 +193,43 @@ class AlbumRepository:
             return None
         thumbnail_path, watermark_path = row
         return thumbnail_path or watermark_path
+
+
+_MAX_ANCESTOR_WALK = 24
+
+
+def album_chain_has_allow_free_download(db: Session, album: Album) -> bool:
+    """True se este álbum ou algum pai tiver o interruptor `allow_free_download` (subpastas)."""
+    repo = AlbumRepository(db)
+    current: Album | None = album
+    for _ in range(_MAX_ANCESTOR_WALK):
+        if current is None:
+            return False
+        if bool(current.allow_free_download):
+            return True
+        pid = getattr(current, "parent_album_id", None)
+        if pid is None:
+            return False
+        current = repo.get_by_id(pid)
+    return False
+
+
+def album_effective_public_original_download(db: Session, album: Album) -> bool:
+    """
+    True se visitante pode descarregar o original sem compra: interruptor liberado ou
+    preço 0 neste álbum ou em algum pai (ex.: política só definida no álbum raiz).
+    """
+    repo = AlbumRepository(db)
+    current: Album | None = album
+    for _ in range(_MAX_ANCESTOR_WALK):
+        if current is None:
+            return False
+        if bool(current.allow_free_download):
+            return True
+        if current.price_per_photo is not None and Decimal(str(current.price_per_photo)) == Decimal("0.00"):
+            return True
+        pid = getattr(current, "parent_album_id", None)
+        if pid is None:
+            return False
+        current = repo.get_by_id(pid)
+    return False

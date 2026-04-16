@@ -134,6 +134,15 @@ function backendCategoryToSlug(backendCategory?: string | null): string {
     throw new Error(`Enum de categoria desconhecido: ${backendCategory}`)
 }
 
+/** Preço explícito; null/undefined/vazio não viram 0 (evita mostrar download grátis sem o backend concordar). */
+export function parseOptionalPricePerPhoto(raw: unknown): number | undefined {
+    if (raw === null || raw === undefined) return undefined
+    const s = String(raw).trim()
+    if (s === "") return undefined
+    const n = parseFloat(s)
+    return Number.isFinite(n) ? n : undefined
+}
+
 export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string): Album {
     const group = backendCategoryToSlug(apiAlbum.category)
     const slug = apiAlbum.category_slug?.trim()
@@ -149,7 +158,10 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         photographerSlug: apiAlbum.photographer_slug ?? "fotografo",
         photographerBadgeUrl: apiAlbum.photographer_badge_url ?? null,
         totalPhotos: apiAlbum.total_photos || 0,
-        pricePerPhoto: apiAlbum.price_per_photo ? parseFloat(apiAlbum.price_per_photo) : 0,
+        ...(() => {
+            const p = parseOptionalPricePerPhoto(apiAlbum.price_per_photo)
+            return p === undefined ? {} : { pricePerPhoto: p }
+        })(),
         categoryGroup: group,
         category: slug || group,
         allowFreeDownload:

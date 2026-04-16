@@ -30,7 +30,7 @@ export interface PhotoUploadResponse {
 /**
  * Converte foto da API para o tipo do frontend
  */
-export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pricePerPhoto: number = 0): Photo {
+export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pricePerPhoto?: number): Photo {
     // Garantir que sempre temos uma URL válida para thumbnail
     // Se thumbnail_url for null/undefined, usar watermark_url como fallback
     let thumbnailUrl = apiPhoto.thumbnail_url ?? watermarkUrl ?? apiPhoto.watermark_url ?? "/placeholder.svg"
@@ -49,12 +49,15 @@ export function mapApiPhotoToPhoto(apiPhoto: ApiPhoto, watermarkUrl?: string, pr
         originalUrl = undefined
     }
 
+    const resolvedPrice =
+        typeof pricePerPhoto === "number" && Number.isFinite(pricePerPhoto) ? pricePerPhoto : 0
+
     return {
         id: apiPhoto.id,
         albumId: apiPhoto.album_id,
         thumbnailUrl,
         originalUrl,
-        price: pricePerPhoto,
+        price: resolvedPrice,
         isPurchased: false,
         ai_processed: apiPhoto.ai_processed,
         processingStatus: apiPhoto.processing_status,
@@ -94,7 +97,7 @@ export async function fetchPhotoOriginalImage(photoId: string): Promise<Blob> {
 /**
  * Busca fotos de um álbum
  */
-export async function fetchPhotosByAlbumId(albumId: string, pricePerPhoto: number = 0): Promise<Photo[]> {
+export async function fetchPhotosByAlbumId(albumId: string, pricePerPhoto?: number): Promise<Photo[]> {
     try {
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosByAlbum(albumId)}`, {
             method: "GET",

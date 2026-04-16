@@ -906,7 +906,9 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 </Badge>
                 {!isOwner && (
                   <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
-                    R$ {album.pricePerPhoto.toFixed(2)}/foto
+                    {typeof album.pricePerPhoto === "number" && Number.isFinite(album.pricePerPhoto)
+                      ? `R$ ${album.pricePerPhoto.toFixed(2)}/foto`
+                      : "Preço por definir/foto"}
                   </Badge>
                 )}
               </div>

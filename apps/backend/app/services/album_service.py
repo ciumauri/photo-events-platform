@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 from uuid import UUID
 
-from app.repositories.album_repository import AlbumRepository
+from app.repositories.album_repository import AlbumRepository, album_chain_has_allow_free_download
 from app.schemas.album import AlbumCreate, AlbumUpdate
 from app.models.album import Album, AlbumCategory
 from app.models.photo import Photo
@@ -222,7 +222,7 @@ class AlbumService:
             "category": album.category,
             "category_slug": getattr(album, "category_slug", None),
             "price_per_photo": album.price_per_photo,
-            "allow_free_download": album.allow_free_download,
+            "allow_free_download": album_chain_has_allow_free_download(self.db, album),
             "allow_progressive_discount": album.allow_progressive_discount,
             "allows_subalbums": getattr(album, "allows_subalbums", False) or False,
             "parent_album_id": getattr(album, "parent_album_id", None),
