@@ -4,7 +4,9 @@
 
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { getAccessToken } from "./auth"
-import type { Photo } from "../types"
+import type { Photo, Album } from "../types"
+import type { ApiAlbum } from "./albums"
+import { mapApiAlbumToAlbum } from "./albums"
 
 export interface ApiPhoto {
     id: string
@@ -225,6 +227,60 @@ export async function downloadPhoto(photoId: string): Promise<void> {
         console.error("Error downloading photo:", error)
         throw error
     }
+}
+
+export interface PurchasedPhotoRow {
+    photo: ApiPhoto
+    album: ApiAlbum
+}
+
+/**
+ * Lista fotos compradas pelo utilizador (GET /api/photos/purchased).
+ */
+export async function fetchPurchasedPhotos(): Promise<{ photo: Photo; album: Album }[]> {
+    const token = getAccessToken()
+    if (!token) {
+        throw new Error("Usuário não autenticado. Por favor, faça login novamente.")
+    }
+
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosPurchased}`, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+        },
+        cache: "no-store",
+    })
+
+    if (!response.ok) {
+        let detail = response.statusText
+        try {
+            const err = (await response.json()) as { detail?: string }
+            if (err.detail) detail = err.detail
+        } catch {
+            /* ignore */
+        }
+        throw new Error(detail)
+    }
+
+    const rows = (await response.json()) as PurchasedPhotoRow[]
+    if (!Array.isArray(rows)) {
+        return []
+    }
+
+    return rows.map((row) => {
+        const album = mapApiAlbumToAlbum(row.album)
+        const price = row.album.price_per_photo ? parseFloat(String(row.album.price_per_photo)) : 0
+        const photo = mapApiPhotoToPhoto(
+            row.photo,
+            row.photo.watermark_url ?? undefined,
+            price,
+        )
+        return {
+            photo: { ...photo, isPurchased: true },
+            album,
+        }
+    })
 }
 
 /**

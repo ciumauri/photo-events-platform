@@ -18,7 +18,10 @@ def create_order(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Cria um pedido para usuário autenticado
+    Cria um pedido para o utilizador autenticado.
+
+    Qualquer role (CLIENT, PHOTOGRAPHER, ADMIN) pode comprar fotos de qualquer
+    álbum de outro fotógrafo, desde que as fotos pertençam ao álbum do pedido.
     """
     service = OrderService(db)
     try:

@@ -3,6 +3,8 @@ from datetime import datetime
 from uuid import UUID
 from typing import Optional
 
+from app.schemas.album import AlbumResponse
+
 
 class PhotoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -31,3 +33,10 @@ class PhotoUploadResponse(BaseModel):
     created_at: datetime
     processing_status: str = "ready"
     celery_task_id: Optional[str] = None
+
+
+class PurchasedPhotoItem(BaseModel):
+    """Uma foto comprada pelo utilizador com metadados do álbum (Minhas Fotos)."""
+
+    photo: PhotoResponse
+    album: AlbumResponse

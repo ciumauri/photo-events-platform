@@ -78,18 +78,35 @@ class OrderService:
         order_data: OrderCreate,
         user_id: UUID
     ) -> Order:
-        """Cria um pedido para usuário autenticado"""
+        """
+        Cria um pedido para utilizador autenticado (qualquer role com conta).
+
+        Regra de negócio: CLIENT, PHOTOGRAPHER e ADMIN podem comprar fotos em
+        qualquer álbum (incluindo álbuns de outros fotógrafos). Não se restringe
+        a compra ao papel «cliente» nem ao dono do álbum.
+        """
         subtotal = sum(item.price for item in order_data.items)
         album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
-        allow_discount = album and getattr(album, "allow_progressive_discount", False)
+        if not album:
+            raise ValueError("Álbum não encontrado")
+
+        for item_data in order_data.items:
+            photo = self.db.query(Photo).filter(Photo.id == item_data.photo_id).first()
+            if not photo:
+                raise ValueError(f"Foto {item_data.photo_id} não encontrada")
+            if photo.album_id != order_data.album_id:
+                raise ValueError("Todas as fotos do pedido devem pertencer ao álbum indicado")
+
+        allow_discount = getattr(album, "allow_progressive_discount", False)
         total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
         
-        # Criar pedido
+        # Pedido como pago: o checkout actual confirma o pagamento na hora (simulado).
+        # Com gateway real, criar como PENDING e marcar PAID no webhook.
         order = Order(
             user_id=user_id,
             album_id=order_data.album_id,
             total_amount=total,
-            status=OrderStatus.PENDING,
+            status=OrderStatus.PAID,
             payment_provider=order_data.payment_provider
         )
         
@@ -128,29 +145,32 @@ class OrderService:
         
         subtotal = sum(item.price for item in order_data.items)
         album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
-        allow_discount = album and getattr(album, "allow_progressive_discount", False)
+        if not album:
+            raise ValueError("Álbum não encontrado")
+
+        for item_data in order_data.items:
+            photo = self.db.query(Photo).filter(Photo.id == item_data.photo_id).first()
+            if not photo:
+                raise ValueError(f"Foto {item_data.photo_id} não encontrada")
+            if photo.album_id != order_data.album_id:
+                raise ValueError("Todas as fotos do pedido devem pertencer ao álbum indicado")
+
+        allow_discount = getattr(album, "allow_progressive_discount", False)
         total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
         
-        # Criar pedido
         order = Order(
             user_id=user.id,
             customer_email=order_data.customer_email,
             album_id=order_data.album_id,
             total_amount=total,
-            status=OrderStatus.PENDING,
+            status=OrderStatus.PAID,
             payment_provider=order_data.payment_provider
         )
         
         self.db.add(order)
         self.db.flush()
         
-        # Criar itens do pedido
         for item_data in order_data.items:
-            # Verificar se a foto existe
-            photo = self.db.query(Photo).filter(Photo.id == item_data.photo_id).first()
-            if not photo:
-                raise ValueError(f"Foto {item_data.photo_id} não encontrada")
-            
             order_item = OrderItem(
                 order_id=order.id,
                 photo_id=item_data.photo_id,

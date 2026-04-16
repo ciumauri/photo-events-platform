@@ -56,7 +56,109 @@ class TestOrdersAPI:
         assert data["user_id"] == str(sample_user.id)
         assert data["album_id"] == str(sample_album.id)
         assert data["total_amount"] == "50.00"
-        assert data["status"] == "PENDING"
+        assert data["status"] == "PAID"
+
+    def test_create_order_photographer_buys_another_photographers_album(
+        self,
+        client,
+        db_session,
+        sample_photographer,
+        sample_photographer_token,
+    ):
+        """Fotógrafo autenticado pode comprar fotos de álbum de outro fotógrafo."""
+        other = User(
+            id=uuid4(),
+            email="seller@example.com",
+            password_hash="x",
+            role=UserRole.PHOTOGRAPHER,
+            slug="seller-ph",
+        )
+        db_session.add(other)
+        db_session.flush()
+        other_album = Album(
+            id=uuid4(),
+            photographer_id=other.id,
+            name="Album do Outro",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            price_per_photo=Decimal("25.00"),
+        )
+        db_session.add(other_album)
+        db_session.flush()
+        other_photo = Photo(
+            id=uuid4(),
+            album_id=other_album.id,
+            original_path="s3://bucket/o.jpg",
+            watermark_path="s3://bucket/o-wm.jpg",
+        )
+        db_session.add(other_photo)
+        db_session.commit()
+
+        response = client.post(
+            "/api/orders/",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+            json={
+                "album_id": str(other_album.id),
+                "items": [{"photo_id": str(other_photo.id), "price": "25.00"}],
+                "payment_provider": "PAGAR_ME",
+            },
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        data = response.json()
+        assert data["user_id"] == str(sample_photographer.id)
+        assert data["album_id"] == str(other_album.id)
+
+    def test_create_order_admin_buys_another_photographers_album(
+        self,
+        client,
+        db_session,
+        sample_admin,
+        sample_admin_token,
+    ):
+        """Admin autenticado pode comprar fotos de álbum de um fotógrafo."""
+        seller = User(
+            id=uuid4(),
+            email="seller2@example.com",
+            password_hash="x",
+            role=UserRole.PHOTOGRAPHER,
+            slug="seller-two",
+        )
+        db_session.add(seller)
+        db_session.flush()
+        seller_album = Album(
+            id=uuid4(),
+            photographer_id=seller.id,
+            name="Album Vendedor",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            price_per_photo=Decimal("15.00"),
+        )
+        db_session.add(seller_album)
+        db_session.flush()
+        seller_photo = Photo(
+            id=uuid4(),
+            album_id=seller_album.id,
+            original_path="s3://bucket/s2.jpg",
+            watermark_path="s3://bucket/s2-wm.jpg",
+        )
+        db_session.add(seller_photo)
+        db_session.commit()
+
+        response = client.post(
+            "/api/orders/",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+            json={
+                "album_id": str(seller_album.id),
+                "items": [{"photo_id": str(seller_photo.id), "price": "15.00"}],
+                "payment_provider": "PAGAR_ME",
+            },
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        data = response.json()
+        assert data["user_id"] == str(sample_admin.id)
+        assert data["album_id"] == str(seller_album.id)
 
     def test_create_order_unauthorized(self, client, sample_album):
         """Testa criação de pedido sem autenticação"""
@@ -112,7 +214,7 @@ class TestOrdersAPI:
         data = response.json()
         assert data["customer_email"] == "guest@example.com"
         assert data["total_amount"] == "50.00"
-        assert data["status"] == "PENDING"
+        assert data["status"] == "PAID"
 
     def test_create_guest_order_photo_not_found(self, client, sample_album):
         """Testa criação de pedido com foto inexistente"""

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
 
 from app.core.config import settings
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import and_
 from uuid import UUID
 from decimal import Decimal
@@ -11,13 +11,67 @@ import os
 from app.core.database import get_db
 from app.services.photo_service import PhotoService
 from app.services.storage_service import StorageService
-from app.schemas.photo import PhotoResponse, PhotoUploadResponse
+from app.schemas.photo import PhotoResponse, PhotoUploadResponse, PurchasedPhotoItem
+from app.schemas.album import AlbumResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User, UserPlan
 from app.models.photo import Photo, PhotoProcessingStatus
 from app.models.order import OrderItem, Order, OrderStatus
+from app.models.album import Album
+from app.services.album_service import AlbumService
+from app.repositories.album_repository import _photographer_slug
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
+
+
+def _photo_to_response(photo: Photo, storage: StorageService) -> PhotoResponse:
+    """Monta PhotoResponse com URLs pré-assinadas (mesma lógica que listagem por álbum)."""
+    watermark_url = None
+    thumbnail_url = None
+    if photo.watermark_path:
+        watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)
+    thumbnail_path = photo.thumbnail_path or photo.watermark_path
+    if thumbnail_path:
+        thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600)
+
+    if not watermark_url:
+        print(
+            f"ERRO: Falha ao gerar URL pré-assinada (watermark) para foto {photo.id}, path: {photo.watermark_path}"
+        )
+        watermark_url = None
+    elif not watermark_url.startswith("http"):
+        print(
+            f"ERRO: URL pré-assinada inválida (watermark) para foto {photo.id}: {watermark_url}"
+        )
+        watermark_url = None
+
+    if not thumbnail_url:
+        print(
+            f"ERRO: Falha ao gerar URL pré-assinada (thumbnail) para foto {photo.id}, path: {thumbnail_path}"
+        )
+        thumbnail_url = watermark_url
+    elif not thumbnail_url.startswith("http"):
+        print(
+            f"ERRO: URL pré-assinada inválida (thumbnail) para foto {photo.id}: {thumbnail_url}"
+        )
+        thumbnail_url = (
+            watermark_url if watermark_url and watermark_url.startswith("http") else None
+        )
+
+    return PhotoResponse(
+        id=photo.id,
+        album_id=photo.album_id,
+        original_path=photo.original_path,
+        watermark_path=photo.watermark_path,
+        thumbnail_path=photo.thumbnail_path,
+        watermark_url=watermark_url,
+        thumbnail_url=thumbnail_url,
+        ai_processed=photo.ai_processed or False,
+        processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
+        processing_error=getattr(photo, "processing_error", None),
+        celery_task_id=getattr(photo, "celery_task_id", None),
+        created_at=photo.created_at,
+    )
 
 
 def _photo_paths_ready(photo: Photo) -> bool:
@@ -135,61 +189,44 @@ def list_photos_by_album(
     storage = StorageService()
     photos = service.list_photos_by_album(album_id)
 
-    # Gerar URLs pré-assinadas para as fotos
-    # URLs pré-assinadas são obrigatórias para acesso (Tebi e AWS S3)
-    result = []
-    for photo in photos:
-        watermark_url = None
-        thumbnail_url = None
-        if photo.watermark_path:
-            watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)
-        thumbnail_path = photo.thumbnail_path or photo.watermark_path
-        if thumbnail_path:
-            thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600)
+    return [_photo_to_response(photo, storage) for photo in photos]
 
-        # Garantir que sempre temos URLs válidas - usar watermark_url como fallback se thumbnail_url falhar
-        if not watermark_url:
-            print(
-                f"ERRO: Falha ao gerar URL pré-assinada (watermark) para foto {photo.id}, path: {photo.watermark_path}"
-            )
-            watermark_url = None
-        elif not watermark_url.startswith("http"):
-            print(
-                f"ERRO: URL pré-assinada inválida (watermark) para foto {photo.id}: {watermark_url}"
-            )
-            watermark_url = None
 
-        if not thumbnail_url:
-            print(
-                f"ERRO: Falha ao gerar URL pré-assinada (thumbnail) para foto {photo.id}, path: {thumbnail_path}"
-            )
-            # Se thumbnail_url falhar, usar watermark_url como fallback
-            thumbnail_url = watermark_url
-        elif not thumbnail_url.startswith("http"):
-            print(
-                f"ERRO: URL pré-assinada inválida (thumbnail) para foto {photo.id}: {thumbnail_url}"
-            )
-            thumbnail_url = (
-                watermark_url if watermark_url and watermark_url.startswith("http") else None
-            )
+@router.get("/purchased", response_model=list[PurchasedPhotoItem])
+def list_purchased_photos(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Lista fotos compradas pelo utilizador autenticado (pedidos PAID).
+    Usado em Minhas Fotos.
+    """
+    storage = StorageService()
+    album_service = AlbumService(db)
 
-        result.append(
-            PhotoResponse(
-                id=photo.id,
-                album_id=photo.album_id,
-                original_path=photo.original_path,
-                watermark_path=photo.watermark_path,
-                thumbnail_path=photo.thumbnail_path,
-                watermark_url=watermark_url,
-                thumbnail_url=thumbnail_url,
-                ai_processed=photo.ai_processed or False,
-                processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
-                processing_error=getattr(photo, "processing_error", None),
-                celery_task_id=getattr(photo, "celery_task_id", None),
-                created_at=photo.created_at,
-            )
-        )
-    return result
+    rows = (
+        db.query(Photo, Album)
+        .join(OrderItem, OrderItem.photo_id == Photo.id)
+        .join(Order, Order.id == OrderItem.order_id)
+        .join(Album, Album.id == Photo.album_id)
+        .options(joinedload(Album.photographer))
+        .filter(Order.user_id == current_user.id, Order.status == OrderStatus.PAID)
+        .order_by(Order.created_at.desc())
+        .all()
+    )
+
+    seen: set[UUID] = set()
+    out: list[PurchasedPhotoItem] = []
+    for photo, album in rows:
+        if photo.id in seen:
+            continue
+        seen.add(photo.id)
+        photo_resp = _photo_to_response(photo, storage)
+        slug = _photographer_slug(album.photographer)
+        album_dict = album_service.build_album_response_dict(album, storage, slug)
+        album_resp = AlbumResponse(**album_dict)
+        out.append(PurchasedPhotoItem(photo=photo_resp, album=album_resp))
+    return out
 
 
 @router.get("/{photo_id}", response_model=PhotoResponse)
@@ -204,26 +241,7 @@ def get_photo(
     if not photo:
         raise HTTPException(status_code=404, detail="Foto não encontrada")
 
-    watermark_url = (
-        storage.get_presigned_url(photo.watermark_path, expiration=3600) if photo.watermark_path else None
-    )
-    thumbnail_path = photo.thumbnail_path or photo.watermark_path
-    thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600) if thumbnail_path else None
-
-    return PhotoResponse(
-        id=photo.id,
-        album_id=photo.album_id,
-        original_path=photo.original_path,
-        watermark_path=photo.watermark_path,
-        thumbnail_path=photo.thumbnail_path,
-        watermark_url=watermark_url,
-        thumbnail_url=thumbnail_url,
-        ai_processed=photo.ai_processed or False,
-        processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
-        processing_error=getattr(photo, "processing_error", None),
-        celery_task_id=getattr(photo, "celery_task_id", None),
-        created_at=photo.created_at,
-    )
+    return _photo_to_response(photo, storage)
 
 
 @router.get("/{photo_id}/image")

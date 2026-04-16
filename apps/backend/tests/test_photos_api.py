@@ -444,6 +444,59 @@ class TestPhotosAPI:
         assert "download_url" in data
 
     @patch("app.api.photos.StorageService")
+    def test_list_purchased_photos_success(
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
+    ):
+        """Lista fotos compradas (pedido PAID) para o utilizador autenticado."""
+        order = Order(
+            id=uuid4(),
+            user_id=sample_user.id,
+            album_id=sample_album.id,
+            total_amount=Decimal("50.00"),
+            status=OrderStatus.PAID,
+        )
+        db_session.add(order)
+        db_session.flush()
+
+        order_item = OrderItem(
+            id=uuid4(),
+            order_id=order.id,
+            photo_id=sample_photo.id,
+            price=Decimal("50.00"),
+        )
+        db_session.add(order_item)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.get_presigned_url.return_value = (
+            "https://presigned-url.com/watermark.jpg"
+        )
+        mock_storage.return_value = mock_storage_instance
+
+        token_data = {
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        }
+        token = create_access_token(token_data)
+
+        response = client.get(
+            "/api/photos/purchased",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert len(data) == 1
+        assert data[0]["photo"]["id"] == str(sample_photo.id)
+        assert data[0]["album"]["id"] == str(sample_album.id)
+
+    def test_list_purchased_photos_unauthorized(self, client):
+        """Sem token, /purchased deve retornar 401."""
+        response = client.get("/api/photos/purchased")
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @patch("app.api.photos.StorageService")
     def test_download_photo_denied_no_permission(
         self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
     ):
