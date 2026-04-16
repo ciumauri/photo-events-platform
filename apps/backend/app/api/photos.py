@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response, Query
 
 from app.core.config import settings
 from sqlalchemy.orm import Session, joinedload
@@ -6,14 +6,24 @@ from sqlalchemy import and_
 from uuid import UUID
 from decimal import Decimal
 from typing import Optional
+import io
 import os
+import zipfile
 
 from app.core.database import get_db
 from app.services.photo_service import PhotoService
 from app.services.storage_service import StorageService
-from app.schemas.photo import PhotoResponse, PhotoUploadResponse, PurchasedPhotoItem
+from app.schemas.photo import (
+    PhotoResponse,
+    PhotoUploadResponse,
+    PurchasedPhotoItem,
+    DownloadZipBody,
+    ShareDownloadLinkBody,
+    ShareDownloadLinkResponse,
+)
 from app.schemas.album import AlbumResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
+from app.core.auth import create_share_download_token, decode_token
 from app.models.user import User, UserPlan
 from app.models.photo import Photo, PhotoProcessingStatus
 from app.models.order import OrderItem, Order, OrderStatus
@@ -229,6 +239,216 @@ def list_purchased_photos(
     return out
 
 
+def _photo_download_allowed_for_buyer(
+    db: Session,
+    photo_id: UUID,
+    photo: Photo,
+    album: Album,
+    purchaser_id: Optional[UUID],
+) -> bool:
+    """Quem pode descarregar original: grátis/0€ para todos; caso contrário comprador PAID."""
+    if album.allow_free_download:
+        return True
+    if album.price_per_photo is not None and Decimal(str(album.price_per_photo)) == Decimal("0.00"):
+        return True
+    if purchaser_id:
+        purchased = (
+            db.query(OrderItem)
+            .join(Order)
+            .filter(
+                and_(
+                    OrderItem.photo_id == photo_id,
+                    Order.user_id == purchaser_id,
+                    Order.status == OrderStatus.PAID,
+                )
+            )
+            .first()
+        )
+        if purchased:
+            return True
+    return False
+
+
+def _photo_download_allowed(
+    db: Session,
+    photo_id: UUID,
+    photo: Photo,
+    album: Album,
+    current_user: Optional[User],
+) -> bool:
+    """Mesma regra que GET /photos/{id}/download (sem verificar paths ready)."""
+    pid = current_user.id if current_user else None
+    return _photo_download_allowed_for_buyer(db, photo_id, photo, album, pid)
+
+
+def _build_photos_zip_bytes(
+    db: Session,
+    unique_ids: list[UUID],
+    purchaser_id: Optional[UUID],
+) -> bytes:
+    """Monta ZIP em memória; `purchaser_id` é o comprador (ou None só para regras públicas grátis)."""
+    from app.repositories.album_repository import AlbumRepository
+
+    service = PhotoService(db)
+    storage = StorageService()
+    album_repo = AlbumRepository(db)
+
+    buf = io.BytesIO()
+    try:
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            for pid in unique_ids:
+                photo = service.get_photo(pid)
+                if not photo:
+                    raise HTTPException(status_code=404, detail=f"Foto não encontrada: {pid}")
+                album = album_repo.get_by_id(photo.album_id)
+                if not album:
+                    raise HTTPException(status_code=404, detail="Álbum não encontrado")
+
+                if not _photo_download_allowed_for_buyer(db, pid, photo, album, purchaser_id):
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Sem permissão para incluir a foto {pid} no ZIP.",
+                    )
+                if not _photo_paths_ready(photo):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Foto {pid} ainda em processamento. Aguarde até estar pronta.",
+                    )
+                if not photo.original_path:
+                    raise HTTPException(status_code=500, detail=f"Original em falta para {pid}")
+
+                try:
+                    raw = storage.download_file(photo.original_path)
+                except FileNotFoundError:
+                    raise HTTPException(status_code=404, detail=f"Arquivo não encontrado no storage: {pid}")
+
+                ext = os.path.splitext(photo.original_path or "")[1].lower() or ".jpg"
+                if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+                    ext = ".jpg"
+                arcname = f"foto-{photo.id}{ext}"
+                zf.writestr(arcname, raw)
+    except HTTPException:
+        raise
+    except zipfile.BadZipFile as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao criar ZIP: {e}") from e
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao montar ZIP: {str(e)}") from e
+
+    return buf.getvalue()
+
+
+@router.post("/download-zip")
+def download_photos_zip(
+    body: DownloadZipBody,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(OptionalUser),
+):
+    """
+    Descarrega várias fotos originais num único ficheiro ZIP (uma resposta HTTP).
+    Evita bloqueios do browser a múltiplos cliques programáticos em sequência.
+    """
+    unique_ids: list[UUID] = list(dict.fromkeys(body.photo_ids))
+    if len(unique_ids) > 100:
+        raise HTTPException(status_code=400, detail="Máximo de 100 fotos por ZIP.")
+
+    purchaser_id = current_user.id if current_user else None
+    data = _build_photos_zip_bytes(db, unique_ids, purchaser_id)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="registraae-fotos.zip"',
+            "Content-Length": str(len(data)),
+        },
+    )
+
+
+@router.post("/share-download-link", response_model=ShareDownloadLinkResponse)
+def create_share_download_link(
+    body: ShareDownloadLinkBody,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Gera um JWT de curta duração para terceiros descarregarem o ZIP das fotos indicadas
+    sem login, desde que o utilizador autenticado tenha direito a descarregar cada foto
+    (ex.: comprou com pedido PAID ou álbum grátis).
+    """
+    max_photos = settings.share_download_max_photos
+    unique_ids: list[UUID] = list(dict.fromkeys(body.photo_ids))
+    if len(unique_ids) > max_photos:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Máximo de {max_photos} fotos por link de partilha.",
+        )
+
+    default_h = settings.share_download_default_hours
+    max_h = settings.share_download_max_hours
+    ttl = body.ttl_hours if body.ttl_hours is not None else default_h
+    ttl = max(1, min(ttl, max_h))
+
+    service = PhotoService(db)
+    from app.repositories.album_repository import AlbumRepository
+
+    album_repo = AlbumRepository(db)
+    for pid in unique_ids:
+        photo = service.get_photo(pid)
+        if not photo:
+            raise HTTPException(status_code=404, detail=f"Foto não encontrada: {pid}")
+        album = album_repo.get_by_id(photo.album_id)
+        if not album:
+            raise HTTPException(status_code=404, detail="Álbum não encontrado")
+        if not _photo_download_allowed(db, pid, photo, album, current_user):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Sem permissão para partilhar a descarga da foto {pid}.",
+            )
+
+    token, expires_at = create_share_download_token(current_user.id, unique_ids, ttl)
+    return ShareDownloadLinkResponse(token=token, expires_at=expires_at)
+
+
+@router.get("/share-download")
+def download_shared_photos_zip(
+    token: str = Query(..., min_length=20),
+    db: Session = Depends(get_db),
+):
+    """Descarrega ZIP usando JWT emitido por POST /share-download-link (sem autenticação)."""
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "share_download":
+        raise HTTPException(status_code=403, detail="Link inválido ou expirado.")
+
+    sub = payload.get("sub")
+    pids_raw = payload.get("pids")
+    if not sub or not isinstance(pids_raw, list):
+        raise HTTPException(status_code=403, detail="Link inválido ou expirado.")
+
+    try:
+        buyer_id = UUID(str(sub))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=403, detail="Link inválido ou expirado.")
+
+    unique_ids: list[UUID] = []
+    for x in pids_raw:
+        try:
+            unique_ids.append(UUID(str(x)))
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=403, detail="Link inválido ou expirado.")
+
+    if not unique_ids:
+        raise HTTPException(status_code=400, detail="Nenhuma foto no link.")
+
+    data = _build_photos_zip_bytes(db, unique_ids, buyer_id)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="registraae-fotos-partilha.zip"',
+            "Content-Length": str(len(data)),
+        },
+    )
+
+
 @router.get("/{photo_id}", response_model=PhotoResponse)
 def get_photo(
     photo_id: UUID,
@@ -330,40 +550,7 @@ def download_photo(
     if not album:
         raise HTTPException(status_code=404, detail="Álbum não encontrado")
 
-    # Verificar se permite download gratuito
-    can_download = False
-
-    # 1. Verificar se álbum permite download gratuito
-    if album.allow_free_download:
-        can_download = True
-
-    # 2. Verificar se preço por foto é 0.00
-    elif album.price_per_photo is not None and Decimal(str(album.price_per_photo)) == Decimal(
-        "0.00"
-    ):
-        can_download = True
-
-    # 3. Verificar se usuário comprou a foto (se estiver autenticado)
-    elif current_user:
-        # Verificar se existe OrderItem com status PAID para esta foto e usuário
-        purchased = (
-            db.query(OrderItem)
-            .join(Order)
-            .filter(
-                and_(
-                    OrderItem.photo_id == photo_id,
-                    Order.user_id == current_user.id,
-                    Order.status == OrderStatus.PAID,
-                )
-            )
-            .first()
-        )
-
-        if purchased:
-            can_download = True
-
-    # Se não pode fazer download, retornar erro
-    if not can_download:
+    if not _photo_download_allowed(db, photo_id, photo, album, current_user):
         raise HTTPException(
             status_code=403,
             detail="Você não tem permissão para fazer download desta foto. Compre a foto ou verifique se o álbum permite download gratuito.",

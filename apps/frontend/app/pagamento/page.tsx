@@ -11,14 +11,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2, Trash2 } from "lucide-react"
-import { fetchAlbumById, fetchPhotosByAlbumId, createOrder, createGuestOrder, downloadPhoto } from "@/lib/api"
+import {
+  fetchAlbumById,
+  fetchPhotosByAlbumId,
+  createOrder,
+  createGuestOrder,
+  downloadPhoto,
+  downloadPhotosAsZip,
+  createShareDownloadLink,
+} from "@/lib/api"
+import { getAccessToken } from "@/lib/api/auth"
 import { getSiteUrl } from "@/lib/site-url"
+import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+
+/** Marca na sessão do browser que este carrinho já foi pago (para mostrar ecrã de sucesso após refresh). */
+const PAGAMENTO_OK_KEY = "registraae_pagamento_concluido"
 
 function PaymentContent() {
   const searchParams = useSearchParams()
@@ -31,6 +44,8 @@ function PaymentContent() {
   const [customerEmail, setCustomerEmail] = useState("")
   const [customerName, setCustomerName] = useState("")
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
+  const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false)
 
   useEffect(() => {
     async function loadCartItems() {
@@ -63,6 +78,26 @@ function PaymentContent() {
           .filter(Boolean) as { photo: Photo; album: Album }[]
 
         setCartItems(items)
+
+        // Restaurar ecrã "Pagamento confirmado" após F5 (token já pode existir antes do `user` hidratar)
+        try {
+          const raw = typeof window !== "undefined" ? sessionStorage.getItem(PAGAMENTO_OK_KEY) : null
+          if (raw && albumId) {
+            const parsed = JSON.parse(raw) as { albumId: string; photoIds: string[]; at: number }
+            const maxAge = 48 * 60 * 60 * 1000
+            if (Date.now() - (parsed.at || 0) > maxAge) {
+              sessionStorage.removeItem(PAGAMENTO_OK_KEY)
+            } else if (
+              parsed.albumId === albumId &&
+              parsed.photoIds.length === items.length &&
+              parsed.photoIds.every((id) => items.some((it) => it.photo.id === id))
+            ) {
+              setPaymentComplete(true)
+            }
+          }
+        } catch {
+          /* ignore */
+        }
       } catch (error) {
         console.error("Error loading cart items:", error)
         router.push("/")
@@ -137,6 +172,17 @@ function PaymentContent() {
 
       clearCart({ silent: true })
       setPaymentComplete(true)
+      try {
+        const photoIds = cartItems.map((i) => i.photo.id).sort()
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem(
+            PAGAMENTO_OK_KEY,
+            JSON.stringify({ albumId, photoIds, at: Date.now() }),
+          )
+        }
+      } catch {
+        /* ignore */
+      }
       toast.success("Pagamento confirmado!", {
         description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
         duration: 2000,
@@ -148,6 +194,92 @@ function PaymentContent() {
       })
     } finally {
       setIsProcessingPayment(false)
+    }
+  }
+
+  /** Usa token (fonte real do download), não só `user` — o contexto pode hidratar depois do clique. */
+  const requireAuthForDownload = (): boolean => {
+    if (!getAccessToken()) {
+      toast.error("É preciso iniciar sessão", {
+        description:
+          "Se comprou como convidado, entre com o e-mail usado na compra para baixar. As fotos ficam na sua conta.",
+        duration: 6000,
+      })
+      return false
+    }
+    return true
+  }
+
+  const handleDownloadPhoto = async (photoId: string) => {
+    if (!requireAuthForDownload()) return
+    setDownloadingPhotoId(photoId)
+    try {
+      await downloadPhoto(photoId)
+      toast.success("Download iniciado")
+    } catch (err) {
+      toast.error("Não foi possível baixar a foto", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setDownloadingPhotoId(null)
+    }
+  }
+
+  const handleDownloadAll = async () => {
+    if (!requireAuthForDownload()) return
+    setIsDownloadingAll(true)
+    try {
+      await downloadPhotosAsZip(cartItems.map((item) => item.photo.id))
+      toast.success("ZIP a descarregar", {
+        description: `${cartItems.length} foto(s) num único ficheiro.`,
+      })
+    } catch (err) {
+      toast.error("Não foi possível gerar o ZIP", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+        duration: 6000,
+      })
+    } finally {
+      setIsDownloadingAll(false)
+    }
+  }
+
+  const handleSharePhoto = async (item: { photo: Photo; album: Album }) => {
+    const title = item.album.name
+    let url: string
+    let text: string
+    if (albumAllowsPublicAlbumSharePage(item.album)) {
+      url = `${getSiteUrl()}/album/${item.album.id}?foto=${item.photo.id}`
+      text = `Foto em ${item.album.name}`
+    } else {
+      try {
+        const res = await createShareDownloadLink([item.photo.id])
+        url = `${getSiteUrl()}/partilha-fotos?t=${encodeURIComponent(res.token)}`
+        const exp = new Date(res.expires_at)
+        text = `Descarregue a foto original (ZIP). O link expira em ${exp.toLocaleString("pt-PT")}.`
+      } catch (err) {
+        toast.error("Não foi possível gerar o link de partilha", {
+          description: err instanceof Error ? err.message : "Tente novamente.",
+        })
+        return
+      }
+    }
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title, text, url })
+        return
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success("Link copiado", {
+        description: albumAllowsPublicAlbumSharePage(item.album)
+          ? "Cole onde quiser partilhar."
+          : "Válido só por algumas horas; quem abrir descarrega o ZIP.",
+      })
+    } catch {
+      toast.error("Não foi possível copiar o link")
     }
   }
 
@@ -195,19 +327,37 @@ function PaymentContent() {
                         onContextMenu={(e) => e.preventDefault()}
                         draggable={false}
                       />
-                      <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">
-                        <Button size="sm" variant="secondary">
-                          <Download className="mr-1 h-4 w-4" />
-                          Download
-                        </Button>
-                        <Button size="sm" variant="secondary">
-                          <Share2 className="h-4 w-4" />
-                        </Button>
-                      </div>
                     </div>
                     <div className="p-3">
                       <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
                       <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="min-w-28 flex-1"
+                          disabled={downloadingPhotoId === item.photo.id || isDownloadingAll}
+                          onClick={() => void handleDownloadPhoto(item.photo.id)}
+                        >
+                          {downloadingPhotoId === item.photo.id ? (
+                            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="mr-1 h-4 w-4" />
+                          )}
+                          Baixar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="min-w-28 flex-1 bg-transparent"
+                          onClick={() => void handleSharePhoto(item)}
+                        >
+                          <Share2 className="mr-1 h-4 w-4" />
+                          Partilhar
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -216,8 +366,17 @@ function PaymentContent() {
               <Separator className="my-6" />
 
               <div className="flex flex-col gap-3 sm:flex-row">
-                <Button className="flex-1">
-                  <Download className="mr-2 h-4 w-4" />
+                <Button
+                  type="button"
+                  className="flex-1"
+                  disabled={isDownloadingAll}
+                  onClick={() => void handleDownloadAll()}
+                >
+                  {isDownloadingAll ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
                   Baixar Todas ({cartItems.length})
                 </Button>
                 <Button variant="outline" asChild className="flex-1 bg-transparent">

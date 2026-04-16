@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from uuid import UUID
 from typing import Optional
@@ -40,3 +40,24 @@ class PurchasedPhotoItem(BaseModel):
 
     photo: PhotoResponse
     album: AlbumResponse
+
+
+class DownloadZipBody(BaseModel):
+    """Pedido de ZIP com várias fotos (mesmas regras que GET …/download por foto)."""
+
+    photo_ids: list[UUID] = Field(..., min_length=1, max_length=100)
+
+
+class ShareDownloadLinkBody(BaseModel):
+    """Pedido de link partilhável (JWT) para descarregar originais sem login até expirar."""
+
+    photo_ids: list[UUID] = Field(..., min_length=1)
+    ttl_hours: Optional[int] = Field(
+        default=None,
+        description="Validade em horas (omite para usar o valor por defeito do servidor).",
+    )
+
+
+class ShareDownloadLinkResponse(BaseModel):
+    token: str
+    expires_at: datetime

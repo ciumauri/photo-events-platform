@@ -229,6 +229,136 @@ export async function downloadPhoto(photoId: string): Promise<void> {
     }
 }
 
+/**
+ * Descarrega várias fotos num único ZIP (POST /api/photos/download-zip).
+ * Um só ficheiro evita o browser a bloquear vários downloads programáticos.
+ */
+export interface ShareDownloadLinkResult {
+  token: string
+  expires_at: string
+}
+
+/**
+ * Gera JWT para terceiros descarregarem ZIP sem login (válido algumas horas).
+ * Requer sessão; o servidor valida que o utilizador pode descarregar cada foto.
+ */
+export async function createShareDownloadLink(
+  photoIds: string[],
+  ttlHours?: number,
+): Promise<ShareDownloadLinkResult> {
+  const token = getAccessToken()
+  if (!token) {
+    throw new Error("É preciso iniciar sessão para gerar um link de partilha.")
+  }
+  const ids = [...new Set(photoIds.map((id) => id.trim()).filter(Boolean))]
+  if (ids.length === 0) {
+    throw new Error("Nenhuma foto selecionada")
+  }
+
+  const body: { photo_ids: string[]; ttl_hours?: number } = { photo_ids: ids }
+  if (ttlHours != null && Number.isFinite(ttlHours)) {
+    body.ttl_hours = ttlHours
+  }
+
+  const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosShareDownloadLink}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const errorData = (await response.json()) as { detail?: string }
+      if (errorData.detail) errorMessage = errorData.detail
+    } catch {
+      /* ignore */
+    }
+    throw new Error(errorMessage)
+  }
+
+  return (await response.json()) as ShareDownloadLinkResult
+}
+
+/**
+ * Descarrega ZIP usando token de partilha (GET sem Authorization).
+ */
+export async function downloadSharedPhotosZip(shareToken: string): Promise<void> {
+  const t = shareToken.trim()
+  if (!t) {
+    throw new Error("Token em falta")
+  }
+  const q = encodeURIComponent(t)
+  const response = await fetch(
+    `${API_BASE_URL}${API_ENDPOINTS.photosShareDownload}?token=${q}`,
+    { method: "GET" },
+  )
+
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const errorData = (await response.json()) as { detail?: string }
+      if (errorData.detail) errorMessage = errorData.detail
+    } catch {
+      /* ignore */
+    }
+    throw new Error(errorMessage)
+  }
+
+  const blob = await response.blob()
+  const blobUrl = window.URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = blobUrl
+  a.download = `registraae-fotos-partilha-${Date.now()}.zip`
+  a.style.display = "none"
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  window.URL.revokeObjectURL(blobUrl)
+}
+
+export async function downloadPhotosAsZip(photoIds: string[]): Promise<void> {
+  const token = getAccessToken()
+  const ids = [...new Set(photoIds.map((id) => id.trim()).filter(Boolean))]
+  if (ids.length === 0) {
+    throw new Error("Nenhuma foto selecionada")
+  }
+
+  const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosDownloadZip}`, {
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ photo_ids: ids }),
+  })
+
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const errorData = (await response.json()) as { detail?: string }
+      if (errorData.detail) errorMessage = errorData.detail
+    } catch {
+      /* ignore */
+    }
+    throw new Error(errorMessage)
+  }
+
+  const blob = await response.blob()
+  const blobUrl = window.URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = blobUrl
+  a.download = `registraae-fotos-${Date.now()}.zip`
+  a.style.display = "none"
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  window.URL.revokeObjectURL(blobUrl)
+}
+
 export interface PurchasedPhotoRow {
     photo: ApiPhoto
     album: ApiAlbum

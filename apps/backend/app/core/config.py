@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 1440  # 24 horas (era 30 minutos)
     refresh_token_expire_days: int = 30  # 30 dias (era 7 dias)
 
+    # Partilha de download (fotos pagas): link com JWT expira em horas
+    share_download_default_hours: int = 24
+    share_download_max_hours: int = 72
+    share_download_max_photos: int = 30
+
     # Storage de ficheiros — R2 como no tubequant (Manage R2 API Tokens).
     # STORAGE_PROVIDER: auto | r2 | s3_compatible | aws
     storage_provider: str = "auto"

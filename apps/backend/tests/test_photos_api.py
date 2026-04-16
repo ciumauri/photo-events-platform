@@ -497,6 +497,56 @@ class TestPhotosAPI:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     @patch("app.api.photos.StorageService")
+    def test_download_zip_purchased_photos(
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
+    ):
+        """POST /download-zip devolve um ZIP com fotos compradas."""
+        import zipfile
+        from io import BytesIO
+
+        order = Order(
+            id=uuid4(),
+            user_id=sample_user.id,
+            album_id=sample_album.id,
+            total_amount=Decimal("50.00"),
+            status=OrderStatus.PAID,
+        )
+        db_session.add(order)
+        db_session.flush()
+        order_item = OrderItem(
+            id=uuid4(),
+            order_id=order.id,
+            photo_id=sample_photo.id,
+            price=Decimal("50.00"),
+        )
+        db_session.add(order_item)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.download_file.return_value = b"\xff\xd8\xff\xe0fakejpeg"
+        mock_storage.return_value = mock_storage_instance
+
+        token_data = {
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        }
+        token = create_access_token(token_data)
+
+        response = client.post(
+            "/api/photos/download-zip",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"photo_ids": [str(sample_photo.id)]},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert "zip" in (response.headers.get("content-type") or "").lower()
+        zf = zipfile.ZipFile(BytesIO(response.content))
+        names = zf.namelist()
+        assert len(names) == 1
+        assert str(sample_photo.id) in names[0]
+
+    @patch("app.api.photos.StorageService")
     def test_download_photo_denied_no_permission(
         self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
     ):
@@ -564,3 +614,97 @@ class TestPhotosAPI:
             "erro" in response.json()["detail"].lower()
             or "error" in response.json()["detail"].lower()
         )
+
+    def test_share_download_link_unauthorized(self, client, sample_photo):
+        """POST /share-download-link exige autenticação."""
+        response = client.post(
+            "/api/photos/share-download-link",
+            json={"photo_ids": [str(sample_photo.id)]},
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @patch("app.api.photos.StorageService")
+    def test_share_download_link_forbidden_without_purchase(
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
+    ):
+        """Sem compra PAID, não pode gerar link de partilha em álbum pago."""
+        sample_album.allow_free_download = False
+        sample_album.price_per_photo = Decimal("10.00")
+        db_session.commit()
+
+        token_data = {
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        }
+        token = create_access_token(token_data)
+
+        response = client.post(
+            "/api/photos/share-download-link",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"photo_ids": [str(sample_photo.id)]},
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    @patch("app.api.photos.StorageService")
+    def test_share_download_zip_anonymous_with_valid_share_token(
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
+    ):
+        """Fluxo: comprador gera token; GET /share-download sem auth devolve ZIP."""
+        import zipfile
+        from io import BytesIO
+
+        sample_album.allow_free_download = False
+        sample_album.price_per_photo = Decimal("10.00")
+        db_session.commit()
+
+        order = Order(
+            id=uuid4(),
+            user_id=sample_user.id,
+            album_id=sample_album.id,
+            total_amount=Decimal("50.00"),
+            status=OrderStatus.PAID,
+        )
+        db_session.add(order)
+        db_session.flush()
+        order_item = OrderItem(
+            id=uuid4(),
+            order_id=order.id,
+            photo_id=sample_photo.id,
+            price=Decimal("50.00"),
+        )
+        db_session.add(order_item)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.download_file.return_value = b"\xff\xd8\xff\xe0fakejpeg"
+        mock_storage.return_value = mock_storage_instance
+
+        token_data = {
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        }
+        access = create_access_token(token_data)
+
+        r_link = client.post(
+            "/api/photos/share-download-link",
+            headers={"Authorization": f"Bearer {access}"},
+            json={"photo_ids": [str(sample_photo.id)]},
+        )
+        assert r_link.status_code == status.HTTP_200_OK
+        share_token = r_link.json()["token"]
+
+        r_zip = client.get("/api/photos/share-download", params={"token": share_token})
+        assert r_zip.status_code == status.HTTP_200_OK
+        assert "zip" in (r_zip.headers.get("content-type") or "").lower()
+        zf = zipfile.ZipFile(BytesIO(r_zip.content))
+        assert len(zf.namelist()) == 1
+
+    def test_share_download_invalid_token(self, client):
+        """Token inválido deve devolver 403."""
+        response = client.get(
+            "/api/photos/share-download",
+            params={"token": "not-a-valid-jwt-at-all"},
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
