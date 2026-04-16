@@ -358,7 +358,7 @@ function PaymentContent() {
                           onClick={() => void handleSharePhoto(item)}
                         >
                           <Share2 className="mr-1 h-4 w-4" />
-                          Partilhar
+                          Compartilhar
                         </Button>
                       </div>
                     </div>

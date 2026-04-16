@@ -34,6 +34,8 @@ export function Header() {
   const isLoggedIn = !!user
   const isPhotographer = user?.role === "PHOTOGRAPHER"
   const isAdmin = user?.role === "ADMIN"
+  /** Menu de perfil com tema e álbuns (fotógrafo e admin). */
+  const showPhotographerStyleProfile = isPhotographer || isAdmin
   const hasAiAccess = user?.plan != null && user.plan !== "FREE"
   const userName = user?.email?.split("@")[0] || ""
   const profileImageUrl = user?.badge_image_url || user?.avatar || undefined
@@ -172,7 +174,7 @@ export function Header() {
                     <p className="truncate font-medium">{userName}</p>
                   </div>
                 </div>
-                {isPhotographer ? (
+                {showPhotographerStyleProfile ? (
                   <>
                     <DropdownMenuSeparator />
                     <div className="flex items-center justify-between px-2 py-1.5">
@@ -226,10 +228,12 @@ export function Header() {
                   </DropdownMenuItem>
                 )}
 
-                <DropdownMenuItem onClick={() => setDeleteAccountOpen(true)}>
-                  <UserX className="mr-2 h-4 w-4" />
-                  Excluir minha conta
-                </DropdownMenuItem>
+                {!isAdmin && (
+                  <DropdownMenuItem onClick={() => setDeleteAccountOpen(true)}>
+                    <UserX className="mr-2 h-4 w-4" />
+                    Excluir minha conta
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   Sair
@@ -320,7 +324,7 @@ export function Header() {
               <CreditCard className="h-3.5 w-3.5 shrink-0" />
               Planos
             </Link>
-            {isPhotographer ? (
+            {showPhotographerStyleProfile ? (
               <>
                 <Link
                   href="/meus-albuns"

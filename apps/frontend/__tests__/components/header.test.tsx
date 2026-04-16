@@ -266,6 +266,50 @@ describe('Header Component - Cart Items', () => {
     expect(screen.getByText('Admin')).toBeInTheDocument();
   });
 
+  it('admin vê Tema escuro e Meus álbuns no dropdown do perfil', async () => {
+    const userEv = userEvent.setup();
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { email: 'admin@test.com', role: 'ADMIN' },
+      logout: jest.fn(),
+      isLoading: false,
+    });
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [],
+      cartOpen: false,
+      setCartOpen: jest.fn(),
+      cartCount: 0,
+      removeFromCart: jest.fn(),
+      cartTotal: 0,
+    });
+
+    render(<Header />);
+    await userEv.click(screen.getByText('A'));
+    expect(await screen.findByText('Tema escuro')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Meus álbuns/i })).toBeInTheDocument();
+  });
+
+  it('admin não vê Excluir minha conta no dropdown do perfil', async () => {
+    const userEv = userEvent.setup();
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { email: 'admin@test.com', role: 'ADMIN' },
+      logout: jest.fn(),
+      isLoading: false,
+    });
+    (useCart as jest.Mock).mockReturnValue({
+      cart: [],
+      cartOpen: false,
+      setCartOpen: jest.fn(),
+      cartCount: 0,
+      removeFromCart: jest.fn(),
+      cartTotal: 0,
+    });
+
+    render(<Header />);
+    await userEv.click(screen.getByText('A'));
+    expect(await screen.findByText('Tema escuro')).toBeInTheDocument();
+    expect(screen.queryByText('Excluir minha conta')).not.toBeInTheDocument();
+  });
+
   it('shows checkout button in sidebar when cart is open with items', () => {
     const mockSetCartOpen = jest.fn();
     (useCart as jest.Mock).mockReturnValue({
@@ -518,6 +562,8 @@ describe('Header Component - Mobile Menu', () => {
     fireEvent.click(toggleBtn);
 
     expect(screen.getAllByText('Admin').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Meus álbuns').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Dashboard').length).toBeGreaterThanOrEqual(1);
   });
 
   it('mobile menu shows Sair when logged in', () => {
