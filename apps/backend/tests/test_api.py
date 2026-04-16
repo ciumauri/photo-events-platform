@@ -563,3 +563,52 @@ class TestAdminEndpoint:
         assert data["total_events"] >= 1
         assert data["total_photos"] >= 1
         assert isinstance(data["by_photographer"], list)
+
+    def test_get_stripe_settings_unauthorized(self, client):
+        response = client.get("/api/admin/stripe-settings")
+        assert response.status_code == 401
+
+    def test_get_stripe_settings_forbidden(self, client, sample_photographer_token):
+        response = client.get(
+            "/api/admin/stripe-settings",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 403
+
+    def test_get_stripe_settings_success(self, client, sample_admin_token):
+        response = client.get(
+            "/api/admin/stripe-settings",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["stripe_mode"] in ("live", "test")
+        assert "live_secret_configured" in data
+        assert "test_secret_configured" in data
+        assert "commission_tiers" in data
+        assert len(data["commission_tiers"]) >= 1
+
+    def test_patch_stripe_settings_success(self, client, sample_admin_token, db_session):
+        from app.models.platform_stripe_settings import PlatformStripeSettings
+        from app.core.secret_crypto import decrypt_secret
+
+        response = client.patch(
+            "/api/admin/stripe-settings",
+            json={
+                "stripe_mode": "test",
+                "stripe_test_publishable_key": "pk_test_abc",
+                "stripe_test_secret": "sk_test_secret123",
+                "stripe_live_publishable_key": "pk_live_xyz",
+            },
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["stripe_mode"] == "test"
+        assert data["stripe_test_publishable_key"] == "pk_test_abc"
+        assert data["stripe_live_publishable_key"] == "pk_live_xyz"
+        assert data["test_secret_configured"] is True
+
+        row = db_session.get(PlatformStripeSettings, 1)
+        assert row is not None
+        assert decrypt_secret(row.stripe_test_secret_encrypted) == "sk_test_secret123"

@@ -16,6 +16,7 @@ import { toast } from "@/lib/utils/toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -47,15 +48,20 @@ import {
   Shield,
   Camera,
   User,
+  CreditCard,
 } from "lucide-react"
 import {
   adminListUsers,
   adminUpdateUserBlock,
   adminDeleteUser,
   adminGetStorageStats,
+  adminGetStripeSettings,
+  adminPatchStripeSettings,
   type AdminUser,
   type AdminStorageStats,
   type AdminUserRole,
+  type AdminStripeSettings,
+  type StripeMode,
 } from "@/lib/api/admin"
 import type { UserPlan } from "@/lib/types"
 
@@ -90,7 +96,36 @@ export default function AdminPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null)
   const [blockReasonOpen, setBlockReasonOpen] = useState<AdminUser | null>(null)
   const [blockReasonValue, setBlockReasonValue] = useState("")
-  const [activeTab, setActiveTab] = useState<"users" | "storage">("users")
+  const [activeTab, setActiveTab] = useState<"users" | "storage" | "stripe">("users")
+
+  const [stripeLoading, setStripeLoading] = useState(false)
+  const [stripeSaving, setStripeSaving] = useState(false)
+  const [stripeForm, setStripeForm] = useState<{
+    stripe_mode: StripeMode
+    stripe_live_publishable_key: string
+    stripe_test_publishable_key: string
+    stripe_live_secret: string
+    stripe_test_secret: string
+    stripe_live_webhook_secret: string
+    stripe_test_webhook_secret: string
+    commission_tiers_json: string
+  }>({
+    stripe_mode: "test",
+    stripe_live_publishable_key: "",
+    stripe_test_publishable_key: "",
+    stripe_live_secret: "",
+    stripe_test_secret: "",
+    stripe_live_webhook_secret: "",
+    stripe_test_webhook_secret: "",
+    commission_tiers_json: "[]",
+  })
+  const [stripeMeta, setStripeMeta] = useState<Pick<
+    AdminStripeSettings,
+    | "live_secret_configured"
+    | "test_secret_configured"
+    | "live_webhook_secret_configured"
+    | "test_webhook_secret_configured"
+  > | null>(null)
 
   const loadUsers = useCallback(async () => {
     setUsersLoading(true)
@@ -121,6 +156,72 @@ export default function AdminPage() {
     const t = setTimeout(() => setSearchEmailDebounced(searchEmail), 400)
     return () => clearTimeout(t)
   }, [searchEmail])
+
+  const loadStripeSettings = useCallback(async () => {
+    setStripeLoading(true)
+    try {
+      const data = await adminGetStripeSettings()
+      setStripeMeta({
+        live_secret_configured: data.live_secret_configured,
+        test_secret_configured: data.test_secret_configured,
+        live_webhook_secret_configured: data.live_webhook_secret_configured,
+        test_webhook_secret_configured: data.test_webhook_secret_configured,
+      })
+      setStripeForm({
+        stripe_mode: data.stripe_mode,
+        stripe_live_publishable_key: data.stripe_live_publishable_key ?? "",
+        stripe_test_publishable_key: data.stripe_test_publishable_key ?? "",
+        stripe_live_secret: "",
+        stripe_test_secret: "",
+        stripe_live_webhook_secret: "",
+        stripe_test_webhook_secret: "",
+        commission_tiers_json: JSON.stringify(data.commission_tiers ?? [], null, 2),
+      })
+    } catch (err) {
+      toast.error("Erro ao carregar Stripe", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setStripeLoading(false)
+    }
+  }, [])
+
+  const handleSaveStripeSettings = async () => {
+    let tiersParsed: AdminStripeSettings["commission_tiers"]
+    try {
+      tiersParsed = JSON.parse(stripeForm.commission_tiers_json) as AdminStripeSettings["commission_tiers"]
+      if (!Array.isArray(tiersParsed)) throw new Error("Faixas devem ser um array JSON.")
+    } catch {
+      toast.error("JSON de comissões inválido", {
+        description: "Corrija o formato das faixas (array de objetos).",
+      })
+      return
+    }
+    setStripeSaving(true)
+    try {
+      const body: Parameters<typeof adminPatchStripeSettings>[0] = {
+        stripe_mode: stripeForm.stripe_mode,
+        stripe_live_publishable_key: stripeForm.stripe_live_publishable_key.trim() || null,
+        stripe_test_publishable_key: stripeForm.stripe_test_publishable_key.trim() || null,
+        commission_tiers: tiersParsed,
+      }
+      if (stripeForm.stripe_live_secret.trim()) body.stripe_live_secret = stripeForm.stripe_live_secret.trim()
+      if (stripeForm.stripe_test_secret.trim()) body.stripe_test_secret = stripeForm.stripe_test_secret.trim()
+      if (stripeForm.stripe_live_webhook_secret.trim())
+        body.stripe_live_webhook_secret = stripeForm.stripe_live_webhook_secret.trim()
+      if (stripeForm.stripe_test_webhook_secret.trim())
+        body.stripe_test_webhook_secret = stripeForm.stripe_test_webhook_secret.trim()
+      await adminPatchStripeSettings(body)
+      toast.success("Configuração Stripe guardada")
+      await loadStripeSettings()
+    } catch (err) {
+      toast.error("Erro ao guardar Stripe", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setStripeSaving(false)
+    }
+  }
 
   const loadStorage = useCallback(async () => {
     setStorageLoading(true)
@@ -211,6 +312,12 @@ export default function AdminPage() {
     }
   }, [activeTab, storage, storageLoading, loadStorage])
 
+  useEffect(() => {
+    if (activeTab === "stripe") {
+      void loadStripeSettings()
+    }
+  }, [activeTab, loadStripeSettings])
+
   return (
     <ProtectedRoute allowedRoles={["ADMIN"]}>
       <div className="flex min-h-screen flex-col bg-background">
@@ -223,12 +330,16 @@ export default function AdminPage() {
               Painel Admin
             </h1>
             <p className="mt-1 text-muted-foreground">
-              Gerenciar usuários, bloqueios e ver estatísticas de armazenamento
+              Gerenciar usuários, bloqueios, armazenamento e integração Stripe (produção / sandbox).
             </p>
           </div>
 
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "users" | "storage")} className="space-y-6">
-            <TabsList className="bg-secondary">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as "users" | "storage" | "stripe")}
+            className="space-y-6"
+          >
+            <TabsList className="bg-secondary flex-wrap h-auto gap-1 py-1">
               <TabsTrigger value="users" className="gap-2">
                 <Users className="h-4 w-4" />
                 Usuários
@@ -236,6 +347,10 @@ export default function AdminPage() {
               <TabsTrigger value="storage" className="gap-2">
                 <HardDrive className="h-4 w-4" />
                 Armazenamento
+              </TabsTrigger>
+              <TabsTrigger value="stripe" className="gap-2">
+                <CreditCard className="h-4 w-4" />
+                Stripe
               </TabsTrigger>
             </TabsList>
 
@@ -546,6 +661,215 @@ export default function AdminPage() {
                   </CardContent>
                 </Card>
               )}
+            </TabsContent>
+
+            <TabsContent value="stripe" className="space-y-6">
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle>Stripe — chaves e ambiente</CardTitle>
+                  <CardDescription>
+                    Chaves de produção (<span className="font-mono text-xs">pk_live</span> /{" "}
+                    <span className="font-mono text-xs">sk_live</span>) e de sandbox (
+                    <span className="font-mono text-xs">pk_test</span> /{" "}
+                    <span className="font-mono text-xs">sk_test</span>). Os segredos são guardados cifrados na base
+                    (Fernet com a <span className="font-mono text-xs">SECRET_KEY</span> da API). Escolha qual ambiente
+                    está ativo para futuros pagamentos e Stripe Connect.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-8">
+                  {stripeLoading ? (
+                    <div className="flex justify-center py-12">
+                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-3">
+                        <Label className="text-base font-medium">Modo ativo (pagamentos)</Label>
+                        <p className="text-sm text-muted-foreground">
+                          Sandbox usa carteira de teste; Produção usa dados reais.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={stripeForm.stripe_mode === "live" ? "default" : "ghost"}
+                              className={
+                                stripeForm.stripe_mode === "live"
+                                  ? "bg-brand text-brand-foreground hover:bg-brand/90"
+                                  : ""
+                              }
+                              onClick={() => setStripeForm((s) => ({ ...s, stripe_mode: "live" }))}
+                            >
+                              Produção
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={stripeForm.stripe_mode === "test" ? "default" : "ghost"}
+                              className={
+                                stripeForm.stripe_mode === "test"
+                                  ? "bg-brand text-brand-foreground hover:bg-brand/90"
+                                  : ""
+                              }
+                              onClick={() => setStripeForm((s) => ({ ...s, stripe_mode: "test" }))}
+                            >
+                              Sandbox (teste)
+                            </Button>
+                          </div>
+                          <Badge variant="outline" className="font-mono text-xs">
+                            Ativo: {stripeForm.stripe_mode === "live" ? "live" : "test"}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-6 lg:grid-cols-2">
+                        <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+                          <h3 className="font-semibold">Produção</h3>
+                          <div className="space-y-2">
+                            <Label htmlFor="stripe-pk-live">Chave pública (publishable)</Label>
+                            <Input
+                              id="stripe-pk-live"
+                              className="font-mono text-xs sm:text-sm"
+                              autoComplete="off"
+                              value={stripeForm.stripe_live_publishable_key}
+                              onChange={(e) =>
+                                setStripeForm((s) => ({ ...s, stripe_live_publishable_key: e.target.value }))
+                              }
+                              placeholder="pk_live_..."
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <Label htmlFor="stripe-sk-live">Chave secreta (secret)</Label>
+                              {stripeMeta?.live_secret_configured ? (
+                                <Badge variant="secondary" className="text-xs">
+                                  configurada
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <Input
+                              id="stripe-sk-live"
+                              type="password"
+                              autoComplete="new-password"
+                              className="font-mono text-xs sm:text-sm"
+                              value={stripeForm.stripe_live_secret}
+                              onChange={(e) => setStripeForm((s) => ({ ...s, stripe_live_secret: e.target.value }))}
+                              placeholder="Deixe em branco para manter a atual"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <Label htmlFor="stripe-wh-live">Signing secret (webhook)</Label>
+                              {stripeMeta?.live_webhook_secret_configured ? (
+                                <Badge variant="secondary" className="text-xs">
+                                  configurado
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <Input
+                              id="stripe-wh-live"
+                              type="password"
+                              autoComplete="new-password"
+                              className="font-mono text-xs sm:text-sm"
+                              value={stripeForm.stripe_live_webhook_secret}
+                              onChange={(e) =>
+                                setStripeForm((s) => ({ ...s, stripe_live_webhook_secret: e.target.value }))
+                              }
+                              placeholder="whsec_... (opcional)"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-4 rounded-xl border border-dashed border-brand/40 bg-brand/5 p-4">
+                          <h3 className="font-semibold">Sandbox (teste)</h3>
+                          <div className="space-y-2">
+                            <Label htmlFor="stripe-pk-test">Chave pública (publishable)</Label>
+                            <Input
+                              id="stripe-pk-test"
+                              className="font-mono text-xs sm:text-sm"
+                              autoComplete="off"
+                              value={stripeForm.stripe_test_publishable_key}
+                              onChange={(e) =>
+                                setStripeForm((s) => ({ ...s, stripe_test_publishable_key: e.target.value }))
+                              }
+                              placeholder="pk_test_..."
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <Label htmlFor="stripe-sk-test">Chave secreta (secret)</Label>
+                              {stripeMeta?.test_secret_configured ? (
+                                <Badge variant="secondary" className="text-xs">
+                                  configurada
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <Input
+                              id="stripe-sk-test"
+                              type="password"
+                              autoComplete="new-password"
+                              className="font-mono text-xs sm:text-sm"
+                              value={stripeForm.stripe_test_secret}
+                              onChange={(e) => setStripeForm((s) => ({ ...s, stripe_test_secret: e.target.value }))}
+                              placeholder="sk_test_... (deixe em branco para manter)"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <Label htmlFor="stripe-wh-test">Signing secret (webhook)</Label>
+                              {stripeMeta?.test_webhook_secret_configured ? (
+                                <Badge variant="secondary" className="text-xs">
+                                  configurado
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <Input
+                              id="stripe-wh-test"
+                              type="password"
+                              autoComplete="new-password"
+                              className="font-mono text-xs sm:text-sm"
+                              value={stripeForm.stripe_test_webhook_secret}
+                              onChange={(e) =>
+                                setStripeForm((s) => ({ ...s, stripe_test_webhook_secret: e.target.value }))
+                              }
+                              placeholder="whsec_... (opcional)"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="stripe-tiers">Faixas de comissão da plataforma (JSON)</Label>
+                        <p className="text-sm text-muted-foreground">
+                          Volume de vendas acumulado do fotógrafo (BRL) e percentual retido pela plataforma. Ordene do
+                          menor volume para o maior; percentuais costumam descer quando as vendas sobem (ex.: 18% → 12%
+                          → 7%).
+                        </p>
+                        <Textarea
+                          id="stripe-tiers"
+                          className="min-h-[180px] font-mono text-xs sm:text-sm"
+                          value={stripeForm.commission_tiers_json}
+                          onChange={(e) =>
+                            setStripeForm((s) => ({ ...s, commission_tiers_json: e.target.value }))
+                          }
+                          spellCheck={false}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" onClick={() => void handleSaveStripeSettings()} disabled={stripeSaving}>
+                          {stripeSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                          Guardar configuração Stripe
+                        </Button>
+                        <Button type="button" variant="outline" onClick={() => void loadStripeSettings()}>
+                          Recarregar
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </main>

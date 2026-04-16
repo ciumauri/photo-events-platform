@@ -42,6 +42,36 @@ export interface AdminStorageStats {
   }>
 }
 
+export type StripeMode = "live" | "test"
+
+export interface AdminStripeCommissionTier {
+  sales_min_brl: number
+  sales_max_brl: number | null
+  platform_fee_percent: number
+}
+
+export interface AdminStripeSettings {
+  stripe_mode: StripeMode
+  stripe_live_publishable_key: string | null
+  stripe_test_publishable_key: string | null
+  live_secret_configured: boolean
+  test_secret_configured: boolean
+  live_webhook_secret_configured: boolean
+  test_webhook_secret_configured: boolean
+  commission_tiers: AdminStripeCommissionTier[]
+}
+
+export type AdminStripeSettingsPatch = {
+  stripe_mode?: StripeMode
+  stripe_live_publishable_key?: string | null
+  stripe_test_publishable_key?: string | null
+  stripe_live_secret?: string | null
+  stripe_test_secret?: string | null
+  stripe_live_webhook_secret?: string | null
+  stripe_test_webhook_secret?: string | null
+  commission_tiers?: AdminStripeCommissionTier[]
+}
+
 const ADMIN_API = `${API_BASE_URL}/api/admin`
 
 async function adminFetch(url: string, options: RequestInit = {}) {
@@ -136,4 +166,17 @@ export async function adminDeleteUser(userId: string): Promise<void> {
  */
 export async function adminGetStorageStats(): Promise<AdminStorageStats> {
   return adminFetch(`${ADMIN_API}/storage`)
+}
+
+export async function adminGetStripeSettings(): Promise<AdminStripeSettings> {
+  return adminFetch(`${ADMIN_API}/stripe-settings`)
+}
+
+export async function adminPatchStripeSettings(
+  data: AdminStripeSettingsPatch,
+): Promise<AdminStripeSettings> {
+  return adminFetch(`${ADMIN_API}/stripe-settings`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
 }

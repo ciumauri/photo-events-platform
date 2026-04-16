@@ -8,10 +8,12 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 
 from app.core.database import get_db
-from app.api.dependencies import get_current_user, require_role
+from app.api.dependencies import require_role
 from app.models.user import User
 from app.services.admin_service import AdminService
+from app.services.stripe_settings_service import StripeSettingsService
 from app.schemas.user import AdminUserResponse, AdminUserUpdate
+from app.schemas.admin_stripe import AdminStripeSettingsResponse, AdminStripeSettingsUpdate
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -123,3 +125,30 @@ def get_storage_stats(
     """
     service = AdminService(db)
     return service.get_storage_stats()
+
+
+@router.get(
+    "/stripe-settings",
+    response_model=AdminStripeSettingsResponse,
+    summary="Configuração Stripe (admin)",
+)
+def get_stripe_settings(
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Chaves públicas e metadados; segredos nunca são devolvidos em claro."""
+    return StripeSettingsService(db).get_public_response()
+
+
+@router.patch(
+    "/stripe-settings",
+    response_model=AdminStripeSettingsResponse,
+    summary="Atualizar configuração Stripe (admin)",
+)
+def patch_stripe_settings(
+    data: AdminStripeSettingsUpdate,
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Grava chaves live/test, modo ativo (produção vs sandbox) e faixas de comissão."""
+    return StripeSettingsService(db).update(data)
