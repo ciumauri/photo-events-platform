@@ -39,6 +39,20 @@ export interface OrderResponse {
   }>
 }
 
+export interface GuestOrderCheckoutResponse extends OrderResponse {
+  access_token: string
+  refresh_token: string
+  token_type: string
+  is_new_user: boolean
+  user: {
+    id: string
+    email: string
+    role: string
+    plan?: string | null
+    slug?: string | null
+  }
+}
+
 /**
  * Cria um pedido (requer autenticação)
  */
@@ -74,7 +88,7 @@ export async function createOrder(data: OrderCreate): Promise<OrderResponse> {
 /**
  * Cria um pedido como convidado (não requer autenticação)
  */
-export async function createGuestOrder(data: GuestOrderCreate): Promise<OrderResponse> {
+export async function createGuestOrder(data: GuestOrderCreate): Promise<GuestOrderCheckoutResponse> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/orders/guest`, {
       method: "POST",
@@ -89,7 +103,7 @@ export async function createGuestOrder(data: GuestOrderCreate): Promise<OrderRes
       throw new Error(error.detail || "Erro ao criar pedido")
     }
 
-    return await response.json()
+    return (await response.json()) as GuestOrderCheckoutResponse
   } catch (error) {
     console.error("Error creating guest order:", error)
     throw error

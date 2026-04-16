@@ -193,6 +193,18 @@ export function getAccessToken(): string | null {
   return localStorage.getItem("access_token")
 }
 
+/** Grava sessão após checkout convidado (mesmas chaves que login). */
+export function persistAuthSessionFromGuestCheckout(res: {
+  access_token: string
+  refresh_token: string
+  user: { id: string; email: string; role: string; plan?: string | null; slug?: string | null }
+}): void {
+  if (typeof window === "undefined") return
+  localStorage.setItem("access_token", res.access_token)
+  localStorage.setItem("refresh_token", res.refresh_token)
+  localStorage.setItem("user", JSON.stringify(res.user))
+}
+
 /**
  * Obtém usuário do localStorage
  */

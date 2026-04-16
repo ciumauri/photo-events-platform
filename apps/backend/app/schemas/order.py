@@ -49,3 +49,26 @@ class OrderResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class GuestSessionUser(BaseModel):
+    """Mesmo formato mínimo que /api/auth/login para o cliente persistir sessão."""
+
+    id: UUID
+    email: str
+    role: str
+    plan: Optional[str] = None
+    slug: Optional[str] = None
+
+
+class GuestOrderCheckoutResponse(OrderResponse):
+    """Resposta de checkout convidado: pedido + tokens para download imediato (pagou = liberou)."""
+
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    is_new_user: bool
+    user: GuestSessionUser
+
+    class Config:
+        from_attributes = True
