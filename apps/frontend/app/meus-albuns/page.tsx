@@ -20,17 +20,8 @@ import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
 import { AlbumCoverMedia } from '@/components/album-cover-media';
 import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
-import { PhotoUpload } from '@/components/photo-upload';
 import { AlbumFormDialog } from '@/components/album-form-dialog';
 import { PhotoAIModal } from '@/components/photo-ai/photo-ai-modal';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PhotographerAlbumCardFooter } from '@/components/photographer-album-card-footer';
 import { fetchAlbumCategoryOptions, getCategoryLabel } from '@/lib/album-categories';
@@ -41,7 +32,6 @@ export default function MeusAlbunsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateAlbumOpen, setIsCreateAlbumOpen] = useState(false);
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null);
-  const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null);
   const [photoAIModalOpen, setPhotoAIModalOpen] = useState(false);
   const [photoAIAlbumPhotos, setPhotoAIAlbumPhotos] = useState<any[]>([]);
   const [currentAlbum, setCurrentAlbum] = useState<Album | null>(null);
@@ -111,10 +101,10 @@ export default function MeusAlbunsPage() {
                 Meus álbuns
               </h1>
               <p className="mt-1 text-muted-foreground">
-                Sua página. Crie, edite e envie fotos dos seus álbuns.
+                Sua página. Crie e edite álbuns; envie fotos ao abrir cada álbum.
               </p>
               <p className="mt-1 max-w-xl text-xs text-muted-foreground">
-                Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar, editar ou enviar fotos nelas.
+                Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar pastas ou carregar fotos dentro de cada pasta.
               </p>
             </div>
             <div className="flex gap-2">
@@ -193,12 +183,11 @@ export default function MeusAlbunsPage() {
                     <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">
                       {new Date(album.date).toLocaleDateString('pt-BR')} — {album.location}
                     </p>
-                    <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-2">
+                    <div className="mt-auto flex w-full min-w-0 flex-col gap-3">
                       <PhotographerAlbumCardFooter
                         albumId={album.id}
-                        isFolderRoot={isFolderRoot}
+                        albumName={album.name}
                         onEdit={() => setEditingAlbum(album)}
-                        onUpload={() => setUploadAlbumId(album.id)}
                         onDelete={() => setAlbumToDelete(album)}
                       />
                       {isFolderRoot ? (
@@ -247,30 +236,6 @@ export default function MeusAlbunsPage() {
           setParentForSubalbum(null);
         }}
       />
-
-      {/* Enviar fotos */}
-      <Dialog open={!!uploadAlbumId} onOpenChange={(open) => !open && setUploadAlbumId(null)}>
-        <DialogContent className="border-border bg-card w-[95vw] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-lg">
-          <DialogHeader>
-            <DialogTitle>Enviar fotos</DialogTitle>
-            <DialogDescription>Selecione as fotos para enviar ao álbum.</DialogDescription>
-          </DialogHeader>
-          {uploadAlbumId && (
-            <PhotoUpload
-              albumId={uploadAlbumId}
-              onUploadSuccess={async () => {
-                setUploadAlbumId(null);
-                await loadAlbums();
-              }}
-            />
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setUploadAlbumId(null)}>
-              Fechar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Confirmação de exclusão de álbum */}
       <ConfirmDialog
