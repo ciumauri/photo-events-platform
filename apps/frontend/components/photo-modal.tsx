@@ -161,24 +161,19 @@ export function PhotoModal({
     }
   }
 
-  // Alinhado a GET /api/photos/:id/download — não exigir `album` se comprada / vista comprada / preço da foto zero
+  // Alinhado a GET /api/photos/:id/download — só grátis com interruptor na cadeia ou preço 0 explícito no álbum (não inferir de photo.price quando o preço do álbum veio null na API).
   const canDownload = () => {
     if (!photo) return false
     if (photo.isPurchased || isPurchasedView) return true
-    const photoPriceZero =
-      photo.price == null ||
-      Number(photo.price) === 0 ||
-      Math.abs(Number(photo.price)) < 1e-9
-    if (photoPriceZero) return true
     if (!album) return false
     const rawAlbum = album as Album & { allow_free_download?: unknown }
-    const albumPriceZero =
-      album.pricePerPhoto == null ||
-      Number(album.pricePerPhoto) === 0 ||
-      Math.abs(Number(album.pricePerPhoto)) < 1e-9
     const allowFree =
       coerceBooleanish(album.allowFreeDownload) || coerceBooleanish(rawAlbum.allow_free_download)
-    return allowFree || albumPriceZero
+    const albumHasExplicitZeroPrice =
+      typeof album.pricePerPhoto === "number" &&
+      Number.isFinite(album.pricePerPhoto) &&
+      Math.abs(album.pricePerPhoto) < 1e-9
+    return allowFree || albumHasExplicitZeroPrice
   }
 
   const resolveShareUrl = () => {

@@ -25,7 +25,10 @@ export function albumAllowsPublicAlbumSharePage(album: Album): boolean {
   const raw = album as Album & { allow_free_download?: unknown }
   const allowFree =
     coerceBooleanish(album.allowFreeDownload) || coerceBooleanish(raw.allow_free_download)
-  const price = album.pricePerPhoto ?? 0
-  const priceZero = price === 0 || Math.abs(Number(price)) < 1e-9
+  const price = album.pricePerPhoto
+  const priceZero =
+    typeof price === "number" &&
+    Number.isFinite(price) &&
+    (price === 0 || Math.abs(Number(price)) < 1e-9)
   return allowFree || priceZero
 }

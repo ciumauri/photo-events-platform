@@ -343,6 +343,54 @@ class TestPhotosAPI:
     # ========== Testes de Download Gratuito ==========
 
     @patch("app.api.photos.StorageService")
+    def test_download_photo_subalbum_inherits_parent_allow_free_download(
+        self, mock_storage, client, db_session, sample_photographer
+    ):
+        """Foto em subálbum: download livre se o pai tiver allow_free_download (flag no filho False)."""
+        parent = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Pasta pai",
+            date=datetime.now() + timedelta(days=1),
+            status=AlbumStatus.PUBLISHED,
+            allows_subalbums=True,
+            allow_free_download=True,
+            price_per_photo=Decimal("5.00"),
+        )
+        db_session.add(parent)
+        db_session.flush()
+        child = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Sessão",
+            date=datetime.now() + timedelta(days=1),
+            status=AlbumStatus.PUBLISHED,
+            parent_album_id=parent.id,
+            allow_free_download=False,
+            price_per_photo=Decimal("5.00"),
+        )
+        db_session.add(child)
+        db_session.flush()
+        photo = Photo(
+            id=uuid4(),
+            album_id=child.id,
+            original_path="s3://bucket/original.jpg",
+            watermark_path="s3://bucket/watermark.jpg",
+        )
+        db_session.add(photo)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.get_presigned_url.return_value = (
+            "https://presigned-url.com/original.jpg"
+        )
+        mock_storage.return_value = mock_storage_instance
+
+        response = client.get(f"/api/photos/{photo.id}/download")
+        assert response.status_code == status.HTTP_200_OK
+        assert "download_url" in response.json()
+
+    @patch("app.api.photos.StorageService")
     def test_download_photo_with_allow_free_download(
         self, mock_storage, client, db_session, sample_album, sample_photo
     ):

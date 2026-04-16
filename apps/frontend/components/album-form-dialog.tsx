@@ -99,7 +99,11 @@ export function AlbumFormDialog({
         setAlbumLocation(editingAlbum.location || '');
         // A categoria já vem convertida do mapApiAlbumToAlbum, mas garantimos que seja um slug válido
         setAlbumCategory(editingAlbum.category || '');
-        setAlbumPricePerPhoto(editingAlbum.pricePerPhoto.toString());
+        setAlbumPricePerPhoto(
+          typeof editingAlbum.pricePerPhoto === "number" && Number.isFinite(editingAlbum.pricePerPhoto)
+            ? String(editingAlbum.pricePerPhoto)
+            : "",
+        )
         setAlbumAllowFreeDownload(editingAlbum.allowFreeDownload ?? false);
         setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false);
         setAlbumAllowsSubalbums(editingAlbum.allowsSubalbums ?? false);

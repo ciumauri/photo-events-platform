@@ -29,7 +29,7 @@ from app.models.photo import Photo, PhotoProcessingStatus
 from app.models.order import OrderItem, Order, OrderStatus
 from app.models.album import Album
 from app.services.album_service import AlbumService
-from app.repositories.album_repository import _photographer_slug
+from app.repositories.album_repository import _photographer_slug, album_effective_public_original_download
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
@@ -247,9 +247,7 @@ def _photo_download_allowed_for_buyer(
     purchaser_id: Optional[UUID],
 ) -> bool:
     """Quem pode descarregar original: grátis/0€ para todos; caso contrário comprador PAID."""
-    if album.allow_free_download:
-        return True
-    if album.price_per_photo is not None and Decimal(str(album.price_per_photo)) == Decimal("0.00"):
+    if album_effective_public_original_download(db, album):
         return True
     if purchaser_id:
         purchased = (
@@ -530,7 +528,7 @@ def download_photo(
     Faz download de uma foto (original sem watermark)
 
     Permite download se:
-    - O álbum permite download gratuito (allow_free_download = True), OU
+    - O álbum (ou o pai, ex. subpasta) permite download gratuito (allow_free_download), OU
     - O preço por foto do álbum é 0.00, OU
     - O usuário comprou a foto (OrderItem com status PAID)
     """
