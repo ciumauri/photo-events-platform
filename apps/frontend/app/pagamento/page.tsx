@@ -20,7 +20,7 @@ import {
   downloadPhotosAsZip,
   createShareDownloadLink,
 } from "@/lib/api"
-import { getAccessToken } from "@/lib/api/auth"
+import { getAccessToken, persistAuthSessionFromGuestCheckout } from "@/lib/api/auth"
 import { getSiteUrl } from "@/lib/site-url"
 import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
@@ -36,7 +36,7 @@ const PAGAMENTO_OK_KEY = "registraae_pagamento_concluido"
 function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const { clearCart, removeFromCart } = useCart()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -158,15 +158,19 @@ function PaymentContent() {
           return
         }
 
-        await createGuestOrder({
+        const guestRes = await createGuestOrder({
           album_id: albumId,
           customer_email: customerEmail,
           customer_name: customerName || undefined,
           items,
         })
 
+        persistAuthSessionFromGuestCheckout(guestRes)
+        await refreshUser()
+
         toast.success("Pedido criado com sucesso!", {
-          description: "Verifique seu email para mais informações sobre sua conta.",
+          description:
+            "Já pode descarregar as fotos aqui. Receberá também um e-mail com os detalhes e como definir a palavra-passe da conta.",
         })
       }
 
@@ -197,12 +201,11 @@ function PaymentContent() {
     }
   }
 
-  /** Usa token (fonte real do download), não só `user` — o contexto pode hidratar depois do clique. */
+  /** Sessão JWT (login ou checkout convidado que acabou de gravar tokens). */
   const requireAuthForDownload = (): boolean => {
     if (!getAccessToken()) {
-      toast.error("É preciso iniciar sessão", {
-        description:
-          "Se comprou como convidado, entre com o e-mail usado na compra para baixar. As fotos ficam na sua conta.",
+      toast.error("Sessão em falta", {
+        description: "Recarregue a página ou inicie sessão com o e-mail da compra para voltar a descarregar.",
         duration: 6000,
       })
       return false

@@ -4,9 +4,16 @@ from uuid import UUID
 
 from app.core.database import get_db
 from app.services.order_service import OrderService
-from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
+from app.schemas.order import (
+    OrderCreate,
+    GuestOrderCreate,
+    OrderResponse,
+    GuestOrderCheckoutResponse,
+    GuestSessionUser,
+)
 from app.api.dependencies import get_current_user, OptionalUser
-from app.models.user import User
+from app.models.user import User, UserRole, UserPlan
+from app.core.auth import create_access_token, create_refresh_token
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -31,7 +38,23 @@ def create_order(
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/guest", response_model=OrderResponse, status_code=201)
+def _guest_session_tokens(user: User) -> tuple[str, str, GuestSessionUser]:
+    role_val = user.role.value if isinstance(user.role, UserRole) else str(user.role)
+    plan_val = user.plan.value if isinstance(user.plan, UserPlan) else None
+    token_data = {"sub": str(user.id), "email": user.email, "role": role_val}
+    access = create_access_token(token_data)
+    refresh = create_refresh_token(token_data)
+    session_user = GuestSessionUser(
+        id=user.id,
+        email=user.email,
+        role=role_val,
+        plan=plan_val,
+        slug=getattr(user, "slug", None),
+    )
+    return access, refresh, session_user
+
+
+@router.post("/guest", response_model=GuestOrderCheckoutResponse, status_code=201)
 def create_guest_order(
     order_data: GuestOrderCreate,
     db: Session = Depends(get_db),
@@ -40,11 +63,23 @@ def create_guest_order(
     Cria um pedido como convidado (guest checkout)
     Não requer autenticação. Se o email já existir, vincula à conta existente.
     Se não existir, cria uma nova conta automaticamente.
+
+    Devolve access/refresh token do utilizador associado ao pedido para o cliente
+    poder descarregar fotos na hora sem passo extra de login (o e-mail continua a
+    informar a compra e a criação de senha quando aplicável).
     """
     service = OrderService(db)
     try:
         order, user, is_new_user = service.create_guest_order(order_data)
-        return order
+        access_token, refresh_token, session_user = _guest_session_tokens(user)
+        base = OrderResponse.model_validate(order, from_attributes=True)
+        return GuestOrderCheckoutResponse(
+            **base.model_dump(),
+            access_token=access_token,
+            refresh_token=refresh_token,
+            is_new_user=is_new_user,
+            user=session_user,
+        )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:

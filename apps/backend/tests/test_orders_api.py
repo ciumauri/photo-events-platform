@@ -215,6 +215,12 @@ class TestOrdersAPI:
         assert data["customer_email"] == "guest@example.com"
         assert data["total_amount"] == "50.00"
         assert data["status"] == "PAID"
+        assert "access_token" in data and len(data["access_token"]) > 20
+        assert "refresh_token" in data and len(data["refresh_token"]) > 20
+        assert data.get("token_type") == "bearer"
+        assert data["is_new_user"] is True
+        assert data["user"]["email"] == "guest@example.com"
+        assert data["user"]["role"] == "CLIENT"
 
     def test_create_guest_order_photo_not_found(self, client, sample_album):
         """Testa criação de pedido com foto inexistente"""
@@ -403,3 +409,4 @@ class TestOrdersAPI:
         assert response.status_code == status.HTTP_201_CREATED
         data = response.json()
         assert data["total_amount"] == "57.00"  # 60 - 5%
+        assert "access_token" in data and data["user"]["email"] == "guest@example.com"
