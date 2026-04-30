@@ -5,7 +5,7 @@ import { loadStripe } from "@stripe/stripe-js"
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { createStripePaymentIntent } from "@/lib/api/checkout"
+import { createStripePaymentIntent, type PhotoPurchaseDraftBody } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
 
 function isValidEmail(s: string): boolean {
@@ -56,10 +56,17 @@ export function StripeCardCheckout({
   total,
   payerEmail,
   onPaymentComplete,
+  /** Carrinho: associa PaymentIntent a sessão no servidor (webhook + poll). */
+  photoPurchase,
+  accessToken,
+  onCheckoutSessionReady,
 }: {
   total: number
   payerEmail: string
   onPaymentComplete: (detail: { stripePaymentIntentId: string }) => void
+  photoPurchase?: PhotoPurchaseDraftBody | null
+  accessToken?: string | null
+  onCheckoutSessionReady?: (checkoutSessionId: string | null) => void
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [publishableKey, setPublishableKey] = useState<string | null>(null)
@@ -77,12 +84,22 @@ export function StripeCardCheckout({
     let cancelled = false
     setLoading(true)
     setError(null)
-    void createStripePaymentIntent({
+    onCheckoutSessionReady?.(null)
+    const body: {
+      transaction_amount: number
+      payer_email: string
+      photo_purchase?: PhotoPurchaseDraftBody
+    } = {
       transaction_amount: Number(total.toFixed(2)),
       payer_email: payerEmail.trim(),
-    })
+    }
+    if (photoPurchase && photoPurchase.items.length > 0) {
+      body.photo_purchase = photoPurchase
+    }
+    void createStripePaymentIntent(body, accessToken ?? null)
       .then((res) => {
         if (cancelled) return
+        onCheckoutSessionReady?.(res.checkout_session_id ? String(res.checkout_session_id) : null)
         setClientSecret(res.client_secret)
         setPublishableKey(res.publishable_key)
       })
@@ -98,7 +115,7 @@ export function StripeCardCheckout({
     return () => {
       cancelled = true
     }
-  }, [total, payerEmail])
+  }, [total, payerEmail, photoPurchase, accessToken, onCheckoutSessionReady])
 
   const stripePromise = useMemo(
     () => (publishableKey ? loadStripe(publishableKey) : null),

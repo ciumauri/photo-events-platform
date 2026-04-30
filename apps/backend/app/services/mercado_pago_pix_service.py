@@ -18,6 +18,7 @@ def create_pix_payment(
     transaction_amount: Decimal,
     payer_email: str,
     description: str | None = None,
+    external_reference: str | None = None,
     timeout_s: float = 30.0,
 ) -> dict:
     """
@@ -33,7 +34,7 @@ def create_pix_payment(
         "description": (description or "Compra — Registraaê").strip()[:240],
         "payment_method_id": "pix",
         "payer": {"email": payer_email.strip()},
-        "external_reference": str(uuid.uuid4()),
+        "external_reference": (external_reference or str(uuid.uuid4())).strip()[:256],
     }
     headers = {
         "Authorization": f"Bearer {access_token}",

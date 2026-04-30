@@ -12,8 +12,8 @@ from app.schemas.order import (
     GuestSessionUser,
 )
 from app.api.dependencies import get_current_user, OptionalUser
-from app.models.user import User, UserRole, UserPlan
-from app.core.auth import create_access_token, create_refresh_token
+from app.models.user import User
+from app.services.guest_checkout_tokens import build_guest_session_tokens
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -48,22 +48,6 @@ def create_order(
         raise HTTPException(status_code=400, detail=str(e)) from e
 
 
-def _guest_session_tokens(user: User) -> tuple[str, str, GuestSessionUser]:
-    role_val = user.role.value if isinstance(user.role, UserRole) else str(user.role)
-    plan_val = user.plan.value if isinstance(user.plan, UserPlan) else None
-    token_data = {"sub": str(user.id), "email": user.email, "role": role_val}
-    access = create_access_token(token_data)
-    refresh = create_refresh_token(token_data)
-    session_user = GuestSessionUser(
-        id=user.id,
-        email=user.email,
-        role=role_val,
-        plan=plan_val,
-        slug=getattr(user, "slug", None),
-    )
-    return access, refresh, session_user
-
-
 @router.post("/guest", response_model=GuestOrderCheckoutResponse, status_code=201)
 def create_guest_order(
     order_data: GuestOrderCreate,
@@ -81,7 +65,7 @@ def create_guest_order(
     service = OrderService(db)
     try:
         order, user, is_new_user = service.create_guest_order(order_data)
-        access_token, refresh_token, session_user = _guest_session_tokens(user)
+        access_token, refresh_token, session_user = build_guest_session_tokens(user)
         base = OrderResponse.model_validate(order, from_attributes=True)
         return GuestOrderCheckoutResponse(
             **base.model_dump(),
