@@ -118,9 +118,8 @@ function PaymentContent() {
     return {
       albumId,
       items: cartItems.map((item) => ({ photo_id: item.photo.id, price: item.photo.price })),
-      customerName: customerName.trim() || undefined,
     }
-  }, [searchParams, cartItems, customerName])
+  }, [searchParams, cartItems])
 
   const handleCheckoutSessionFulfilled = useCallback(
     async (p: PhotoCheckoutSessionPollResult) => {

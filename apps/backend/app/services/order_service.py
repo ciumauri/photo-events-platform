@@ -17,9 +17,7 @@ from app.services.email_service import email_service
 from app.services.payment_routing_service import PaymentRoutingService
 from app.services.checkout_order_verification import ensure_gateway_before_order_creates_paid
 from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
-from passlib.context import CryptContext
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+from app.core.auth import get_password_hash
 
 
 class OrderService:
@@ -46,7 +44,8 @@ class OrderService:
         
         # Criar novo usuário
         temp_password = self._generate_temp_password()
-        hashed_password = pwd_context.hash(temp_password)
+        # Usa o mesmo helper global de auth (trunca para 72 bytes, compat bcrypt).
+        hashed_password = get_password_hash(temp_password)
         
         new_user = User(
             email=email,
