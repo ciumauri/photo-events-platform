@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import OptionalUser
@@ -54,7 +54,12 @@ def get_payment_config(db: Session = Depends(get_db)):
     response_model=PhotoCheckoutSessionPollResponse,
     summary="Estado da sessão de compra (polling após PIX/Stripe, webhook conclui em background)",
 )
-def poll_photo_checkout_session(session_id: UUID, db: Session = Depends(get_db)):
+def poll_photo_checkout_session(session_id: UUID, response: Response, db: Session = Depends(get_db)):
+    # Nunca cachear: CDN/browser pode devolver PENDING antigo.
+    # (o frontend já pede no-store, mas isto garante mesmo em proxies externos)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     s = db.get(PhotoCheckoutSession, session_id)
     if s is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada")
