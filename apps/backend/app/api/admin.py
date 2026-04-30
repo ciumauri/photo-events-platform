@@ -14,12 +14,14 @@ from app.services.admin_service import AdminService
 from app.services.album_service import AlbumService
 from app.services.stripe_settings_service import StripeSettingsService
 from app.services.mercado_pago_settings_service import MercadoPagoSettingsService
+from app.services.payment_routing_service import PaymentRoutingService
 from app.schemas.user import AdminUserResponse, AdminUserUpdate
 from app.schemas.admin_stripe import AdminStripeSettingsResponse, AdminStripeSettingsUpdate
 from app.schemas.admin_mercado_pago import (
     AdminMercadoPagoSettingsResponse,
     AdminMercadoPagoSettingsUpdate,
 )
+from app.schemas.payment_routing import AdminPaymentRoutingResponse, AdminPaymentRoutingUpdate
 from app.schemas.admin_album import (
     AdminAlbumListResponse,
     AdminAlbumItem,
@@ -191,6 +193,31 @@ def patch_mercado_pago_settings(
 ):
     """Grava chaves de produção e de teste e o modo ativo (produção vs teste)."""
     return MercadoPagoSettingsService(db).update(data)
+
+
+@router.get(
+    "/payment-routing",
+    response_model=AdminPaymentRoutingResponse,
+    summary="Encaminhamento PIX / cartão (qual gateway recebe cada método)",
+)
+def get_payment_routing(
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    return PaymentRoutingService(db).get_admin_response()
+
+
+@router.patch(
+    "/payment-routing",
+    response_model=AdminPaymentRoutingResponse,
+    summary="Definir qual gateway processa PIX e qual processa cartão",
+)
+def patch_payment_routing(
+    data: AdminPaymentRoutingUpdate,
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    return PaymentRoutingService(db).update(data)
 
 
 @router.get(

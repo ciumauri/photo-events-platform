@@ -660,6 +660,41 @@ class TestAdminEndpoint:
         assert row is not None
         assert decrypt_secret(row.test_access_token_encrypted) == "TEST-123456"
 
+    def test_get_checkout_payment_config_public(self, client):
+        response = client.get("/api/checkout/payment-config")
+        assert response.status_code == 200
+        data = response.json()
+        assert "pix" in data and "card" in data
+        assert "enabled" in data["pix"] and "enabled" in data["card"]
+        assert "stripe" in data and "mercado_pago" in data
+
+    def test_get_payment_routing_admin_success(self, client, sample_admin_token):
+        response = client.get(
+            "/api/admin/payment-routing",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["pix_provider"] in ("none", "stripe", "mercado_pago")
+        assert data["card_provider"] in ("none", "stripe", "mercado_pago")
+
+    def test_patch_payment_routing_admin(self, client, sample_admin_token, db_session):
+        from app.models.platform_payment_routing import PlatformPaymentRouting
+
+        response = client.patch(
+            "/api/admin/payment-routing",
+            json={"pix_provider": "stripe", "card_provider": "mercado_pago"},
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["pix_provider"] == "stripe"
+        assert data["card_provider"] == "mercado_pago"
+        row = db_session.get(PlatformPaymentRouting, 1)
+        assert row is not None
+        assert row.pix_provider == "stripe"
+        assert row.card_provider == "mercado_pago"
+
     def test_list_albums_admin_success(self, client, sample_admin_token, sample_album):
         response = client.get(
             "/api/admin/albums",

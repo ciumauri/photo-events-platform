@@ -124,7 +124,7 @@ function PaymentContent() {
     router.replace(`/pagamento?items=${newIds}&album=${albumId || ""}`)
   }
 
-  const handlePaymentComplete = async () => {
+  const handlePaymentComplete = async (pay: { method: "pix" | "card" }) => {
     if (cartItems.length === 0) {
       toast.error("Nenhum item no carrinho")
       return
@@ -149,6 +149,7 @@ function PaymentContent() {
         await createOrder({
           album_id: albumId,
           items,
+          payment_method: pay.method,
         })
       } else {
         // Guest checkout
@@ -163,6 +164,7 @@ function PaymentContent() {
           customer_email: customerEmail,
           customer_name: customerName || undefined,
           items,
+          payment_method: pay.method,
         })
 
         persistAuthSessionFromGuestCheckout(guestRes)

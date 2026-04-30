@@ -20,6 +20,7 @@ from app.models import (
     WalletTransaction,
     PlatformStripeSettings,
     PlatformMercadoPagoSettings,
+    PlatformPaymentRouting,
 )
 
 # this is the Alembic Config object, which provides

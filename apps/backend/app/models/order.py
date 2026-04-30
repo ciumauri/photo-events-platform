@@ -22,6 +22,7 @@ class OrderStatus(str, enum.Enum):
 
 class PaymentProvider(str, enum.Enum):
     MERCADO_PAGO = "MERCADO_PAGO"
+    STRIPE = "STRIPE"
     PAGAR_ME = "PAGAR_ME"
 
 

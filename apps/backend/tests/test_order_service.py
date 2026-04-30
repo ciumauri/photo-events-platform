@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from app.services.order_service import OrderService
 from app.schemas.order import OrderCreate, GuestOrderCreate, OrderItemCreate
-from app.models.order import Order, OrderStatus, PaymentProvider
+from app.models.order import Order, OrderStatus
 from app.models.user import User, UserRole
 from app.models.album import Album, AlbumStatus
 from app.models.photo import Photo
@@ -42,7 +42,7 @@ class TestOrderService:
                 OrderItemCreate(photo_id=photo1.id, price=Decimal("50.00")),
                 OrderItemCreate(photo_id=photo2.id, price=Decimal("75.00")),
             ],
-            payment_provider=PaymentProvider.PAGAR_ME,
+            payment_method="pix",
         )
 
         order = service.create_order(order_data, sample_user.id)
@@ -78,7 +78,7 @@ class TestOrderService:
             items=[
                 OrderItemCreate(photo_id=photo.id, price=Decimal("50.00")),
             ],
-            payment_provider=PaymentProvider.PAGAR_ME,
+            payment_method="pix",
         )
 
         order, user, is_new_user = service.create_guest_order(order_data)
@@ -115,7 +115,7 @@ class TestOrderService:
             items=[
                 OrderItemCreate(photo_id=photo.id, price=Decimal("50.00")),
             ],
-            payment_provider=PaymentProvider.PAGAR_ME,
+            payment_method="pix",
         )
 
         order, user, is_new_user = service.create_guest_order(order_data)
@@ -136,6 +136,7 @@ class TestOrderService:
             items=[
                 OrderItemCreate(photo_id=uuid4(), price=Decimal("50.00")),
             ],
+            payment_method="pix",
         )
 
         with pytest.raises(ValueError, match="não encontrada"):
@@ -223,6 +224,7 @@ class TestOrderService:
                 OrderItemCreate(photo_id=photo1.id, price=Decimal("50.00")),
                 OrderItemCreate(photo_id=photo2.id, price=Decimal("50.00")),
             ],
+            payment_method="pix",
         )
         order = service.create_order(order_data, sample_user.id)
         # Subtotal 100, 5% = 95
@@ -251,6 +253,7 @@ class TestOrderService:
             items=[
                 OrderItemCreate(photo_id=p.id, price=Decimal("100.00")) for p in photos
             ],
+            payment_method="card",
         )
         order = service.create_order(order_data, sample_user.id)
         # Subtotal 500, 10% = 450
@@ -279,6 +282,7 @@ class TestOrderService:
             items=[
                 OrderItemCreate(photo_id=p.id, price=Decimal("100.00")) for p in photos
             ],
+            payment_method="pix",
         )
         order = service.create_order(order_data, sample_user.id)
         # Subtotal 1000, 20% = 800
@@ -311,6 +315,7 @@ class TestOrderService:
                 OrderItemCreate(photo_id=photo1.id, price=Decimal("50.00")),
                 OrderItemCreate(photo_id=photo2.id, price=Decimal("50.00")),
             ],
+            payment_method="card",
         )
         order = service.create_order(order_data, sample_user.id)
         assert order.total_amount == Decimal("100.00")
@@ -333,6 +338,7 @@ class TestOrderService:
         order_data = OrderCreate(
             album_id=sample_album.id,
             items=[OrderItemCreate(photo_id=photo.id, price=Decimal("50.00"))],
+            payment_method="pix",
         )
         order = service.create_order(order_data, sample_user.id)
         assert order.total_amount == Decimal("50.00")
@@ -369,6 +375,7 @@ class TestOrderService:
                 OrderItemCreate(photo_id=photo1.id, price=Decimal("20.00")),
                 OrderItemCreate(photo_id=photo2.id, price=Decimal("20.00")),
             ],
+            payment_method="pix",
         )
         order, _, _ = service.create_guest_order(order_data)
         # Subtotal 40, 5% = 38

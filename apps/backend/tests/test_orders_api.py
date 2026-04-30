@@ -47,7 +47,7 @@ class TestOrdersAPI:
                         "price": "50.00"
                     }
                 ],
-                "payment_provider": "PAGAR_ME"
+                "payment_method": "pix",
             }
         )
 
@@ -57,6 +57,7 @@ class TestOrdersAPI:
         assert data["album_id"] == str(sample_album.id)
         assert data["total_amount"] == "50.00"
         assert data["status"] == "PAID"
+        assert data.get("payment_provider") == "MERCADO_PAGO"
 
     def test_create_order_photographer_buys_another_photographers_album(
         self,
@@ -100,7 +101,7 @@ class TestOrdersAPI:
             json={
                 "album_id": str(other_album.id),
                 "items": [{"photo_id": str(other_photo.id), "price": "25.00"}],
-                "payment_provider": "PAGAR_ME",
+                "payment_method": "pix",
             },
         )
 
@@ -151,7 +152,7 @@ class TestOrdersAPI:
             json={
                 "album_id": str(seller_album.id),
                 "items": [{"photo_id": str(seller_photo.id), "price": "15.00"}],
-                "payment_provider": "PAGAR_ME",
+                "payment_method": "card",
             },
         )
 
@@ -206,7 +207,7 @@ class TestOrdersAPI:
                         "price": "50.00"
                     }
                 ],
-                "payment_provider": "PAGAR_ME"
+                "payment_method": "pix",
             }
         )
 
@@ -235,6 +236,7 @@ class TestOrdersAPI:
                         "price": "50.00"
                     }
                 ],
+                "payment_method": "pix",
             }
         )
 
@@ -361,7 +363,7 @@ class TestOrdersAPI:
                     {"photo_id": str(photo1.id), "price": "50.00"},
                     {"photo_id": str(photo2.id), "price": "50.00"},
                 ],
-                "payment_provider": "PAGAR_ME",
+                "payment_method": "pix",
             },
         )
 
@@ -402,7 +404,7 @@ class TestOrdersAPI:
                     {"photo_id": str(photo1.id), "price": "30.00"},
                     {"photo_id": str(photo2.id), "price": "30.00"},
                 ],
-                "payment_provider": "PAGAR_ME",
+                "payment_method": "card",
             },
         )
 

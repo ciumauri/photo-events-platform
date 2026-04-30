@@ -216,6 +216,31 @@ export async function adminPatchMercadoPagoSettings(
   })
 }
 
+export type PaymentRoutingProvider = "none" | "stripe" | "mercado_pago"
+
+export interface AdminPaymentRouting {
+  pix_provider: PaymentRoutingProvider
+  card_provider: PaymentRoutingProvider
+}
+
+export type AdminPaymentRoutingPatch = {
+  pix_provider?: PaymentRoutingProvider
+  card_provider?: PaymentRoutingProvider
+}
+
+export async function adminGetPaymentRouting(): Promise<AdminPaymentRouting> {
+  return adminFetch(`${ADMIN_API}/payment-routing`)
+}
+
+export async function adminPatchPaymentRouting(
+  data: AdminPaymentRoutingPatch,
+): Promise<AdminPaymentRouting> {
+  return adminFetch(`${ADMIN_API}/payment-routing`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
+}
+
 export interface AdminAlbumItem {
   id: string
   name: string

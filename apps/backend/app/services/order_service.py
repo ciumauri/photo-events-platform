@@ -14,6 +14,7 @@ from app.models.photo import Photo
 from app.models.album import Album
 from app.repositories.user_repository import UserRepository
 from app.services.email_service import email_service
+from app.services.payment_routing_service import PaymentRoutingService
 from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
 from passlib.context import CryptContext
 
@@ -99,7 +100,12 @@ class OrderService:
 
         allow_discount = getattr(album, "allow_progressive_discount", False)
         total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
-        
+
+        try:
+            pay_provider = PaymentRoutingService(self.db).resolve_provider(order_data.payment_method)
+        except ValueError as e:
+            raise ValueError(str(e)) from e
+
         # Pedido como pago: o checkout actual confirma o pagamento na hora (simulado).
         # Com gateway real, criar como PENDING e marcar PAID no webhook.
         order = Order(
@@ -107,7 +113,7 @@ class OrderService:
             album_id=order_data.album_id,
             total_amount=total,
             status=OrderStatus.PAID,
-            payment_provider=order_data.payment_provider
+            payment_provider=pay_provider,
         )
         
         self.db.add(order)
@@ -157,14 +163,19 @@ class OrderService:
 
         allow_discount = getattr(album, "allow_progressive_discount", False)
         total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
-        
+
+        try:
+            pay_provider = PaymentRoutingService(self.db).resolve_provider(order_data.payment_method)
+        except ValueError as e:
+            raise ValueError(str(e)) from e
+
         order = Order(
             user_id=user.id,
             customer_email=order_data.customer_email,
             album_id=order_data.album_id,
             total_amount=total,
             status=OrderStatus.PAID,
-            payment_provider=order_data.payment_provider
+            payment_provider=pay_provider,
         )
         
         self.db.add(order)

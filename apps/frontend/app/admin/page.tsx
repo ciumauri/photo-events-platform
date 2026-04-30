@@ -62,6 +62,8 @@ import {
   adminPatchStripeSettings,
   adminGetMercadoPagoSettings,
   adminPatchMercadoPagoSettings,
+  adminGetPaymentRouting,
+  adminPatchPaymentRouting,
   adminListAlbums,
   adminPatchAlbumVisibility,
   adminDeleteAlbum,
@@ -72,6 +74,7 @@ import {
   type StripeMode,
   type MercadoPagoMode,
   type AdminMercadoPagoSettings,
+  type PaymentRoutingProvider,
   type AdminAlbumItem,
   type AdminAlbumListResponse,
 } from "@/lib/api/admin"
@@ -167,6 +170,16 @@ export default function AdminPage() {
     | "test_webhook_secret_configured"
   > | null>(null)
 
+  const [routingLoading, setRoutingLoading] = useState(false)
+  const [routingSaving, setRoutingSaving] = useState(false)
+  const [routingForm, setRoutingForm] = useState<{
+    pix_provider: PaymentRoutingProvider
+    card_provider: PaymentRoutingProvider
+  }>({
+    pix_provider: "mercado_pago",
+    card_provider: "stripe",
+  })
+
   const [albumsData, setAlbumsData] = useState<AdminAlbumListResponse | null>(null)
   const [albumsLoading, setAlbumsLoading] = useState(false)
   const [albumSearch, setAlbumSearch] = useState("")
@@ -257,6 +270,41 @@ export default function AdminPage() {
       setStripeLoading(false)
     }
   }, [])
+
+  const loadPaymentRouting = useCallback(async () => {
+    setRoutingLoading(true)
+    try {
+      const d = await adminGetPaymentRouting()
+      setRoutingForm({
+        pix_provider: d.pix_provider,
+        card_provider: d.card_provider,
+      })
+    } catch (err) {
+      toast.error("Erro ao carregar encaminhamento de pagamento", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setRoutingLoading(false)
+    }
+  }, [])
+
+  const handleSavePaymentRouting = async () => {
+    setRoutingSaving(true)
+    try {
+      await adminPatchPaymentRouting({
+        pix_provider: routingForm.pix_provider,
+        card_provider: routingForm.card_provider,
+      })
+      toast.success("Encaminhamento guardado")
+      await loadPaymentRouting()
+    } catch (err) {
+      toast.error("Erro ao guardar", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setRoutingSaving(false)
+    }
+  }
 
   const loadMercadoPagoSettings = useCallback(async () => {
     setMpLoading(true)
@@ -441,8 +489,9 @@ export default function AdminPage() {
     if (activeTab === "gateways") {
       void loadStripeSettings()
       void loadMercadoPagoSettings()
+      void loadPaymentRouting()
     }
-  }, [activeTab, loadStripeSettings, loadMercadoPagoSettings])
+  }, [activeTab, loadStripeSettings, loadMercadoPagoSettings, loadPaymentRouting])
 
   useEffect(() => {
     if (activeTab !== "albums") return
@@ -978,6 +1027,78 @@ export default function AdminPage() {
             </TabsContent>
 
             <TabsContent value="gateways" className="space-y-6">
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle>Encaminhamento (checkout)</CardTitle>
+                  <CardDescription>
+                    Defina qual gateway processa o <strong className="text-foreground">PIX</strong> e qual processa o{" "}
+                    <strong className="text-foreground">cartão</strong>. Podem ser diferentes (ex.: PIX no Mercado Pago
+                    e cartão no Stripe) ou o mesmo em ambos. Configure as chaves nas sub-abas abaixo.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {routingLoading ? (
+                    <div className="flex justify-center py-6">
+                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid gap-6 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label>PIX — recebe por</Label>
+                          <Select
+                            value={routingForm.pix_provider}
+                            onValueChange={(v) =>
+                              setRoutingForm((s) => ({ ...s, pix_provider: v as PaymentRoutingProvider }))
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Desligado</SelectItem>
+                              <SelectItem value="mercado_pago">Mercado Pago</SelectItem>
+                              <SelectItem value="stripe">Stripe</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Cartão — recebe por</Label>
+                          <Select
+                            value={routingForm.card_provider}
+                            onValueChange={(v) =>
+                              setRoutingForm((s) => ({ ...s, card_provider: v as PaymentRoutingProvider }))
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Desligado</SelectItem>
+                              <SelectItem value="mercado_pago">Mercado Pago</SelectItem>
+                              <SelectItem value="stripe">Stripe</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          onClick={() => void handleSavePaymentRouting()}
+                          disabled={routingSaving}
+                        >
+                          {routingSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                          Guardar encaminhamento
+                        </Button>
+                        <Button type="button" variant="outline" onClick={() => void loadPaymentRouting()}>
+                          Recarregar
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
               <Tabs
                 value={gatewaySubTab}
                 onValueChange={(v) => setGatewaySubTab(v as "stripe" | "mercado_pago")}
