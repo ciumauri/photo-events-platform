@@ -303,3 +303,82 @@ export async function adminDeleteAlbum(albumId: string): Promise<void> {
     throw new Error(errorMessage)
   }
 }
+
+/** Totais de caixa (pedidos pagos) e comissão da plataforma */
+export interface AdminFinanceSummary {
+  platform_fee_percent: string
+  paid_orders_count: number
+  total_gross_brl: string
+  total_platform_fee_brl: string
+  total_photographer_net_brl: string
+  by_payment_provider: Record<string, string>
+}
+
+export interface AdminSaleRow {
+  order_id: string
+  created_at: string
+  gross_amount_brl: string
+  platform_fee_brl: string
+  photographer_net_brl: string
+  payment_provider: string | null
+  mercado_pago_payment_id: string | null
+  stripe_payment_intent_id: string | null
+  album_id: string
+  album_name: string
+  photographer_id: string
+  photographer_email: string
+  customer_email: string | null
+}
+
+export interface AdminSalesListResponse {
+  items: AdminSaleRow[]
+  total: number
+  skip: number
+  limit: number
+}
+
+export interface AdminWithdrawalRow {
+  id: string
+  created_at: string
+  amount_brl: string
+  album_id: string
+  album_name: string
+  photographer_id: string
+  photographer_email: string
+  reference_id: string | null
+}
+
+export interface AdminWithdrawalsListResponse {
+  items: AdminWithdrawalRow[]
+  total: number
+  skip: number
+  limit: number
+}
+
+export async function adminGetFinanceSummary(): Promise<AdminFinanceSummary> {
+  return adminFetch(`${ADMIN_API}/finance/summary`)
+}
+
+export async function adminListFinanceSales(options: {
+  skip?: number
+  limit?: number
+  search?: string
+}): Promise<AdminSalesListResponse> {
+  const params = new URLSearchParams()
+  if (options.skip !== undefined) params.append("skip", String(options.skip))
+  if (options.limit !== undefined) params.append("limit", String(options.limit))
+  if (options.search?.trim()) params.append("search", options.search.trim())
+  const q = params.toString()
+  return adminFetch(`${ADMIN_API}/finance/sales${q ? `?${q}` : ""}`)
+}
+
+export async function adminListFinanceWithdrawals(options: {
+  skip?: number
+  limit?: number
+}): Promise<AdminWithdrawalsListResponse> {
+  const params = new URLSearchParams()
+  if (options.skip !== undefined) params.append("skip", String(options.skip))
+  if (options.limit !== undefined) params.append("limit", String(options.limit))
+  const q = params.toString()
+  return adminFetch(`${ADMIN_API}/finance/withdrawals${q ? `?${q}` : ""}`)
+}

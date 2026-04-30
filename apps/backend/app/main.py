@@ -13,6 +13,7 @@ from app.api import (
     facial_search,
     photographers,
     admin,
+    admin_finance,
     google_oauth,
     photo_ai,
     dashboard,
@@ -46,6 +47,7 @@ app.include_router(checkout.router)
 app.include_router(photographers.router)
 app.include_router(facial_search.router)
 app.include_router(admin.router)
+app.include_router(admin_finance.router, prefix="/api/admin")
 app.include_router(google_oauth.router)
 app.include_router(photo_ai.router)
 app.include_router(dashboard.router)

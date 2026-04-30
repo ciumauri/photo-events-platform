@@ -52,6 +52,7 @@ import {
   FolderOpen,
   Wallet,
   Landmark,
+  PiggyBank,
 } from "lucide-react"
 import {
   adminListUsers,
@@ -67,8 +68,14 @@ import {
   adminListAlbums,
   adminPatchAlbumVisibility,
   adminDeleteAlbum,
+  adminGetFinanceSummary,
+  adminListFinanceSales,
+  adminListFinanceWithdrawals,
   type AdminUser,
   type AdminStorageStats,
+  type AdminFinanceSummary,
+  type AdminSaleRow,
+  type AdminWithdrawalRow,
   type AdminUserRole,
   type AdminStripeSettings,
   type StripeMode,
@@ -111,7 +118,7 @@ export default function AdminPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null)
   const [blockReasonOpen, setBlockReasonOpen] = useState<AdminUser | null>(null)
   const [blockReasonValue, setBlockReasonValue] = useState("")
-  const [activeTab, setActiveTab] = useState<"users" | "storage" | "albums" | "gateways">("users")
+  const [activeTab, setActiveTab] = useState<"users" | "storage" | "albums" | "finance" | "gateways">("users")
   const [gatewaySubTab, setGatewaySubTab] = useState<"stripe" | "mercado_pago">("stripe")
 
   const [stripeLoading, setStripeLoading] = useState(false)
@@ -189,6 +196,16 @@ export default function AdminPage() {
   const [albumActionLoading, setAlbumActionLoading] = useState<string | null>(null)
   const [albumDeleteConfirm, setAlbumDeleteConfirm] = useState<AdminAlbumItem | null>(null)
 
+  const [financeSummary, setFinanceSummary] = useState<AdminFinanceSummary | null>(null)
+  const [financeSales, setFinanceSales] = useState<AdminSaleRow[]>([])
+  const [financeSalesTotal, setFinanceSalesTotal] = useState(0)
+  const [financeSkip, setFinanceSkip] = useState(0)
+  const [financeLimit] = useState(25)
+  const [financeSearch, setFinanceSearch] = useState("")
+  const [financeSearchDebounced, setFinanceSearchDebounced] = useState("")
+  const [withdrawals, setWithdrawals] = useState<AdminWithdrawalRow[]>([])
+  const [financeLoading, setFinanceLoading] = useState(false)
+
   const loadUsers = useCallback(async () => {
     setUsersLoading(true)
     try {
@@ -223,6 +240,45 @@ export default function AdminPage() {
     const t = setTimeout(() => setAlbumSearchDebounced(albumSearch), 400)
     return () => clearTimeout(t)
   }, [albumSearch])
+
+  useEffect(() => {
+    const t = setTimeout(() => setFinanceSearchDebounced(financeSearch), 400)
+    return () => clearTimeout(t)
+  }, [financeSearch])
+
+  const loadFinance = useCallback(async () => {
+    setFinanceLoading(true)
+    try {
+      const [sum, sales, wd] = await Promise.all([
+        adminGetFinanceSummary(),
+        adminListFinanceSales({
+          skip: financeSkip,
+          limit: financeLimit,
+          search: financeSearchDebounced || undefined,
+        }),
+        adminListFinanceWithdrawals({ skip: 0, limit: 100 }),
+      ])
+      setFinanceSummary(sum)
+      setFinanceSales(sales.items)
+      setFinanceSalesTotal(sales.total)
+      setWithdrawals(wd.items)
+    } catch (err) {
+      toast.error("Erro ao carregar financeiro", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setFinanceLoading(false)
+    }
+  }, [financeSkip, financeLimit, financeSearchDebounced])
+
+  useEffect(() => {
+    setFinanceSkip(0)
+  }, [financeSearchDebounced])
+
+  useEffect(() => {
+    if (activeTab !== "finance") return
+    void loadFinance()
+  }, [activeTab, loadFinance])
 
   const loadAlbums = useCallback(async () => {
     setAlbumsLoading(true)
@@ -476,6 +532,25 @@ export default function AdminPage() {
     return `${day}/${month}/${year}`
   }
 
+  const formatBrl = (value: string | number) => {
+    const n = typeof value === "string" ? Number.parseFloat(value) : value
+    if (Number.isNaN(n)) return "—"
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n)
+  }
+
+  const formatDateTimeBr = (iso: string) => {
+    try {
+      return new Intl.DateTimeFormat("pt-BR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(iso))
+    } catch {
+      return iso
+    }
+  }
+
   const totalPages = Math.ceil(totalUsers / limit)
   const currentPage = Math.floor(skip / limit) + 1
 
@@ -515,13 +590,15 @@ export default function AdminPage() {
               Painel Admin
             </h1>
             <p className="mt-1 text-muted-foreground">
-              Gerenciar usuários, bloqueios, armazenamento e gateways de pagamento (Stripe, Mercado Pago, futuros).
+              Usuários, armazenamento, álbuns, financeiro (caixa e comissão) e gateways (Stripe, Mercado Pago).
             </p>
           </div>
 
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "users" | "storage" | "albums" | "gateways")}
+            onValueChange={(v) =>
+              setActiveTab(v as "users" | "storage" | "albums" | "finance" | "gateways")
+            }
             className="space-y-6"
           >
             <TabsList className="bg-secondary flex-wrap h-auto gap-1 py-1">
@@ -536,6 +613,10 @@ export default function AdminPage() {
               <TabsTrigger value="albums" className="gap-2">
                 <FolderOpen className="h-4 w-4" />
                 Álbuns
+              </TabsTrigger>
+              <TabsTrigger value="finance" className="gap-2">
+                <PiggyBank className="h-4 w-4" />
+                Financeiro
               </TabsTrigger>
               <TabsTrigger value="gateways" className="gap-2">
                 <Wallet className="h-4 w-4" />
@@ -1024,6 +1105,239 @@ export default function AdminPage() {
                   ) : null}
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="finance" className="space-y-6">
+              {financeLoading && !financeSummary ? (
+                <div className="flex justify-center py-16">
+                  <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <Card className="border-border bg-card">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                          Valor pago pelos clientes (bruto)
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{formatBrl(financeSummary?.total_gross_brl ?? 0)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Soma dos pedidos concluídos na plataforma
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border bg-card">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                          Comissão da plataforma
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold text-brand">
+                          {formatBrl(financeSummary?.total_platform_fee_brl ?? 0)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {financeSummary?.platform_fee_percent ?? "—"}% sobre o bruto (ganho administrador)
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border bg-card">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                          Repasse aos fotógrafos (líquido)
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{formatBrl(financeSummary?.total_photographer_net_brl ?? 0)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Após desconto da comissão SaaS</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border bg-card">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium text-muted-foreground">Pedidos pagos</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{financeSummary?.paid_orders_count ?? 0}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Transações com status pago</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <Card className="border-border bg-card">
+                    <CardHeader>
+                      <CardTitle className="text-base">Volume bruto por gateway</CardTitle>
+                      <CardDescription>Mercado Pago / Stripe conforme registo no pedido</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {financeSummary?.by_payment_provider &&
+                      Object.keys(financeSummary.by_payment_provider).length > 0 ? (
+                        <div className="flex flex-wrap gap-3">
+                          {Object.entries(financeSummary.by_payment_provider).map(([k, v]) => (
+                            <Badge key={k} variant="secondary" className="gap-2 px-3 py-1.5 text-sm">
+                              <span className="font-mono">{k}</span>
+                              <span className="font-semibold">{formatBrl(v)}</span>
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">Sem dados por gateway.</p>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-border bg-card">
+                    <CardHeader>
+                      <CardTitle>Todas as vendas</CardTitle>
+                      <CardDescription>
+                        Quem vendeu (fotógrafo), álbum, cliente, valores bruto / comissão / líquido e IDs dos gateways.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="relative max-w-md">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          placeholder="Álbum, email, UUID do pedido…"
+                          value={financeSearch}
+                          onChange={(e) => setFinanceSearch(e.target.value)}
+                          className="pl-9"
+                        />
+                      </div>
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="border-border">
+                              <TableHead>Data</TableHead>
+                              <TableHead>Álbum</TableHead>
+                              <TableHead>Fotógrafo</TableHead>
+                              <TableHead>Cliente</TableHead>
+                              <TableHead className="text-right">Bruto</TableHead>
+                              <TableHead className="text-right">Comissão</TableHead>
+                              <TableHead className="text-right">Líquido foto</TableHead>
+                              <TableHead>Gateway</TableHead>
+                              <TableHead className="font-mono text-xs">Ref.</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {financeSales.length === 0 ? (
+                              <TableRow className="border-border">
+                                <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                                  Nenhuma venda encontrada
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              financeSales.map((row) => (
+                                <TableRow key={row.order_id} className="border-border">
+                                  <TableCell className="whitespace-nowrap text-sm">
+                                    {formatDateTimeBr(row.created_at)}
+                                  </TableCell>
+                                  <TableCell className="max-w-[140px] truncate text-sm">{row.album_name}</TableCell>
+                                  <TableCell className="max-w-[160px] truncate text-xs">{row.photographer_email}</TableCell>
+                                  <TableCell className="max-w-[160px] truncate text-xs">
+                                    {row.customer_email ?? "—"}
+                                  </TableCell>
+                                  <TableCell className="text-right text-sm">{formatBrl(row.gross_amount_brl)}</TableCell>
+                                  <TableCell className="text-right text-sm text-brand">
+                                    {formatBrl(row.platform_fee_brl)}
+                                  </TableCell>
+                                  <TableCell className="text-right text-sm">{formatBrl(row.photographer_net_brl)}</TableCell>
+                                  <TableCell>
+                                    <Badge variant="outline" className="font-mono text-xs">
+                                      {row.payment_provider ?? "—"}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="max-w-[120px] truncate font-mono text-[11px]">
+                                    {row.mercado_pago_payment_id
+                                      ? `MP ${row.mercado_pago_payment_id}`
+                                      : row.stripe_payment_intent_id
+                                        ? row.stripe_payment_intent_id.slice(0, 16) + "…"
+                                        : "—"}
+                                  </TableCell>
+                                </TableRow>
+                              ))
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                      {financeSalesTotal > financeLimit ? (
+                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                          <span>
+                            {financeSalesTotal} venda(s) · página {Math.floor(financeSkip / financeLimit) + 1} de{" "}
+                            {Math.max(1, Math.ceil(financeSalesTotal / financeLimit))}
+                          </span>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setFinanceSkip(Math.max(0, financeSkip - financeLimit))}
+                              disabled={financeSkip === 0 || financeLoading}
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                              Anterior
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setFinanceSkip(financeSkip + financeLimit)}
+                              disabled={financeSkip + financeLimit >= financeSalesTotal || financeLoading}
+                            >
+                              Próxima
+                              <ChevronRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-border bg-card">
+                    <CardHeader>
+                      <CardTitle>Saques registados</CardTitle>
+                      <CardDescription>
+                        Débitos na carteira do fotógrafo (quando o fluxo de saque gravar movimentos). Se estiver vazio,
+                        ainda não há saques processados nesta base.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="border-border">
+                              <TableHead>Data</TableHead>
+                              <TableHead>Fotógrafo</TableHead>
+                              <TableHead>Álbum</TableHead>
+                              <TableHead className="text-right">Valor</TableHead>
+                              <TableHead className="font-mono text-xs">Ref.</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {withdrawals.length === 0 ? (
+                              <TableRow className="border-border">
+                                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                                  Nenhum saque registado (tabela wallet_transactions tipo débito).
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              withdrawals.map((w) => (
+                                <TableRow key={w.id} className="border-border">
+                                  <TableCell className="whitespace-nowrap text-sm">
+                                    {formatDateTimeBr(w.created_at)}
+                                  </TableCell>
+                                  <TableCell className="max-w-[180px] truncate text-xs">{w.photographer_email}</TableCell>
+                                  <TableCell className="max-w-[160px] truncate text-sm">{w.album_name}</TableCell>
+                                  <TableCell className="text-right font-medium">{formatBrl(w.amount_brl)}</TableCell>
+                                  <TableCell className="font-mono text-[11px]">{w.reference_id ?? "—"}</TableCell>
+                                </TableRow>
+                              ))
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </>
+              )}
             </TabsContent>
 
             <TabsContent value="gateways" className="space-y-6">
