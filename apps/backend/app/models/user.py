@@ -59,5 +59,10 @@ class User(Base):
     # Imagem do badge (avatar na listagem de álbuns); caminho s3:// no storage
     badge_image_path = Column(String, nullable=True)
 
+    # Repasse PIX (fotógrafo): dados para o administrador efetuar o pagamento
+    payout_pix_key = Column(String(255), nullable=True)
+    payout_pix_key_type = Column(String(32), nullable=True)  # email | cpf | cnpj | phone | random
+    payout_account_holder = Column(String(200), nullable=True)  # nome completo do titular
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     deleted_at = Column(DateTime(timezone=True), nullable=True)  # Exclusão lógica (LGPD - remarketing)

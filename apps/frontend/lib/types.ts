@@ -12,6 +12,10 @@ export interface User {
   slug?: string | null
   createdAt?: Date
   created_at?: string
+  /** Chave PIX cadastrada para receber repasses (GET /api/auth/me) */
+  payout_pix_key?: string | null
+  payout_pix_key_type?: string | null
+  payout_account_holder?: string | null
 }
 
 export interface Album {

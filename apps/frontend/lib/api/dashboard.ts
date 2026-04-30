@@ -3,6 +3,7 @@
  */
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { getAccessToken } from "./auth"
+import type { PayoutPixKeyType } from "./auth"
 import type { DashboardStats, Wallet, RecentSale, AlbumBalance } from "../types"
 
 interface DashboardStatsDto {
@@ -113,4 +114,41 @@ export async function fetchDashboardWallet(): Promise<Wallet> {
   }
   const dto: DashboardWalletDto = await res.json()
   return mapWallet(dto)
+}
+
+export interface WithdrawalRequestResponse {
+  id: string
+  album_id: string
+  amount_brl: string
+  status: string
+  pix_key_snapshot: string
+  created_at: string
+}
+
+/**
+ * Solicita saque PIX para um álbum (usa chave do perfil se pix_key omitido).
+ */
+export async function createWithdrawalRequest(body: {
+  album_id: string
+  amount_brl: number
+  pix_key?: string | null
+  pix_key_type?: PayoutPixKeyType | null
+  account_holder?: string | null
+}): Promise<WithdrawalRequestResponse> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Não autenticado")
+
+  const res = await fetch(`${API_BASE_URL}${API_ENDPOINTS.dashboardWithdrawals}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error((err.detail as string) || res.statusText)
+  }
+  return res.json()
 }

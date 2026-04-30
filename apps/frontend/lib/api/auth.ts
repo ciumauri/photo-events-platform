@@ -28,27 +28,60 @@ export interface LoginData {
   password: string
 }
 
-export interface AuthResponse {
-  access_token: string
-  refresh_token: string
-  token_type: string
-  user: {
-    id: string
-    email: string
-    role: string
-    slug?: string | null
-    plan?: string
-  }
-}
-
 export interface User {
   id: string
   email: string
   role: "CLIENT" | "PHOTOGRAPHER" | "ADMIN"
   plan?: string
   slug?: string | null
-  created_at: string
+  created_at?: string
   badge_image_url?: string | null
+  payout_pix_key?: string | null
+  payout_pix_key_type?: string | null
+  payout_account_holder?: string | null
+}
+
+export interface AuthResponse {
+  access_token: string
+  refresh_token: string
+  token_type: string
+  user: User
+}
+
+export type PayoutPixKeyType = "email" | "cpf" | "cnpj" | "phone" | "random"
+
+export interface PayoutProfileUpdate {
+  payout_pix_key?: string | null
+  payout_pix_key_type?: PayoutPixKeyType | null
+  payout_account_holder?: string | null
+}
+
+/**
+ * Cadastra ou atualiza dados PIX para receber repasses (fotógrafo).
+ */
+export async function updatePayoutProfile(data: PayoutProfileUpdate): Promise<User> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/payout-profile`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  })
+
+  if (!response.ok) {
+    const errBody = await response.json().catch(() => ({}))
+    throw new Error(typeof errBody.detail === "string" ? errBody.detail : "Erro ao salvar dados PIX")
+  }
+
+  const user = await response.json()
+  if (typeof window !== "undefined") {
+    localStorage.setItem("user", JSON.stringify(user))
+  }
+  return user
 }
 
 /**

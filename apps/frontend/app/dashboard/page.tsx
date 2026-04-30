@@ -26,8 +26,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -44,7 +50,16 @@ import {
   Globe,
   FolderPlus,
 } from "lucide-react"
-import { fetchMyAlbums, deleteAlbum, fetchDashboardStats, fetchDashboardWallet, updateMySlug } from "@/lib/api"
+import {
+  fetchMyAlbums,
+  deleteAlbum,
+  fetchDashboardStats,
+  fetchDashboardWallet,
+  updateMySlug,
+  updatePayoutProfile,
+  createWithdrawalRequest,
+} from "@/lib/api"
+import type { PayoutPixKeyType } from "@/lib/api/auth"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { AlbumCoverMedia } from "@/components/album-cover-media"
 import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
@@ -57,7 +72,6 @@ import { PhotographerAlbumCardFooter } from "@/components/photographer-album-car
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
-  const [selectedAlbumForWithdraw, setSelectedAlbumForWithdraw] = useState<string | null>(null)
   const [photographerAlbums, setPhotographerAlbums] = useState<Album[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [slugInput, setSlugInput] = useState("")
@@ -70,6 +84,19 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
+
+  const [payoutPixKey, setPayoutPixKey] = useState("")
+  const [payoutPixType, setPayoutPixType] = useState("")
+  const [payoutHolder, setPayoutHolder] = useState("")
+  const [savingPayout, setSavingPayout] = useState(false)
+
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [withdrawAlbum, setWithdrawAlbum] = useState<AlbumBalance | null>(null)
+  const [wAmount, setWAmount] = useState("")
+  const [wPix, setWPix] = useState("")
+  const [wPixType, setWPixType] = useState("")
+  const [wHolder, setWHolder] = useState("")
+  const [wSubmitting, setWSubmitting] = useState(false)
 
   const loadAlbums = async () => {
     try {
@@ -121,6 +148,13 @@ export default function DashboardPage() {
     if (user?.slug != null && user.slug !== "") setSlugInput(user.slug)
     else if (user?.email) setSlugInput(user.email.split("@")[0].toLowerCase().replace(/[^a-z0-9-]/g, "-"))
   }, [user?.slug, user?.email])
+
+  useEffect(() => {
+    if (!user) return
+    setPayoutPixKey(user.payout_pix_key ?? "")
+    setPayoutPixType(user.payout_pix_key_type ?? "")
+    setPayoutHolder(user.payout_account_holder ?? "")
+  }, [user?.payout_pix_key, user?.payout_pix_key_type, user?.payout_account_holder])
 
   const handleSaveSlug = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -181,6 +215,70 @@ export default function DashboardPage() {
     }).format(date)
   }
 
+  const openWithdrawDialog = (alb: AlbumBalance) => {
+    setWithdrawAlbum(alb)
+    const avail = alb.availableAmount
+    setWAmount(avail > 0 ? String(avail) : "")
+    setWPix(user?.payout_pix_key ?? "")
+    setWPixType(user?.payout_pix_key_type ?? "")
+    setWHolder(user?.payout_account_holder ?? "")
+    setWithdrawOpen(true)
+  }
+
+  const handleSavePayout = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingPayout(true)
+    try {
+      await updatePayoutProfile({
+        payout_pix_key: payoutPixKey.trim() || null,
+        payout_pix_key_type: payoutPixType ? (payoutPixType as PayoutPixKeyType) : null,
+        payout_account_holder: payoutHolder.trim() || null,
+      })
+      await refreshUser()
+      toast.success("Dados PIX salvos")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar")
+    } finally {
+      setSavingPayout(false)
+    }
+  }
+
+  const handleWithdrawSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!withdrawAlbum) return
+    const normalized = wAmount.replace(/\s/g, "").replace(",", ".")
+    const amount = parseFloat(normalized)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error("Informe um valor válido")
+      return
+    }
+    if (amount > withdrawAlbum.availableAmount + 0.001) {
+      toast.error("Valor acima do disponível neste álbum")
+      return
+    }
+    setWSubmitting(true)
+    try {
+      await createWithdrawalRequest({
+        album_id: withdrawAlbum.albumId,
+        amount_brl: amount,
+        pix_key: wPix.trim() || null,
+        pix_key_type: wPixType ? (wPixType as PayoutPixKeyType) : null,
+        account_holder: wHolder.trim() || null,
+      })
+      toast.success("Pedido de saque enviado", {
+        description: "Confira seu email; a equipe também foi notificada.",
+      })
+      setWithdrawOpen(false)
+      setWithdrawAlbum(null)
+      await loadDashboardData()
+      await refreshUser()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao solicitar saque")
+    } finally {
+      setWSubmitting(false)
+    }
+  }
+
   return (
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER"]}>
       <div className="flex flex-col min-h-screen bg-background">
@@ -221,10 +319,14 @@ export default function DashboardPage() {
               icon={TrendingUp}
             />
             <StatsCard
-              title="Receita Total"
+              title="Receita líquida"
               value={formatCurrency(stats?.totalRevenue ?? 0)}
               icon={DollarSign}
-              description={stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0 ? `${formatCurrency(stats.pendingWithdrawal)} pendente` : undefined}
+              description={
+                stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0
+                  ? `${formatCurrency(stats.pendingWithdrawal)} pendente`
+                  : "Após comissão da plataforma"
+              }
             />
           </div>
 
@@ -262,7 +364,9 @@ export default function DashboardPage() {
                 <Card className="border-border bg-card">
                   <CardHeader>
                     <CardTitle>Vendas Recentes</CardTitle>
-                    <CardDescription>Últimas vendas dos seus álbuns</CardDescription>
+                    <CardDescription>
+                      Valores são o seu ganho líquido após a comissão da plataforma sobre o que o cliente pagou.
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
@@ -296,7 +400,9 @@ export default function DashboardPage() {
                       <WalletIcon className="h-5 w-5" />
                       Carteira
                     </CardTitle>
-                    <CardDescription>Resumo do seu saldo</CardDescription>
+                    <CardDescription>
+                      Saldo líquido (já descontada a comissão da plataforma). O cliente paga o valor cheio no checkout.
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -515,9 +621,75 @@ export default function DashboardPage() {
             <TabsContent value="wallet" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
               <Card className="border-border bg-card w-full max-w-full min-w-0">
                 <CardHeader>
+                  <CardTitle>Dados para receber PIX</CardTitle>
+                  <CardDescription>
+                    Cadastre a chave e o titular para repasses. Você pode usar outra chave só neste saque no formulário
+                    abaixo.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSavePayout} className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="payout-type">Tipo de chave</Label>
+                      <Select
+                        value={payoutPixType || "none"}
+                        onValueChange={(v) => setPayoutPixType(v === "none" ? "" : String(v))}
+                      >
+                        <SelectTrigger id="payout-type" className="bg-secondary">
+                          <SelectValue placeholder="Selecione" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">—</SelectItem>
+                          <SelectItem value="email">E-mail</SelectItem>
+                          <SelectItem value="cpf">CPF</SelectItem>
+                          <SelectItem value="cnpj">CNPJ</SelectItem>
+                          <SelectItem value="phone">Telefone</SelectItem>
+                          <SelectItem value="random">Chave aleatória</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="payout-key">Chave PIX</Label>
+                      <Input
+                        id="payout-key"
+                        value={payoutPixKey}
+                        onChange={(e) => setPayoutPixKey(e.target.value)}
+                        placeholder="Chave para receber"
+                        className="bg-secondary font-mono text-sm"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="payout-holder">Titular da conta (nome completo)</Label>
+                      <Input
+                        id="payout-holder"
+                        value={payoutHolder}
+                        onChange={(e) => setPayoutHolder(e.target.value)}
+                        placeholder="Como no banco"
+                        className="bg-secondary"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Button type="submit" disabled={savingPayout}>
+                        {savingPayout ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Salvando...
+                          </>
+                        ) : (
+                          "Salvar dados PIX"
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border bg-card w-full max-w-full min-w-0">
+                <CardHeader>
                   <CardTitle>Saldo por álbum</CardTitle>
                   <CardDescription>
-                    Gerencie seus saques por álbum. Cada saque é vinculado a um álbum específico.
+                    Totais por álbum são líquidos para você (após comissão da plataforma).
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -525,11 +697,11 @@ export default function DashboardPage() {
                     <TableHeader>
                       <TableRow className="border-border">
                         <TableHead>Álbum</TableHead>
-                        <TableHead className="text-right">Total Vendido</TableHead>
-                        <TableHead className="text-right">Disponivel</TableHead>
+                        <TableHead className="text-right">Total vendido</TableHead>
+                        <TableHead className="text-right">Disponível</TableHead>
                         <TableHead className="text-right">Pendente</TableHead>
                         <TableHead className="text-right">Sacado</TableHead>
-                        <TableHead className="text-right">Acao</TableHead>
+                        <TableHead className="text-right">Ação</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -556,58 +728,14 @@ export default function DashboardPage() {
                             {formatCurrency(albumBalance.withdrawnAmount)}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Dialog>
-                              <DialogTrigger
-                                render={(props) => (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={albumBalance.availableAmount === 0}
-                                    {...props}
-                                  >
-                                    Sacar
-                                  </Button>
-                                )}
-                              />
-                              <DialogContent className="border-border bg-card">
-                                <DialogHeader>
-                                  <DialogTitle>Solicitar Saque</DialogTitle>
-                                  <DialogDescription>
-                                    Saque do álbum: {albumBalance.albumName}
-                                  </DialogDescription>
-                                </DialogHeader>
-                                <div className="space-y-4 py-4">
-                                  <div className="rounded-lg bg-brand/10 p-4">
-                                    <p className="text-sm text-muted-foreground">Disponivel para saque</p>
-                                    <p className="text-2xl font-bold text-brand">
-                                      {formatCurrency(albumBalance.availableAmount)}
-                                    </p>
-                                  </div>
-                                  <div className="space-y-2">
-                                    <Label htmlFor="amount">Valor do saque</Label>
-                                    <Input
-                                      id="amount"
-                                      type="number"
-                                      placeholder="0,00"
-                                      max={albumBalance.availableAmount}
-                                      className="bg-secondary"
-                                    />
-                                  </div>
-                                  <div className="space-y-2">
-                                    <Label htmlFor="pix">Chave PIX</Label>
-                                    <Input
-                                      id="pix"
-                                      placeholder="Sua chave PIX"
-                                      className="bg-secondary"
-                                    />
-                                  </div>
-                                </div>
-                                <DialogFooter>
-                                  <Button variant="outline">Cancelar</Button>
-                                  <Button>Confirmar Saque</Button>
-                                </DialogFooter>
-                              </DialogContent>
-                            </Dialog>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={albumBalance.availableAmount === 0}
+                              onClick={() => openWithdrawDialog(albumBalance)}
+                            >
+                              Sacar
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -616,7 +744,108 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
 
-              {/* Total Summary */}
+              <Dialog
+                open={withdrawOpen}
+                onOpenChange={(open) => {
+                  setWithdrawOpen(open)
+                  if (!open) setWithdrawAlbum(null)
+                }}
+              >
+                <DialogContent className="border-border bg-card">
+                  <form onSubmit={handleWithdrawSubmit}>
+                    <DialogHeader>
+                      <DialogTitle>Solicitar saque</DialogTitle>
+                      <DialogDescription>
+                        {withdrawAlbum ? `Álbum: ${withdrawAlbum.albumName}` : ""} — o pedido notifica a equipe por
+                        email com a chave PIX indicada.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      {withdrawAlbum ? (
+                        <div className="rounded-lg bg-brand/10 p-4">
+                          <p className="text-sm text-muted-foreground">Disponível para saque neste álbum</p>
+                          <p className="text-2xl font-bold text-brand">
+                            {formatCurrency(withdrawAlbum.availableAmount)}
+                          </p>
+                        </div>
+                      ) : null}
+                      <div className="space-y-2">
+                        <Label htmlFor="w-amount">Valor do saque (BRL)</Label>
+                        <Input
+                          id="w-amount"
+                          inputMode="decimal"
+                          value={wAmount}
+                          onChange={(e) => setWAmount(e.target.value)}
+                          placeholder="0,00"
+                          className="bg-secondary"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="w-pix-type">Tipo de chave (opcional)</Label>
+                        <Select
+                          value={wPixType || "none"}
+                          onValueChange={(v) => setWPixType(v === "none" ? "" : String(v))}
+                        >
+                          <SelectTrigger id="w-pix-type" className="bg-secondary">
+                            <SelectValue placeholder="Usar cadastro acima" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Usar cadastro / omitir</SelectItem>
+                            <SelectItem value="email">E-mail</SelectItem>
+                            <SelectItem value="cpf">CPF</SelectItem>
+                            <SelectItem value="cnpj">CNPJ</SelectItem>
+                            <SelectItem value="phone">Telefone</SelectItem>
+                            <SelectItem value="random">Chave aleatória</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="w-pix">Chave PIX (opcional)</Label>
+                        <Input
+                          id="w-pix"
+                          value={wPix}
+                          onChange={(e) => setWPix(e.target.value)}
+                          placeholder="Se vazio, usa os dados salvos acima"
+                          className="bg-secondary font-mono text-sm"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="w-holder">Titular (opcional)</Label>
+                        <Input
+                          id="w-holder"
+                          value={wHolder}
+                          onChange={(e) => setWHolder(e.target.value)}
+                          placeholder="Se vazio, usa o cadastro acima"
+                          className="bg-secondary"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setWithdrawOpen(false)
+                          setWithdrawAlbum(null)
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                      <Button type="submit" disabled={wSubmitting || !withdrawAlbum}>
+                        {wSubmitting ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Enviando...
+                          </>
+                        ) : (
+                          "Confirmar pedido"
+                        )}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
               <Card className="border-border bg-card">
                 <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
                   <div>
@@ -625,9 +854,17 @@ export default function DashboardPage() {
                       {formatCurrency(wallet?.availableBalance ?? 0)}
                     </p>
                   </div>
-                  <Button size="lg" disabled={(wallet?.availableBalance ?? 0) <= 0}>
+                  <Button
+                    size="lg"
+                    disabled={(wallet?.availableBalance ?? 0) <= 0}
+                    onClick={() => {
+                      const first = wallet?.albums?.find((a) => a.availableAmount > 0)
+                      if (first) openWithdrawDialog(first)
+                      else toast.error("Não há saldo disponível por álbum")
+                    }}
+                  >
                     <WalletIcon className="h-4 w-4" />
-                    Sacar Tudo
+                    Sacar (primeiro álbum com saldo)
                   </Button>
                 </CardContent>
               </Card>

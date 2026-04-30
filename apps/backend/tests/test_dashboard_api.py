@@ -106,8 +106,11 @@ class TestDashboardStats:
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data["total_sales"] == 2
-        assert Decimal(data["total_revenue"]) == Decimal("80.00")
+        # Bruto 80,00; comissão 10% da plataforma → líquido 72,00 para o fotógrafo
+        assert Decimal(data["total_revenue"]) == Decimal("72.00")
         assert len(data["recent_sales"]) == 2
+        net_amounts = {Decimal(s["amount"]) for s in data["recent_sales"]}
+        assert net_amounts == {Decimal("45.00"), Decimal("27.00")}
         # recent_sales: um com customer_name do user (email), outro com customer_email
         names = {s["customer_name"] for s in data["recent_sales"]}
         assert "client@example.com" in names or sample_user.email in names
@@ -194,10 +197,11 @@ class TestDashboardWallet:
         )
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert Decimal(data["total_balance"]) == Decimal("40.00")
+        # Bruto 40,00 → líquido 36,00 (10%)
+        assert Decimal(data["total_balance"]) == Decimal("36.00")
         assert len(data["albums"]) == 1
         assert data["albums"][0]["album_name"] == sample_album.name
-        assert Decimal(data["albums"][0]["total_sales"]) == Decimal("40.00")
+        assert Decimal(data["albums"][0]["total_sales"]) == Decimal("36.00")
 
     def test_wallet_pending_orders_not_counted(
         self, client, db_session, sample_photographer_token, sample_album
