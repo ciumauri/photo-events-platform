@@ -7,6 +7,8 @@ from decimal import Decimal
 
 import httpx
 
+from app.services.mercado_pago_user_messages import format_mercado_pago_api_error_body
+
 MP_PAYMENTS_URL = "https://api.mercadopago.com/v1/payments"
 
 
@@ -54,14 +56,12 @@ def create_card_payment(
         raise ValueError(f"Resposta inválida do Mercado Pago (HTTP {r.status_code})") from exc
 
     if r.status_code >= 400:
-        msg = data.get("message") or data.get("error") or r.text
-        cause = data.get("cause")
-        if isinstance(cause, list) and cause:
-            d0 = cause[0] if isinstance(cause[0], dict) else {}
-            desc = d0.get("description")
-            if desc:
-                msg = f"{msg}: {desc}"
-        raise ValueError(str(msg))
+        msg = format_mercado_pago_api_error_body(
+            data if isinstance(data, dict) else {},
+            status_code=r.status_code,
+            fallback_body=r.text,
+        )
+        raise ValueError(msg)
 
     pid = data.get("id")
     st = (data.get("status") or "pending").lower()

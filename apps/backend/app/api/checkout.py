@@ -20,6 +20,7 @@ from app.services.mercado_pago_card_service import create_card_payment as mp_cre
 from app.services.payment_routing_service import PaymentRoutingService
 from app.services.stripe_settings_service import StripeSettingsService
 from app.services.stripe_payment_intent_service import create_payment_intent as stripe_create_payment_intent
+from app.services.mercado_pago_user_messages import friendly_mercado_pago_error
 
 router = APIRouter(prefix="/api/checkout", tags=["checkout"])
 
@@ -68,7 +69,10 @@ def create_mercado_pago_pix_payment(
             description=body.description,
         )
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=friendly_mercado_pago_error(str(e)),
+        ) from e
 
     return MercadoPagoPixPaymentResponse(
         payment_id=raw["payment_id"],
@@ -165,7 +169,10 @@ def create_mercado_pago_card_payment_route(
             installments=body.installments,
         )
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=friendly_mercado_pago_error(str(e)),
+        ) from e
 
     return MercadoPagoCardPaymentResponse(
         payment_id=raw["payment_id"],
