@@ -6,10 +6,11 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -24,7 +25,26 @@ router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
 
 @router.get("/mercadopago")
-def mercadopago_get():
+def mercadopago_get(
+    db: Session = Depends(get_db),
+    topic: str | None = None,
+    payment_id_query: str | None = Query(None, alias="id"),
+):
+    """
+    IPN legado do Mercado Pago: GET com `?topic=payment&id=<payment_id>`.
+    Sem isto, quem configurou só «URL de notificação» (IPN) nunca dispara o POST
+    e o pedido não conclui automaticamente.
+    """
+    t = (topic or "").strip().lower()
+    if t == "payment" and (payment_id_query or "").strip():
+        try:
+            pay_id = int(str(payment_id_query).strip())
+        except (TypeError, ValueError):
+            log.warning("mercadopago IPN GET: id inválido: %r", payment_id_query)
+            return {"ok": False, "fulfilled": False, "message": "id inválido"}
+        log.info("mercadopago IPN GET topic=payment id=%s", pay_id)
+        fulfilled = try_fulfill_mercadopago_payment(db, pay_id)
+        return {"ok": True, "fulfilled": fulfilled}
     return {"status": "ok"}
 
 
@@ -45,6 +65,9 @@ async def mercadopago_post(
             str(x_request_id),
             wsec,
         ):
+            log.warning(
+                "mercadopago webhook: assinatura inválida (verifique o segredo no painel e o mesmo ambiente test/prod)"
+            )
             if not settings.debug:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -53,6 +76,7 @@ async def mercadopago_post(
     elif wsec and not (x_request_id and x_signature) and not settings.debug:
         # Sem headers de assinatura: ainda processamos notificações se o body tiver data.id
         # (em dev ou proxy antigo; em produção configure a secret e os headers)
+        log.debug("mercadopago webhook: segredo configurado mas sem x-signature/x-request-id — continua")
         pass
 
     j: dict[str, Any] = {}
@@ -70,20 +94,37 @@ async def mercadopago_post(
     rid: Any = (data or {}).get("id") if isinstance(data, dict) else None
     if rid is None and isinstance(j, dict) and (j or {}).get("id") is not None:
         rid = (j or {}).get("id")
+    if rid is None and isinstance(j, dict):
+        res = j.get("resource")
+        if isinstance(res, str):
+            m = re.search(r"/payments/(\d+)", res)
+            if m:
+                rid = m.group(1)
     if rid is None:
-        for qk in ("id", "data_id"):
-            if (request.query_params or {}).get(qk):
+        qp = request.query_params or {}
+        for qk in ("id", "data_id", "data.id"):
+            if qp.get(qk):
                 try:
-                    rid = int(str((request.query_params or {}).get(qk)))
-                except (TypeError, ValueError):
+                    rid = int(str(qp.get(qk)))
                     break
+                except (TypeError, ValueError):
+                    continue
     try:
         pay_id = int(rid) if rid is not None else None
     except (TypeError, ValueError):
         pay_id = None
     if not pay_id:
+        log.warning(
+            "mercadopago webhook POST: não foi possível obter id do pagamento (body/query). "
+            "Tamanho do body: %s. Query: %s",
+            len(raw or b""),
+            dict(request.query_params) if request.query_params else {},
+        )
         return {"ok": True, "fulfilled": False, "message": "sem data.id"}
+    log.info("mercadopago webhook POST payment_id=%s", pay_id)
     f = try_fulfill_mercadopago_payment(db, int(pay_id))
+    if not f:
+        log.info("mercadopago webhook: payment_id=%s não concluiu (ver logs de fulfillment)", pay_id)
     return {"ok": True, "fulfilled": f}
 
 

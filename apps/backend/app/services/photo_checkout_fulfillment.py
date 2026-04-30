@@ -108,8 +108,13 @@ def try_fulfill_mercadopago_payment(
     """True = sessão nossa e pedido criado ou já concluído. False = ignora (não é compra de fotos desta app)."""
     creds = MercadoPagoSettingsService(db).get_active_credentials()
     if not creds or not creds.get("access_token"):
+        log.warning("MP fulfill %s: credenciais MP em falta no painel", payment_id)
         return False
-    data = get_mercado_pago_payment(creds["access_token"], payment_id)
+    try:
+        data = get_mercado_pago_payment(creds["access_token"], payment_id)
+    except ValueError as e:
+        log.warning("MP fulfill %s: GET payment falhou (token/ambiente errado?): %s", payment_id, e)
+        return False
     s = (
         db.query(PhotoCheckoutSession)
         .filter(PhotoCheckoutSession.mercado_pago_payment_id == str(payment_id))
@@ -118,17 +123,31 @@ def try_fulfill_mercadopago_payment(
     if not s:
         ext = str((data or {}).get("external_reference", "") or "").strip()
         if not ext:
+            log.info(
+                "MP fulfill %s: resposta MP sem external_reference; não dá para ligar a uma sessão de checkout.",
+                payment_id,
+            )
             return False
         try:
             s = db.get(PhotoCheckoutSession, UUID(ext))
         except Exception:
             s = None
     if s is None:
+        log.info(
+            "MP fulfill %s: pagamento com ref %r mas sessão inexistente na base (UUID inválido ou apagada).",
+            payment_id,
+            (data or {}).get("external_reference", "") or "",
+        )
         return False
     if s.status == PhotoCheckoutStatus.FULFILLED.value and s.order_id is not None:
         return True
     stt = (data.get("status") or "").lower()
     if stt not in ("approved", "authorized"):
+        log.info(
+            "MP fulfill %s: estado ainda %r (aguarde aprovação; o MP pode reenviar o webhook).",
+            payment_id,
+            stt,
+        )
         return False
     pmi = (data.get("payment_method_id") or "").lower()
     is_pix = pmi == "pix"
