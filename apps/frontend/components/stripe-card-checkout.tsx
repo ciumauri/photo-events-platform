@@ -1,0 +1,151 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { loadStripe } from "@stripe/stripe-js"
+import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js"
+import { Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { createStripePaymentIntent } from "@/lib/api/checkout"
+import { toast } from "@/lib/utils/toast"
+
+function isValidEmail(s: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+}
+
+function StripeConfirmButton({ onSuccess }: { onSuccess: () => void }) {
+  const stripe = useStripe()
+  const elements = useElements()
+  const [busy, setBusy] = useState(false)
+
+  const handlePay = async () => {
+    if (!stripe || !elements) return
+    setBusy(true)
+    const { error, paymentIntent } = await stripe.confirmPayment({
+      elements,
+      redirect: "if_required",
+    })
+    setBusy(false)
+    if (error) {
+      toast.error(error.message || "Pagamento recusado")
+      return
+    }
+    const st = paymentIntent?.status
+    if (st === "succeeded" || st === "processing" || st === "requires_capture") {
+      toast.success("Pagamento autorizado")
+      onSuccess()
+      return
+    }
+    toast.error(`Estado do pagamento: ${st ?? "desconhecido"}`)
+  }
+
+  return (
+    <Button className="w-full" size="lg" type="button" disabled={!stripe || busy} onClick={() => void handlePay()}>
+      {busy ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          A processar...
+        </>
+      ) : (
+        "Pagar com cartão"
+      )}
+    </Button>
+  )
+}
+
+export function StripeCardCheckout({
+  total,
+  payerEmail,
+  onPaymentComplete,
+}: {
+  total: number
+  payerEmail: string
+  onPaymentComplete: () => void
+}) {
+  const [clientSecret, setClientSecret] = useState<string | null>(null)
+  const [publishableKey, setPublishableKey] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isValidEmail(payerEmail) || total <= 0) {
+      setLoading(false)
+      setClientSecret(null)
+      setPublishableKey(null)
+      setError(null)
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    void createStripePaymentIntent({
+      transaction_amount: Number(total.toFixed(2)),
+      payer_email: payerEmail.trim(),
+    })
+      .then((res) => {
+        if (cancelled) return
+        setClientSecret(res.client_secret)
+        setPublishableKey(res.publishable_key)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        const msg = e instanceof Error ? e.message : "Erro ao criar pagamento"
+        setError(msg)
+        toast.error("Stripe", { description: msg })
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [total, payerEmail])
+
+  const stripePromise = useMemo(
+    () => (publishableKey ? loadStripe(publishableKey) : null),
+    [publishableKey],
+  )
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <Loader2 className="h-10 w-10 animate-spin text-brand" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return <p className="text-sm text-destructive">{error}</p>
+  }
+
+  if (!isValidEmail(payerEmail)) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Indique um email válido para carregar o formulário seguro da Stripe.
+      </p>
+    )
+  }
+
+  if (!clientSecret || !stripePromise) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Não foi possível inicializar o Stripe. Verifique as chaves no painel Gateways.
+      </p>
+    )
+  }
+
+  return (
+    <Elements
+      stripe={stripePromise}
+      options={{
+        clientSecret,
+        appearance: { theme: "night", variables: { colorPrimary: "#ea580c" } },
+        locale: "pt-BR",
+      }}
+    >
+      <div className="space-y-4">
+        <PaymentElement />
+        <StripeConfirmButton onSuccess={onPaymentComplete} />
+      </div>
+    </Elements>
+  )
+}

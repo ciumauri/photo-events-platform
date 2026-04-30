@@ -1,0 +1,74 @@
+"""Criação de pagamento PIX via REST Mercado Pago v1."""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+import httpx
+
+MP_PAYMENTS_URL = "https://api.mercadopago.com/v1/payments"
+
+
+def create_pix_payment(
+    access_token: str,
+    *,
+    transaction_amount: Decimal,
+    payer_email: str,
+    description: str | None = None,
+    timeout_s: float = 30.0,
+) -> dict:
+    """
+    POST /v1/payments com payment_method_id=pix.
+    Devolve dict com payment_id, status, qr_code, qr_code_base64 (strings).
+    """
+    amount = float(Decimal(str(transaction_amount)).quantize(Decimal("0.01")))
+    if amount <= 0:
+        raise ValueError("Valor inválido")
+
+    payload = {
+        "transaction_amount": amount,
+        "description": (description or "Compra — Registraaê").strip()[:240],
+        "payment_method_id": "pix",
+        "payer": {"email": payer_email.strip()},
+        "external_reference": str(uuid.uuid4()),
+    }
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+        "X-Idempotency-Key": str(uuid.uuid4()),
+    }
+
+    with httpx.Client(timeout=timeout_s) as client:
+        r = client.post(MP_PAYMENTS_URL, json=payload, headers=headers)
+
+    try:
+        data = r.json()
+    except Exception as exc:
+        raise ValueError(f"Resposta inválida do Mercado Pago (HTTP {r.status_code})") from exc
+
+    if r.status_code >= 400:
+        msg = data.get("message") or data.get("error") or r.text
+        cause = data.get("cause")
+        if isinstance(cause, list) and cause:
+            desc = cause[0].get("description") if isinstance(cause[0], dict) else None
+            if desc:
+                msg = f"{msg}: {desc}"
+        raise ValueError(msg or f"Erro Mercado Pago HTTP {r.status_code}")
+
+    pid = data.get("id")
+    status = (data.get("status") or "pending").lower()
+    poi = data.get("point_of_interaction") or {}
+    td = poi.get("transaction_data") or {}
+    qr_code = td.get("qr_code") or ""
+    qr_b64 = td.get("qr_code_base64") or ""
+
+    if pid is None:
+        raise ValueError("Resposta do Mercado Pago sem id de pagamento")
+
+    return {
+        "payment_id": int(pid),
+        "status": status,
+        "qr_code": qr_code,
+        "qr_code_base64": qr_b64,
+    }
