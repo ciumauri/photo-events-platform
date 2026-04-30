@@ -225,6 +225,13 @@ export default function DashboardPage() {
     setWithdrawOpen(true)
   }
 
+  /** Mesmo fluxo da aba Carteira: primeiro álbum com saldo disponível (saque é por álbum na API). */
+  const openWithdrawForFirstAvailableAlbum = () => {
+    const first = wallet?.albums?.find((a) => a.availableAmount > 0)
+    if (first) openWithdrawDialog(first)
+    else toast.error("Não há saldo disponível por álbum")
+  }
+
   const handleSavePayout = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingPayout(true)
@@ -431,7 +438,14 @@ export default function DashboardPage() {
                         className="h-2"
                       />
                     </div>
-                    <Button className="w-full" disabled={(wallet?.availableBalance ?? 0) <= 0}>Solicitar Saque</Button>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={(wallet?.availableBalance ?? 0) <= 0}
+                      onClick={openWithdrawForFirstAvailableAlbum}
+                    >
+                      Solicitar Saque
+                    </Button>
                   </CardContent>
                 </Card>
               </div>
@@ -744,108 +758,6 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
 
-              <Dialog
-                open={withdrawOpen}
-                onOpenChange={(open) => {
-                  setWithdrawOpen(open)
-                  if (!open) setWithdrawAlbum(null)
-                }}
-              >
-                <DialogContent className="border-border bg-card">
-                  <form onSubmit={handleWithdrawSubmit}>
-                    <DialogHeader>
-                      <DialogTitle>Solicitar saque</DialogTitle>
-                      <DialogDescription>
-                        {withdrawAlbum ? `Álbum: ${withdrawAlbum.albumName}` : ""} — o pedido notifica a equipe por
-                        email com a chave PIX indicada.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                      {withdrawAlbum ? (
-                        <div className="rounded-lg bg-brand/10 p-4">
-                          <p className="text-sm text-muted-foreground">Disponível para saque neste álbum</p>
-                          <p className="text-2xl font-bold text-brand">
-                            {formatCurrency(withdrawAlbum.availableAmount)}
-                          </p>
-                        </div>
-                      ) : null}
-                      <div className="space-y-2">
-                        <Label htmlFor="w-amount">Valor do saque (BRL)</Label>
-                        <Input
-                          id="w-amount"
-                          inputMode="decimal"
-                          value={wAmount}
-                          onChange={(e) => setWAmount(e.target.value)}
-                          placeholder="0,00"
-                          className="bg-secondary"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="w-pix-type">Tipo de chave (opcional)</Label>
-                        <Select
-                          value={wPixType || "none"}
-                          onValueChange={(v) => setWPixType(v === "none" ? "" : String(v))}
-                        >
-                          <SelectTrigger id="w-pix-type" className="bg-secondary">
-                            <SelectValue placeholder="Usar cadastro acima" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">Usar cadastro / omitir</SelectItem>
-                            <SelectItem value="email">E-mail</SelectItem>
-                            <SelectItem value="cpf">CPF</SelectItem>
-                            <SelectItem value="cnpj">CNPJ</SelectItem>
-                            <SelectItem value="phone">Telefone</SelectItem>
-                            <SelectItem value="random">Chave aleatória</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="w-pix">Chave PIX (opcional)</Label>
-                        <Input
-                          id="w-pix"
-                          value={wPix}
-                          onChange={(e) => setWPix(e.target.value)}
-                          placeholder="Se vazio, usa os dados salvos acima"
-                          className="bg-secondary font-mono text-sm"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="w-holder">Titular (opcional)</Label>
-                        <Input
-                          id="w-holder"
-                          value={wHolder}
-                          onChange={(e) => setWHolder(e.target.value)}
-                          placeholder="Se vazio, usa o cadastro acima"
-                          className="bg-secondary"
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setWithdrawOpen(false)
-                          setWithdrawAlbum(null)
-                        }}
-                      >
-                        Cancelar
-                      </Button>
-                      <Button type="submit" disabled={wSubmitting || !withdrawAlbum}>
-                        {wSubmitting ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Enviando...
-                          </>
-                        ) : (
-                          "Confirmar pedido"
-                        )}
-                      </Button>
-                    </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
-
               <Card className="border-border bg-card">
                 <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
                   <div>
@@ -857,11 +769,7 @@ export default function DashboardPage() {
                   <Button
                     size="lg"
                     disabled={(wallet?.availableBalance ?? 0) <= 0}
-                    onClick={() => {
-                      const first = wallet?.albums?.find((a) => a.availableAmount > 0)
-                      if (first) openWithdrawDialog(first)
-                      else toast.error("Não há saldo disponível por álbum")
-                    }}
+                    onClick={openWithdrawForFirstAvailableAlbum}
                   >
                     <WalletIcon className="h-4 w-4" />
                     Sacar (primeiro álbum com saldo)
@@ -871,6 +779,108 @@ export default function DashboardPage() {
             </TabsContent>
           </Tabs>
         </main>
+
+        <Dialog
+          open={withdrawOpen}
+          onOpenChange={(open) => {
+            setWithdrawOpen(open)
+            if (!open) setWithdrawAlbum(null)
+          }}
+        >
+          <DialogContent className="border-border bg-card">
+            <form onSubmit={handleWithdrawSubmit}>
+              <DialogHeader>
+                <DialogTitle>Solicitar saque</DialogTitle>
+                <DialogDescription>
+                  {withdrawAlbum ? `Álbum: ${withdrawAlbum.albumName}` : ""} — o pedido notifica a equipe por email com a
+                  chave PIX indicada. Cadastre PIX na aba Carteira se ainda não fez.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                {withdrawAlbum ? (
+                  <div className="rounded-lg bg-brand/10 p-4">
+                    <p className="text-sm text-muted-foreground">Disponível para saque neste álbum</p>
+                    <p className="text-2xl font-bold text-brand">
+                      {formatCurrency(withdrawAlbum.availableAmount)}
+                    </p>
+                  </div>
+                ) : null}
+                <div className="space-y-2">
+                  <Label htmlFor="w-amount">Valor do saque (BRL)</Label>
+                  <Input
+                    id="w-amount"
+                    inputMode="decimal"
+                    value={wAmount}
+                    onChange={(e) => setWAmount(e.target.value)}
+                    placeholder="0,00"
+                    className="bg-secondary"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="w-pix-type">Tipo de chave (opcional)</Label>
+                  <Select
+                    value={wPixType || "none"}
+                    onValueChange={(v) => setWPixType(v === "none" ? "" : String(v))}
+                  >
+                    <SelectTrigger id="w-pix-type" className="bg-secondary">
+                      <SelectValue placeholder="Usar cadastro na Carteira" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Usar cadastro / omitir</SelectItem>
+                      <SelectItem value="email">E-mail</SelectItem>
+                      <SelectItem value="cpf">CPF</SelectItem>
+                      <SelectItem value="cnpj">CNPJ</SelectItem>
+                      <SelectItem value="phone">Telefone</SelectItem>
+                      <SelectItem value="random">Chave aleatória</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="w-pix">Chave PIX (opcional)</Label>
+                  <Input
+                    id="w-pix"
+                    value={wPix}
+                    onChange={(e) => setWPix(e.target.value)}
+                    placeholder="Se vazio, usa os dados salvos na aba Carteira"
+                    className="bg-secondary font-mono text-sm"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="w-holder">Titular (opcional)</Label>
+                  <Input
+                    id="w-holder"
+                    value={wHolder}
+                    onChange={(e) => setWHolder(e.target.value)}
+                    placeholder="Se vazio, usa o cadastro na aba Carteira"
+                    className="bg-secondary"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setWithdrawOpen(false)
+                    setWithdrawAlbum(null)
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={wSubmitting || !withdrawAlbum}>
+                  {wSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Enviando...
+                    </>
+                  ) : (
+                    "Confirmar pedido"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {/* Album Form Dialog */}
         <AlbumFormDialog
