@@ -48,7 +48,6 @@ interface PaymentMethodsProps {
   photoPurchaseDraft?: {
     albumId: string
     items: { photo_id: string; price: number }[]
-    customerName?: string
   }
   accessToken?: string | null
   onCheckoutSessionFulfilled?: (result: PhotoCheckoutSessionPollResult) => void
@@ -80,6 +79,7 @@ export function PaymentMethods({
   const [mpPixLoading, setMpPixLoading] = useState(false)
   const [mpPixError, setMpPixError] = useState<string | null>(null)
   const [activeCheckoutSessionId, setActiveCheckoutSessionId] = useState<string | null>(null)
+  const [mpPixKey, setMpPixKey] = useState<string | null>(null)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
 
@@ -152,6 +152,7 @@ export function PaymentMethods({
     if (!canRequestMpPix) {
       setMpPix(null)
       setMpPixError(null)
+      setMpPixKey(null)
       if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(null)
       return
     }
@@ -169,8 +170,16 @@ export function PaymentMethods({
           album_id: photoPurchaseDraft.albumId,
           items: photoPurchaseDraft.items,
         }
-        const n = photoPurchaseDraft.customerName?.trim()
-        if (n) photoPurchase.customer_name = n
+      }
+      const key = JSON.stringify({
+        e: debouncedEmail.trim().toLowerCase(),
+        t: Number(total.toFixed(2)),
+        a: photoPurchase?.album_id || null,
+        i: photoPurchase?.items || [],
+      })
+      if (mpPixKey && mpPixKey === key && mpPix?.payment_id) {
+        setMpPixLoading(false)
+        return
       }
       const data = await createMercadoPagoPixPayment(
         {
@@ -182,6 +191,7 @@ export function PaymentMethods({
         accessToken,
       )
       setMpPix(data)
+      setMpPixKey(key)
       if (onCheckoutSessionFulfilled && data.checkout_session_id) {
         setActiveCheckoutSessionId(String(data.checkout_session_id))
       } else {
@@ -206,6 +216,8 @@ export function PaymentMethods({
     photoPurchaseDraft,
     onCheckoutSessionFulfilled,
     accessToken,
+    mpPixKey,
+    mpPix?.payment_id,
   ])
 
   useEffect(() => {
@@ -219,8 +231,6 @@ export function PaymentMethods({
       album_id: photoPurchaseDraft.albumId,
       items: photoPurchaseDraft.items,
     }
-    const n = photoPurchaseDraft.customerName?.trim()
-    if (n) b.customer_name = n
     return b
   }, [photoPurchaseDraft, onCheckoutSessionFulfilled])
 
