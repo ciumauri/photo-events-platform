@@ -16,10 +16,17 @@ import {
 } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
 import type { PaymentMethod } from "@/lib/api/orders"
+
+/** Passado ao concluir o pedido; o backend confirma pagamento com MP/Stripe antes de gravar. */
+export type PaymentCompletePayload = {
+  method: PaymentMethod
+  /** Pagamento MP (PIX após aprovar no banco, ou cartão com Brick) */
+  mercadoPagoPaymentId?: number
+  /** Após sucesso com Stripe (PaymentElement) */
+  stripePaymentIntentId?: string
+}
 import { StripeCardCheckout } from "@/components/stripe-card-checkout"
 import { MercadoPagoCardCheckout } from "@/components/mercadopago-card-checkout"
-
-export type PaymentCompletePayload = { method: PaymentMethod }
 
 function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
@@ -140,10 +147,20 @@ export function PaymentMethods({
 
   const handlePixPayment = async () => {
     if (!config?.pix.enabled) return
+    if (config.pix.provider !== "mercado_pago") {
+      toast.error(
+        "A confirmação automática do PIX neste fornecedor não está disponível. " +
+          "Defina o PIX no Mercado Pago em Admin (Encaminhamento) ou pague com cartão.",
+      )
+      return
+    }
+    if (!mpPix?.payment_id) {
+      toast.error("Indique um email válido e aguarde o QR PIX; depois pague no banco e conclua aqui.")
+      return
+    }
     setIsProcessing(true)
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      await onPaymentComplete({ method: "pix" })
+      await onPaymentComplete({ method: "pix", mercadoPagoPaymentId: mpPix.payment_id })
     } finally {
       setIsProcessing(false)
     }
@@ -331,25 +348,28 @@ export function PaymentMethods({
             )}
 
             <Separator />
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={handlePixPayment}
-              disabled={isProcessingPayment || (config.pix.provider === "mercado_pago" && !!mpPixLoading)}
-            >
-              {isProcessingPayment ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  A processar...
-                </>
-              ) : (
-                `Confirmar pagamento PIX — R$ ${total.toFixed(2)}`
-              )}
-            </Button>
-            <p className="text-sm text-muted-foreground rounded-lg bg-secondary/50 p-3">
-              Depois de pagar no app do banco, pode confirmar aqui para registar o pedido na plataforma (em produção a
-              confirmação também pode ser automática por webhook).
-            </p>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                O PIX é pago no app do banco. O botão abaixo <strong>não cobra nada</strong> — só conclui o pedido na
+                loja depois que você pagar.
+              </p>
+              <Button
+                className="w-full"
+                variant="outline"
+                size="md"
+                onClick={handlePixPayment}
+                disabled={isProcessingPayment || (config.pix.provider === "mercado_pago" && !!mpPixLoading)}
+              >
+                {isProcessingPayment ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    A processar…
+                  </>
+                ) : (
+                  <>Concluir pedido</>
+                )}
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : null}
@@ -377,14 +397,18 @@ export function PaymentMethods({
               <StripeCardCheckout
                 total={total}
                 payerEmail={debouncedEmail}
-                onPaymentComplete={() => void onPaymentComplete({ method: "card" })}
+                onPaymentComplete={({ stripePaymentIntentId }) =>
+                  void onPaymentComplete({ method: "card", stripePaymentIntentId })
+                }
               />
             ) : config.card.provider === "mercado_pago" ? (
               <MercadoPagoCardCheckout
                 total={total}
                 payerEmail={debouncedEmail}
                 publicKey={config.mercado_pago.public_key}
-                onPaymentComplete={() => void onPaymentComplete({ method: "card" })}
+                onPaymentComplete={({ mercadoPagoPaymentId }) =>
+                  void onPaymentComplete({ method: "card", mercadoPagoPaymentId })
+                }
               />
             ) : (
               <p className="text-sm text-muted-foreground">

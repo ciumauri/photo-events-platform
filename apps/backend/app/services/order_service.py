@@ -15,6 +15,7 @@ from app.models.album import Album
 from app.repositories.user_repository import UserRepository
 from app.services.email_service import email_service
 from app.services.payment_routing_service import PaymentRoutingService
+from app.services.checkout_order_verification import ensure_gateway_before_order_creates_paid
 from app.schemas.order import OrderCreate, GuestOrderCreate, OrderResponse
 from passlib.context import CryptContext
 
@@ -106,14 +107,19 @@ class OrderService:
         except ValueError as e:
             raise ValueError(str(e)) from e
 
-        # Pedido como pago: o checkout actual confirma o pagamento na hora (simulado).
-        # Com gateway real, criar como PENDING e marcar PAID no webhook.
+        ensure_gateway_before_order_creates_paid(
+            self.db, order_data=order_data, total=total, pay_provider=pay_provider
+        )
+        mp_pid = str(order_data.mercado_pago_payment_id) if order_data.mercado_pago_payment_id is not None else None
+        st_pi = (str(order_data.stripe_payment_intent_id).strip() or None) if order_data.stripe_payment_intent_id else None
         order = Order(
             user_id=user_id,
             album_id=order_data.album_id,
             total_amount=total,
             status=OrderStatus.PAID,
             payment_provider=pay_provider,
+            mercado_pago_payment_id=mp_pid,
+            stripe_payment_intent_id=st_pi,
         )
         
         self.db.add(order)
@@ -169,6 +175,11 @@ class OrderService:
         except ValueError as e:
             raise ValueError(str(e)) from e
 
+        ensure_gateway_before_order_creates_paid(
+            self.db, order_data=order_data, total=total, pay_provider=pay_provider
+        )
+        mp_pid = str(order_data.mercado_pago_payment_id) if order_data.mercado_pago_payment_id is not None else None
+        st_pi = (str(order_data.stripe_payment_intent_id).strip() or None) if order_data.stripe_payment_intent_id else None
         order = Order(
             user_id=user.id,
             customer_email=order_data.customer_email,
@@ -176,6 +187,8 @@ class OrderService:
             total_amount=total,
             status=OrderStatus.PAID,
             payment_provider=pay_provider,
+            mercado_pago_payment_id=mp_pid,
+            stripe_payment_intent_id=st_pi,
         )
         
         self.db.add(order)

@@ -16,6 +16,10 @@ export interface OrderCreate {
   items: OrderItemCreate[]
   /** O gateway efectivo (Stripe, Mercado Pago) resulta do encaminhamento no admin. */
   payment_method: PaymentMethod
+  /** Obrigatório com PIX via Mercado Pago: o servidor confirma na API se está aprovado. */
+  mercado_pago_payment_id?: number
+  /** Obrigatório com cartão Stripe: PaymentIntent aprovado (pi_...). */
+  stripe_payment_intent_id?: string
 }
 
 export interface GuestOrderCreate {
@@ -24,6 +28,8 @@ export interface GuestOrderCreate {
   customer_name?: string
   items: OrderItemCreate[]
   payment_method: PaymentMethod
+  mercado_pago_payment_id?: number
+  stripe_payment_intent_id?: string
 }
 
 export interface OrderResponse {
