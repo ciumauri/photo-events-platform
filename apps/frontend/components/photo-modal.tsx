@@ -329,7 +329,7 @@ export function PhotoModal({
                 variant="secondary"
                 size="icon"
                 className="h-10 w-10 shrink-0 rounded-full border border-border/80 bg-muted/80 text-foreground shadow-sm hover:bg-muted"
-                aria-label="Partilhar foto ou link do álbum"
+                aria-label="Compartilhar foto ou link do álbum"
                 onClick={() => setShareSheetOpen(true)}
               >
                 <Share2 className="h-5 w-5" />
@@ -546,7 +546,7 @@ export function PhotoModal({
             >
               <div className="mb-1 flex items-start justify-between gap-4">
                 <h2 id="photo-share-title" className="text-lg font-bold tracking-tight sm:text-xl">
-                  Partilhar
+                  Compartilhar
                 </h2>
                 <button
                   type="button"
@@ -593,7 +593,7 @@ export function PhotoModal({
               <div className="flex justify-center gap-3 sm:gap-4">
                 <button
                   type="button"
-                  aria-label="Partilhar no WhatsApp"
+                  aria-label="Compartilhar no WhatsApp"
                   disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
                   className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition-opacity hover:opacity-90 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-14"
                   onClick={openWhatsappShare}
@@ -605,7 +605,7 @@ export function PhotoModal({
                 </button>
                 <button
                   type="button"
-                  aria-label="Partilhar no Facebook"
+                  aria-label="Compartilhar no Facebook"
                   disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
                   className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1877F2] text-white shadow-sm transition-opacity hover:opacity-90 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-14"
                   onClick={openFacebookShare}
@@ -617,7 +617,7 @@ export function PhotoModal({
                 </button>
                 <button
                   type="button"
-                  aria-label="Partilhar no X"
+                  aria-label="Compartilhar no X"
                   disabled={shareLinkLoading || !!shareLinkError || !getShareUrl()}
                   className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-white shadow-sm transition-opacity hover:opacity-90 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-14 dark:bg-white dark:text-neutral-900"
                   onClick={openXShare}

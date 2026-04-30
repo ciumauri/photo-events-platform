@@ -74,7 +74,7 @@ export function PhotographerAlbumCardFooter({
         variant="outline"
         size="icon"
         className="h-11 w-11 shrink-0 rounded-xl border-border bg-muted/40 text-foreground shadow-sm hover:bg-muted sm:h-12 sm:w-12"
-        aria-label="Partilhar link do álbum"
+        aria-label="Compartilhar link do álbum"
         onClick={() => void handleShare()}
       >
         <Share2 className="h-4 w-4" />

@@ -50,6 +50,8 @@ import {
   User,
   CreditCard,
   FolderOpen,
+  Wallet,
+  Landmark,
 } from "lucide-react"
 import {
   adminListUsers,
@@ -58,6 +60,8 @@ import {
   adminGetStorageStats,
   adminGetStripeSettings,
   adminPatchStripeSettings,
+  adminGetMercadoPagoSettings,
+  adminPatchMercadoPagoSettings,
   adminListAlbums,
   adminPatchAlbumVisibility,
   adminDeleteAlbum,
@@ -66,6 +70,8 @@ import {
   type AdminUserRole,
   type AdminStripeSettings,
   type StripeMode,
+  type MercadoPagoMode,
+  type AdminMercadoPagoSettings,
   type AdminAlbumItem,
   type AdminAlbumListResponse,
 } from "@/lib/api/admin"
@@ -102,7 +108,8 @@ export default function AdminPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null)
   const [blockReasonOpen, setBlockReasonOpen] = useState<AdminUser | null>(null)
   const [blockReasonValue, setBlockReasonValue] = useState("")
-  const [activeTab, setActiveTab] = useState<"users" | "storage" | "albums" | "stripe">("users")
+  const [activeTab, setActiveTab] = useState<"users" | "storage" | "albums" | "gateways">("users")
+  const [gatewaySubTab, setGatewaySubTab] = useState<"stripe" | "mercado_pago">("stripe")
 
   const [stripeLoading, setStripeLoading] = useState(false)
   const [stripeSaving, setStripeSaving] = useState(false)
@@ -130,6 +137,33 @@ export default function AdminPage() {
     | "live_secret_configured"
     | "test_secret_configured"
     | "live_webhook_secret_configured"
+    | "test_webhook_secret_configured"
+  > | null>(null)
+
+  const [mpLoading, setMpLoading] = useState(false)
+  const [mpSaving, setMpSaving] = useState(false)
+  const [mpForm, setMpForm] = useState<{
+    mp_mode: MercadoPagoMode
+    production_public_key: string
+    test_public_key: string
+    production_access_token: string
+    test_access_token: string
+    production_webhook_secret: string
+    test_webhook_secret: string
+  }>({
+    mp_mode: "test",
+    production_public_key: "",
+    test_public_key: "",
+    production_access_token: "",
+    test_access_token: "",
+    production_webhook_secret: "",
+    test_webhook_secret: "",
+  })
+  const [mpMeta, setMpMeta] = useState<Pick<
+    AdminMercadoPagoSettings,
+    | "production_access_token_configured"
+    | "test_access_token_configured"
+    | "production_webhook_secret_configured"
     | "test_webhook_secret_configured"
   > | null>(null)
 
@@ -223,6 +257,59 @@ export default function AdminPage() {
       setStripeLoading(false)
     }
   }, [])
+
+  const loadMercadoPagoSettings = useCallback(async () => {
+    setMpLoading(true)
+    try {
+      const data = await adminGetMercadoPagoSettings()
+      setMpMeta({
+        production_access_token_configured: data.production_access_token_configured,
+        test_access_token_configured: data.test_access_token_configured,
+        production_webhook_secret_configured: data.production_webhook_secret_configured,
+        test_webhook_secret_configured: data.test_webhook_secret_configured,
+      })
+      setMpForm({
+        mp_mode: data.mp_mode,
+        production_public_key: data.production_public_key ?? "",
+        test_public_key: data.test_public_key ?? "",
+        production_access_token: "",
+        test_access_token: "",
+        production_webhook_secret: "",
+        test_webhook_secret: "",
+      })
+    } catch (err) {
+      toast.error("Erro ao carregar Mercado Pago", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setMpLoading(false)
+    }
+  }, [])
+
+  const handleSaveMpSettings = async () => {
+    setMpSaving(true)
+    try {
+      const body: Parameters<typeof adminPatchMercadoPagoSettings>[0] = {
+        mp_mode: mpForm.mp_mode,
+        production_public_key: mpForm.production_public_key.trim() || null,
+        test_public_key: mpForm.test_public_key.trim() || null,
+      }
+      if (mpForm.production_access_token.trim()) body.production_access_token = mpForm.production_access_token.trim()
+      if (mpForm.test_access_token.trim()) body.test_access_token = mpForm.test_access_token.trim()
+      if (mpForm.production_webhook_secret.trim())
+        body.production_webhook_secret = mpForm.production_webhook_secret.trim()
+      if (mpForm.test_webhook_secret.trim()) body.test_webhook_secret = mpForm.test_webhook_secret.trim()
+      await adminPatchMercadoPagoSettings(body)
+      toast.success("Configuração Mercado Pago guardada")
+      await loadMercadoPagoSettings()
+    } catch (err) {
+      toast.error("Erro ao guardar Mercado Pago", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setMpSaving(false)
+    }
+  }
 
   const handleSaveStripeSettings = async () => {
     let tiersParsed: AdminStripeSettings["commission_tiers"]
@@ -351,10 +438,11 @@ export default function AdminPage() {
   }, [activeTab, storage, storageLoading, loadStorage])
 
   useEffect(() => {
-    if (activeTab === "stripe") {
+    if (activeTab === "gateways") {
       void loadStripeSettings()
+      void loadMercadoPagoSettings()
     }
-  }, [activeTab, loadStripeSettings])
+  }, [activeTab, loadStripeSettings, loadMercadoPagoSettings])
 
   useEffect(() => {
     if (activeTab !== "albums") return
@@ -378,13 +466,13 @@ export default function AdminPage() {
               Painel Admin
             </h1>
             <p className="mt-1 text-muted-foreground">
-              Gerenciar usuários, bloqueios, armazenamento e integração Stripe (produção / sandbox).
+              Gerenciar usuários, bloqueios, armazenamento e gateways de pagamento (Stripe, Mercado Pago, futuros).
             </p>
           </div>
 
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "users" | "storage" | "albums" | "stripe")}
+            onValueChange={(v) => setActiveTab(v as "users" | "storage" | "albums" | "gateways")}
             className="space-y-6"
           >
             <TabsList className="bg-secondary flex-wrap h-auto gap-1 py-1">
@@ -400,9 +488,9 @@ export default function AdminPage() {
                 <FolderOpen className="h-4 w-4" />
                 Álbuns
               </TabsTrigger>
-              <TabsTrigger value="stripe" className="gap-2">
-                <CreditCard className="h-4 w-4" />
-                Stripe
+              <TabsTrigger value="gateways" className="gap-2">
+                <Wallet className="h-4 w-4" />
+                Gateways
               </TabsTrigger>
             </TabsList>
 
@@ -889,7 +977,24 @@ export default function AdminPage() {
               </Card>
             </TabsContent>
 
-            <TabsContent value="stripe" className="space-y-6">
+            <TabsContent value="gateways" className="space-y-6">
+              <Tabs
+                value={gatewaySubTab}
+                onValueChange={(v) => setGatewaySubTab(v as "stripe" | "mercado_pago")}
+                className="space-y-6"
+              >
+                <TabsList className="bg-secondary flex-wrap h-auto gap-1 py-1 w-full sm:w-auto justify-start">
+                  <TabsTrigger value="stripe" className="gap-2">
+                    <CreditCard className="h-4 w-4" />
+                    Stripe
+                  </TabsTrigger>
+                  <TabsTrigger value="mercado_pago" className="gap-2">
+                    <Landmark className="h-4 w-4" />
+                    Mercado Pago
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="stripe" className="mt-0 space-y-0">
               <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle>Stripe — chaves e ambiente</CardTitle>
@@ -1095,6 +1200,214 @@ export default function AdminPage() {
                     </>
                   )}
                 </CardContent>
+              </Card>
+                </TabsContent>
+
+                <TabsContent value="mercado_pago" className="mt-0 space-y-0">
+                  <Card className="border-border bg-card">
+                    <CardHeader>
+                      <CardTitle>Mercado Pago — chaves e ambiente</CardTitle>
+                      <CardDescription>
+                        <span className="font-mono text-xs">Chave pública</span> e{" "}
+                        <span className="font-mono text-xs">Access token</span> de produção e de teste (credenciais do
+                        painel Mercado Pago). Os tokens e segredos de webhook são armazenados cifrados na base (Fernet
+                        com a <span className="font-mono text-xs">SECRET_KEY</span> da API). O modo ativo define qual
+                        par de credenciais usar em integrações de pagamento.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-8">
+                      {mpLoading ? (
+                        <div className="flex justify-center py-12">
+                          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="space-y-3">
+                            <Label className="text-base font-medium">Modo ativo (pagamentos)</Label>
+                            <p className="text-sm text-muted-foreground">
+                              Teste usa credenciais de teste; Produção usa credenciais reais.
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={mpForm.mp_mode === "production" ? "default" : "ghost"}
+                                  className={
+                                    mpForm.mp_mode === "production"
+                                      ? "bg-brand text-brand-foreground hover:bg-brand/90"
+                                      : ""
+                                  }
+                                  onClick={() => setMpForm((s) => ({ ...s, mp_mode: "production" }))}
+                                >
+                                  Produção
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={mpForm.mp_mode === "test" ? "default" : "ghost"}
+                                  className={
+                                    mpForm.mp_mode === "test"
+                                      ? "bg-brand text-brand-foreground hover:bg-brand/90"
+                                      : ""
+                                  }
+                                  onClick={() => setMpForm((s) => ({ ...s, mp_mode: "test" }))}
+                                >
+                                  Teste
+                                </Button>
+                              </div>
+                              <Badge variant="outline" className="font-mono text-xs">
+                                Ativo: {mpForm.mp_mode}
+                              </Badge>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-6 lg:grid-cols-2">
+                            <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+                              <h3 className="font-semibold">Produção</h3>
+                              <div className="space-y-2">
+                                <Label htmlFor="mp-pk-prod">Chave pública</Label>
+                                <Input
+                                  id="mp-pk-prod"
+                                  className="font-mono text-xs sm:text-sm"
+                                  autoComplete="off"
+                                  value={mpForm.production_public_key}
+                                  onChange={(e) =>
+                                    setMpForm((s) => ({ ...s, production_public_key: e.target.value }))
+                                  }
+                                  placeholder="APP_USR-... (public key de produção)"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <Label htmlFor="mp-at-prod">Access token</Label>
+                                  {mpMeta?.production_access_token_configured ? (
+                                    <Badge variant="secondary" className="text-xs">
+                                      configurado
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <Input
+                                  id="mp-at-prod"
+                                  type="password"
+                                  autoComplete="new-password"
+                                  className="font-mono text-xs sm:text-sm"
+                                  value={mpForm.production_access_token}
+                                  onChange={(e) =>
+                                    setMpForm((s) => ({ ...s, production_access_token: e.target.value }))
+                                  }
+                                  placeholder="Deixe em branco para manter o atual"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <Label htmlFor="mp-wh-prod">Segredo do webhook (opcional)</Label>
+                                  {mpMeta?.production_webhook_secret_configured ? (
+                                    <Badge variant="secondary" className="text-xs">
+                                      configurado
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <Input
+                                  id="mp-wh-prod"
+                                  type="password"
+                                  autoComplete="new-password"
+                                  className="font-mono text-xs sm:text-sm"
+                                  value={mpForm.production_webhook_secret}
+                                  onChange={(e) =>
+                                    setMpForm((s) => ({ ...s, production_webhook_secret: e.target.value }))
+                                  }
+                                  placeholder="se aplicável ao validar notificações"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="space-y-4 rounded-xl border border-dashed border-brand/40 bg-brand/5 p-4">
+                              <h3 className="font-semibold">Teste</h3>
+                              <div className="space-y-2">
+                                <Label htmlFor="mp-pk-test">Chave pública</Label>
+                                <Input
+                                  id="mp-pk-test"
+                                  className="font-mono text-xs sm:text-sm"
+                                  autoComplete="off"
+                                  value={mpForm.test_public_key}
+                                  onChange={(e) => setMpForm((s) => ({ ...s, test_public_key: e.target.value }))}
+                                  placeholder="TEST-... (chave pública de teste)"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <Label htmlFor="mp-at-test">Access token (teste)</Label>
+                                  {mpMeta?.test_access_token_configured ? (
+                                    <Badge variant="secondary" className="text-xs">
+                                      configurado
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <Input
+                                  id="mp-at-test"
+                                  type="password"
+                                  autoComplete="new-password"
+                                  className="font-mono text-xs sm:text-sm"
+                                  value={mpForm.test_access_token}
+                                  onChange={(e) =>
+                                    setMpForm((s) => ({ ...s, test_access_token: e.target.value }))
+                                  }
+                                  placeholder="Deixe em branco para manter o atual"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <Label htmlFor="mp-wh-test">Segredo do webhook (teste, opcional)</Label>
+                                  {mpMeta?.test_webhook_secret_configured ? (
+                                    <Badge variant="secondary" className="text-xs">
+                                      configurado
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <Input
+                                  id="mp-wh-test"
+                                  type="password"
+                                  autoComplete="new-password"
+                                  className="font-mono text-xs sm:text-sm"
+                                  value={mpForm.test_webhook_secret}
+                                  onChange={(e) =>
+                                    setMpForm((s) => ({ ...s, test_webhook_secret: e.target.value }))
+                                  }
+                                  placeholder="se aplicável"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              onClick={() => void handleSaveMpSettings()}
+                              disabled={mpSaving}
+                            >
+                              {mpSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                              Guardar Mercado Pago
+                            </Button>
+                            <Button type="button" variant="outline" onClick={() => void loadMercadoPagoSettings()}>
+                              Recarregar
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+
+              <Card className="border-border border-dashed bg-muted/20">
+                <CardHeader>
+                  <CardTitle className="text-base">Outros gateways</CardTitle>
+                  <CardDescription>
+                    Novas formas de pagamento (ex.: Pagar.me, Pix dedicado) poderão ser configuradas nesta secção
+                    no futuro.
+                  </CardDescription>
+                </CardHeader>
               </Card>
             </TabsContent>
           </Tabs>

@@ -348,7 +348,7 @@ describe('PhotoModal Component', () => {
     expect(screen.getByRole('button', { name: /partilhar foto ou link/i })).toBeInTheDocument();
   });
 
-  it('abre painel Partilhar com link e Copiar link', async () => {
+  it('abre painel Compartilhar com link e Copiar link', async () => {
     const shareUrl = 'https://example.com/album/abc';
     renderWithCart(
       <PhotoModal
@@ -372,7 +372,7 @@ describe('PhotoModal Component', () => {
     });
   });
 
-  it('fecha o painel Partilhar com o segundo botão Fechar', () => {
+  it('fecha o painel Compartilhar com o segundo botão Fechar', () => {
     renderWithCart(
       <PhotoModal isOpen={true} photo={mockPhoto} onClose={() => {}} sharePageUrl="https://x.test/a" />
     );

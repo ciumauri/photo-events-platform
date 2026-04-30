@@ -19,6 +19,7 @@ from app.models import (
     WalletAlbumBalance,
     WalletTransaction,
     PlatformStripeSettings,
+    PlatformMercadoPagoSettings,
 )
 
 # this is the Alembic Config object, which provides
