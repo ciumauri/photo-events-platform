@@ -57,6 +57,10 @@ app/
 └── workers/      # Tarefas assíncronas
 ```
 
+## Pagamentos (Mercado Pago + Stripe)
+
+Ver o guia na raiz do monorepo: **[docs/INTEGRACAO_PAGAMENTOS.md](../../docs/INTEGRACAO_PAGAMENTOS.md)** (API `/api/checkout`, webhooks `/api/webhooks`, fulfillment, encaminhamento).
+
 ## Padrões
 
 - **snake_case** para variáveis e funções

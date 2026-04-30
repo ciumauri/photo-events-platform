@@ -1,6 +1,6 @@
 # Photo Events Platform
 
-Plataforma de venda de fotos de eventos com controle financeiro por evento.
+Plataforma de venda de fotos de eventos com controlo financeiro por álbum (carteira do fotógrafo, comissão da plataforma).
 
 ## Stack
 
@@ -9,7 +9,7 @@ Plataforma de venda de fotos de eventos com controle financeiro por evento.
 - TypeScript
 - TailwindCSS
 - Server Actions
-- Auth via Cookies HTTPOnly
+- Auth com JWT no cliente (tokens)
 
 ### Backend
 - FastAPI
@@ -17,13 +17,28 @@ Plataforma de venda de fotos de eventos com controle financeiro por evento.
 - SQLAlchemy 2.0
 - Alembic
 - Pydantic v2
-- JWT + Refresh Token
+- JWT + refresh token
 
 ### Infraestrutura
 - PostgreSQL
-- S3 Compatible (AWS S3 / R2)
+- Armazenamento compatível com S3 (AWS S3 / R2)
 - CDN
-- Mercado Pago ou Pagar.me
+- Pagamentos: **Mercado Pago** (PIX e cartão) e **Stripe** (cartão), com encaminhamento configurável no painel admin
+
+## Documentação (`docs/`)
+
+Guias técnicos e operação — ficheiros na pasta **[docs/](docs/)**:
+
+| Documento | Conteúdo |
+|-----------|----------|
+| [INTEGRACAO_PAGAMENTOS.md](docs/INTEGRACAO_PAGAMENTOS.md) | Mercado Pago, Stripe, webhooks, `/api/checkout`, fulfillment, frontend |
+| [PRODUCTION.md](docs/PRODUCTION.md) | HTTPS, Let's Encrypt, Nginx, CORS em produção |
+| [DOCKER.md](docs/DOCKER.md) | Docker / compose |
+| [MAKEFILE.md](docs/MAKEFILE.md) | Alvos `make` úteis |
+| [CI_CD_SETUP.md](docs/CI_CD_SETUP.md) | CI/CD |
+| [SWAGGER.md](docs/SWAGGER.md) | OpenAPI / Swagger |
+| [TESTES_IMPLEMENTADOS.md](docs/TESTES_IMPLEMENTADOS.md) | Testes automatizados |
+| [FINAL_NOTES.md](docs/FINAL_NOTES.md) | Notas finais / checklist |
 
 ## Estrutura do Projeto
 
@@ -44,6 +59,7 @@ apps/
         ├── repositories/
         ├── services/
         └── workers/
+docs/                  # Documentação (pagamentos, deploy, Docker, testes, …)
 ```
 
 ## Setup
@@ -94,54 +110,42 @@ pnpm dev:backend
 
 ## Módulos
 
-- **Auth**: Autenticação e autorização
-- **Events**: Gerenciamento de eventos
-- **Photos**: Upload e gerenciamento de fotos
+- **Auth**: Autenticação e autorização (incl. checkout convidado)
+- **Álbuns / fotos**: Catálogo, upload, downloads com URL assinada
 - **Orders**: Pedidos e compras
-- **Wallet**: Carteira por evento
-- **Webhooks**: Integração com gateways de pagamento
+- **Checkout**: PIX/cartão via gateways configurados; ver [docs/INTEGRACAO_PAGAMENTOS.md](docs/INTEGRACAO_PAGAMENTOS.md)
+- **Wallet**: Carteira e repasses ao fotógrafo
+- **Webhooks**: Notificações Mercado Pago e Stripe
 
-## Fluxo de Compra
+## Fluxo de compra (resumo)
 
-1. Pedido criado
-2. Pagamento
-3. Webhook
-4. Liberação download
-5. Wallet atualizada
+1. Carrinho / sessão de checkout (`PhotoCheckoutSession`)
+2. Cobrança no PSP (Mercado Pago ou Stripe)
+3. Webhook e/ou polling → pedido pago
+4. Liberação de download
+5. Atualização da carteira (líquido do fotógrafo)
 
-## Documentação da API
+## Documentação da API (OpenAPI)
 
-A API FastAPI possui documentação automática gerada via OpenAPI/Swagger:
+Com o backend em execução:
 
-### Acessar Swagger UI
-Durante o desenvolvimento, com o backend rodando:
-```
-http://localhost:8000/docs
-```
+| Recurso | URL local |
+|---------|-----------|
+| Swagger UI | http://localhost:8000/docs |
+| ReDoc | http://localhost:8000/redoc |
+| OpenAPI JSON | http://localhost:8000/openapi.json |
 
-### Acessar ReDoc
-Documentação alternativa em formato ReDoc:
-```
-http://localhost:8000/redoc
-```
-
-### Schema OpenAPI JSON
-Para integrar com ferramentas externas:
-```
-http://localhost:8000/openapi.json
-```
-
-**Observação**: A documentação é gerada automaticamente a partir das docstrings e anotações de tipo das funções do FastAPI. Todas as melhorias na documentação (summaries, descrições de parâmetros, etc.) são refletidas automaticamente na interface Swagger.
+A documentação interativa é gerada a partir das rotas FastAPI (summaries, schemas Pydantic). Mais detalhes: [docs/SWAGGER.md](docs/SWAGGER.md).
 
 ## Deploy e produção
 
-- **Script de deploy:** `./deploy-to-production.sh` (configura e sobe o projeto no servidor).
-- **HTTPS, certificados e CORS em produção:** ver **[PRODUCTION.md](PRODUCTION.md)** — descreve o que foi configurado no servidor (Let's Encrypt, Nginx no host, CORS) e como corrigir se HTTPS ou CORS voltarem a falhar.
+- **Script de deploy:** `./deploy-to-production.sh`
+- **Servidor, HTTPS e CORS:** [docs/PRODUCTION.md](docs/PRODUCTION.md)
 
 ## Segurança
 
 - JWT para autenticação
 - URLs assinadas para downloads
-- Logs financeiros obrigatórios
-- Fotos originais nunca públicas
-- Watermark aplicado no upload
+- Logs e trilhos financeiros nos fluxos de pagamento
+- Originais de fotos não expostos publicamente
+- Marca d’água nas pré-visualizações
