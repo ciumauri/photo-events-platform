@@ -28,7 +28,11 @@ from app.services.mercado_pago_pix_service import create_pix_payment
 from app.services.mercado_pago_settings_service import MercadoPagoSettingsService
 from app.services.mercado_pago_user_messages import friendly_mercado_pago_error
 from app.services.payment_routing_service import PaymentRoutingService
-from app.services.photo_checkout_fulfillment import create_photo_checkout_session
+from app.services.photo_checkout_fulfillment import (
+    create_photo_checkout_session,
+    try_fulfill_mercadopago_payment,
+    try_fulfill_stripe_payment_intent,
+)
 from app.services.stripe_payment_intent_service import create_payment_intent as stripe_create_payment_intent
 from app.services.stripe_settings_service import StripeSettingsService
 from app.services.guest_checkout_tokens import build_guest_session_tokens
@@ -54,8 +58,21 @@ def poll_photo_checkout_session(session_id: UUID, db: Session = Depends(get_db))
     s = db.get(PhotoCheckoutSession, session_id)
     if s is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada")
+    # Se o pagamento já existe na sessão mas o webhook não concluiu ainda (timing/retries),
+    # tenta concluir aqui também — isso permite atualização automática mesmo se o MP atrasar.
     if s.status != PhotoCheckoutStatus.FULFILLED.value or s.order_id is None:
-        return PhotoCheckoutSessionPollResponse(status=s.status)
+        try:
+            if s.mercado_pago_payment_id:
+                try_fulfill_mercadopago_payment(db, int(str(s.mercado_pago_payment_id)))
+            elif s.stripe_payment_intent_id:
+                try_fulfill_stripe_payment_intent(db, str(s.stripe_payment_intent_id))
+        except Exception:
+            # Poll deve ser tolerante: se a verificação falhar (ainda pending, rate limit, etc),
+            # devolve estado atual sem quebrar o cliente.
+            pass
+        s = db.get(PhotoCheckoutSession, session_id)
+        if s is None or s.status != PhotoCheckoutStatus.FULFILLED.value or s.order_id is None:
+            return PhotoCheckoutSessionPollResponse(status=(s.status if s else "PENDING"))
     o = db.get(Order, s.order_id)
     if o is None:
         return PhotoCheckoutSessionPollResponse(status="PENDING", error="pedido em sincronização")
