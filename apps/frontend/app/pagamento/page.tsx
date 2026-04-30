@@ -457,8 +457,9 @@ function PaymentContent() {
               </Card>
             )}
 
-            <PaymentMethods 
-              total={total} 
+            <PaymentMethods
+              total={total}
+              payerEmail={(user?.email?.trim() || customerEmail.trim()) || ""}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
             />

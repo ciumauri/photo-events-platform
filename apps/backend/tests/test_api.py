@@ -660,6 +660,20 @@ class TestAdminEndpoint:
         assert row is not None
         assert decrypt_secret(row.test_access_token_encrypted) == "TEST-123456"
 
+    def test_post_mercado_pago_pix_payment_no_token_returns_503(self, client):
+        """Sem access token MP configurado na base — não chama API externa com sucesso."""
+        response = client.post(
+            "/api/checkout/mercadopago/pix-payment",
+            json={
+                "transaction_amount": "10.50",
+                "payer_email": "buyer@example.com",
+                "description": "Teste",
+            },
+        )
+        assert response.status_code == 503
+        detail = str(response.json().get("detail", "")).lower()
+        assert "access token" in detail or "configurado" in detail
+
     def test_get_checkout_payment_config_public(self, client):
         response = client.get("/api/checkout/payment-config")
         assert response.status_code == 200

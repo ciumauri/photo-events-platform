@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,25 +8,36 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle } from "lucide-react"
-import { getPublicPaymentConfig, type PublicCheckoutConfig } from "@/lib/api/checkout"
+import {
+  getPublicPaymentConfig,
+  createMercadoPagoPixPayment,
+  type PublicCheckoutConfig,
+  type MercadoPagoPixPaymentResult,
+} from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
 import type { PaymentMethod } from "@/lib/api/orders"
+import { StripeCardCheckout } from "@/components/stripe-card-checkout"
+import { MercadoPagoCardCheckout } from "@/components/mercadopago-card-checkout"
 
 export type PaymentCompletePayload = { method: PaymentMethod }
+
+function isValidEmail(s: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+}
 
 interface PaymentMethodsProps {
   total: number
   onPaymentComplete: (payload: PaymentCompletePayload) => void
   isProcessing?: boolean
+  /** Email do pagador (login ou convidado). Se omitido, não se tenta gerar PIX MP automaticamente (ex.: página de planos). */
+  payerEmail?: string
 }
-
-const PLACEHOLDER_PIX =
-  "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 
 export function PaymentMethods({
   total,
   onPaymentComplete,
   isProcessing: externalIsProcessing = false,
+  payerEmail = "",
 }: PaymentMethodsProps) {
   const [config, setConfig] = useState<PublicCheckoutConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
@@ -34,6 +45,16 @@ export function PaymentMethods({
   const [method, setMethod] = useState<PaymentMethod>("pix")
   const [isProcessing, setIsProcessing] = useState(false)
   const [pixCopied, setPixCopied] = useState(false)
+
+  const [debouncedEmail, setDebouncedEmail] = useState("")
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedEmail((payerEmail || "").trim()), 450)
+    return () => clearTimeout(t)
+  }, [payerEmail])
+
+  const [mpPix, setMpPix] = useState<MercadoPagoPixPaymentResult | null>(null)
+  const [mpPixLoading, setMpPixLoading] = useState(false)
+  const [mpPixError, setMpPixError] = useState<string | null>(null)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
 
@@ -61,28 +82,67 @@ export function PaymentMethods({
     void loadConfig()
   }, [loadConfig])
 
+  const useMercadoPagoPix =
+    config?.pix.enabled &&
+    config.pix.provider === "mercado_pago" &&
+    method === "pix" &&
+    total > 0
+
+  const canRequestMpPix = useMercadoPagoPix && isValidEmail(debouncedEmail)
+
+  const fetchMpPix = useCallback(async () => {
+    if (!canRequestMpPix) {
+      setMpPix(null)
+      setMpPixError(null)
+      return
+    }
+    setMpPixLoading(true)
+    setMpPixError(null)
+    try {
+      const data = await createMercadoPagoPixPayment({
+        transaction_amount: Number(total.toFixed(2)),
+        payer_email: debouncedEmail,
+        description: "Compra de fotos — Registraaê",
+      })
+      setMpPix(data)
+      if (!data.qr_code_base64 && !data.qr_code) {
+        setMpPixError("O Mercado Pago não devolveu QR nesta resposta; verifique credenciais e modo teste/produção.")
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erro ao criar PIX"
+      setMpPix(null)
+      setMpPixError(msg)
+      toast.error("Não foi possível gerar o PIX", { description: msg })
+    } finally {
+      setMpPixLoading(false)
+    }
+  }, [canRequestMpPix, debouncedEmail, total])
+
+  useEffect(() => {
+    void fetchMpPix()
+  }, [fetchMpPix])
+
+  const qrImageSrc = useMemo(() => {
+    const b64 = mpPix?.qr_code_base64?.trim()
+    if (!b64) return null
+    if (b64.startsWith("data:")) return b64
+    return `data:image/png;base64,${b64}`
+  }, [mpPix?.qr_code_base64])
+
+  const copyPixValue = mpPix?.qr_code || ""
+
   const handleCopyPix = () => {
-    navigator.clipboard.writeText(PLACEHOLDER_PIX)
+    if (!copyPixValue) return
+    navigator.clipboard.writeText(copyPixValue)
     setPixCopied(true)
     setTimeout(() => setPixCopied(false), 2000)
-  }
-
-  const handleCardPayment = async () => {
-    if (!config?.card.enabled) return
-    setIsProcessing(true)
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-      await onPaymentComplete({ method: "card" })
-    } finally {
-      setIsProcessing(false)
-    }
   }
 
   const handlePixPayment = async () => {
     if (!config?.pix.enabled) return
     setIsProcessing(true)
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await new Promise((resolve) => setTimeout(resolve, 500))
       await onPaymentComplete({ method: "pix" })
     } finally {
       setIsProcessing(false)
@@ -200,29 +260,82 @@ export function PaymentMethods({
               Pagamento via PIX
             </CardTitle>
             <CardDescription>
-              {config.pix.display_name} — o QR e o código de copia e cola reais serão fornecidos pela API do
-              gateway quando a integração de cobrança estiver ligada. Abaixo, apenas um placeholder de checkout.
+              {config.pix.provider === "mercado_pago" ? (
+                <>
+                  Mercado Pago gera o QR e o código copia e cola em tempo real. Use o email indicado no
+                  checkout (obrigatório para o pagador).
+                </>
+              ) : config.pix.provider === "stripe" ? (
+                <>PIX via Stripe no Brasil requer integração dedicada; neste fluxo use Mercado Pago no encaminhamento ou pague com cartão.</>
+              ) : (
+                <>Configure o PIX no painel admin.</>
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="mx-auto flex aspect-square w-48 items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/30 p-4">
-              <span className="text-center text-xs text-muted-foreground">QR (placeholder)</span>
-            </div>
-            <div className="space-y-2">
-              <Label>Código PIX (demonstração)</Label>
-              <div className="flex gap-2">
-                <Input value={PLACEHOLDER_PIX} readOnly className="bg-secondary font-mono text-xs" />
-                <Button type="button" variant="outline" size="icon" onClick={handleCopyPix}>
-                  {pixCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                </Button>
+            {config.pix.provider === "mercado_pago" ? (
+              <>
+                {!isValidEmail(debouncedEmail) ? (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200/90">
+                    Indique um <strong className="text-foreground">email válido</strong> (área de contacto acima ou
+                    conta com sessão iniciada) para gerar o PIX no Mercado Pago.
+                  </div>
+                ) : null}
+
+                {mpPixLoading ? (
+                  <div className="flex flex-col items-center justify-center gap-3 py-10">
+                    <Loader2 className="h-10 w-10 animate-spin text-brand" />
+                    <p className="text-sm text-muted-foreground">A gerar PIX no Mercado Pago…</p>
+                  </div>
+                ) : mpPixError ? (
+                  <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4">
+                    <p className="text-sm">{mpPixError}</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void fetchMpPix()}>
+                      Tentar novamente
+                    </Button>
+                  </div>
+                ) : qrImageSrc ? (
+                  <div className="flex flex-col items-center gap-4">
+                    <div className="flex h-52 w-52 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- data URL do Mercado Pago */}
+                      <img src={qrImageSrc} alt="QR Code PIX Mercado Pago" className="max-h-full max-w-full object-contain" />
+                    </div>
+                    {mpPix?.payment_id ? (
+                      <p className="text-xs text-muted-foreground font-mono">Pagamento MP #{mpPix.payment_id}</p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-center text-sm text-muted-foreground py-8">
+                    Sem dados de QR ainda. Confirme o valor e o email.
+                  </p>
+                )}
+
+                {copyPixValue ? (
+                  <div className="space-y-2">
+                    <Label>PIX copia e cola</Label>
+                    <div className="flex gap-2">
+                      <Input value={copyPixValue} readOnly className="bg-secondary font-mono text-[11px] sm:text-xs" />
+                      <Button type="button" variant="outline" size="icon" onClick={handleCopyPix}>
+                        {pixCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <div className="mx-auto flex aspect-square w-48 items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/30 p-4">
+                <span className="text-center text-xs text-muted-foreground">
+                  QR PIX não disponível para este gateway neste ecrã.
+                </span>
               </div>
-            </div>
+            )}
+
             <Separator />
             <Button
               className="w-full"
               size="lg"
               onClick={handlePixPayment}
-              disabled={isProcessingPayment}
+              disabled={isProcessingPayment || (config.pix.provider === "mercado_pago" && !!mpPixLoading)}
             >
               {isProcessingPayment ? (
                 <>
@@ -234,8 +347,8 @@ export function PaymentMethods({
               )}
             </Button>
             <p className="text-sm text-muted-foreground rounded-lg bg-secondary/50 p-3">
-              Após o pagamento, as fotos serão associadas à sua conta. A confirmação do PIX no gateway é
-              notificada ao servidor (webhook) em produção.
+              Depois de pagar no app do banco, pode confirmar aqui para registar o pedido na plataforma (em produção a
+              confirmação também pode ser automática por webhook).
             </p>
           </CardContent>
         </Card>
@@ -248,42 +361,36 @@ export function PaymentMethods({
               <CreditCard className="h-5 w-5 text-brand" />
               Cartão
             </CardTitle>
-            <CardDescription>Processado por {config.card.display_name} (Stripe.js / Mercado Pago Bricks, etc.)</CardDescription>
+            <CardDescription>
+              Pagamento seguro por {config.card.display_name}. Os dados do cartão são tratados apenas pelo gateway (Stripe
+              Elements ou Brick Mercado Pago), não pela Registraaê.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              O formulário seguro do cartão será carregado aqui (publishable key já disponível no cliente).
-              Ainda em modo demonstração — sem cobrança real.
-            </p>
-            <div className="space-y-2">
-              <Label htmlFor="card-number">Número do cartão</Label>
-              <Input id="card-number" placeholder="0000 0000 0000 0000" className="bg-secondary" disabled />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="expiry">Validade</Label>
-                <Input id="expiry" placeholder="MM/AA" className="bg-secondary" disabled />
+            {!isValidEmail(debouncedEmail) ? (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200/90">
+                Indique um <strong className="text-foreground">email válido</strong> para carregar o formulário de cartão.
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="cvv">CVV</Label>
-                <Input id="cvv" placeholder="123" className="bg-secondary" disabled />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="name">Nome no cartão</Label>
-              <Input id="name" placeholder="Como está no cartão" className="bg-secondary" disabled />
-            </div>
-            <Separator />
-            <Button className="w-full" size="lg" onClick={handleCardPayment} disabled={isProcessingPayment}>
-              {isProcessingPayment ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  A processar...
-                </>
-              ) : (
-                `Pagar R$ ${total.toFixed(2)}`
-              )}
-            </Button>
+            ) : null}
+
+            {config.card.provider === "stripe" ? (
+              <StripeCardCheckout
+                total={total}
+                payerEmail={debouncedEmail}
+                onPaymentComplete={() => void onPaymentComplete({ method: "card" })}
+              />
+            ) : config.card.provider === "mercado_pago" ? (
+              <MercadoPagoCardCheckout
+                total={total}
+                payerEmail={debouncedEmail}
+                publicKey={config.mercado_pago.public_key}
+                onPaymentComplete={() => void onPaymentComplete({ method: "card" })}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Configure o cartão para Stripe ou Mercado Pago em Gateways → Encaminhamento.
+              </p>
+            )}
           </CardContent>
         </Card>
       ) : null}

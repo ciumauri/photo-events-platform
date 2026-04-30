@@ -6,6 +6,8 @@ import Link from "next/link"
 import { Header } from "@/components/header"
 import { PaymentMethods } from "@/components/payment-methods"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Sparkles, Loader2 } from "lucide-react"
@@ -23,6 +25,7 @@ function PagamentoPlanosContent() {
 
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
+  const [payerEmail, setPayerEmail] = useState("")
 
   const plan = planId && PLAN_INFO[planId] ? PLAN_INFO[planId] : null
 
@@ -93,8 +96,28 @@ function PagamentoPlanosContent() {
 
         <div className="grid gap-8 lg:grid-cols-5">
           <div className="lg:col-span-3 space-y-6">
+            <Card className="border-border bg-card">
+              <CardHeader>
+                <CardTitle className="text-base">Email da conta</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <Label htmlFor="plan-payer-email">Obrigatório para PIX e cartão (Stripe / Mercado Pago)</Label>
+                  <Input
+                    id="plan-payer-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="seu@email.com"
+                    value={payerEmail}
+                    onChange={(e) => setPayerEmail(e.target.value)}
+                    className="bg-secondary"
+                  />
+                </div>
+              </CardContent>
+            </Card>
             <PaymentMethods
               total={plan.price}
+              payerEmail={payerEmail}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
             />
