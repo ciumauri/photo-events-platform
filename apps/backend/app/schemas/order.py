@@ -18,6 +18,10 @@ class OrderCreate(BaseModel):
     items: List[OrderItemCreate]
     """pix ou cartão — o gateway efectivo (Stripe, Mercado Pago) vem da configuração admin de encaminhamento."""
     payment_method: Literal["pix", "card"]
+    """Id do pagamento no Mercado Pago (após aprovação), obrigatório quando o encaminhamento aponta para o MP."""
+    mercado_pago_payment_id: Optional[int] = None
+    """PaymentIntent id (pi_...), obrigatório quando o encaminhamento do cartão é Stripe."""
+    stripe_payment_intent_id: Optional[str] = None
 
 
 class GuestOrderCreate(BaseModel):
@@ -28,6 +32,8 @@ class GuestOrderCreate(BaseModel):
     customer_name: Optional[str] = None
     items: List[OrderItemCreate]
     payment_method: Literal["pix", "card"]
+    mercado_pago_payment_id: Optional[int] = None
+    stripe_payment_intent_id: Optional[str] = None
 
 
 class OrderItemResponse(BaseModel):

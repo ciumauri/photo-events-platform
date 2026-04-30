@@ -18,7 +18,7 @@ export function MercadoPagoCardCheckout({
   total: number
   publicKey: string
   payerEmail: string
-  onPaymentComplete: () => void
+  onPaymentComplete: (detail: { mercadoPagoPaymentId: number }) => void
 }) {
   const initRef = useRef<string | null>(null)
 
@@ -54,7 +54,7 @@ export function MercadoPagoCardCheckout({
       }}
       onSubmit={async (formData) => {
         try {
-          await createMercadoPagoCardPayment({
+          const res = await createMercadoPagoCardPayment({
             token: formData.token,
             issuer_id: String(formData.issuer_id ?? ""),
             payment_method_id: formData.payment_method_id,
@@ -63,7 +63,7 @@ export function MercadoPagoCardCheckout({
             payer_email: formData.payer?.email?.trim() || payerEmail.trim(),
           })
           toast.success("Pagamento enviado ao Mercado Pago")
-          onPaymentComplete()
+          onPaymentComplete({ mercadoPagoPaymentId: res.payment_id })
         } catch (e) {
           const msg = e instanceof Error ? e.message : "Erro ao pagar"
           toast.error("Cartão Mercado Pago", { description: msg })

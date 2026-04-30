@@ -216,3 +216,14 @@ def test_album():
     album.name = "Test Album"
     album.status = "PUBLISHED"
     return album
+
+
+@pytest.fixture(autouse=True)
+def _mock_gateway_checkout_verification(monkeypatch):
+    """Pedidos em teste não consultam MP/Stripe reais; comprovativos vêm de mocks noutros testes se necessário."""
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(
+        "app.services.order_service.ensure_gateway_before_order_creates_paid",
+        Mock(return_value=None),
+    )

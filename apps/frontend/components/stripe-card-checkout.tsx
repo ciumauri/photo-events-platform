@@ -12,7 +12,7 @@ function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
 }
 
-function StripeConfirmButton({ onSuccess }: { onSuccess: () => void }) {
+function StripeConfirmButton({ onSuccess }: { onSuccess: (paymentIntentId: string | null) => void }) {
   const stripe = useStripe()
   const elements = useElements()
   const [busy, setBusy] = useState(false)
@@ -32,7 +32,7 @@ function StripeConfirmButton({ onSuccess }: { onSuccess: () => void }) {
     const st = paymentIntent?.status
     if (st === "succeeded" || st === "processing" || st === "requires_capture") {
       toast.success("Pagamento autorizado")
-      onSuccess()
+      onSuccess(paymentIntent?.id ?? null)
       return
     }
     toast.error(`Estado do pagamento: ${st ?? "desconhecido"}`)
@@ -59,7 +59,7 @@ export function StripeCardCheckout({
 }: {
   total: number
   payerEmail: string
-  onPaymentComplete: () => void
+  onPaymentComplete: (detail: { stripePaymentIntentId: string }) => void
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [publishableKey, setPublishableKey] = useState<string | null>(null)
@@ -144,7 +144,12 @@ export function StripeCardCheckout({
     >
       <div className="space-y-4">
         <PaymentElement />
-        <StripeConfirmButton onSuccess={onPaymentComplete} />
+        <StripeConfirmButton
+          onSuccess={(id) => {
+            if (id) onPaymentComplete({ stripePaymentIntentId: id })
+            else toast.error("Falta o identificador do pagamento; tente novamente.")
+          }}
+        />
       </div>
     </Elements>
   )

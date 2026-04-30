@@ -55,6 +55,9 @@ class Order(Base):
         SQLEnum(PaymentProvider, create_type=_use_sqlite()),
         nullable=True,
     )
+    # Comprovativos de gateway (evita reutilizar o mesmo id em dois pedidos; confirmação vinda do MP/Stripe)
+    mercado_pago_payment_id = Column(String(32), nullable=True, unique=True)
+    stripe_payment_intent_id = Column(String(100), nullable=True, unique=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

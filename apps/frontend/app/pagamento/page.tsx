@@ -124,7 +124,11 @@ function PaymentContent() {
     router.replace(`/pagamento?items=${newIds}&album=${albumId || ""}`)
   }
 
-  const handlePaymentComplete = async (pay: { method: "pix" | "card" }) => {
+  const handlePaymentComplete = async (pay: {
+    method: "pix" | "card"
+    mercadoPagoPaymentId?: number
+    stripePaymentIntentId?: string
+  }) => {
     if (cartItems.length === 0) {
       toast.error("Nenhum item no carrinho")
       return
@@ -144,12 +148,24 @@ function PaymentContent() {
         price: item.photo.price,
       }))
 
+      const gatewayProof: {
+        mercado_pago_payment_id?: number
+        stripe_payment_intent_id?: string
+      } = {}
+      if (pay.mercadoPagoPaymentId != null) {
+        gatewayProof.mercado_pago_payment_id = pay.mercadoPagoPaymentId
+      }
+      if (pay.stripePaymentIntentId) {
+        gatewayProof.stripe_payment_intent_id = pay.stripePaymentIntentId
+      }
+
       if (user) {
         // Usuário autenticado
         await createOrder({
           album_id: albumId,
           items,
           payment_method: pay.method,
+          ...gatewayProof,
         })
       } else {
         // Guest checkout
@@ -165,6 +181,7 @@ function PaymentContent() {
           customer_name: customerName || undefined,
           items,
           payment_method: pay.method,
+          ...gatewayProof,
         })
 
         persistAuthSessionFromGuestCheckout(guestRes)

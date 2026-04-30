@@ -33,7 +33,11 @@ function PagamentoPlanosContent() {
     if (!planId || !plan) router.replace("/planos")
   }, [planId, plan, router])
 
-  const handlePaymentComplete = async (_pay: { method: "pix" | "card" }) => {
+  const handlePaymentComplete = async (_pay: {
+    method: "pix" | "card"
+    mercadoPagoPaymentId?: number
+    stripePaymentIntentId?: string
+  }) => {
     setIsProcessingPayment(true)
     try {
       // TODO: integrar com API de assinatura (criar pedido de plano, webhook; _pay.method indica o meio)
