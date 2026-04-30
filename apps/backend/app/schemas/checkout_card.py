@@ -1,19 +1,26 @@
 """Checkout com cartão (Stripe PaymentIntent, Mercado Pago token)."""
 
 from decimal import Decimal
+from typing import Optional
+from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field
+
+from app.schemas.photo_purchase_draft import PhotoPurchaseDraft
 
 
 class StripePaymentIntentCreate(BaseModel):
     transaction_amount: Decimal = Field(gt=Decimal("0"), description="Valor em BRL")
     payer_email: EmailStr | None = None
+    """Metadado no PaymentIntent (webhook Stripe) para concluir pedido automaticamente."""
+    photo_purchase: Optional[PhotoPurchaseDraft] = None
 
 
 class StripePaymentIntentResponse(BaseModel):
     client_secret: str
     payment_intent_id: str
     publishable_key: str
+    checkout_session_id: Optional[UUID] = None
 
 
 class MercadoPagoCardPaymentCreate(BaseModel):

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
@@ -21,6 +21,7 @@ import {
   createShareDownloadLink,
 } from "@/lib/api"
 import { getAccessToken, persistAuthSessionFromGuestCheckout } from "@/lib/api/auth"
+import type { PhotoCheckoutSessionPollResult } from "@/lib/api/checkout"
 import { getSiteUrl } from "@/lib/site-url"
 import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
@@ -111,6 +112,83 @@ function PaymentContent() {
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
+  const photoPurchaseForCheckout = useMemo(() => {
+    const albumId = searchParams.get("album") || searchParams.get("event")
+    if (!albumId || cartItems.length === 0) return undefined
+    return {
+      albumId,
+      items: cartItems.map((item) => ({ photo_id: item.photo.id, price: item.photo.price })),
+      customerName: customerName.trim() || undefined,
+    }
+  }, [searchParams, cartItems, customerName])
+
+  const handleCheckoutSessionFulfilled = useCallback(
+    async (p: PhotoCheckoutSessionPollResult) => {
+      if (paymentComplete) return
+      if (p.status !== "FULFILLED" || !p.order_id) return
+      if (p.error) {
+        toast.error("Não foi possível concluir a sessão automaticamente", {
+          description: p.error,
+        })
+        return
+      }
+      if (user) {
+        clearCart({ silent: true })
+        setPaymentComplete(true)
+        try {
+          const albumId = searchParams.get("album") || searchParams.get("event")
+          if (albumId) {
+            const photoIds = cartItems.map((i) => i.photo.id).sort()
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem(
+                PAGAMENTO_OK_KEY,
+                JSON.stringify({ albumId, photoIds, at: Date.now() }),
+              )
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        toast.success("Pagamento confirmado!", {
+          description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
+          duration: 2000,
+        })
+        return
+      }
+      if (p.access_token && p.refresh_token && p.user) {
+        persistAuthSessionFromGuestCheckout({
+          access_token: p.access_token,
+          refresh_token: p.refresh_token,
+          user: p.user,
+        })
+        await refreshUser()
+        toast.success("Pedido criado com sucesso!", {
+          description:
+            "Já pode descarregar as fotos aqui. Receberá também um e-mail com os detalhes e como definir a palavra-passe da conta.",
+        })
+        clearCart({ silent: true })
+        setPaymentComplete(true)
+        try {
+          const albumId = searchParams.get("album") || searchParams.get("event")
+          if (albumId) {
+            const photoIds = cartItems.map((i) => i.photo.id).sort()
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem(
+                PAGAMENTO_OK_KEY,
+                JSON.stringify({ albumId, photoIds, at: Date.now() }),
+              )
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        return
+      }
+      toast.error("Conclusão do pedido incompleta. Use «Concluir pedido» se já pagou.", { duration: 8000 })
+    },
+    [paymentComplete, user, cartItems, searchParams, clearCart, refreshUser],
+  )
+
   const handleRemoveItem = (photoId: string) => {
     removeFromCart(photoId)
     const newItems = cartItems.filter((i) => i.photo.id !== photoId)
@@ -129,6 +207,9 @@ function PaymentContent() {
     mercadoPagoPaymentId?: number
     stripePaymentIntentId?: string
   }) => {
+    if (paymentComplete) {
+      return
+    }
     if (cartItems.length === 0) {
       toast.error("Nenhum item no carrinho")
       return
@@ -479,6 +560,9 @@ function PaymentContent() {
               payerEmail={(user?.email?.trim() || customerEmail.trim()) || ""}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
+              photoPurchaseDraft={photoPurchaseForCheckout}
+              accessToken={getAccessToken()}
+              onCheckoutSessionFulfilled={handleCheckoutSessionFulfilled}
             />
           </div>
 

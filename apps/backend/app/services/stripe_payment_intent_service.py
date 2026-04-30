@@ -14,6 +14,7 @@ def create_payment_intent(
     *,
     transaction_amount: Decimal,
     receipt_email: str | None = None,
+    metadata: dict[str, str] | None = None,
     timeout_s: float = 30.0,
 ) -> dict[str, str]:
     cents = int((Decimal(str(transaction_amount)) * 100).quantize(Decimal("1")))
@@ -27,6 +28,10 @@ def create_payment_intent(
     }
     if receipt_email:
         data["receipt_email"] = receipt_email.strip()
+    if metadata:
+        for k, v in metadata.items():
+            if k and v is not None and str(v).strip():
+                data[f"metadata[{k}]"] = str(v)[:500]
 
     headers = {
         "Authorization": f"Bearer {secret_key}",

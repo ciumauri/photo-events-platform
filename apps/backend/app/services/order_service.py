@@ -107,11 +107,30 @@ class OrderService:
         except ValueError as e:
             raise ValueError(str(e)) from e
 
+        if order_data.mercado_pago_payment_id is not None:
+            mpk = str(int(order_data.mercado_pago_payment_id))
+            exo = self.db.query(Order).filter(Order.mercado_pago_payment_id == mpk).first()
+            if exo is not None:
+                if exo.user_id != user_id:
+                    raise ValueError("Este comprovativo de pagamento já originou outro pedido.")
+                if exo.album_id != order_data.album_id or exo.total_amount != total:
+                    raise ValueError("Pedido associado a este comprovativo não confere com o carrinho.")
+                return exo
+        st_raw = (str(order_data.stripe_payment_intent_id).strip() or None) if order_data.stripe_payment_intent_id else None
+        if st_raw:
+            exo = self.db.query(Order).filter(Order.stripe_payment_intent_id == st_raw).first()
+            if exo is not None:
+                if exo.user_id != user_id:
+                    raise ValueError("Este comprovativo de pagamento já originou outro pedido.")
+                if exo.album_id != order_data.album_id or exo.total_amount != total:
+                    raise ValueError("Pedido associado a este comprovativo não confere com o carrinho.")
+                return exo
+
         ensure_gateway_before_order_creates_paid(
             self.db, order_data=order_data, total=total, pay_provider=pay_provider
         )
         mp_pid = str(order_data.mercado_pago_payment_id) if order_data.mercado_pago_payment_id is not None else None
-        st_pi = (str(order_data.stripe_payment_intent_id).strip() or None) if order_data.stripe_payment_intent_id else None
+        st_pi = st_raw
         order = Order(
             user_id=user_id,
             album_id=order_data.album_id,
@@ -149,12 +168,8 @@ class OrderService:
         Returns:
             tuple: (Order, User, is_new_user)
         """
-        # Buscar ou criar usuário
-        user, is_new_user = self._get_or_create_user_by_email(
-            order_data.customer_email,
-            order_data.customer_name
-        )
-        
+        em = (str(order_data.customer_email or "")).strip().lower()
+
         subtotal = sum(item.price for item in order_data.items)
         album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
         if not album:
@@ -175,11 +190,38 @@ class OrderService:
         except ValueError as e:
             raise ValueError(str(e)) from e
 
+        if order_data.mercado_pago_payment_id is not None:
+            mpk = str(int(order_data.mercado_pago_payment_id))
+            exo = self.db.query(Order).filter(Order.mercado_pago_payment_id == mpk).first()
+            if exo is not None:
+                owner = self.db.get(User, exo.user_id)
+                if not owner or (owner.email or "").strip().lower() != em:
+                    raise ValueError("Este comprovativo de pagamento já originou outro pedido.")
+                if exo.album_id != order_data.album_id or exo.total_amount != total:
+                    raise ValueError("Pedido associado a este comprovativo não confere com o carrinho.")
+                return exo, owner, False
+        st_raw = (str(order_data.stripe_payment_intent_id).strip() or None) if order_data.stripe_payment_intent_id else None
+        if st_raw:
+            exo = self.db.query(Order).filter(Order.stripe_payment_intent_id == st_raw).first()
+            if exo is not None:
+                owner = self.db.get(User, exo.user_id)
+                if not owner or (owner.email or "").strip().lower() != em:
+                    raise ValueError("Este comprovativo de pagamento já originou outro pedido.")
+                if exo.album_id != order_data.album_id or exo.total_amount != total:
+                    raise ValueError("Pedido associado a este comprovativo não confere com o carrinho.")
+                return exo, owner, False
+
+        # Buscar ou criar usuário
+        user, is_new_user = self._get_or_create_user_by_email(
+            order_data.customer_email,
+            order_data.customer_name
+        )
+
         ensure_gateway_before_order_creates_paid(
             self.db, order_data=order_data, total=total, pay_provider=pay_provider
         )
         mp_pid = str(order_data.mercado_pago_payment_id) if order_data.mercado_pago_payment_id is not None else None
-        st_pi = (str(order_data.stripe_payment_intent_id).strip() or None) if order_data.stripe_payment_intent_id else None
+        st_pi = st_raw
         order = Order(
             user_id=user.id,
             customer_email=order_data.customer_email,

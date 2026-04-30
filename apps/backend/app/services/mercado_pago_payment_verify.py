@@ -62,3 +62,22 @@ def verify_mercado_pago_payment_for_order(
     if not _amount_matches(data.get("transaction_amount"), expected_total):
         raise ValueError("O valor pago no Mercado Pago não confere com o total do pedido.")
 
+
+def get_mercado_pago_payment(
+    access_token: str, payment_id: int, timeout_s: float = 30.0
+) -> dict:
+    """GET /v1/payments/{id} — leitura bruta (webhook / external_reference)."""
+    headers = {"Authorization": f"Bearer {access_token}"}
+    with httpx.Client(timeout=timeout_s) as client:
+        r = client.get(f"{MP_PAYMENTS_URL}/{payment_id}", headers=headers)
+    try:
+        data = r.json() if r.content else {}
+    except Exception as exc:
+        raise ValueError("Resposta inválida do Mercado Pago.") from exc
+    if r.status_code >= 400:
+        msg = data.get("message") or data.get("error") or r.text
+        raise ValueError(str(msg) or f"MP HTTP {r.status_code}")
+    if not isinstance(data, dict) or "id" not in data:
+        raise ValueError("Pagamento Mercado Pago inválido.")
+    return data
+

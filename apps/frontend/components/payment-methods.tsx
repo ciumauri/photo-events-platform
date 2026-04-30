@@ -11,8 +11,11 @@ import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle } from "lucide-re
 import {
   getPublicPaymentConfig,
   createMercadoPagoPixPayment,
+  pollPhotoCheckoutSession,
   type PublicCheckoutConfig,
   type MercadoPagoPixPaymentResult,
+  type PhotoPurchaseDraftBody,
+  type PhotoCheckoutSessionPollResult,
 } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
 import type { PaymentMethod } from "@/lib/api/orders"
@@ -38,6 +41,17 @@ interface PaymentMethodsProps {
   isProcessing?: boolean
   /** Email do pagador (login ou convidado). Se omitido, não se tenta gerar PIX MP automaticamente (ex.: página de planos). */
   payerEmail?: string
+  /**
+   * Carrinho de compra de fotos: o backend cria `checkout_session` e, após o pagamento (webhook),
+   * o polling conclui com `onCheckoutSessionFulfilled` — sem depender só de «Concluir pedido».
+   */
+  photoPurchaseDraft?: {
+    albumId: string
+    items: { photo_id: string; price: number }[]
+    customerName?: string
+  }
+  accessToken?: string | null
+  onCheckoutSessionFulfilled?: (result: PhotoCheckoutSessionPollResult) => void
 }
 
 export function PaymentMethods({
@@ -45,6 +59,9 @@ export function PaymentMethods({
   onPaymentComplete,
   isProcessing: externalIsProcessing = false,
   payerEmail = "",
+  photoPurchaseDraft,
+  accessToken = null,
+  onCheckoutSessionFulfilled,
 }: PaymentMethodsProps) {
   const [config, setConfig] = useState<PublicCheckoutConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
@@ -62,6 +79,7 @@ export function PaymentMethods({
   const [mpPix, setMpPix] = useState<MercadoPagoPixPaymentResult | null>(null)
   const [mpPixLoading, setMpPixLoading] = useState(false)
   const [mpPixError, setMpPixError] = useState<string | null>(null)
+  const [activeCheckoutSessionId, setActiveCheckoutSessionId] = useState<string | null>(null)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
 
@@ -89,6 +107,39 @@ export function PaymentMethods({
     void loadConfig()
   }, [loadConfig])
 
+  useEffect(() => {
+    setActiveCheckoutSessionId(null)
+  }, [method])
+
+  useEffect(() => {
+    if (!onCheckoutSessionFulfilled || !activeCheckoutSessionId) return
+    const sid = activeCheckoutSessionId
+    let cancelled = false
+    let alreadyDone = false
+    const run = () => {
+      if (cancelled || alreadyDone) return
+      void (async () => {
+        try {
+          const p = await pollPhotoCheckoutSession(sid)
+          if (cancelled || alreadyDone) return
+          if (p.status === "FULFILLED" && p.order_id) {
+            alreadyDone = true
+            onCheckoutSessionFulfilled(p)
+            setActiveCheckoutSessionId(null)
+          }
+        } catch {
+          /* aguarda próximo intervalo */
+        }
+      })()
+    }
+    void run()
+    const id = window.setInterval(() => void run(), 2500)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
+  }, [activeCheckoutSessionId, onCheckoutSessionFulfilled])
+
   const useMercadoPagoPix =
     config?.pix.enabled &&
     config.pix.provider === "mercado_pago" &&
@@ -101,33 +152,84 @@ export function PaymentMethods({
     if (!canRequestMpPix) {
       setMpPix(null)
       setMpPixError(null)
+      if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(null)
       return
     }
+    if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(null)
     setMpPixLoading(true)
     setMpPixError(null)
     try {
-      const data = await createMercadoPagoPixPayment({
-        transaction_amount: Number(total.toFixed(2)),
-        payer_email: debouncedEmail,
-        description: "Compra de fotos — Registraaê",
-      })
+      let photoPurchase: PhotoPurchaseDraftBody | undefined
+      if (
+        photoPurchaseDraft &&
+        photoPurchaseDraft.items.length > 0 &&
+        onCheckoutSessionFulfilled
+      ) {
+        photoPurchase = {
+          album_id: photoPurchaseDraft.albumId,
+          items: photoPurchaseDraft.items,
+        }
+        const n = photoPurchaseDraft.customerName?.trim()
+        if (n) photoPurchase.customer_name = n
+      }
+      const data = await createMercadoPagoPixPayment(
+        {
+          transaction_amount: Number(total.toFixed(2)),
+          payer_email: debouncedEmail,
+          description: "Compra de fotos — Registraaê",
+          ...(photoPurchase ? { photo_purchase: photoPurchase } : {}),
+        },
+        accessToken,
+      )
       setMpPix(data)
+      if (onCheckoutSessionFulfilled && data.checkout_session_id) {
+        setActiveCheckoutSessionId(String(data.checkout_session_id))
+      } else {
+        setActiveCheckoutSessionId(null)
+      }
       if (!data.qr_code_base64 && !data.qr_code) {
         setMpPixError("O Mercado Pago não devolveu QR nesta resposta; verifique credenciais e modo teste/produção.")
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erro ao criar PIX"
       setMpPix(null)
+      setActiveCheckoutSessionId(null)
       setMpPixError(msg)
       toast.error("Não foi possível gerar o PIX", { description: msg })
     } finally {
       setMpPixLoading(false)
     }
-  }, [canRequestMpPix, debouncedEmail, total])
+  }, [
+    canRequestMpPix,
+    debouncedEmail,
+    total,
+    photoPurchaseDraft,
+    onCheckoutSessionFulfilled,
+    accessToken,
+  ])
 
   useEffect(() => {
     void fetchMpPix()
   }, [fetchMpPix])
+
+  const stripePhotoPurchaseBody = useMemo((): PhotoPurchaseDraftBody | null => {
+    if (!photoPurchaseDraft || !onCheckoutSessionFulfilled) return null
+    if (photoPurchaseDraft.items.length === 0) return null
+    const b: PhotoPurchaseDraftBody = {
+      album_id: photoPurchaseDraft.albumId,
+      items: photoPurchaseDraft.items,
+    }
+    const n = photoPurchaseDraft.customerName?.trim()
+    if (n) b.customer_name = n
+    return b
+  }, [photoPurchaseDraft, onCheckoutSessionFulfilled])
+
+  const onStripeSessionReady = useCallback(
+    (id: string | null) => {
+      if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(id)
+    },
+    [onCheckoutSessionFulfilled],
+  )
 
   const qrImageSrc = useMemo(() => {
     const b64 = mpPix?.qr_code_base64?.trim()
@@ -400,6 +502,9 @@ export function PaymentMethods({
                 onPaymentComplete={({ stripePaymentIntentId }) =>
                   void onPaymentComplete({ method: "card", stripePaymentIntentId })
                 }
+                photoPurchase={stripePhotoPurchaseBody}
+                accessToken={accessToken}
+                onCheckoutSessionReady={onCheckoutSessionFulfilled ? onStripeSessionReady : undefined}
               />
             ) : config.card.provider === "mercado_pago" ? (
               <MercadoPagoCardCheckout

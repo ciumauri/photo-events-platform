@@ -49,3 +49,20 @@ def verify_stripe_payment_intent_for_order(
     if amount != expected_cents:
         raise ValueError("O valor pago na Stripe não confere com o total do pedido.")
 
+
+def get_stripe_payment_intent(secret_key: str, payment_intent_id: str, timeout_s: float = 30.0) -> dict:
+    url = STRIPE_PI_RETRIEVE.format(str(payment_intent_id).strip())
+    with httpx.Client(timeout=timeout_s) as client:
+        r = client.get(url, headers={"Authorization": f"Bearer {secret_key}"})
+    try:
+        data = r.json() if r.content else {}
+    except Exception as exc:
+        raise ValueError("Resposta inválida da Stripe.") from exc
+    if r.status_code >= 400:
+        err = data.get("error") if isinstance(data, dict) else None
+        msg = err.get("message") if isinstance(err, dict) else None
+        raise ValueError(msg or f"Stripe HTTP {r.status_code}")
+    if not isinstance(data, dict) or "id" not in data:
+        raise ValueError("Resposta inválida do PaymentIntent.")
+    return data
+

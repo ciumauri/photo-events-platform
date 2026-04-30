@@ -1,26 +1,37 @@
 """
-Configuração pública de checkout (encaminhamento, chaves publicáveis). Sem autenticação.
+Configuração pública de checkout (encaminhamento, chaves publicáveis) + sessão para webhooks.
 """
+
+from __future__ import annotations
+
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import OptionalUser
 from app.core.database import get_db
-from app.schemas.checkout_config import PublicCheckoutConfigResponse
-from app.schemas.checkout_pix import MercadoPagoPixPaymentCreate, MercadoPagoPixPaymentResponse
+from app.models.order import Order
+from app.models.photo_checkout_session import PhotoCheckoutSession, PhotoCheckoutStatus
+from app.models.user import User
 from app.schemas.checkout_card import (
-    StripePaymentIntentCreate,
-    StripePaymentIntentResponse,
     MercadoPagoCardPaymentCreate,
     MercadoPagoCardPaymentResponse,
+    StripePaymentIntentCreate,
+    StripePaymentIntentResponse,
 )
-from app.services.mercado_pago_settings_service import MercadoPagoSettingsService
-from app.services.mercado_pago_pix_service import create_pix_payment
+from app.schemas.checkout_config import PublicCheckoutConfigResponse
+from app.schemas.checkout_pix import MercadoPagoPixPaymentCreate, MercadoPagoPixPaymentResponse
+from app.schemas.photo_checkout_session_poll import PhotoCheckoutSessionPollResponse
 from app.services.mercado_pago_card_service import create_card_payment as mp_create_card_payment
-from app.services.payment_routing_service import PaymentRoutingService
-from app.services.stripe_settings_service import StripeSettingsService
-from app.services.stripe_payment_intent_service import create_payment_intent as stripe_create_payment_intent
+from app.services.mercado_pago_pix_service import create_pix_payment
+from app.services.mercado_pago_settings_service import MercadoPagoSettingsService
 from app.services.mercado_pago_user_messages import friendly_mercado_pago_error
+from app.services.payment_routing_service import PaymentRoutingService
+from app.services.photo_checkout_fulfillment import create_photo_checkout_session
+from app.services.stripe_payment_intent_service import create_payment_intent as stripe_create_payment_intent
+from app.services.stripe_settings_service import StripeSettingsService
+from app.services.guest_checkout_tokens import build_guest_session_tokens
 
 router = APIRouter(prefix="/api/checkout", tags=["checkout"])
 
@@ -34,6 +45,36 @@ def get_payment_config(db: Session = Depends(get_db)):
     return PaymentRoutingService(db).get_public_config()
 
 
+@router.get(
+    "/photo-sessions/{session_id}/poll",
+    response_model=PhotoCheckoutSessionPollResponse,
+    summary="Estado da sessão de compra (polling após PIX/Stripe, webhook conclui em background)",
+)
+def poll_photo_checkout_session(session_id: UUID, db: Session = Depends(get_db)):
+    s = db.get(PhotoCheckoutSession, session_id)
+    if s is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada")
+    if s.status != PhotoCheckoutStatus.FULFILLED.value or s.order_id is None:
+        return PhotoCheckoutSessionPollResponse(status=s.status)
+    o = db.get(Order, s.order_id)
+    if o is None:
+        return PhotoCheckoutSessionPollResponse(status="PENDING", error="pedido em sincronização")
+    owner = db.get(User, o.user_id)
+    if s.user_id and owner is not None:
+        return PhotoCheckoutSessionPollResponse(status="FULFILLED", order_id=o.id)
+    if owner is not None and not s.user_id:
+        access, refresh, u = build_guest_session_tokens(owner)
+        return PhotoCheckoutSessionPollResponse(
+            status="FULFILLED",
+            order_id=o.id,
+            access_token=access,
+            refresh_token=refresh,
+            is_new_user=False,
+            user=u.model_dump(),
+        )
+    return PhotoCheckoutSessionPollResponse(status="FULFILLED", order_id=o.id, error="sem user")
+
+
 @router.post(
     "/mercadopago/pix-payment",
     response_model=MercadoPagoPixPaymentResponse,
@@ -42,11 +83,8 @@ def get_payment_config(db: Session = Depends(get_db)):
 def create_mercado_pago_pix_payment(
     body: MercadoPagoPixPaymentCreate,
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(OptionalUser),
 ):
-    """
-    Exige encaminhamento PIX → Mercado Pago e access token configurado.
-    Usa o modo de credenciais activo (produção / teste) do painel Gateways.
-    """
     cfg = PaymentRoutingService(db).get_public_config()
     if not cfg.pix.enabled or cfg.pix.provider != "mercado_pago":
         raise HTTPException(
@@ -61,24 +99,54 @@ def create_mercado_pago_pix_payment(
             detail="Mercado Pago não está configurado: falta access token (credencial de produção ou teste).",
         )
 
+    ext_ref: str | None = None
+    session: PhotoCheckoutSession | None = None
+    user_id = current_user.id if current_user is not None else None
+    if body.photo_purchase is not None:
+        try:
+            items_raw = [i.model_dump(mode="json") for i in body.photo_purchase.items]
+            session = create_photo_checkout_session(
+                db,
+                album_id=body.photo_purchase.album_id,
+                items_raw=items_raw,
+                customer_email=str(body.payer_email),
+                customer_name=body.photo_purchase.customer_name,
+                user_id=user_id,
+                assert_total=body.transaction_amount,
+            )
+            ext_ref = str(session.id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+
     try:
         raw = create_pix_payment(
             creds["access_token"],
             transaction_amount=body.transaction_amount,
             payer_email=str(body.payer_email),
             description=body.description,
+            external_reference=ext_ref,
         )
     except ValueError as e:
+        if session is not None:
+            db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=friendly_mercado_pago_error(str(e)),
         ) from e
+
+    if session is not None:
+        s2 = db.get(PhotoCheckoutSession, session.id)
+        if s2 is not None:
+            s2.mercado_pago_payment_id = str(int(raw["payment_id"]))
+            db.add(s2)
+    db.commit()
 
     return MercadoPagoPixPaymentResponse(
         payment_id=raw["payment_id"],
         status=raw["status"],
         qr_code=raw["qr_code"],
         qr_code_base64=raw["qr_code_base64"],
+        checkout_session_id=session.id if session is not None else None,
     )
 
 
@@ -97,6 +165,7 @@ def _stripe_publishable_key(db: Session) -> str:
 def create_stripe_payment_intent_route(
     body: StripePaymentIntentCreate,
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(OptionalUser),
 ):
     cfg = PaymentRoutingService(db).get_public_config()
     if not cfg.card.enabled or cfg.card.provider != "stripe":
@@ -119,19 +188,49 @@ def create_stripe_payment_intent_route(
             detail="Stripe: falta secret key no modo activo.",
         )
 
+    user_id = current_user.id if current_user is not None else None
+    session: PhotoCheckoutSession | None = None
+    meta: dict[str, str] = {}
+    if body.photo_purchase is not None and body.payer_email:
+        try:
+            items_raw = [i.model_dump(mode="json") for i in body.photo_purchase.items]
+            session = create_photo_checkout_session(
+                db,
+                album_id=body.photo_purchase.album_id,
+                items_raw=items_raw,
+                customer_email=str(body.payer_email),
+                customer_name=body.photo_purchase.customer_name,
+                user_id=user_id,
+                assert_total=body.transaction_amount,
+            )
+            meta["photo_checkout_session_id"] = str(session.id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+
     try:
         pi = stripe_create_payment_intent(
             creds["secret_key"],
             transaction_amount=body.transaction_amount,
             receipt_email=str(body.payer_email) if body.payer_email else None,
+            metadata=meta if meta else None,
         )
     except ValueError as e:
+        if session is not None:
+            db.rollback()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+
+    if session is not None and pi.get("payment_intent_id"):
+        s2 = db.get(PhotoCheckoutSession, session.id)
+        if s2 is not None:
+            s2.stripe_payment_intent_id = str(pi["payment_intent_id"])
+            db.add(s2)
+    db.commit()
 
     return StripePaymentIntentResponse(
         client_secret=pi["client_secret"],
         payment_intent_id=pi["payment_intent_id"],
         publishable_key=pk,
+        checkout_session_id=session.id if session is not None else None,
     )
 
 
