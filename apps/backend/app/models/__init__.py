@@ -11,6 +11,7 @@ from app.models.wallet import (
 )
 from app.models.platform_stripe_settings import PlatformStripeSettings
 from app.models.platform_mercado_pago_settings import PlatformMercadoPagoSettings
+from app.models.platform_payment_routing import PlatformPaymentRouting
 
 __all__ = [
     "Base",
@@ -29,4 +30,5 @@ __all__ = [
     "TransactionType",
     "PlatformStripeSettings",
     "PlatformMercadoPagoSettings",
+    "PlatformPaymentRouting",
 ]

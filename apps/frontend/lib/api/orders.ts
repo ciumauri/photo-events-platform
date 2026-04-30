@@ -9,10 +9,13 @@ export interface OrderItemCreate {
   price: number
 }
 
+export type PaymentMethod = "pix" | "card"
+
 export interface OrderCreate {
   album_id: string
   items: OrderItemCreate[]
-  payment_provider?: "MERCADO_PAGO" | "PAGAR_ME"
+  /** O gateway efectivo (Stripe, Mercado Pago) resulta do encaminhamento no admin. */
+  payment_method: PaymentMethod
 }
 
 export interface GuestOrderCreate {
@@ -20,7 +23,7 @@ export interface GuestOrderCreate {
   customer_email: string
   customer_name?: string
   items: OrderItemCreate[]
-  payment_provider?: "MERCADO_PAGO" | "PAGAR_ME"
+  payment_method: PaymentMethod
 }
 
 export interface OrderResponse {

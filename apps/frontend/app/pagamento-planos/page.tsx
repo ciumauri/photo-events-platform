@@ -30,10 +30,10 @@ function PagamentoPlanosContent() {
     if (!planId || !plan) router.replace("/planos")
   }, [planId, plan, router])
 
-  const handlePaymentComplete = async () => {
+  const handlePaymentComplete = async (_pay: { method: "pix" | "card" }) => {
     setIsProcessingPayment(true)
     try {
-      // TODO: integrar com API de assinatura (criar pedido de plano, webhook de pagamento)
+      // TODO: integrar com API de assinatura (criar pedido de plano, webhook; _pay.method indica o meio)
       await new Promise((r) => setTimeout(r, 1500))
       setPaymentComplete(true)
     } finally {

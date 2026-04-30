@@ -3,6 +3,7 @@
  */
 
 export * from "./config"
+export * from "./checkout"
 export * from "./albums"
 export * from "./photos"
 export * from "./auth"

@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr
 from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional, List
+from typing import Optional, List, Literal
 from app.models.order import OrderStatus, PaymentProvider
 
 
@@ -13,18 +13,21 @@ class OrderItemCreate(BaseModel):
 
 class OrderCreate(BaseModel):
     """Schema para criar pedido (requer autenticação)"""
+
     album_id: UUID
     items: List[OrderItemCreate]
-    payment_provider: Optional[PaymentProvider] = None
+    """pix ou cartão — o gateway efectivo (Stripe, Mercado Pago) vem da configuração admin de encaminhamento."""
+    payment_method: Literal["pix", "card"]
 
 
 class GuestOrderCreate(BaseModel):
     """Schema para criar pedido como convidado (não requer autenticação)"""
+
     album_id: UUID
     customer_email: EmailStr
     customer_name: Optional[str] = None
     items: List[OrderItemCreate]
-    payment_provider: Optional[PaymentProvider] = None
+    payment_method: Literal["pix", "card"]
 
 
 class OrderItemResponse(BaseModel):

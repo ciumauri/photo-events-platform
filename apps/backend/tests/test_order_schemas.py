@@ -42,31 +42,14 @@ class TestOrderSchemas:
                     "price": "50.00"
                 }
             ],
-            "payment_provider": "PAGAR_ME",
+            "payment_method": "pix",
         }
         order = OrderCreate(**data)
         
         assert order.album_id == album_id
         assert len(order.items) == 1
         assert order.items[0].photo_id == photo_id
-        assert order.payment_provider == PaymentProvider.PAGAR_ME
-
-    def test_order_create_optional_payment_provider(self):
-        """Testa OrderCreate sem payment_provider"""
-        album_id = uuid4()
-        photo_id = uuid4()
-        data = {
-            "album_id": album_id,
-            "items": [
-                {
-                    "photo_id": photo_id,
-                    "price": "50.00"
-                }
-            ],
-        }
-        order = OrderCreate(**data)
-        
-        assert order.payment_provider is None
+        assert order.payment_method == "pix"
 
     def test_guest_order_create(self):
         """Testa GuestOrderCreate"""
@@ -82,7 +65,7 @@ class TestOrderSchemas:
                     "price": "50.00"
                 }
             ],
-            "payment_provider": "PAGAR_ME",
+            "payment_method": "card",
         }
         order = GuestOrderCreate(**data)
         
@@ -90,6 +73,7 @@ class TestOrderSchemas:
         assert order.customer_email == "guest@example.com"
         assert order.customer_name == "Guest User"
         assert len(order.items) == 1
+        assert order.payment_method == "card"
 
     def test_guest_order_create_optional_name(self):
         """Testa GuestOrderCreate sem customer_name"""
@@ -104,6 +88,7 @@ class TestOrderSchemas:
                     "price": "50.00"
                 }
             ],
+            "payment_method": "pix",
         }
         order = GuestOrderCreate(**data)
         

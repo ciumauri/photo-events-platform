@@ -5,7 +5,7 @@ ensure_default_ca_bundle()
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api import albums, auth, photos, orders, facial_search, photographers, admin, google_oauth, photo_ai, dashboard
+from app.api import albums, auth, photos, orders, facial_search, photographers, admin, google_oauth, photo_ai, dashboard, checkout
 from app.redoc_wrapper import get_redoc_html_fixed
 
 app = FastAPI(
@@ -29,6 +29,7 @@ app.include_router(auth.router)
 app.include_router(albums.router)
 app.include_router(photos.router)
 app.include_router(orders.router)
+app.include_router(checkout.router)
 app.include_router(photographers.router)
 app.include_router(facial_search.router)
 app.include_router(admin.router)

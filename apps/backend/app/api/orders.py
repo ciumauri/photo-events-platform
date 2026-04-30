@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from uuid import UUID
 
@@ -18,6 +18,14 @@ from app.core.auth import create_access_token, create_refresh_token
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 
+def _order_value_error(e: ValueError) -> HTTPException:
+    """Álbum/foto inexistente → 404; resto (incl. encaminhamento PIX/cartão) → 400."""
+    msg = str(e)
+    if "não encontrado" in msg or "não encontrada" in msg:
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg)
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+
+
 @router.post("/", response_model=OrderResponse, status_code=201)
 def create_order(
     order_data: OrderCreate,
@@ -34,8 +42,10 @@ def create_order(
     try:
         order = service.create_order(order_data, current_user.id)
         return order
+    except ValueError as e:
+        raise _order_value_error(e) from e
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 def _guest_session_tokens(user: User) -> tuple[str, str, GuestSessionUser]:
@@ -81,9 +91,9 @@ def create_guest_order(
             user=session_user,
         )
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise _order_value_error(e) from e
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
