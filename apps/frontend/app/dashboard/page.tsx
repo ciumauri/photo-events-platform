@@ -221,10 +221,14 @@ export default function DashboardPage() {
               icon={TrendingUp}
             />
             <StatsCard
-              title="Receita Total"
+              title="Receita líquida"
               value={formatCurrency(stats?.totalRevenue ?? 0)}
               icon={DollarSign}
-              description={stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0 ? `${formatCurrency(stats.pendingWithdrawal)} pendente` : undefined}
+              description={
+                stats?.pendingWithdrawal != null && stats.pendingWithdrawal > 0
+                  ? `${formatCurrency(stats.pendingWithdrawal)} pendente`
+                  : "Após comissão da plataforma"
+              }
             />
           </div>
 
@@ -262,7 +266,9 @@ export default function DashboardPage() {
                 <Card className="border-border bg-card">
                   <CardHeader>
                     <CardTitle>Vendas Recentes</CardTitle>
-                    <CardDescription>Últimas vendas dos seus álbuns</CardDescription>
+                    <CardDescription>
+                      Valores são o seu ganho líquido após a comissão da plataforma sobre o que o cliente pagou.
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
@@ -296,7 +302,9 @@ export default function DashboardPage() {
                       <WalletIcon className="h-5 w-5" />
                       Carteira
                     </CardTitle>
-                    <CardDescription>Resumo do seu saldo</CardDescription>
+                    <CardDescription>
+                      Saldo líquido (já descontada a comissão da plataforma). O cliente paga o valor cheio no checkout.
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -517,7 +525,7 @@ export default function DashboardPage() {
                 <CardHeader>
                   <CardTitle>Saldo por álbum</CardTitle>
                   <CardDescription>
-                    Gerencie seus saques por álbum. Cada saque é vinculado a um álbum específico.
+                    Totais por álbum são líquidos para você (após comissão da plataforma).
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

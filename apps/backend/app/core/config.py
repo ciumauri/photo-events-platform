@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     # Payment
     mercado_pago_access_token: str = ""
     mercado_pago_public_key: str = ""
+    # Comissão da plataforma (SaaS) sobre o valor bruto do pedido; o dashboard/carteira mostram o líquido do fotógrafo
+    platform_fee_percent: float = 10.0
 
     # Email (SendGrid)
     sendgrid_api_key: str = ""

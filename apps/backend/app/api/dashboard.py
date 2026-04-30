@@ -9,12 +9,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
-from app.api.dependencies import get_current_user, require_role
+from app.api.dependencies import require_role
 from app.models.user import User
 from app.models.album import Album
 from app.models.photo import Photo
 from app.models.order import Order, OrderStatus
+from app.services.platform_fee import photographer_net_from_gross
 from app.schemas.dashboard import (
     DashboardStatsResponse,
     DashboardWalletResponse,
@@ -23,6 +25,14 @@ from app.schemas.dashboard import (
 )
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+
+def _platform_fee_decimal() -> Decimal:
+    return Decimal(str(settings.platform_fee_percent))
+
+
+def _order_net_for_photographer(order: Order) -> Decimal:
+    return photographer_net_from_gross(Decimal(str(order.total_amount)), _platform_fee_decimal())
 
 
 @router.get("/stats", response_model=DashboardStatsResponse)
@@ -64,7 +74,8 @@ def get_dashboard_stats(
     paid_orders = list(db.scalars(orders_stmt).all())
 
     total_sales = len(paid_orders)
-    total_revenue = sum(Decimal(str(o.total_amount)) for o in paid_orders)
+    fee = _platform_fee_decimal()
+    total_revenue = sum(photographer_net_from_gross(Decimal(str(o.total_amount)), fee) for o in paid_orders)
 
     # Vendas recentes (últimas 15, por data de criação)
     recent_orders_stmt = (
@@ -91,7 +102,7 @@ def get_dashboard_stats(
             RecentSaleResponse(
                 id=str(order.id),
                 album_name=album_name,
-                amount=order.total_amount,
+                amount=_order_net_for_photographer(order),
                 date=order.created_at,
                 customer_name=customer_name,
             )
@@ -114,6 +125,7 @@ def get_dashboard_wallet(
 ):
     """
     Resumo da carteira: saldo total e por álbum, a partir de pedidos PAID.
+    Valores são líquidos para o fotógrafo (bruto do pedido menos comissão da plataforma).
     """
     photographer_id = current_user.id
 
@@ -133,30 +145,35 @@ def get_dashboard_wallet(
             albums=[],
         )
 
-    # Por álbum: soma de total_amount dos pedidos PAID
+    # Por álbum: pedidos PAID — somar líquido (bruto − comissão plataforma) por pedido
     orders_stmt = (
-        select(Order.album_id, func.sum(Order.total_amount).label("total"))
+        select(Order)
         .where(Order.album_id.in_(album_ids))
         .where(Order.status == OrderStatus.PAID)
-        .group_by(Order.album_id)
     )
-    rows = db.execute(orders_stmt).all()
+    paid_list = list(db.scalars(orders_stmt).all())
+    fee = _platform_fee_decimal()
+    per_album_gross: dict[UUID, Decimal] = {}
+    for o in paid_list:
+        aid = o.album_id
+        per_album_gross[aid] = per_album_gross.get(aid, Decimal("0")) + photographer_net_from_gross(
+            Decimal(str(o.total_amount)), fee
+        )
 
     albums_balance: list[AlbumBalanceResponse] = []
     total_balance = Decimal("0")
 
-    for album_id, total in rows:
-        total = Decimal(str(total))
-        total_balance += total
+    for album_id, net_total in per_album_gross.items():
+        total_balance += net_total
         album = my_albums.get(album_id)
         name = album.name if album else str(album_id)
         albums_balance.append(
             AlbumBalanceResponse(
                 album_id=str(album_id),
                 album_name=name,
-                total_sales=total,
+                total_sales=net_total,
                 pending_amount=Decimal("0"),
-                available_amount=total,
+                available_amount=net_total,
                 withdrawn_amount=Decimal("0"),
             )
         )
