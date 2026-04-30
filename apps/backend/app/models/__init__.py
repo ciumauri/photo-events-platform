@@ -10,6 +10,7 @@ from app.models.wallet import (
     TransactionType,
 )
 from app.models.platform_stripe_settings import PlatformStripeSettings
+from app.models.platform_mercado_pago_settings import PlatformMercadoPagoSettings
 
 __all__ = [
     "Base",
@@ -27,4 +28,5 @@ __all__ = [
     "WalletTransaction",
     "TransactionType",
     "PlatformStripeSettings",
+    "PlatformMercadoPagoSettings",
 ]

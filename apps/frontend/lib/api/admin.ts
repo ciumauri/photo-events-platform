@@ -181,6 +181,41 @@ export async function adminPatchStripeSettings(
   })
 }
 
+export type MercadoPagoMode = "production" | "test"
+
+export interface AdminMercadoPagoSettings {
+  mp_mode: MercadoPagoMode
+  production_public_key: string | null
+  test_public_key: string | null
+  production_access_token_configured: boolean
+  test_access_token_configured: boolean
+  production_webhook_secret_configured: boolean
+  test_webhook_secret_configured: boolean
+}
+
+export type AdminMercadoPagoSettingsPatch = {
+  mp_mode?: MercadoPagoMode
+  production_public_key?: string | null
+  test_public_key?: string | null
+  production_access_token?: string | null
+  test_access_token?: string | null
+  production_webhook_secret?: string | null
+  test_webhook_secret?: string | null
+}
+
+export async function adminGetMercadoPagoSettings(): Promise<AdminMercadoPagoSettings> {
+  return adminFetch(`${ADMIN_API}/mercado-pago-settings`)
+}
+
+export async function adminPatchMercadoPagoSettings(
+  data: AdminMercadoPagoSettingsPatch,
+): Promise<AdminMercadoPagoSettings> {
+  return adminFetch(`${ADMIN_API}/mercado-pago-settings`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
+}
+
 export interface AdminAlbumItem {
   id: string
   name: string

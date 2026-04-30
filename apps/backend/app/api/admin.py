@@ -13,8 +13,13 @@ from app.models.user import User
 from app.services.admin_service import AdminService
 from app.services.album_service import AlbumService
 from app.services.stripe_settings_service import StripeSettingsService
+from app.services.mercado_pago_settings_service import MercadoPagoSettingsService
 from app.schemas.user import AdminUserResponse, AdminUserUpdate
 from app.schemas.admin_stripe import AdminStripeSettingsResponse, AdminStripeSettingsUpdate
+from app.schemas.admin_mercado_pago import (
+    AdminMercadoPagoSettingsResponse,
+    AdminMercadoPagoSettingsUpdate,
+)
 from app.schemas.admin_album import (
     AdminAlbumListResponse,
     AdminAlbumItem,
@@ -159,6 +164,33 @@ def patch_stripe_settings(
 ):
     """Grava chaves live/test, modo ativo (produção vs sandbox) e faixas de comissão."""
     return StripeSettingsService(db).update(data)
+
+
+@router.get(
+    "/mercado-pago-settings",
+    response_model=AdminMercadoPagoSettingsResponse,
+    summary="Configuração Mercado Pago (admin)",
+)
+def get_mercado_pago_settings(
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Chaves públicas e metadados; access token nunca devolvido em claro."""
+    return MercadoPagoSettingsService(db).get_public_response()
+
+
+@router.patch(
+    "/mercado-pago-settings",
+    response_model=AdminMercadoPagoSettingsResponse,
+    summary="Atualizar configuração Mercado Pago (admin)",
+)
+def patch_mercado_pago_settings(
+    data: AdminMercadoPagoSettingsUpdate,
+    current_user: User = Depends(require_role(["ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Grava chaves de produção e de teste e o modo ativo (produção vs teste)."""
+    return MercadoPagoSettingsService(db).update(data)
 
 
 @router.get(

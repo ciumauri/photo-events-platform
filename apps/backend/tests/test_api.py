@@ -613,6 +613,53 @@ class TestAdminEndpoint:
         assert row is not None
         assert decrypt_secret(row.stripe_test_secret_encrypted) == "sk_test_secret123"
 
+    def test_get_mercado_pago_settings_unauthorized(self, client):
+        response = client.get("/api/admin/mercado-pago-settings")
+        assert response.status_code == 401
+
+    def test_get_mercado_pago_settings_forbidden(self, client, sample_photographer_token):
+        response = client.get(
+            "/api/admin/mercado-pago-settings",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 403
+
+    def test_get_mercado_pago_settings_success(self, client, sample_admin_token):
+        response = client.get(
+            "/api/admin/mercado-pago-settings",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["mp_mode"] in ("production", "test")
+        assert "production_access_token_configured" in data
+        assert "test_access_token_configured" in data
+
+    def test_patch_mercado_pago_settings_success(self, client, sample_admin_token, db_session):
+        from app.models.platform_mercado_pago_settings import PlatformMercadoPagoSettings
+        from app.core.secret_crypto import decrypt_secret
+
+        response = client.patch(
+            "/api/admin/mercado-pago-settings",
+            json={
+                "mp_mode": "test",
+                "test_public_key": "TEST-pub-abc",
+                "test_access_token": "TEST-123456",
+                "production_public_key": "APP_USR-prod-pk",
+            },
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["mp_mode"] == "test"
+        assert data["test_public_key"] == "TEST-pub-abc"
+        assert data["production_public_key"] == "APP_USR-prod-pk"
+        assert data["test_access_token_configured"] is True
+
+        row = db_session.get(PlatformMercadoPagoSettings, 1)
+        assert row is not None
+        assert decrypt_secret(row.test_access_token_encrypted) == "TEST-123456"
+
     def test_list_albums_admin_success(self, client, sample_admin_token, sample_album):
         response = client.get(
             "/api/admin/albums",
