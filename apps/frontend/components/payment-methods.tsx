@@ -62,6 +62,14 @@ export function PaymentMethods({
   accessToken = null,
   onCheckoutSessionFulfilled,
 }: PaymentMethodsProps) {
+  const debugCheckout = useMemo(() => {
+    try {
+      return typeof window !== "undefined" && localStorage.getItem("debug_checkout") === "1"
+    } catch {
+      return false
+    }
+  }, [])
+
   const [config, setConfig] = useState<PublicCheckoutConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [configLoading, setConfigLoading] = useState(true)
@@ -116,14 +124,20 @@ export function PaymentMethods({
     const sid = activeCheckoutSessionId
     let cancelled = false
     let alreadyDone = false
+    if (debugCheckout) {
+      console.debug("[checkout] poll start", { sid })
+    }
     const run = () => {
       if (cancelled || alreadyDone) return
       void (async () => {
         try {
+          if (debugCheckout) console.debug("[checkout] poll tick", { sid })
           const p = await pollPhotoCheckoutSession(sid)
+          if (debugCheckout) console.debug("[checkout] poll result", p)
           if (cancelled || alreadyDone) return
           if (p.status === "FULFILLED" && p.order_id) {
             alreadyDone = true
+            if (debugCheckout) console.debug("[checkout] poll fulfilled", { sid, order_id: p.order_id })
             onCheckoutSessionFulfilled(p)
             setActiveCheckoutSessionId(null)
           }
@@ -181,6 +195,13 @@ export function PaymentMethods({
         setMpPixLoading(false)
         return
       }
+      if (debugCheckout) {
+        console.debug("[checkout] mp pix create", {
+          email: debouncedEmail.trim().toLowerCase(),
+          total: Number(total.toFixed(2)),
+          hasPhotoPurchase: !!photoPurchase,
+        })
+      }
       const data = await createMercadoPagoPixPayment(
         {
           transaction_amount: Number(total.toFixed(2)),
@@ -190,6 +211,7 @@ export function PaymentMethods({
         },
         accessToken,
       )
+      if (debugCheckout) console.debug("[checkout] mp pix created", data)
       setMpPix(data)
       setMpPixKey(key)
       if (onCheckoutSessionFulfilled && data.checkout_session_id) {
@@ -218,6 +240,7 @@ export function PaymentMethods({
     accessToken,
     mpPixKey,
     mpPix?.payment_id,
+    debugCheckout,
   ])
 
   useEffect(() => {
