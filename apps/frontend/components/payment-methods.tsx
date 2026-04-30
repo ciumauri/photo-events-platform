@@ -12,6 +12,7 @@ import {
   getPublicPaymentConfig,
   createMercadoPagoPixPayment,
   pollPhotoCheckoutSession,
+  pollPhotoCheckoutSessionByMercadoPagoPayment,
   type PublicCheckoutConfig,
   type MercadoPagoPixPaymentResult,
   type PhotoPurchaseDraftBody,
@@ -86,7 +87,10 @@ export function PaymentMethods({
   const [mpPix, setMpPix] = useState<MercadoPagoPixPaymentResult | null>(null)
   const [mpPixLoading, setMpPixLoading] = useState(false)
   const [mpPixError, setMpPixError] = useState<string | null>(null)
-  const [activeCheckoutSessionId, setActiveCheckoutSessionId] = useState<string | null>(null)
+  type CheckoutPollTarget =
+    | { kind: "session"; id: string }
+    | { kind: "mp_payment"; paymentId: number }
+  const [checkoutPollTarget, setCheckoutPollTarget] = useState<CheckoutPollTarget | null>(null)
   const [mpPixKey, setMpPixKey] = useState<string | null>(null)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
@@ -116,33 +120,38 @@ export function PaymentMethods({
   }, [loadConfig])
 
   useEffect(() => {
-    setActiveCheckoutSessionId(null)
+    setCheckoutPollTarget(null)
   }, [method])
 
   useEffect(() => {
-    if (!onCheckoutSessionFulfilled || !activeCheckoutSessionId) return
-    const sid = activeCheckoutSessionId
+    if (!onCheckoutSessionFulfilled || !checkoutPollTarget) return
+    const target = checkoutPollTarget
     let cancelled = false
     let alreadyDone = false
     if (debugCheckout) {
-      console.debug("[checkout] poll start", { sid })
+      console.debug("[checkout] poll start", target)
     }
     const run = () => {
       if (cancelled || alreadyDone) return
       void (async () => {
         try {
-          if (debugCheckout) console.debug("[checkout] poll tick", { sid })
-          const p = await pollPhotoCheckoutSession(sid)
+          if (debugCheckout) console.debug("[checkout] poll tick", target)
+          const p =
+            target.kind === "session"
+              ? await pollPhotoCheckoutSession(target.id)
+              : await pollPhotoCheckoutSessionByMercadoPagoPayment(target.paymentId)
           if (debugCheckout) console.debug("[checkout] poll result", p)
           if (cancelled || alreadyDone) return
           if (p.status === "FULFILLED" && p.order_id) {
             alreadyDone = true
-            if (debugCheckout) console.debug("[checkout] poll fulfilled", { sid, order_id: p.order_id })
+            if (debugCheckout) console.debug("[checkout] poll fulfilled", { target, order_id: p.order_id })
             onCheckoutSessionFulfilled(p)
-            setActiveCheckoutSessionId(null)
+            setCheckoutPollTarget(null)
           }
-        } catch {
-          /* aguarda próximo intervalo */
+        } catch (e) {
+          if (debugCheckout) {
+            console.warn("[checkout] poll request failed (nova tentativa no próximo intervalo)", e)
+          }
         }
       })()
     }
@@ -152,7 +161,7 @@ export function PaymentMethods({
       cancelled = true
       window.clearInterval(id)
     }
-  }, [activeCheckoutSessionId, onCheckoutSessionFulfilled])
+  }, [checkoutPollTarget, onCheckoutSessionFulfilled, debugCheckout])
 
   const useMercadoPagoPix =
     config?.pix.enabled &&
@@ -167,34 +176,37 @@ export function PaymentMethods({
       setMpPix(null)
       setMpPixError(null)
       setMpPixKey(null)
-      if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(null)
+      if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
       return
     }
-    if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(null)
+    let photoPurchase: PhotoPurchaseDraftBody | undefined
+    if (photoPurchaseDraft && photoPurchaseDraft.items.length > 0) {
+      photoPurchase = {
+        album_id: photoPurchaseDraft.albumId,
+        items: photoPurchaseDraft.items,
+      }
+    }
+    const key = JSON.stringify({
+      e: debouncedEmail.trim().toLowerCase(),
+      t: Number(total.toFixed(2)),
+      a: photoPurchase?.album_id || null,
+      i: photoPurchase?.items || [],
+    })
+    if (mpPixKey && mpPixKey === key && mpPix?.payment_id) {
+      // Dedupe: não voltar a chamar o MP, mas reactivar o poll (UUID da sessão ou id MP).
+      if (onCheckoutSessionFulfilled) {
+        if (mpPix.checkout_session_id) {
+          setCheckoutPollTarget({ kind: "session", id: String(mpPix.checkout_session_id) })
+        } else {
+          setCheckoutPollTarget({ kind: "mp_payment", paymentId: mpPix.payment_id })
+        }
+      }
+      return
+    }
+    if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
     setMpPixLoading(true)
     setMpPixError(null)
     try {
-      let photoPurchase: PhotoPurchaseDraftBody | undefined
-      if (
-        photoPurchaseDraft &&
-        photoPurchaseDraft.items.length > 0 &&
-        onCheckoutSessionFulfilled
-      ) {
-        photoPurchase = {
-          album_id: photoPurchaseDraft.albumId,
-          items: photoPurchaseDraft.items,
-        }
-      }
-      const key = JSON.stringify({
-        e: debouncedEmail.trim().toLowerCase(),
-        t: Number(total.toFixed(2)),
-        a: photoPurchase?.album_id || null,
-        i: photoPurchase?.items || [],
-      })
-      if (mpPixKey && mpPixKey === key && mpPix?.payment_id) {
-        setMpPixLoading(false)
-        return
-      }
       if (debugCheckout) {
         console.debug("[checkout] mp pix create", {
           email: debouncedEmail.trim().toLowerCase(),
@@ -214,10 +226,16 @@ export function PaymentMethods({
       if (debugCheckout) console.debug("[checkout] mp pix created", data)
       setMpPix(data)
       setMpPixKey(key)
-      if (onCheckoutSessionFulfilled && data.checkout_session_id) {
-        setActiveCheckoutSessionId(String(data.checkout_session_id))
+      if (onCheckoutSessionFulfilled) {
+        if (data.checkout_session_id) {
+          setCheckoutPollTarget({ kind: "session", id: String(data.checkout_session_id) })
+        } else if (data.payment_id != null) {
+          setCheckoutPollTarget({ kind: "mp_payment", paymentId: data.payment_id })
+        } else {
+          setCheckoutPollTarget(null)
+        }
       } else {
-        setActiveCheckoutSessionId(null)
+        setCheckoutPollTarget(null)
       }
       if (!data.qr_code_base64 && !data.qr_code) {
         setMpPixError("O Mercado Pago não devolveu QR nesta resposta; verifique credenciais e modo teste/produção.")
@@ -225,7 +243,7 @@ export function PaymentMethods({
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erro ao criar PIX"
       setMpPix(null)
-      setActiveCheckoutSessionId(null)
+      setCheckoutPollTarget(null)
       setMpPixError(msg)
       toast.error("Não foi possível gerar o PIX", { description: msg })
     } finally {
@@ -240,6 +258,7 @@ export function PaymentMethods({
     accessToken,
     mpPixKey,
     mpPix?.payment_id,
+    mpPix?.checkout_session_id,
     debugCheckout,
   ])
 
@@ -259,7 +278,9 @@ export function PaymentMethods({
 
   const onStripeSessionReady = useCallback(
     (id: string | null) => {
-      if (onCheckoutSessionFulfilled) setActiveCheckoutSessionId(id)
+      if (onCheckoutSessionFulfilled) {
+        setCheckoutPollTarget(id ? { kind: "session", id } : null)
+      }
     },
     [onCheckoutSessionFulfilled],
   )

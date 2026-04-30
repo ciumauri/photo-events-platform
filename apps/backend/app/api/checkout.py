@@ -40,27 +40,16 @@ from app.services.guest_checkout_tokens import build_guest_session_tokens
 router = APIRouter(prefix="/api/checkout", tags=["checkout"])
 
 
-@router.get(
-    "/payment-config",
-    response_model=PublicCheckoutConfigResponse,
-    summary="Config de pagamento para o checkout (chaves + encaminhamento)",
-)
-def get_payment_config(db: Session = Depends(get_db)):
-    return PaymentRoutingService(db).get_public_config()
-
-
-@router.get(
-    "/photo-sessions/{session_id}/poll",
-    response_model=PhotoCheckoutSessionPollResponse,
-    summary="Estado da sessão de compra (polling após PIX/Stripe, webhook conclui em background)",
-)
-def poll_photo_checkout_session(session_id: UUID, response: Response, db: Session = Depends(get_db)):
+def _poll_photo_checkout_session_by_row(
+    session_id: UUID,
+    response: Response,
+    db: Session,
+    s: PhotoCheckoutSession | None,
+) -> PhotoCheckoutSessionPollResponse:
     # Nunca cachear: CDN/browser pode devolver PENDING antigo.
-    # (o frontend já pede no-store, mas isto garante mesmo em proxies externos)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
-    s = db.get(PhotoCheckoutSession, session_id)
     if s is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada")
     # Se o pagamento já existe na sessão mas o webhook não concluiu ainda (timing/retries),
@@ -95,6 +84,46 @@ def poll_photo_checkout_session(session_id: UUID, response: Response, db: Sessio
             user=u.model_dump(),
         )
     return PhotoCheckoutSessionPollResponse(status="FULFILLED", order_id=o.id, error="sem user")
+
+
+@router.get(
+    "/payment-config",
+    response_model=PublicCheckoutConfigResponse,
+    summary="Config de pagamento para o checkout (chaves + encaminhamento)",
+)
+def get_payment_config(db: Session = Depends(get_db)):
+    return PaymentRoutingService(db).get_public_config()
+
+
+@router.get(
+    "/photo-sessions/{session_id}/poll",
+    response_model=PhotoCheckoutSessionPollResponse,
+    summary="Estado da sessão de compra (polling após PIX/Stripe, webhook conclui em background)",
+)
+def poll_photo_checkout_session(session_id: UUID, response: Response, db: Session = Depends(get_db)):
+    s = db.get(PhotoCheckoutSession, session_id)
+    return _poll_photo_checkout_session_by_row(session_id, response, db, s)
+
+
+@router.get(
+    "/mercadopago/payments/{payment_id}/session-poll",
+    response_model=PhotoCheckoutSessionPollResponse,
+    summary="Poll pela sessão de checkout associada ao pagamento MP (fallback se o cliente não guardou o UUID da sessão)",
+)
+def poll_photo_checkout_session_by_mercadopago_payment(
+    payment_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    pid = str(int(payment_id))
+    s = (
+        db.query(PhotoCheckoutSession)
+        .filter(PhotoCheckoutSession.mercado_pago_payment_id == pid)
+        .first()
+    )
+    if s is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada para este pagamento")
+    return _poll_photo_checkout_session_by_row(s.id, response, db, s)
 
 
 @router.post(
