@@ -13,6 +13,7 @@ from app.models.platform_stripe_settings import PlatformStripeSettings
 from app.models.platform_mercado_pago_settings import PlatformMercadoPagoSettings
 from app.models.platform_payment_routing import PlatformPaymentRouting
 from app.models.photo_checkout_session import PhotoCheckoutSession, PhotoCheckoutStatus
+from app.models.withdrawal_request import WithdrawalRequest, WithdrawalRequestStatus
 
 __all__ = [
     "Base",
@@ -34,4 +35,6 @@ __all__ = [
     "PlatformPaymentRouting",
     "PhotoCheckoutSession",
     "PhotoCheckoutStatus",
+    "WithdrawalRequest",
+    "WithdrawalRequestStatus",
 ]

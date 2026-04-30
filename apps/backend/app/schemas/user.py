@@ -31,6 +31,9 @@ class UserResponse(UserBase):
     plan: UserPlan = UserPlan.FREE
     created_at: datetime
     badge_image_url: str | None = None  # URL assinada; preenchida na API, não vem do ORM
+    payout_pix_key: str | None = None
+    payout_pix_key_type: str | None = None
+    payout_account_holder: str | None = None
 
     class Config:
         from_attributes = True

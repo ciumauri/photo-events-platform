@@ -6,6 +6,32 @@ import { toast } from "@/lib/utils/toast"
 import { login as apiLogin, logout as apiLogout, getStoredUser, getCurrentUser, isAuthenticated, type LoginData } from "@/lib/api/auth"
 import type { User } from "@/lib/types"
 
+function mapUserFromApi(raw: {
+  id: string
+  email: string
+  role: string
+  plan?: string
+  slug?: string | null
+  created_at?: string
+  badge_image_url?: string | null
+  payout_pix_key?: string | null
+  payout_pix_key_type?: string | null
+  payout_account_holder?: string | null
+}): User {
+  return {
+    id: raw.id,
+    email: raw.email,
+    role: raw.role as User["role"],
+    plan: raw.plan as User["plan"],
+    slug: raw.slug ?? undefined,
+    created_at: raw.created_at,
+    badge_image_url: raw.badge_image_url ?? undefined,
+    payout_pix_key: raw.payout_pix_key ?? undefined,
+    payout_pix_key_type: raw.payout_pix_key_type ?? undefined,
+    payout_account_holder: raw.payout_account_holder ?? undefined,
+  }
+}
+
 interface AuthContextType {
   user: User | null
   isLoading: boolean
@@ -26,31 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Carregar usuário do localStorage na inicialização
     const storedUser = getStoredUser()
     if (storedUser && isAuthenticated()) {
-      // Mapear para tipo User
-      const user: User = {
-        id: storedUser.id,
-        email: storedUser.email,
-        role: storedUser.role as User['role'],
-        plan: storedUser.plan as User['plan'],
-        slug: storedUser.slug ?? undefined,
-        created_at: storedUser.created_at,
-        badge_image_url: storedUser.badge_image_url ?? undefined,
-      }
-      setUser(user)
+      setUser(mapUserFromApi(storedUser))
       // Verificar se token ainda é válido
       getCurrentUser()
         .then((currentUser) => {
           if (currentUser) {
-            const mappedUser: User = {
-              id: currentUser.id,
-              email: currentUser.email,
-              role: currentUser.role as User['role'],
-              plan: currentUser.plan as User['plan'],
-              slug: currentUser.slug ?? undefined,
-              created_at: currentUser.created_at,
-              badge_image_url: currentUser.badge_image_url ?? undefined,
-            }
-            setUser(mappedUser)
+            setUser(mapUserFromApi(currentUser))
           } else {
             setUser(null)
           }
@@ -68,14 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (data: LoginData) => {
     const authResponse = await apiLogin(data)
-    // Mapear resposta da API para tipo User
-    const user: User = {
-      id: authResponse.user.id,
-      email: authResponse.user.email,
-      role: authResponse.user.role as User['role'],
-      plan: authResponse.user.plan as User['plan'],
-      slug: authResponse.user.slug ?? undefined,
-    }
+    const user = mapUserFromApi(authResponse.user)
     setUser(user)
     // Extrair nome do email (parte antes do @)
     const userName = authResponse.user.email.split("@")[0]
@@ -97,16 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = async () => {
     const currentUser = await getCurrentUser()
     if (currentUser) {
-      const mappedUser: User = {
-        id: currentUser.id,
-        email: currentUser.email,
-        role: currentUser.role as User['role'],
-        plan: currentUser.plan as User['plan'],
-        created_at: currentUser.created_at,
-        slug: currentUser.slug ?? undefined,
-        badge_image_url: currentUser.badge_image_url ?? undefined,
-      }
-      setUser(mappedUser)
+      setUser(mapUserFromApi(currentUser))
     } else {
       setUser(null)
     }

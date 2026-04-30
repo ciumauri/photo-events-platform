@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     sendgrid_api_key: str = ""
     sendgrid_from_email: str = "noreply@registraae.com"
     sendgrid_from_name: str = "Registraaê"
+    # Recebe cópia automática de pedidos de saque (PIX) dos fotógrafos; vazio = não envia email ao admin
+    platform_finance_notification_email: str = ""
 
     # Processamento com IA (Hugging Face ou Pillow local — substitui Gemini)
     huggingface_token: str = ""  # Token em https://huggingface.co/settings/tokens (opcional; sem token usa Pillow)

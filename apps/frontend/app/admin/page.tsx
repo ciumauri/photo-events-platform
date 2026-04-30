@@ -71,11 +71,14 @@ import {
   adminGetFinanceSummary,
   adminListFinanceSales,
   adminListFinanceWithdrawals,
+  adminListWithdrawalRequests,
+  adminPatchWithdrawalRequest,
   type AdminUser,
   type AdminStorageStats,
   type AdminFinanceSummary,
   type AdminSaleRow,
   type AdminWithdrawalRow,
+  type AdminWithdrawalRequestItem,
   type AdminUserRole,
   type AdminStripeSettings,
   type StripeMode,
@@ -204,6 +207,11 @@ export default function AdminPage() {
   const [financeSearch, setFinanceSearch] = useState("")
   const [financeSearchDebounced, setFinanceSearchDebounced] = useState("")
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawalRow[]>([])
+  const [withdrawalRequests, setWithdrawalRequests] = useState<AdminWithdrawalRequestItem[]>([])
+  const [wrStatusFilter, setWrStatusFilter] = useState<string>("")
+  const [wrActionLoading, setWrActionLoading] = useState<string | null>(null)
+  const [rejectDialogRow, setRejectDialogRow] = useState<AdminWithdrawalRequestItem | null>(null)
+  const [rejectNotes, setRejectNotes] = useState("")
   const [financeLoading, setFinanceLoading] = useState(false)
 
   const loadUsers = useCallback(async () => {
@@ -249,7 +257,7 @@ export default function AdminPage() {
   const loadFinance = useCallback(async () => {
     setFinanceLoading(true)
     try {
-      const [sum, sales, wd] = await Promise.all([
+      const [sum, sales, wd, wrReq] = await Promise.all([
         adminGetFinanceSummary(),
         adminListFinanceSales({
           skip: financeSkip,
@@ -257,11 +265,17 @@ export default function AdminPage() {
           search: financeSearchDebounced || undefined,
         }),
         adminListFinanceWithdrawals({ skip: 0, limit: 100 }),
+        adminListWithdrawalRequests({
+          skip: 0,
+          limit: 100,
+          status: wrStatusFilter.trim() || undefined,
+        }),
       ])
       setFinanceSummary(sum)
       setFinanceSales(sales.items)
       setFinanceSalesTotal(sales.total)
       setWithdrawals(wd.items)
+      setWithdrawalRequests(wrReq.items)
     } catch (err) {
       toast.error("Erro ao carregar financeiro", {
         description: err instanceof Error ? err.message : "Tente novamente.",
@@ -269,7 +283,7 @@ export default function AdminPage() {
     } finally {
       setFinanceLoading(false)
     }
-  }, [financeSkip, financeLimit, financeSearchDebounced])
+  }, [financeSkip, financeLimit, financeSearchDebounced, wrStatusFilter])
 
   useEffect(() => {
     setFinanceSkip(0)
@@ -548,6 +562,42 @@ export default function AdminPage() {
       }).format(new Date(iso))
     } catch {
       return iso
+    }
+  }
+
+  const handleWithdrawalRequestPaid = async (row: AdminWithdrawalRequestItem) => {
+    setWrActionLoading(row.id)
+    try {
+      await adminPatchWithdrawalRequest(row.id, { status: "PAID" })
+      toast.success("Pedido marcado como pago")
+      await loadFinance()
+    } catch (err) {
+      toast.error("Erro ao atualizar", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setWrActionLoading(null)
+    }
+  }
+
+  const handleWithdrawalRequestRejectSubmit = async () => {
+    if (!rejectDialogRow) return
+    setWrActionLoading(rejectDialogRow.id)
+    try {
+      await adminPatchWithdrawalRequest(rejectDialogRow.id, {
+        status: "REJECTED",
+        admin_notes: rejectNotes.trim() || null,
+      })
+      toast.success("Pedido recusado")
+      setRejectDialogRow(null)
+      setRejectNotes("")
+      await loadFinance()
+    } catch (err) {
+      toast.error("Erro ao recusar", {
+        description: err instanceof Error ? err.message : "Tente novamente.",
+      })
+    } finally {
+      setWrActionLoading(null)
     }
   }
 
@@ -1292,11 +1342,159 @@ export default function AdminPage() {
                   </Card>
 
                   <Card className="border-border bg-card">
+                    <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <CardTitle>Pedidos de saque PIX</CardTitle>
+                        <CardDescription>
+                          Solicitações dos fotógrafos: ao marcar como pago, regista-se o débito na carteira e envia-se email
+                          ao fotógrafo. Recuse se não puder pagar (opcional: motivo).
+                        </CardDescription>
+                      </div>
+                      <div className="w-full sm:w-56 space-y-1">
+                        <Label className="text-xs text-muted-foreground">Filtrar por estado</Label>
+                        <Select
+                          value={wrStatusFilter || "__all__"}
+                          onValueChange={(v) => setWrStatusFilter(v === "__all__" ? "" : String(v))}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Todos" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">Todos</SelectItem>
+                            <SelectItem value="PENDING">Pendentes</SelectItem>
+                            <SelectItem value="PAID">Pagos</SelectItem>
+                            <SelectItem value="REJECTED">Recusados</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="border-border">
+                              <TableHead>Data</TableHead>
+                              <TableHead>Fotógrafo</TableHead>
+                              <TableHead>Álbum</TableHead>
+                              <TableHead className="text-right">Valor</TableHead>
+                              <TableHead className="max-w-[140px]">Chave PIX</TableHead>
+                              <TableHead>Estado</TableHead>
+                              <TableHead className="text-right">Ações</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {withdrawalRequests.length === 0 ? (
+                              <TableRow className="border-border">
+                                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                                  Nenhum pedido neste filtro.
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              withdrawalRequests.map((wr) => (
+                                <TableRow key={wr.id} className="border-border">
+                                  <TableCell className="whitespace-nowrap text-sm">
+                                    {formatDateTimeBr(wr.created_at)}
+                                  </TableCell>
+                                  <TableCell className="max-w-[160px] truncate text-xs">{wr.photographer_email}</TableCell>
+                                  <TableCell className="max-w-[140px] truncate text-sm">{wr.album_name}</TableCell>
+                                  <TableCell className="text-right font-medium">{formatBrl(wr.amount_brl)}</TableCell>
+                                  <TableCell className="max-w-[140px] truncate font-mono text-[11px]" title={wr.pix_key_snapshot}>
+                                    {wr.pix_key_snapshot}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge
+                                      variant={wr.status === "PENDING" ? "secondary" : wr.status === "PAID" ? "default" : "outline"}
+                                      className="text-xs"
+                                    >
+                                      {wr.status === "PENDING"
+                                        ? "Pendente"
+                                        : wr.status === "PAID"
+                                          ? "Pago"
+                                          : "Recusado"}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {wr.status === "PENDING" ? (
+                                      <div className="flex flex-wrap justify-end gap-1">
+                                        <Button
+                                          size="sm"
+                                          variant="default"
+                                          disabled={wrActionLoading === wr.id}
+                                          onClick={() => void handleWithdrawalRequestPaid(wr)}
+                                        >
+                                          {wrActionLoading === wr.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pago"}
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          disabled={wrActionLoading === wr.id}
+                                          onClick={() => {
+                                            setRejectDialogRow(wr)
+                                            setRejectNotes("")
+                                          }}
+                                        >
+                                          Recusar
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">
+                                        {wr.processed_at ? formatDateTimeBr(wr.processed_at) : "—"}
+                                      </span>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              ))
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Dialog open={!!rejectDialogRow} onOpenChange={(open) => !open && setRejectDialogRow(null)}>
+                    <DialogContent className="border-border bg-card">
+                      <DialogHeader>
+                        <DialogTitle>Recusar pedido de saque</DialogTitle>
+                        <DialogDescription>
+                          O fotógrafo receberá um email com o estado REJECTED. Opcional: motivo interno ou mensagem curta.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-2 py-2">
+                        <Label htmlFor="reject-notes">Observação (opcional)</Label>
+                        <Textarea
+                          id="reject-notes"
+                          value={rejectNotes}
+                          onChange={(e) => setRejectNotes(e.target.value)}
+                          placeholder="Ex.: Chave PIX não confere ao titular"
+                          rows={3}
+                          className="resize-none"
+                        />
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setRejectDialogRow(null)}>
+                          Cancelar
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          disabled={wrActionLoading === rejectDialogRow?.id}
+                          onClick={() => void handleWithdrawalRequestRejectSubmit()}
+                        >
+                          {wrActionLoading === rejectDialogRow?.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            "Confirmar recusa"
+                          )}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+
+                  <Card className="border-border bg-card">
                     <CardHeader>
                       <CardTitle>Saques registados</CardTitle>
                       <CardDescription>
-                        Débitos na carteira do fotógrafo (quando o fluxo de saque gravar movimentos). Se estiver vazio,
-                        ainda não há saques processados nesta base.
+                        Débitos na carteira do fotógrafo após marcar pedidos PIX como pagos. Lista técnica (
+                        wallet_transactions tipo débito).
                       </CardDescription>
                     </CardHeader>
                     <CardContent>

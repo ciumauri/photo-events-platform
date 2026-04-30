@@ -382,3 +382,50 @@ export async function adminListFinanceWithdrawals(options: {
   const q = params.toString()
   return adminFetch(`${ADMIN_API}/finance/withdrawals${q ? `?${q}` : ""}`)
 }
+
+/** Pedidos de saque PIX (fila para o admin transferir e marcar como pago). */
+export interface AdminWithdrawalRequestItem {
+  id: string
+  user_id: string
+  photographer_email: string
+  album_id: string
+  album_name: string
+  amount_brl: string
+  pix_key_snapshot: string
+  pix_key_type_snapshot: string | null
+  account_holder_snapshot: string | null
+  status: string
+  admin_notes: string | null
+  created_at: string
+  processed_at: string | null
+}
+
+export interface AdminWithdrawalRequestListResponse {
+  items: AdminWithdrawalRequestItem[]
+  total: number
+  skip: number
+  limit: number
+}
+
+export async function adminListWithdrawalRequests(options: {
+  skip?: number
+  limit?: number
+  status?: string
+}): Promise<AdminWithdrawalRequestListResponse> {
+  const params = new URLSearchParams()
+  if (options.skip !== undefined) params.append("skip", String(options.skip))
+  if (options.limit !== undefined) params.append("limit", String(options.limit))
+  if (options.status?.trim()) params.append("status", options.status.trim())
+  const q = params.toString()
+  return adminFetch(`${ADMIN_API}/finance/withdrawal-requests${q ? `?${q}` : ""}`)
+}
+
+export async function adminPatchWithdrawalRequest(
+  requestId: string,
+  body: { status: "PAID" | "REJECTED"; admin_notes?: string | null },
+): Promise<AdminWithdrawalRequestItem> {
+  return adminFetch(`${ADMIN_API}/finance/withdrawal-requests/${requestId}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  })
+}

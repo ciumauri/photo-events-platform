@@ -67,6 +67,7 @@ export const API_ENDPOINTS = {
   orders: "/api/orders/",
   dashboardStats: "/api/dashboard/stats",
   dashboardWallet: "/api/dashboard/wallet",
+  dashboardWithdrawals: "/api/dashboard/withdrawals",
   albumsMine: "/api/albums/mine",
   health: "/health",
 } as const

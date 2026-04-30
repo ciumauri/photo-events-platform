@@ -11,6 +11,7 @@ from app.services.auth_service import AuthService
 from app.services.encryption_service import encrypt_api_key
 from app.services.storage_service import StorageService
 from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdateSlug
+from app.schemas.withdrawal import UserPayoutProfileUpdate
 from app.api.dependencies import get_current_user, require_role
 from app.api.auth_helpers import user_response_with_badge
 from app.models.user import User
@@ -84,6 +85,23 @@ def update_my_slug(
     service = AuthService(db)
     updated = service.update_user_slug(current_user.id, data.slug)
     return user_response_with_badge(updated, _storage)
+
+
+@router.patch("/payout-profile", response_model=UserResponse)
+def update_payout_profile(
+    data: UserPayoutProfileUpdate,
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+    db: Session = Depends(get_db),
+):
+    """Cadastra ou atualiza chave PIX e titular para receber repasses (saques)."""
+    updates = data.model_dump(exclude_unset=True)
+    for field in ("payout_pix_key", "payout_pix_key_type", "payout_account_holder"):
+        if field in updates:
+            setattr(current_user, field, updates[field])
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return user_response_with_badge(current_user, _storage)
 
 
 @router.post("/badge-image", response_model=UserResponse)
