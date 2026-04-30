@@ -190,3 +190,28 @@ export async function pollPhotoCheckoutSession(sessionId: string): Promise<Photo
   }
   return res.json() as Promise<PhotoCheckoutSessionPollResult>
 }
+
+/** Mesmo contrato que `pollPhotoCheckoutSession`, mas localiza a sessão pelo id do pagamento MP (fallback no cliente). */
+export async function pollPhotoCheckoutSessionByMercadoPagoPayment(
+  paymentId: number,
+): Promise<PhotoCheckoutSessionPollResult> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/checkout/mercadopago/payments/${encodeURIComponent(String(paymentId))}/session-poll`,
+    {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+    },
+  )
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = (await res.json()) as { detail?: string }
+      msg = (typeof j.detail === "string" && j.detail) || msg
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+  return res.json() as Promise<PhotoCheckoutSessionPollResult>
+}
