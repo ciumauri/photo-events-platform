@@ -39,6 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { isValidCpfOrCnpjDigits } from "@/lib/br-documents"
 
 function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
@@ -46,11 +47,6 @@ function isValidEmail(s: string): boolean {
 
 function onlyDigits(s: string): string {
   return s.replace(/\D/g, "")
-}
-
-/** CPF 11 ou CNPJ 14 dígitos (após remover máscara). */
-function isValidCpfCnpjDigits(digits: string): boolean {
-  return digits.length === 11 || digits.length === 14
 }
 
 /** Máscara simples CPF/CNPJ enquanto digita. */
@@ -252,8 +248,8 @@ export function PaymentMethods({
       toast.error("Informe o nome completo do pagador.")
       return
     }
-    if (!isValidCpfCnpjDigits(docDigits)) {
-      toast.error("CPF deve ter 11 dígitos ou CNPJ 14 dígitos.")
+    if (!isValidCpfOrCnpjDigits(docDigits)) {
+      toast.error("CPF ou CNPJ inválido. Confira os dígitos verificadores.")
       return
     }
     let photoPurchase: PhotoPurchaseDraftBody | undefined
