@@ -46,7 +46,8 @@ export function MercadoPagoCardCheckout({
   }
 
   return (
-    <CardPayment
+    <div className="min-w-0 w-full max-w-full [&_.mp-checkout-bricks]:max-w-full">
+      <CardPayment
       locale="pt-BR"
       initialization={{
         amount: Number(total.toFixed(2)),
@@ -72,5 +73,6 @@ export function MercadoPagoCardCheckout({
       }}
       onError={(e) => toast.error("Mercado Pago", { description: e.message || "Erro no formulário" })}
     />
+    </div>
   )
 }

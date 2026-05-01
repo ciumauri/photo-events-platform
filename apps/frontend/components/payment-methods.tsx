@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
-import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle } from "lucide-react"
+import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle, Clock } from "lucide-react"
 import {
   getPublicPaymentConfig,
   createMercadoPagoPixPayment,
@@ -32,6 +32,13 @@ export type PaymentCompletePayload = {
 }
 import { StripeCardCheckout } from "@/components/stripe-card-checkout"
 import { MercadoPagoCardCheckout } from "@/components/mercadopago-card-checkout"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
@@ -63,8 +70,15 @@ interface PaymentMethodsProps {
   total: number
   onPaymentComplete: (payload: PaymentCompletePayload) => void
   isProcessing?: boolean
-  /** Email do pagador (login ou convidado). Se omitido, não se tenta gerar PIX MP automaticamente (ex.: página de planos). */
-  payerEmail?: string
+  /** Com sessão iniciada: email vem da conta; não mostramos campos de contacto no passo de pagamento. */
+  isAuthenticated: boolean
+  /** Email do utilizador logado (quando `isAuthenticated`). */
+  authenticatedEmail?: string
+  /** Convidado: email e nome (controlados pelo pai, ex. página /pagamento). */
+  guestEmail?: string
+  guestName?: string
+  onGuestEmailChange?: (email: string) => void
+  onGuestNameChange?: (name: string) => void
   /**
    * Carrinho de compra de fotos: o backend cria `checkout_session` e, após o pagamento (webhook),
    * o polling conclui com `onCheckoutSessionFulfilled` — sem depender só de «Concluir pedido».
@@ -81,7 +95,12 @@ export function PaymentMethods({
   total,
   onPaymentComplete,
   isProcessing: externalIsProcessing = false,
-  payerEmail = "",
+  isAuthenticated,
+  authenticatedEmail = "",
+  guestEmail = "",
+  guestName = "",
+  onGuestEmailChange,
+  onGuestNameChange,
   photoPurchaseDraft,
   accessToken = null,
   onCheckoutSessionFulfilled,
@@ -97,15 +116,15 @@ export function PaymentMethods({
   const [config, setConfig] = useState<PublicCheckoutConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [configLoading, setConfigLoading] = useState(true)
-  const [method, setMethod] = useState<PaymentMethod>("pix")
+  /** `null` = ainda não escolheu (quando PIX e cartão estão ambos ativos). */
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [pixCopied, setPixCopied] = useState(false)
 
-  const [debouncedEmail, setDebouncedEmail] = useState("")
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedEmail((payerEmail || "").trim()), 450)
-    return () => clearTimeout(t)
-  }, [payerEmail])
+  const effectivePayerEmail = useMemo(() => {
+    if (isAuthenticated) return (authenticatedEmail || "").trim()
+    return (guestEmail || "").trim()
+  }, [isAuthenticated, authenticatedEmail, guestEmail])
 
   const [mpPix, setMpPix] = useState<MercadoPagoPixPaymentResult | null>(null)
   const [mpPixLoading, setMpPixLoading] = useState(false)
@@ -118,8 +137,18 @@ export function PaymentMethods({
   const [pixPayerName, setPixPayerName] = useState("")
   const [pixPayerDoc, setPixPayerDoc] = useState("")
   const [pixNotBrazilian, setPixNotBrazilian] = useState(false)
+  /** Popup com QR ao gerar PIX; ao fechar, o recibo fica na página. */
+  const [pixQrModalOpen, setPixQrModalOpen] = useState(false)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
+
+  const pixAmountLabel = useMemo(
+    () =>
+      new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+        Number(total.toFixed(2)),
+      ),
+    [total],
+  )
 
   const loadConfig = useCallback(async () => {
     setConfigLoading(true)
@@ -127,10 +156,10 @@ export function PaymentMethods({
     try {
       const c = await getPublicPaymentConfig()
       setConfig(c)
-      if (c.pix.enabled && !c.card.enabled) setMethod("pix")
-      else if (!c.pix.enabled && c.card.enabled) setMethod("card")
-      else if (c.pix.enabled) setMethod("pix")
-      else if (c.card.enabled) setMethod("card")
+      if (c.pix.enabled && c.card.enabled) setSelectedMethod(null)
+      else if (c.pix.enabled && !c.card.enabled) setSelectedMethod("pix")
+      else if (!c.pix.enabled && c.card.enabled) setSelectedMethod("card")
+      else setSelectedMethod(null)
     } catch (e) {
       setConfigError(e instanceof Error ? e.message : "Falha ao carregar meios de pagamento")
       toast.error("Não foi possível carregar a configuração de pagamento", {
@@ -147,15 +176,17 @@ export function PaymentMethods({
 
   useEffect(() => {
     setCheckoutPollTarget(null)
-  }, [method])
+  }, [selectedMethod])
 
   useEffect(() => {
     setMpPix(null)
     setMpPixKey(null)
     setMpPixError(null)
+    setPixQrModalOpen(false)
     if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
   }, [
-    debouncedEmail,
+    effectivePayerEmail,
+    guestName,
     total,
     photoPurchaseDraft?.albumId,
     photoPurchaseDraft?.items?.length,
@@ -205,17 +236,17 @@ export function PaymentMethods({
   const useMercadoPagoPix =
     config?.pix.enabled &&
     config.pix.provider === "mercado_pago" &&
-    method === "pix" &&
+    selectedMethod === "pix" &&
     total > 0
 
-  const canStartMercadoPagoPixForm = useMercadoPagoPix && isValidEmail(debouncedEmail)
+  const payerFullNameForPix = isAuthenticated ? pixPayerName.trim() : (guestName || "").trim()
 
   const requestMercadoPagoPix = useCallback(async () => {
-    if (!useMercadoPagoPix || !isValidEmail(debouncedEmail)) {
+    if (!useMercadoPagoPix || !isValidEmail(effectivePayerEmail)) {
       toast.error("Indique um email válido para o pagador.")
       return
     }
-    const name = pixPayerName.trim()
+    const name = payerFullNameForPix
     const docDigits = onlyDigits(pixPayerDoc)
     if (name.length < 2) {
       toast.error("Informe o nome completo do pagador.")
@@ -233,7 +264,7 @@ export function PaymentMethods({
       }
     }
     const key = JSON.stringify({
-      e: debouncedEmail.trim().toLowerCase(),
+      e: effectivePayerEmail.toLowerCase(),
       t: Number(total.toFixed(2)),
       a: photoPurchase?.album_id || null,
       i: photoPurchase?.items || [],
@@ -248,6 +279,7 @@ export function PaymentMethods({
           setCheckoutPollTarget({ kind: "mp_payment", paymentId: mpPix.payment_id })
         }
       }
+      setPixQrModalOpen(true)
       return
     }
     if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
@@ -256,7 +288,7 @@ export function PaymentMethods({
     try {
       if (debugCheckout) {
         console.debug("[checkout] mp pix create", {
-          email: debouncedEmail.trim().toLowerCase(),
+          email: effectivePayerEmail.toLowerCase(),
           total: Number(total.toFixed(2)),
           hasPhotoPurchase: !!photoPurchase,
           payerName: name,
@@ -265,11 +297,18 @@ export function PaymentMethods({
       const data = await createMercadoPagoPixPayment(
         {
           transaction_amount: Number(total.toFixed(2)),
-          payer_email: debouncedEmail,
+          payer_email: effectivePayerEmail,
           payer_full_name: name,
           payer_document: docDigits,
           description: "Compra de fotos — Registraaê",
-          ...(photoPurchase ? { photo_purchase: photoPurchase } : {}),
+          ...(photoPurchase
+            ? {
+                photo_purchase: {
+                  ...photoPurchase,
+                  ...(name ? { customer_name: name } : {}),
+                },
+              }
+            : {}),
         },
         accessToken,
       )
@@ -289,11 +328,15 @@ export function PaymentMethods({
       }
       if (!data.qr_code_base64 && !data.qr_code) {
         setMpPixError("O Mercado Pago não devolveu QR nesta resposta; verifique credenciais e modo teste/produção.")
+        setPixQrModalOpen(false)
+      } else {
+        setPixQrModalOpen(true)
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erro ao criar PIX"
       setMpPix(null)
       setCheckoutPollTarget(null)
+      setPixQrModalOpen(false)
       setMpPixError(msg)
       toast.error("Não foi possível gerar o PIX", { description: msg })
     } finally {
@@ -301,7 +344,8 @@ export function PaymentMethods({
     }
   }, [
     useMercadoPagoPix,
-    debouncedEmail,
+    effectivePayerEmail,
+    payerFullNameForPix,
     total,
     photoPurchaseDraft,
     onCheckoutSessionFulfilled,
@@ -310,7 +354,6 @@ export function PaymentMethods({
     mpPix?.payment_id,
     mpPix?.checkout_session_id,
     debugCheckout,
-    pixPayerName,
     pixPayerDoc,
   ])
 
@@ -321,8 +364,10 @@ export function PaymentMethods({
       album_id: photoPurchaseDraft.albumId,
       items: photoPurchaseDraft.items,
     }
+    const gn = (guestName || "").trim()
+    if (gn) b.customer_name = gn
     return b
-  }, [photoPurchaseDraft, onCheckoutSessionFulfilled])
+  }, [photoPurchaseDraft, onCheckoutSessionFulfilled, guestName])
 
   const onStripeSessionReady = useCallback(
     (id: string | null) => {
@@ -359,7 +404,7 @@ export function PaymentMethods({
       return
     }
     if (!mpPix?.payment_id) {
-      toast.error("Indique um email válido e aguarde o QR PIX; depois pague no banco e conclua aqui.")
+      toast.error("Gere o código PIX e pague no banco; depois use «Concluir pedido» aqui.")
       return
     }
     setIsProcessing(true)
@@ -415,45 +460,56 @@ export function PaymentMethods({
     )
   }
 
+  const showPaymentDetails = selectedMethod !== null
+
+  const hasPixReceipt =
+    !!mpPix &&
+    !!copyPixValue &&
+    !mpPixError &&
+    !mpPixLoading &&
+    !!(mpPix.payment_id != null || mpPix.qr_code)
+
   return (
-    <div className="space-y-6">
-      <Card className="border-border bg-card">
-        <CardHeader>
-          <CardTitle>Forma de pagamento</CardTitle>
-          <CardDescription>
+    <div className="w-full min-w-0 space-y-6">
+      <Card className="min-w-0 border-border bg-card">
+        <CardHeader className="min-w-0 space-y-2">
+          <CardTitle className="text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
+            Forma de pagamento
+          </CardTitle>
+          <CardDescription className="wrap-break-word">
             Escolha o método. O processamento fica a cargo de cada gateway, conforme definido no painel
             (PIX e cartão podem ser roteados para fornecedores diferentes).
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0">
           {config.pix.enabled && config.card.enabled ? (
             <RadioGroup
-              value={method}
-              onValueChange={(v) => setMethod(v as PaymentMethod)}
-              className="grid gap-4 sm:grid-cols-2"
+              value={selectedMethod ?? ""}
+              onValueChange={(v) => setSelectedMethod(v as PaymentMethod)}
+              className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
             >
-              <div>
+              <div className="min-w-0">
                 <RadioGroupItem value="pix" id="pix" className="peer sr-only" />
                 <Label
                   htmlFor="pix"
-                  className="flex cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-border bg-secondary/50 p-4 transition-colors hover:bg-secondary peer-data-[state=checked]:border-brand peer-data-[state=checked]:bg-brand/10"
+                  className="flex min-h-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-border bg-secondary/50 p-3 text-center transition-colors hover:bg-secondary sm:min-h-0 sm:justify-between sm:p-4 peer-data-[state=checked]:border-brand peer-data-[state=checked]:bg-brand/10"
                 >
-                  <QrCode className="mb-3 h-8 w-8 text-brand" />
+                  <QrCode className="h-8 w-8 shrink-0 text-brand sm:mb-1" />
                   <span className="font-medium">PIX</span>
-                  <span className="text-center text-xs text-muted-foreground">
+                  <span className="line-clamp-2 wrap-break-word text-center text-xs text-muted-foreground">
                     {config.pix.display_name}
                   </span>
                 </Label>
               </div>
-              <div>
+              <div className="min-w-0">
                 <RadioGroupItem value="card" id="card" className="peer sr-only" />
                 <Label
                   htmlFor="card"
-                  className="flex cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-border bg-secondary/50 p-4 transition-colors hover:bg-secondary peer-data-[state=checked]:border-brand peer-data-[state=checked]:bg-brand/10"
+                  className="flex min-h-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-border bg-secondary/50 p-3 text-center transition-colors hover:bg-secondary sm:min-h-0 sm:justify-between sm:p-4 peer-data-[state=checked]:border-brand peer-data-[state=checked]:bg-brand/10"
                 >
-                  <CreditCard className="mb-3 h-8 w-8 text-brand" />
+                  <CreditCard className="h-8 w-8 shrink-0 text-brand sm:mb-1" />
                   <span className="font-medium">Cartão</span>
-                  <span className="text-center text-xs text-muted-foreground">
+                  <span className="line-clamp-2 wrap-break-word text-center text-xs text-muted-foreground">
                     {config.card.display_name}
                   </span>
                 </Label>
@@ -473,18 +529,66 @@ export function PaymentMethods({
         </CardContent>
       </Card>
 
-      {method === "pix" && config.pix.enabled ? (
-        <Card className="border-border bg-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-brand" />
+      {showPaymentDetails ? (
+        <Card className="min-w-0 border-border bg-card">
+          <CardHeader className="min-w-0 space-y-2">
+            <CardTitle className="text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
+              Dados do pagamento
+            </CardTitle>
+            <CardDescription className="wrap-break-word">
+              Preencha uma vez para continuar. O email é usado pela plataforma e pelos gateways (Mercado Pago / Stripe).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="min-w-0 space-y-4">
+            {!isAuthenticated ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="checkout-guest-email">Email</Label>
+                  <Input
+                    id="checkout-guest-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="seu@email.com"
+                    value={guestEmail}
+                    onChange={(e) => onGuestEmailChange?.(e.target.value)}
+                    className="bg-secondary"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="checkout-guest-name">Nome completo</Label>
+                  <Input
+                    id="checkout-guest-name"
+                    autoComplete="name"
+                    placeholder="Como no documento"
+                    value={guestName}
+                    onChange={(e) => onGuestNameChange?.(e.target.value)}
+                    className="bg-secondary"
+                  />
+                </div>
+              </>
+            ) : (
+              <p className="wrap-break-word text-sm text-muted-foreground">
+                Conta:{" "}
+                <span className="font-medium text-foreground">{authenticatedEmail || "—"}</span>
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {selectedMethod === "pix" && config.pix.enabled ? (
+        <Card className="min-w-0 border-border bg-card">
+          <CardHeader className="min-w-0 space-y-2">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
+              <QrCode className="h-5 w-5 shrink-0 text-brand" />
               Pagamento via PIX
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="wrap-break-word">
               {config.pix.provider === "mercado_pago" ? (
                 <>
-                  Informe nome e CPF ou CNPJ do pagador (exigência Mercado Pago). Depois, gere o código PIX — o QR e o
-                  copia e cola aparecem no passo seguinte.
+                  {isAuthenticated
+                    ? "Informe o nome como no documento e o CPF ou CNPJ (exigência Mercado Pago). Depois, gere o código PIX — o QR e o copia e cola aparecem no passo seguinte."
+                    : "Informe o CPF ou CNPJ do pagador (exigência Mercado Pago). O nome completo está no passo anterior. Depois, gere o código PIX."}
                 </>
               ) : config.pix.provider === "stripe" ? (
                 <>PIX via Stripe no Brasil requer integração dedicada; neste fluxo use Mercado Pago no encaminhamento ou pague com cartão.</>
@@ -493,30 +597,24 @@ export function PaymentMethods({
               )}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="min-w-0 space-y-4">
             {config.pix.provider === "mercado_pago" ? (
               <>
-                {!isValidEmail(debouncedEmail) ? (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200/90">
-                    Indique um <strong className="text-foreground">email válido</strong> (área de contacto acima ou
-                    conta com sessão iniciada) para gerar o PIX no Mercado Pago.
-                  </div>
-                ) : null}
-
-                {canStartMercadoPagoPixForm &&
-                !(mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading) ? (
-                  <div className="space-y-4 rounded-lg border border-border bg-secondary/30 p-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="pix-payer-name">Nome completo do pagador</Label>
-                      <Input
-                        id="pix-payer-name"
-                        value={pixPayerName}
-                        onChange={(e) => setPixPayerName(e.target.value)}
-                        placeholder="Como no documento"
-                        className="bg-secondary"
-                        autoComplete="name"
-                      />
-                    </div>
+                {useMercadoPagoPix && !(mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading) ? (
+                  <div className="min-w-0 space-y-4 rounded-lg border border-border bg-secondary/30 p-3 sm:p-4">
+                    {isAuthenticated ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="pix-payer-name">Nome completo do pagador</Label>
+                        <Input
+                          id="pix-payer-name"
+                          value={pixPayerName}
+                          onChange={(e) => setPixPayerName(e.target.value)}
+                          placeholder="Como no documento"
+                          className="bg-secondary"
+                          autoComplete="name"
+                        />
+                      </div>
+                    ) : null}
                     <div className="space-y-2">
                       <Label htmlFor="pix-payer-doc">CPF ou CNPJ</Label>
                       <Input
@@ -565,7 +663,7 @@ export function PaymentMethods({
                   </div>
                 ) : null}
 
-                {mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading ? (
+                {hasPixReceipt ? (
                   <div className="flex justify-end">
                     <Button
                       type="button"
@@ -573,6 +671,7 @@ export function PaymentMethods({
                       size="sm"
                       className="text-xs"
                       onClick={() => {
+                        setPixQrModalOpen(false)
                         setMpPix(null)
                         setMpPixKey(null)
                         setMpPixError(null)
@@ -596,28 +695,60 @@ export function PaymentMethods({
                       Tentar novamente
                     </Button>
                   </div>
-                ) : qrImageSrc ? (
-                  <div className="flex flex-col items-center gap-4">
-                    <p className="text-sm font-medium text-center">Código PIX gerado</p>
-                    <div className="flex h-52 w-52 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- data URL do Mercado Pago */}
-                      <img src={qrImageSrc} alt="QR Code PIX Mercado Pago" className="max-h-full max-w-full object-contain" />
-                    </div>
-                    {mpPix?.payment_id ? (
-                      <p className="text-xs text-muted-foreground font-mono">Pagamento MP #{mpPix.payment_id}</p>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {copyPixValue ? (
-                  <div className="space-y-2">
-                    <Label>PIX copia e cola</Label>
-                    <div className="flex gap-2">
-                      <Input value={copyPixValue} readOnly className="bg-secondary font-mono text-[11px] sm:text-xs" />
-                      <Button type="button" variant="outline" size="icon" onClick={handleCopyPix}>
-                        {pixCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                ) : hasPixReceipt ? (
+                  <div className="min-w-0 space-y-3">
+                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 sm:px-4 sm:py-4 dark:bg-amber-950/25">
+                      <p className="text-sm font-medium text-amber-950 dark:text-amber-100">
+                        Para completar o pagamento, use o código PIX abaixo:
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-amber-950/80 dark:text-amber-100/85">
+                        <Clock className="h-4 w-4 shrink-0" aria-hidden />
+                        <span>Pagamento pendente</span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        <span className="text-amber-950/90 dark:text-amber-50">
+                          Valor:{" "}
+                          <strong className="font-semibold text-foreground">{pixAmountLabel}</strong>
+                        </span>
+                        {mpPix?.payment_id != null ? (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            Mercado Pago #{mpPix.payment_id}
+                          </span>
+                        ) : null}
+                      </div>
+                      <Label className="mt-3 block text-amber-950 dark:text-amber-50">Pix copia e cola</Label>
+                      <Input
+                        value={copyPixValue}
+                        readOnly
+                        className="mt-1 min-w-0 border-amber-500/30 bg-background/80 font-mono text-[11px] sm:text-xs dark:bg-background/60"
+                      />
+                      <Button
+                        type="button"
+                        className="mt-3 w-full bg-brand text-brand-foreground hover:bg-brand/90"
+                        onClick={handleCopyPix}
+                      >
+                        {pixCopied ? (
+                          <>
+                            <Check className="mr-2 h-4 w-4" />
+                            Código copiado
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="mr-2 h-4 w-4" />
+                            Copiar código
+                          </>
+                        )}
                       </Button>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full border-border"
+                      onClick={() => setPixQrModalOpen(true)}
+                    >
+                      <QrCode className="mr-2 h-4 w-4" />
+                      Ver código QR novamente
+                    </Button>
                   </div>
                 ) : null}
               </>
@@ -656,53 +787,118 @@ export function PaymentMethods({
         </Card>
       ) : null}
 
-      {method === "card" && config.card.enabled ? (
-        <Card className="border-border bg-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-brand" />
+      {selectedMethod === "card" && config.card.enabled ? (
+        <Card className="min-w-0 border-border bg-card">
+          <CardHeader className="min-w-0 space-y-2">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
+              <CreditCard className="h-5 w-5 shrink-0 text-brand" />
               Cartão
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="wrap-break-word">
               Pagamento seguro por {config.card.display_name}. Os dados do cartão são tratados apenas pelo gateway (Stripe
               Elements ou Brick Mercado Pago), não pela Registraaê.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {!isValidEmail(debouncedEmail) ? (
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200/90">
-                Indique um <strong className="text-foreground">email válido</strong> para carregar o formulário de cartão.
+          <CardContent className="min-w-0 space-y-4">
+            {isValidEmail(effectivePayerEmail) ? (
+              <div className="min-w-0 w-full max-w-full overflow-x-auto overscroll-x-contain">
+                {config.card.provider === "stripe" ? (
+                  <StripeCardCheckout
+                    total={total}
+                    payerEmail={effectivePayerEmail}
+                    onPaymentComplete={({ stripePaymentIntentId }) =>
+                      void onPaymentComplete({ method: "card", stripePaymentIntentId })
+                    }
+                    photoPurchase={stripePhotoPurchaseBody}
+                    accessToken={accessToken}
+                    onCheckoutSessionReady={onCheckoutSessionFulfilled ? onStripeSessionReady : undefined}
+                  />
+                ) : config.card.provider === "mercado_pago" ? (
+                  <MercadoPagoCardCheckout
+                    total={total}
+                    payerEmail={effectivePayerEmail}
+                    publicKey={config.mercado_pago.public_key}
+                    onPaymentComplete={({ mercadoPagoPaymentId }) =>
+                      void onPaymentComplete({ method: "card", mercadoPagoPaymentId })
+                    }
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Configure o cartão para Stripe ou Mercado Pago em Gateways → Encaminhamento.
+                  </p>
+                )}
               </div>
-            ) : null}
-
-            {config.card.provider === "stripe" ? (
-              <StripeCardCheckout
-                total={total}
-                payerEmail={debouncedEmail}
-                onPaymentComplete={({ stripePaymentIntentId }) =>
-                  void onPaymentComplete({ method: "card", stripePaymentIntentId })
-                }
-                photoPurchase={stripePhotoPurchaseBody}
-                accessToken={accessToken}
-                onCheckoutSessionReady={onCheckoutSessionFulfilled ? onStripeSessionReady : undefined}
-              />
-            ) : config.card.provider === "mercado_pago" ? (
-              <MercadoPagoCardCheckout
-                total={total}
-                payerEmail={debouncedEmail}
-                publicKey={config.mercado_pago.public_key}
-                onPaymentComplete={({ mercadoPagoPaymentId }) =>
-                  void onPaymentComplete({ method: "card", mercadoPagoPaymentId })
-                }
-              />
             ) : (
-              <p className="text-sm text-muted-foreground">
-                Configure o cartão para Stripe ou Mercado Pago em Gateways → Encaminhamento.
+              <p className="wrap-break-word text-sm text-muted-foreground">
+                {isAuthenticated
+                  ? "Não foi possível obter o email da conta. Inicie sessão novamente ou contacte o suporte."
+                  : "Preencha o email no passo «Dados do pagamento» para carregar o formulário de cartão."}
               </p>
             )}
           </CardContent>
         </Card>
       ) : null}
+
+      <Dialog open={pixQrModalOpen} onOpenChange={setPixQrModalOpen}>
+        <DialogContent className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto border-border p-4 sm:max-w-lg sm:p-6">
+          <DialogHeader className="pr-8 text-left">
+            <DialogTitle>Código PIX gerado</DialogTitle>
+            <DialogDescription className="text-left">
+              Conclua o pagamento no app do seu banco com o QR Code ou o Pix copia e cola.
+            </DialogDescription>
+          </DialogHeader>
+          {copyPixValue ? (
+            <div className="space-y-4">
+              {qrImageSrc ? (
+                <div className="mx-auto flex max-h-56 w-56 max-w-full justify-center overflow-hidden rounded-lg border border-border bg-white p-2 sm:max-h-64 sm:w-64">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- data URL do Mercado Pago */}
+                  <img
+                    src={qrImageSrc}
+                    alt="QR Code PIX"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  QR visual indisponível; use o código copia e cola abaixo.
+                </p>
+              )}
+              <p className="text-center text-xl font-bold tabular-nums text-foreground">{pixAmountLabel}</p>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="pix-modal-copy">Pix copia e cola</Label>
+                <Input
+                  id="pix-modal-copy"
+                  readOnly
+                  value={copyPixValue}
+                  className="font-mono text-[11px] sm:text-xs"
+                />
+              </div>
+              <Button type="button" className="w-full bg-brand text-brand-foreground hover:bg-brand/90" onClick={handleCopyPix}>
+                {pixCopied ? (
+                  <>
+                    <Check className="mr-2 h-4 w-4" />
+                    Código copiado
+                  </>
+                ) : (
+                  <>
+                    <Copy className="mr-2 h-4 w-4" />
+                    Copiar código
+                  </>
+                )}
+              </Button>
+              <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+                <li>Abra o app do seu banco.</li>
+                <li>Escolha pagar com PIX.</li>
+                <li>Selecione «Pix copia e cola» ou leia o QR Code.</li>
+                <li>Cole o código ou confirme o pagamento e finalize.</li>
+              </ol>
+              <p className="text-xs text-muted-foreground">
+                O pagamento será confirmado automaticamente na loja após a conclusão no banco.
+              </p>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

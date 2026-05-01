@@ -6,8 +6,6 @@ import Link from "next/link"
 import { Header } from "@/components/header"
 import { PaymentMethods } from "@/components/payment-methods"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Sparkles, Loader2 } from "lucide-react"
@@ -25,7 +23,8 @@ function PagamentoPlanosContent() {
 
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
-  const [payerEmail, setPayerEmail] = useState("")
+  const [guestEmail, setGuestEmail] = useState("")
+  const [guestName, setGuestName] = useState("")
 
   const plan = planId && PLAN_INFO[planId] ? PLAN_INFO[planId] : null
 
@@ -52,9 +51,9 @@ function PagamentoPlanosContent() {
 
   if (paymentComplete) {
     return (
-      <div className="flex flex-col min-h-screen bg-background">
+      <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
         <Header />
-        <main className="flex-1 mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full min-w-0 max-w-2xl flex-1 px-4 py-12 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
               <CheckCircle2 className="h-10 w-10 text-success" />
@@ -85,9 +84,9 @@ function PagamentoPlanosContent() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
       <Header />
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         <Link
           href={`/carrinho-planos?plan=${planId}`}
           className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
@@ -98,50 +97,35 @@ function PagamentoPlanosContent() {
 
         <h1 className="mb-8 text-2xl font-bold sm:text-3xl">Finalizar assinatura</h1>
 
-        <div className="grid gap-8 lg:grid-cols-5">
-          <div className="lg:col-span-3 space-y-6">
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="text-base">Email da conta</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <Label htmlFor="plan-payer-email">Obrigatório para PIX e cartão (Stripe / Mercado Pago)</Label>
-                  <Input
-                    id="plan-payer-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="seu@email.com"
-                    value={payerEmail}
-                    onChange={(e) => setPayerEmail(e.target.value)}
-                    className="bg-secondary"
-                  />
-                </div>
-              </CardContent>
-            </Card>
+        <div className="grid w-full min-w-0 gap-8 lg:grid-cols-5">
+          <div className="min-w-0 space-y-6 lg:col-span-3">
             <PaymentMethods
               total={plan.price}
-              payerEmail={payerEmail}
+              isAuthenticated={false}
+              guestEmail={guestEmail}
+              guestName={guestName}
+              onGuestEmailChange={setGuestEmail}
+              onGuestNameChange={setGuestName}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
             />
           </div>
 
-          <div className="lg:col-span-2">
-            <Card className="sticky top-24 border-border bg-card">
+          <div className="min-w-0 lg:col-span-2">
+            <Card className="sticky top-24 min-w-0 border-border bg-card lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
               <CardHeader>
                 <CardTitle>Resumo</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-brand/20 text-brand">
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand/20 text-brand">
                     <Sparkles className="h-6 w-6" />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium">Plano {plan.name}</p>
                     <p className="text-sm text-muted-foreground">Assinatura mensal</p>
                   </div>
-                  <p className="ml-auto font-medium">R$ {plan.price.toFixed(2)}/mês</p>
+                  <p className="whitespace-nowrap font-medium sm:ml-auto">R$ {plan.price.toFixed(2)}/mês</p>
                 </div>
                 <Separator />
                 <div className="flex items-center justify-between">
@@ -164,7 +148,7 @@ function PagamentoPlanosContent() {
 
 function Loading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
+    <div className="flex min-h-screen w-full min-w-0 items-center justify-center overflow-x-clip bg-background">
       <Loader2 className="h-8 w-8 animate-spin text-brand" />
     </div>
   )

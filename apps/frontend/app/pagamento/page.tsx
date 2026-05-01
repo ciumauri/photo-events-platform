@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
 import { PaymentMethods } from "@/components/payment-methods"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2, Trash2 } from "lucide-react"
@@ -28,8 +28,6 @@ import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 /** Marca na sessão do browser que este carrinho já foi pago (para mostrar ecrã de sucesso após refresh). */
 const PAGAMENTO_OK_KEY = "registraae_pagamento_concluido"
@@ -47,6 +45,7 @@ function PaymentContent() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
+  const paymentSuccessToastShownRef = useRef(false)
 
   useEffect(() => {
     async function loadCartItems() {
@@ -148,10 +147,6 @@ function PaymentContent() {
         } catch {
           /* ignore */
         }
-        toast.success("Pagamento confirmado!", {
-          description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
-          duration: 2000,
-        })
         return
       }
       if (p.access_token && p.refresh_token && p.user) {
@@ -161,10 +156,6 @@ function PaymentContent() {
           user: p.user,
         })
         await refreshUser()
-        toast.success("Pedido criado com sucesso!", {
-          description:
-            "Já pode descarregar as fotos aqui. Receberá também um e-mail com os detalhes e como definir a palavra-passe da conta.",
-        })
         clearCart({ silent: true })
         setPaymentComplete(true)
         try {
@@ -266,11 +257,6 @@ function PaymentContent() {
 
         persistAuthSessionFromGuestCheckout(guestRes)
         await refreshUser()
-
-        toast.success("Pedido criado com sucesso!", {
-          description:
-            "Já pode descarregar as fotos aqui. Receberá também um e-mail com os detalhes e como definir a palavra-passe da conta.",
-        })
       }
 
       clearCart({ silent: true })
@@ -286,10 +272,6 @@ function PaymentContent() {
       } catch {
         /* ignore */
       }
-      toast.success("Pagamento confirmado!", {
-        description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
-        duration: 2000,
-      })
     } catch (error) {
       console.error("Error processing payment:", error)
       toast.error("Erro ao processar pagamento", {
@@ -385,9 +367,24 @@ function PaymentContent() {
     }
   }
 
+  useEffect(() => {
+    if (!paymentComplete || cartItems.length === 0) return
+    if (paymentSuccessToastShownRef.current) return
+    paymentSuccessToastShownRef.current = true
+    const n = cartItems.length
+    toast.success("Pagamento confirmado!", {
+      description:
+        n === 1
+          ? "A sua foto está disponível para descarregar abaixo. Se acabou de criar conta, verifique o email para definir a palavra-passe."
+          : `As suas ${n} fotos estão disponíveis para descarregar abaixo. Se acabou de criar conta, verifique o email para definir a palavra-passe.`,
+      duration: 5200,
+      icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden />,
+    })
+  }, [paymentComplete, cartItems.length])
+
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-screen w-full min-w-0 items-center justify-center overflow-x-clip bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-brand" />
       </div>
     )
@@ -395,69 +392,70 @@ function PaymentContent() {
 
   if (paymentComplete) {
     return (
-      <div className="flex flex-col min-h-screen bg-background">
+      <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
         <Header />
-        <main className="flex-1 mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
-              <CheckCircle2 className="h-10 w-10 text-success" />
-            </div>
-            <h1 className="text-2xl font-bold sm:text-3xl">Pagamento Confirmado!</h1>
-            <p className="mt-2 text-muted-foreground">
-              Suas fotos ja estao disponiveis para download
-            </p>
-          </div>
-
-          <Card className="mt-8 border-border bg-card">
-            <CardHeader>
-              <CardTitle>Suas Fotos</CardTitle>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <Card className="min-w-0 border-border bg-card">
+            <CardHeader className="min-w-0 space-y-1">
+              <CardTitle className="text-xl sm:text-2xl">Suas Fotos</CardTitle>
+              <CardDescription>Descarregue ou compartilhe as fotos que acabou de comprar.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2">
+            <CardContent className="min-w-0">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {cartItems.map((item) => (
                   <div
                     key={item.photo.id}
-                    className="relative overflow-hidden rounded-lg border border-border"
+                    className="relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-border"
                   >
-                    <div className="relative aspect-square" onContextMenu={(e) => e.preventDefault()}>
+                    <div
+                      className="relative aspect-square w-full bg-muted/30"
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto comprada"
                         fill
                         className="object-cover"
-                        sizes="(max-width: 640px) 100vw, 300px"
+                        sizes="(max-width: 640px) 42vw, (max-width: 768px) 30vw, (max-width: 1024px) 22vw, (max-width: 1280px) 18vw, 14vw"
                         onContextMenu={(e) => e.preventDefault()}
                         draggable={false}
                       />
                     </div>
-                    <div className="p-3">
-                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
-                      <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col p-2 sm:p-3">
+                      <p className="wrap-break-word text-xs font-medium leading-snug line-clamp-2 sm:text-sm">
+                        {item.album.name}
+                      </p>
+                      <p
+                        className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-xs"
+                        title={item.photo.id}
+                      >
+                        Foto #{item.photo.id}
+                      </p>
+                      <div className="mt-2 grid min-w-0 grid-cols-2 gap-1.5 sm:mt-3 sm:gap-2">
                         <Button
                           type="button"
                           size="sm"
                           variant="secondary"
-                          className="min-w-28 flex-1"
+                          className="h-8 min-w-0 px-1.5 text-[11px] sm:h-9 sm:px-3 sm:text-sm"
                           disabled={downloadingPhotoId === item.photo.id || isDownloadingAll}
                           onClick={() => void handleDownloadPhoto(item.photo.id)}
                         >
                           {downloadingPhotoId === item.photo.id ? (
-                            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                            <Loader2 className="mr-0.5 h-3.5 w-3.5 shrink-0 animate-spin sm:mr-1 sm:h-4 sm:w-4" />
                           ) : (
-                            <Download className="mr-1 h-4 w-4" />
+                            <Download className="mr-0.5 h-3.5 w-3.5 shrink-0 sm:mr-1 sm:h-4 sm:w-4" />
                           )}
-                          Baixar
+                          <span className="truncate">Baixar</span>
                         </Button>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-w-28 flex-1 bg-transparent"
+                          className="h-8 min-w-0 border-border px-1.5 text-[11px] sm:h-9 sm:px-3 sm:text-sm"
                           onClick={() => void handleSharePhoto(item)}
                         >
-                          <Share2 className="mr-1 h-4 w-4" />
-                          Compartilhar
+                          <Share2 className="mr-0.5 h-3.5 w-3.5 shrink-0 sm:mr-1 sm:h-4 sm:w-4" />
+                          <span className="truncate">Compartilhar</span>
                         </Button>
                       </div>
                     </div>
@@ -465,7 +463,7 @@ function PaymentContent() {
                 ))}
               </div>
 
-              <Separator className="my-6" />
+              <Separator className="my-5 sm:my-6" />
 
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Button
@@ -499,10 +497,10 @@ function PaymentContent() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
       <Header />
 
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         <Link
           href="/albuns"
           className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
@@ -513,50 +511,17 @@ function PaymentContent() {
 
         <h1 className="mb-8 text-2xl font-bold sm:text-3xl">Finalizar Compra</h1>
 
-        <div className="grid gap-8 lg:grid-cols-5">
+        <div className="grid w-full min-w-0 gap-8 lg:grid-cols-5">
           {/* Payment Methods */}
-          <div className="lg:col-span-3 space-y-6">
-            {/* Customer Info (apenas se não estiver logado) */}
-            {!user && (
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle>Informações de Contato</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email *</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="seu@email.com"
-                      value={customerEmail}
-                      onChange={(e) => setCustomerEmail(e.target.value)}
-                      required
-                      className="bg-secondary"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Se você já tem uma conta, suas fotos serão vinculadas automaticamente.
-                      Caso contrário, uma conta será criada e você receberá um email com sua senha.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Nome (opcional)</Label>
-                    <Input
-                      id="name"
-                      type="text"
-                      placeholder="Seu nome"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="bg-secondary"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
+          <div className="min-w-0 space-y-6 lg:col-span-3">
             <PaymentMethods
               total={total}
-              payerEmail={(user?.email?.trim() || customerEmail.trim()) || ""}
+              isAuthenticated={!!user}
+              authenticatedEmail={user?.email ?? ""}
+              guestEmail={customerEmail}
+              guestName={customerName}
+              onGuestEmailChange={setCustomerEmail}
+              onGuestNameChange={setCustomerName}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
               photoPurchaseDraft={photoPurchaseForCheckout}
@@ -566,15 +531,21 @@ function PaymentContent() {
           </div>
 
           {/* Order Summary */}
-          <div className="lg:col-span-2">
-            <Card className="sticky top-24 border-border bg-card">
+          <div className="min-w-0 lg:col-span-2">
+            <Card className="sticky top-24 min-w-0 border-border bg-card lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
               <CardHeader>
                 <CardTitle>Resumo do Pedido</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {cartItems.map((item) => (
-                  <div key={item.photo.id} className="flex items-start gap-3">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md" onContextMenu={(e) => e.preventDefault()}>
+                  <div
+                    key={item.photo.id}
+                    className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap"
+                  >
+                    <div
+                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md"
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto"
@@ -585,21 +556,25 @@ function PaymentContent() {
                         draggable={false}
                       />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
-                      <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                    <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
+                      <p className="break-words text-sm font-medium line-clamp-2">{item.album.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
                     </div>
-                    <p className="text-sm font-medium shrink-0">R$ {item.photo.price.toFixed(2)}</p>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => handleRemoveItem(item.photo.id)}
-                      aria-label="Excluir foto do pedido"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                      <p className="whitespace-nowrap text-sm font-medium">
+                        R$ {item.photo.price.toFixed(2)}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => handleRemoveItem(item.photo.id)}
+                        aria-label="Excluir foto do pedido"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
 
