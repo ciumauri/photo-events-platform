@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle } from "lucide-react"
@@ -34,6 +35,28 @@ import { MercadoPagoCardCheckout } from "@/components/mercadopago-card-checkout"
 
 function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+}
+
+function onlyDigits(s: string): string {
+  return s.replace(/\D/g, "")
+}
+
+/** CPF 11 ou CNPJ 14 dígitos (após remover máscara). */
+function isValidCpfCnpjDigits(digits: string): boolean {
+  return digits.length === 11 || digits.length === 14
+}
+
+/** Máscara simples CPF/CNPJ enquanto digita. */
+function maskCpfCnpjInput(raw: string): string {
+  const d = onlyDigits(raw).slice(0, 14)
+  if (d.length <= 11) {
+    if (d.length <= 3) return d
+    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`
+    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`
+    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+  }
+  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
 }
 
 interface PaymentMethodsProps {
@@ -92,6 +115,9 @@ export function PaymentMethods({
     | { kind: "mp_payment"; paymentId: number }
   const [checkoutPollTarget, setCheckoutPollTarget] = useState<CheckoutPollTarget | null>(null)
   const [mpPixKey, setMpPixKey] = useState<string | null>(null)
+  const [pixPayerName, setPixPayerName] = useState("")
+  const [pixPayerDoc, setPixPayerDoc] = useState("")
+  const [pixNotBrazilian, setPixNotBrazilian] = useState(false)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
 
@@ -122,6 +148,19 @@ export function PaymentMethods({
   useEffect(() => {
     setCheckoutPollTarget(null)
   }, [method])
+
+  useEffect(() => {
+    setMpPix(null)
+    setMpPixKey(null)
+    setMpPixError(null)
+    if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
+  }, [
+    debouncedEmail,
+    total,
+    photoPurchaseDraft?.albumId,
+    photoPurchaseDraft?.items?.length,
+    onCheckoutSessionFulfilled,
+  ])
 
   useEffect(() => {
     if (!onCheckoutSessionFulfilled || !checkoutPollTarget) return
@@ -169,14 +208,21 @@ export function PaymentMethods({
     method === "pix" &&
     total > 0
 
-  const canRequestMpPix = useMercadoPagoPix && isValidEmail(debouncedEmail)
+  const canStartMercadoPagoPixForm = useMercadoPagoPix && isValidEmail(debouncedEmail)
 
-  const fetchMpPix = useCallback(async () => {
-    if (!canRequestMpPix) {
-      setMpPix(null)
-      setMpPixError(null)
-      setMpPixKey(null)
-      if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
+  const requestMercadoPagoPix = useCallback(async () => {
+    if (!useMercadoPagoPix || !isValidEmail(debouncedEmail)) {
+      toast.error("Indique um email válido para o pagador.")
+      return
+    }
+    const name = pixPayerName.trim()
+    const docDigits = onlyDigits(pixPayerDoc)
+    if (name.length < 2) {
+      toast.error("Informe o nome completo do pagador.")
+      return
+    }
+    if (!isValidCpfCnpjDigits(docDigits)) {
+      toast.error("CPF deve ter 11 dígitos ou CNPJ 14 dígitos.")
       return
     }
     let photoPurchase: PhotoPurchaseDraftBody | undefined
@@ -191,9 +237,10 @@ export function PaymentMethods({
       t: Number(total.toFixed(2)),
       a: photoPurchase?.album_id || null,
       i: photoPurchase?.items || [],
+      n: name,
+      d: docDigits,
     })
     if (mpPixKey && mpPixKey === key && mpPix?.payment_id) {
-      // Dedupe: não voltar a chamar o MP, mas reactivar o poll (UUID da sessão ou id MP).
       if (onCheckoutSessionFulfilled) {
         if (mpPix.checkout_session_id) {
           setCheckoutPollTarget({ kind: "session", id: String(mpPix.checkout_session_id) })
@@ -212,12 +259,15 @@ export function PaymentMethods({
           email: debouncedEmail.trim().toLowerCase(),
           total: Number(total.toFixed(2)),
           hasPhotoPurchase: !!photoPurchase,
+          payerName: name,
         })
       }
       const data = await createMercadoPagoPixPayment(
         {
           transaction_amount: Number(total.toFixed(2)),
           payer_email: debouncedEmail,
+          payer_full_name: name,
+          payer_document: docDigits,
           description: "Compra de fotos — Registraaê",
           ...(photoPurchase ? { photo_purchase: photoPurchase } : {}),
         },
@@ -250,7 +300,7 @@ export function PaymentMethods({
       setMpPixLoading(false)
     }
   }, [
-    canRequestMpPix,
+    useMercadoPagoPix,
     debouncedEmail,
     total,
     photoPurchaseDraft,
@@ -260,11 +310,9 @@ export function PaymentMethods({
     mpPix?.payment_id,
     mpPix?.checkout_session_id,
     debugCheckout,
+    pixPayerName,
+    pixPayerDoc,
   ])
-
-  useEffect(() => {
-    void fetchMpPix()
-  }, [fetchMpPix])
 
   const stripePhotoPurchaseBody = useMemo((): PhotoPurchaseDraftBody | null => {
     if (!photoPurchaseDraft || !onCheckoutSessionFulfilled) return null
@@ -435,8 +483,8 @@ export function PaymentMethods({
             <CardDescription>
               {config.pix.provider === "mercado_pago" ? (
                 <>
-                  Mercado Pago gera o QR e o código copia e cola em tempo real. Use o email indicado no
-                  checkout (obrigatório para o pagador).
+                  Informe nome e CPF ou CNPJ do pagador (exigência Mercado Pago). Depois, gere o código PIX — o QR e o
+                  copia e cola aparecem no passo seguinte.
                 </>
               ) : config.pix.provider === "stripe" ? (
                 <>PIX via Stripe no Brasil requer integração dedicada; neste fluxo use Mercado Pago no encaminhamento ou pague com cartão.</>
@@ -455,6 +503,87 @@ export function PaymentMethods({
                   </div>
                 ) : null}
 
+                {canStartMercadoPagoPixForm &&
+                !(mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading) ? (
+                  <div className="space-y-4 rounded-lg border border-border bg-secondary/30 p-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="pix-payer-name">Nome completo do pagador</Label>
+                      <Input
+                        id="pix-payer-name"
+                        value={pixPayerName}
+                        onChange={(e) => setPixPayerName(e.target.value)}
+                        placeholder="Como no documento"
+                        className="bg-secondary"
+                        autoComplete="name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="pix-payer-doc">CPF ou CNPJ</Label>
+                      <Input
+                        id="pix-payer-doc"
+                        value={pixPayerDoc}
+                        onChange={(e) => setPixPayerDoc(maskCpfCnpjInput(e.target.value))}
+                        placeholder="000.000.000-00"
+                        className="bg-secondary font-mono"
+                        inputMode="numeric"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        id="pix-not-br"
+                        checked={pixNotBrazilian}
+                        onCheckedChange={(c) => setPixNotBrazilian(c === true)}
+                        className="mt-1"
+                      />
+                      <Label htmlFor="pix-not-br" className="text-sm font-normal leading-snug cursor-pointer">
+                        Não sou brasileiro
+                        <span className="block text-xs text-muted-foreground mt-1">
+                          O PIX continua a exigir CPF ou CNPJ válidos para o titular do pagamento, conforme regras do
+                          Mercado Pago no Brasil.
+                        </span>
+                      </Label>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Você terá a chance de revisar o pedido antes de finalizar o pagamento no banco.
+                    </p>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      onClick={() => void requestMercadoPagoPix()}
+                      disabled={mpPixLoading}
+                    >
+                      {mpPixLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          A gerar código PIX…
+                        </>
+                      ) : (
+                        "Gerar código PIX"
+                      )}
+                    </Button>
+                  </div>
+                ) : null}
+
+                {mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading ? (
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => {
+                        setMpPix(null)
+                        setMpPixKey(null)
+                        setMpPixError(null)
+                        if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
+                      }}
+                    >
+                      Alterar dados do pagador
+                    </Button>
+                  </div>
+                ) : null}
+
                 {mpPixLoading ? (
                   <div className="flex flex-col items-center justify-center gap-3 py-10">
                     <Loader2 className="h-10 w-10 animate-spin text-brand" />
@@ -463,12 +592,13 @@ export function PaymentMethods({
                 ) : mpPixError ? (
                   <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4">
                     <p className="text-sm">{mpPixError}</p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => void fetchMpPix()}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void requestMercadoPagoPix()}>
                       Tentar novamente
                     </Button>
                   </div>
                 ) : qrImageSrc ? (
                   <div className="flex flex-col items-center gap-4">
+                    <p className="text-sm font-medium text-center">Código PIX gerado</p>
                     <div className="flex h-52 w-52 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-2">
                       {/* eslint-disable-next-line @next/next/no-img-element -- data URL do Mercado Pago */}
                       <img src={qrImageSrc} alt="QR Code PIX Mercado Pago" className="max-h-full max-w-full object-contain" />
@@ -477,11 +607,7 @@ export function PaymentMethods({
                       <p className="text-xs text-muted-foreground font-mono">Pagamento MP #{mpPix.payment_id}</p>
                     ) : null}
                   </div>
-                ) : (
-                  <p className="text-center text-sm text-muted-foreground py-8">
-                    Sem dados de QR ainda. Confirme o valor e o email.
-                  </p>
-                )}
+                ) : null}
 
                 {copyPixValue ? (
                   <div className="space-y-2">

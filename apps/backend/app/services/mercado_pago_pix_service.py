@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from decimal import Decimal
 
@@ -17,23 +18,38 @@ def create_pix_payment(
     *,
     transaction_amount: Decimal,
     payer_email: str,
+    payer_first_name: str,
+    payer_last_name: str,
+    payer_identification_type: str,
+    payer_identification_number: str,
     description: str | None = None,
     external_reference: str | None = None,
     timeout_s: float = 30.0,
 ) -> dict:
     """
     POST /v1/payments com payment_method_id=pix.
+    Inclui dados do pagador (nome + documento) conforme boas práticas Mercado Pago / PIX.
     Devolve dict com payment_id, status, qr_code, qr_code_base64 (strings).
     """
     amount = float(Decimal(str(transaction_amount)).quantize(Decimal("0.01")))
     if amount <= 0:
         raise ValueError("Valor inválido")
 
+    id_type = (payer_identification_type or "").strip().upper()
+    id_num = re.sub(r"\D", "", (payer_identification_number or "").strip())
+    if id_type not in ("CPF", "CNPJ") or not id_num:
+        raise ValueError("Tipo ou número de documento inválido.")
+
     payload = {
         "transaction_amount": amount,
         "description": (description or "Compra — Registraaê").strip()[:240],
         "payment_method_id": "pix",
-        "payer": {"email": payer_email.strip()},
+        "payer": {
+            "email": payer_email.strip(),
+            "first_name": (payer_first_name or "").strip()[:50] or "Cliente",
+            "last_name": (payer_last_name or "").strip()[:50] or ".",
+            "identification": {"type": id_type, "number": id_num},
+        },
         "external_reference": (external_reference or str(uuid.uuid4())).strip()[:256],
     }
     headers = {

@@ -667,6 +667,8 @@ class TestAdminEndpoint:
             json={
                 "transaction_amount": "10.50",
                 "payer_email": "buyer@example.com",
+                "payer_full_name": "Comprador Teste",
+                "payer_document": "12345678909",
                 "description": "Teste",
             },
         )

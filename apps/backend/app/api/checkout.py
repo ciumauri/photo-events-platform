@@ -21,7 +21,12 @@ from app.schemas.checkout_card import (
     StripePaymentIntentResponse,
 )
 from app.schemas.checkout_config import PublicCheckoutConfigResponse
-from app.schemas.checkout_pix import MercadoPagoPixPaymentCreate, MercadoPagoPixPaymentResponse
+from app.schemas.checkout_pix import (
+    MercadoPagoPixPaymentCreate,
+    MercadoPagoPixPaymentResponse,
+    mercado_pago_identification_from_digits,
+    split_payer_name_for_mp,
+)
 from app.schemas.photo_checkout_session_poll import PhotoCheckoutSessionPollResponse
 from app.services.mercado_pago_card_service import create_card_payment as mp_create_card_payment
 from app.services.mercado_pago_pix_service import create_pix_payment
@@ -156,12 +161,13 @@ def create_mercado_pago_pix_payment(
     if body.photo_purchase is not None:
         try:
             items_raw = [i.model_dump(mode="json") for i in body.photo_purchase.items]
+            cust_name = body.photo_purchase.customer_name or body.payer_full_name
             session = create_photo_checkout_session(
                 db,
                 album_id=body.photo_purchase.album_id,
                 items_raw=items_raw,
                 customer_email=str(body.payer_email),
-                customer_name=body.photo_purchase.customer_name,
+                customer_name=cust_name,
                 user_id=user_id,
                 assert_total=body.transaction_amount,
             )
@@ -169,11 +175,18 @@ def create_mercado_pago_pix_payment(
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
+    first_name, last_name = split_payer_name_for_mp(body.payer_full_name)
+    id_type, id_number = mercado_pago_identification_from_digits(body.payer_document)
+
     try:
         raw = create_pix_payment(
             creds["access_token"],
             transaction_amount=body.transaction_amount,
             payer_email=str(body.payer_email),
+            payer_first_name=first_name,
+            payer_last_name=last_name,
+            payer_identification_type=id_type,
+            payer_identification_number=id_number,
             description=body.description,
             external_reference=ext_ref,
         )

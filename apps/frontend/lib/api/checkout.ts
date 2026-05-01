@@ -49,6 +49,10 @@ export async function createMercadoPagoPixPayment(
   body: {
     transaction_amount: number
     payer_email: string
+    /** Nome completo do pagador (obrigatório — exigência Mercado Pago / qualidade PIX). */
+    payer_full_name: string
+    /** CPF (11 dígitos) ou CNPJ (14), com ou sem máscara. */
+    payer_document: string
     description?: string
     photo_purchase?: PhotoPurchaseDraftBody
   },
@@ -60,6 +64,8 @@ export async function createMercadoPagoPixPayment(
     body: JSON.stringify({
       transaction_amount: body.transaction_amount,
       payer_email: body.payer_email,
+      payer_full_name: body.payer_full_name,
+      payer_document: body.payer_document,
       ...(body.description ? { description: body.description } : {}),
       ...(body.photo_purchase ? { photo_purchase: body.photo_purchase } : {}),
     }),
