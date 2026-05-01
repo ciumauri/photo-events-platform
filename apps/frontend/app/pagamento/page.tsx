@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
 import Image from "next/image"
 import { Header } from "@/components/header"
 import { PaymentMethods } from "@/components/payment-methods"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, CheckCircle2, Download, Share2, Loader2, Trash2 } from "lucide-react"
@@ -45,6 +45,7 @@ function PaymentContent() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
+  const paymentSuccessToastShownRef = useRef(false)
 
   useEffect(() => {
     async function loadCartItems() {
@@ -146,10 +147,6 @@ function PaymentContent() {
         } catch {
           /* ignore */
         }
-        toast.success("Pagamento confirmado!", {
-          description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
-          duration: 2000,
-        })
         return
       }
       if (p.access_token && p.refresh_token && p.user) {
@@ -159,10 +156,6 @@ function PaymentContent() {
           user: p.user,
         })
         await refreshUser()
-        toast.success("Pedido criado com sucesso!", {
-          description:
-            "Já pode descarregar as fotos aqui. Receberá também um e-mail com os detalhes e como definir a palavra-passe da conta.",
-        })
         clearCart({ silent: true })
         setPaymentComplete(true)
         try {
@@ -264,11 +257,6 @@ function PaymentContent() {
 
         persistAuthSessionFromGuestCheckout(guestRes)
         await refreshUser()
-
-        toast.success("Pedido criado com sucesso!", {
-          description:
-            "Já pode descarregar as fotos aqui. Receberá também um e-mail com os detalhes e como definir a palavra-passe da conta.",
-        })
       }
 
       clearCart({ silent: true })
@@ -284,10 +272,6 @@ function PaymentContent() {
       } catch {
         /* ignore */
       }
-      toast.success("Pagamento confirmado!", {
-        description: `${cartItems.length} foto(s) agora estão disponíveis para download.`,
-        duration: 2000,
-      })
     } catch (error) {
       console.error("Error processing payment:", error)
       toast.error("Erro ao processar pagamento", {
@@ -383,6 +367,21 @@ function PaymentContent() {
     }
   }
 
+  useEffect(() => {
+    if (!paymentComplete || cartItems.length === 0) return
+    if (paymentSuccessToastShownRef.current) return
+    paymentSuccessToastShownRef.current = true
+    const n = cartItems.length
+    toast.success("Pagamento confirmado!", {
+      description:
+        n === 1
+          ? "A sua foto está disponível para descarregar abaixo. Se acabou de criar conta, verifique o email para definir a palavra-passe."
+          : `As suas ${n} fotos estão disponíveis para descarregar abaixo. Se acabou de criar conta, verifique o email para definir a palavra-passe.`,
+      duration: 5200,
+      icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden />,
+    })
+  }, [paymentComplete, cartItems.length])
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen w-full min-w-0 items-center justify-center overflow-x-clip bg-background">
@@ -395,67 +394,68 @@ function PaymentContent() {
     return (
       <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
         <Header />
-        <main className="mx-auto w-full min-w-0 max-w-2xl flex-1 px-4 py-12 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
-              <CheckCircle2 className="h-10 w-10 text-success" />
-            </div>
-            <h1 className="text-2xl font-bold sm:text-3xl">Pagamento Confirmado!</h1>
-            <p className="mt-2 text-muted-foreground">
-              Suas fotos ja estao disponiveis para download
-            </p>
-          </div>
-
-          <Card className="mt-8 border-border bg-card">
-            <CardHeader>
-              <CardTitle>Suas Fotos</CardTitle>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <Card className="min-w-0 border-border bg-card">
+            <CardHeader className="min-w-0 space-y-1">
+              <CardTitle className="text-xl sm:text-2xl">Suas Fotos</CardTitle>
+              <CardDescription>Descarregue ou compartilhe as fotos que acabou de comprar.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2">
+            <CardContent className="min-w-0">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {cartItems.map((item) => (
                   <div
                     key={item.photo.id}
-                    className="relative overflow-hidden rounded-lg border border-border"
+                    className="relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-border"
                   >
-                    <div className="relative aspect-square" onContextMenu={(e) => e.preventDefault()}>
+                    <div
+                      className="relative aspect-square w-full bg-muted/30"
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto comprada"
                         fill
                         className="object-cover"
-                        sizes="(max-width: 640px) 100vw, 300px"
+                        sizes="(max-width: 640px) 42vw, (max-width: 768px) 30vw, (max-width: 1024px) 22vw, (max-width: 1280px) 18vw, 14vw"
                         onContextMenu={(e) => e.preventDefault()}
                         draggable={false}
                       />
                     </div>
-                    <div className="p-3">
-                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
-                      <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col p-2 sm:p-3">
+                      <p className="wrap-break-word text-xs font-medium leading-snug line-clamp-2 sm:text-sm">
+                        {item.album.name}
+                      </p>
+                      <p
+                        className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-xs"
+                        title={item.photo.id}
+                      >
+                        Foto #{item.photo.id}
+                      </p>
+                      <div className="mt-2 grid min-w-0 grid-cols-2 gap-1.5 sm:mt-3 sm:gap-2">
                         <Button
                           type="button"
                           size="sm"
                           variant="secondary"
-                          className="min-w-28 flex-1"
+                          className="h-8 min-w-0 px-1.5 text-[11px] sm:h-9 sm:px-3 sm:text-sm"
                           disabled={downloadingPhotoId === item.photo.id || isDownloadingAll}
                           onClick={() => void handleDownloadPhoto(item.photo.id)}
                         >
                           {downloadingPhotoId === item.photo.id ? (
-                            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                            <Loader2 className="mr-0.5 h-3.5 w-3.5 shrink-0 animate-spin sm:mr-1 sm:h-4 sm:w-4" />
                           ) : (
-                            <Download className="mr-1 h-4 w-4" />
+                            <Download className="mr-0.5 h-3.5 w-3.5 shrink-0 sm:mr-1 sm:h-4 sm:w-4" />
                           )}
-                          Baixar
+                          <span className="truncate">Baixar</span>
                         </Button>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-w-28 flex-1 bg-transparent"
+                          className="h-8 min-w-0 border-border px-1.5 text-[11px] sm:h-9 sm:px-3 sm:text-sm"
                           onClick={() => void handleSharePhoto(item)}
                         >
-                          <Share2 className="mr-1 h-4 w-4" />
-                          Compartilhar
+                          <Share2 className="mr-0.5 h-3.5 w-3.5 shrink-0 sm:mr-1 sm:h-4 sm:w-4" />
+                          <span className="truncate">Compartilhar</span>
                         </Button>
                       </div>
                     </div>
@@ -463,7 +463,7 @@ function PaymentContent() {
                 ))}
               </div>
 
-              <Separator className="my-6" />
+              <Separator className="my-5 sm:my-6" />
 
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Button

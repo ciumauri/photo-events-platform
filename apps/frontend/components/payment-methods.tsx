@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
-import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle } from "lucide-react"
+import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle, Clock } from "lucide-react"
 import {
   getPublicPaymentConfig,
   createMercadoPagoPixPayment,
@@ -32,6 +32,13 @@ export type PaymentCompletePayload = {
 }
 import { StripeCardCheckout } from "@/components/stripe-card-checkout"
 import { MercadoPagoCardCheckout } from "@/components/mercadopago-card-checkout"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
@@ -130,8 +137,18 @@ export function PaymentMethods({
   const [pixPayerName, setPixPayerName] = useState("")
   const [pixPayerDoc, setPixPayerDoc] = useState("")
   const [pixNotBrazilian, setPixNotBrazilian] = useState(false)
+  /** Popup com QR ao gerar PIX; ao fechar, o recibo fica na página. */
+  const [pixQrModalOpen, setPixQrModalOpen] = useState(false)
 
   const isProcessingPayment = externalIsProcessing || isProcessing
+
+  const pixAmountLabel = useMemo(
+    () =>
+      new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+        Number(total.toFixed(2)),
+      ),
+    [total],
+  )
 
   const loadConfig = useCallback(async () => {
     setConfigLoading(true)
@@ -165,6 +182,7 @@ export function PaymentMethods({
     setMpPix(null)
     setMpPixKey(null)
     setMpPixError(null)
+    setPixQrModalOpen(false)
     if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
   }, [
     effectivePayerEmail,
@@ -261,6 +279,7 @@ export function PaymentMethods({
           setCheckoutPollTarget({ kind: "mp_payment", paymentId: mpPix.payment_id })
         }
       }
+      setPixQrModalOpen(true)
       return
     }
     if (onCheckoutSessionFulfilled) setCheckoutPollTarget(null)
@@ -309,11 +328,15 @@ export function PaymentMethods({
       }
       if (!data.qr_code_base64 && !data.qr_code) {
         setMpPixError("O Mercado Pago não devolveu QR nesta resposta; verifique credenciais e modo teste/produção.")
+        setPixQrModalOpen(false)
+      } else {
+        setPixQrModalOpen(true)
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erro ao criar PIX"
       setMpPix(null)
       setCheckoutPollTarget(null)
+      setPixQrModalOpen(false)
       setMpPixError(msg)
       toast.error("Não foi possível gerar o PIX", { description: msg })
     } finally {
@@ -438,6 +461,13 @@ export function PaymentMethods({
   }
 
   const showPaymentDetails = selectedMethod !== null
+
+  const hasPixReceipt =
+    !!mpPix &&
+    !!copyPixValue &&
+    !mpPixError &&
+    !mpPixLoading &&
+    !!(mpPix.payment_id != null || mpPix.qr_code)
 
   return (
     <div className="w-full min-w-0 space-y-6">
@@ -633,7 +663,7 @@ export function PaymentMethods({
                   </div>
                 ) : null}
 
-                {mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading ? (
+                {hasPixReceipt ? (
                   <div className="flex justify-end">
                     <Button
                       type="button"
@@ -641,6 +671,7 @@ export function PaymentMethods({
                       size="sm"
                       className="text-xs"
                       onClick={() => {
+                        setPixQrModalOpen(false)
                         setMpPix(null)
                         setMpPixKey(null)
                         setMpPixError(null)
@@ -664,38 +695,60 @@ export function PaymentMethods({
                       Tentar novamente
                     </Button>
                   </div>
-                ) : qrImageSrc ? (
-                  <div className="flex flex-col items-center gap-4">
-                    <p className="text-center text-sm font-medium">Código PIX gerado</p>
-                    <div className="flex aspect-square w-full max-w-52 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-2 sm:h-52 sm:w-52 sm:max-w-none">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- data URL do Mercado Pago */}
-                      <img src={qrImageSrc} alt="QR Code PIX Mercado Pago" className="max-h-full max-w-full object-contain" />
-                    </div>
-                    {mpPix?.payment_id ? (
-                      <p className="text-xs text-muted-foreground font-mono">Pagamento MP #{mpPix.payment_id}</p>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {copyPixValue ? (
-                  <div className="min-w-0 space-y-2">
-                    <Label>PIX copia e cola</Label>
-                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-stretch">
+                ) : hasPixReceipt ? (
+                  <div className="min-w-0 space-y-3">
+                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 sm:px-4 sm:py-4 dark:bg-amber-950/25">
+                      <p className="text-sm font-medium text-amber-950 dark:text-amber-100">
+                        Para completar o pagamento, use o código PIX abaixo:
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-amber-950/80 dark:text-amber-100/85">
+                        <Clock className="h-4 w-4 shrink-0" aria-hidden />
+                        <span>Pagamento pendente</span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        <span className="text-amber-950/90 dark:text-amber-50">
+                          Valor:{" "}
+                          <strong className="font-semibold text-foreground">{pixAmountLabel}</strong>
+                        </span>
+                        {mpPix?.payment_id != null ? (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            Mercado Pago #{mpPix.payment_id}
+                          </span>
+                        ) : null}
+                      </div>
+                      <Label className="mt-3 block text-amber-950 dark:text-amber-50">Pix copia e cola</Label>
                       <Input
                         value={copyPixValue}
                         readOnly
-                        className="min-w-0 flex-1 bg-secondary font-mono text-[11px] sm:text-xs"
+                        className="mt-1 min-w-0 border-amber-500/30 bg-background/80 font-mono text-[11px] sm:text-xs dark:bg-background/60"
                       />
                       <Button
                         type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-10 w-full shrink-0 sm:h-10 sm:w-10"
+                        className="mt-3 w-full bg-brand text-brand-foreground hover:bg-brand/90"
                         onClick={handleCopyPix}
                       >
-                        {pixCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {pixCopied ? (
+                          <>
+                            <Check className="mr-2 h-4 w-4" />
+                            Código copiado
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="mr-2 h-4 w-4" />
+                            Copiar código
+                          </>
+                        )}
                       </Button>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full border-border"
+                      onClick={() => setPixQrModalOpen(true)}
+                    >
+                      <QrCode className="mr-2 h-4 w-4" />
+                      Ver código QR novamente
+                    </Button>
                   </div>
                 ) : null}
               </>
@@ -785,6 +838,67 @@ export function PaymentMethods({
           </CardContent>
         </Card>
       ) : null}
+
+      <Dialog open={pixQrModalOpen} onOpenChange={setPixQrModalOpen}>
+        <DialogContent className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto border-border p-4 sm:max-w-lg sm:p-6">
+          <DialogHeader className="pr-8 text-left">
+            <DialogTitle>Código PIX gerado</DialogTitle>
+            <DialogDescription className="text-left">
+              Conclua o pagamento no app do seu banco com o QR Code ou o Pix copia e cola.
+            </DialogDescription>
+          </DialogHeader>
+          {copyPixValue ? (
+            <div className="space-y-4">
+              {qrImageSrc ? (
+                <div className="mx-auto flex max-h-56 w-56 max-w-full justify-center overflow-hidden rounded-lg border border-border bg-white p-2 sm:max-h-64 sm:w-64">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- data URL do Mercado Pago */}
+                  <img
+                    src={qrImageSrc}
+                    alt="QR Code PIX"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  QR visual indisponível; use o código copia e cola abaixo.
+                </p>
+              )}
+              <p className="text-center text-xl font-bold tabular-nums text-foreground">{pixAmountLabel}</p>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="pix-modal-copy">Pix copia e cola</Label>
+                <Input
+                  id="pix-modal-copy"
+                  readOnly
+                  value={copyPixValue}
+                  className="font-mono text-[11px] sm:text-xs"
+                />
+              </div>
+              <Button type="button" className="w-full bg-brand text-brand-foreground hover:bg-brand/90" onClick={handleCopyPix}>
+                {pixCopied ? (
+                  <>
+                    <Check className="mr-2 h-4 w-4" />
+                    Código copiado
+                  </>
+                ) : (
+                  <>
+                    <Copy className="mr-2 h-4 w-4" />
+                    Copiar código
+                  </>
+                )}
+              </Button>
+              <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+                <li>Abra o app do seu banco.</li>
+                <li>Escolha pagar com PIX.</li>
+                <li>Selecione «Pix copia e cola» ou leia o QR Code.</li>
+                <li>Cole o código ou confirme o pagamento e finalize.</li>
+              </ol>
+              <p className="text-xs text-muted-foreground">
+                O pagamento será confirmado automaticamente na loja após a conclusão no banco.
+              </p>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
