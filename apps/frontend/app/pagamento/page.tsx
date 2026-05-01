@@ -28,8 +28,6 @@ import type { Photo, Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 /** Marca na sessão do browser que este carrinho já foi pago (para mostrar ecrã de sucesso após refresh). */
 const PAGAMENTO_OK_KEY = "registraae_pagamento_concluido"
@@ -387,7 +385,7 @@ function PaymentContent() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-screen w-full min-w-0 items-center justify-center overflow-x-clip bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-brand" />
       </div>
     )
@@ -395,9 +393,9 @@ function PaymentContent() {
 
   if (paymentComplete) {
     return (
-      <div className="flex flex-col min-h-screen bg-background">
+      <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
         <Header />
-        <main className="flex-1 mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full min-w-0 max-w-2xl flex-1 px-4 py-12 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
               <CheckCircle2 className="h-10 w-10 text-success" />
@@ -499,10 +497,10 @@ function PaymentContent() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
       <Header />
 
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         <Link
           href="/albuns"
           className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
@@ -513,50 +511,17 @@ function PaymentContent() {
 
         <h1 className="mb-8 text-2xl font-bold sm:text-3xl">Finalizar Compra</h1>
 
-        <div className="grid gap-8 lg:grid-cols-5">
+        <div className="grid w-full min-w-0 gap-8 lg:grid-cols-5">
           {/* Payment Methods */}
-          <div className="lg:col-span-3 space-y-6">
-            {/* Customer Info (apenas se não estiver logado) */}
-            {!user && (
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle>Informações de Contato</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email *</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="seu@email.com"
-                      value={customerEmail}
-                      onChange={(e) => setCustomerEmail(e.target.value)}
-                      required
-                      className="bg-secondary"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Se você já tem uma conta, suas fotos serão vinculadas automaticamente.
-                      Caso contrário, uma conta será criada e você receberá um email com sua senha.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Nome (opcional)</Label>
-                    <Input
-                      id="name"
-                      type="text"
-                      placeholder="Seu nome"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="bg-secondary"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
+          <div className="min-w-0 space-y-6 lg:col-span-3">
             <PaymentMethods
               total={total}
-              payerEmail={(user?.email?.trim() || customerEmail.trim()) || ""}
+              isAuthenticated={!!user}
+              authenticatedEmail={user?.email ?? ""}
+              guestEmail={customerEmail}
+              guestName={customerName}
+              onGuestEmailChange={setCustomerEmail}
+              onGuestNameChange={setCustomerName}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
               photoPurchaseDraft={photoPurchaseForCheckout}
@@ -566,15 +531,21 @@ function PaymentContent() {
           </div>
 
           {/* Order Summary */}
-          <div className="lg:col-span-2">
-            <Card className="sticky top-24 border-border bg-card">
+          <div className="min-w-0 lg:col-span-2">
+            <Card className="sticky top-24 min-w-0 border-border bg-card lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
               <CardHeader>
                 <CardTitle>Resumo do Pedido</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {cartItems.map((item) => (
-                  <div key={item.photo.id} className="flex items-start gap-3">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md" onContextMenu={(e) => e.preventDefault()}>
+                  <div
+                    key={item.photo.id}
+                    className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap"
+                  >
+                    <div
+                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md"
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
                       <Image
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto"
@@ -585,21 +556,25 @@ function PaymentContent() {
                         draggable={false}
                       />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
-                      <p className="text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                    <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
+                      <p className="break-words text-sm font-medium line-clamp-2">{item.album.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
                     </div>
-                    <p className="text-sm font-medium shrink-0">R$ {item.photo.price.toFixed(2)}</p>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => handleRemoveItem(item.photo.id)}
-                      aria-label="Excluir foto do pedido"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                      <p className="whitespace-nowrap text-sm font-medium">
+                        R$ {item.photo.price.toFixed(2)}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => handleRemoveItem(item.photo.id)}
+                        aria-label="Excluir foto do pedido"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
 
