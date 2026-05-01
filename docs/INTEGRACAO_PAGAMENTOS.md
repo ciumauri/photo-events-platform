@@ -82,8 +82,8 @@ Schemas de body/resposta: `app/schemas/checkout_pix.py`, `checkout_card.py`, `ch
 ## 5. Fluxo: PIX (Mercado Pago)
 
 1. Frontend chama `GET /api/checkout/payment-config` → confirma `pix.enabled` e `pix.provider === "mercado_pago"`.
-2. `POST /api/checkout/mercadopago/pix-payment` com valor, email do pagador, `description`, e tipicamente `photo_purchase` (álbum + itens + nome cliente) para criar sessão.
-3. Backend: `create_photo_checkout_session` valida total vs carrinho; `create_pix_payment` ( `mercado_pago_pix_service.py`) faz POST MP com `payment_method_id: "pix"` e `external_reference = session.id`.
+2. `POST /api/checkout/mercadopago/pix-payment` com valor, **email**, **`payer_full_name`**, **`payer_document`** (CPF 11 ou CNPJ 14 dígitos), `description`, e tipicamente `photo_purchase` (álbum + itens) para criar sessão. O payload envia ao MP `payer.first_name`, `payer.last_name` e `payer.identification` (tipo CPF/CNPJ), conforme boas práticas de integração.
+3. Backend: `create_photo_checkout_session` valida total vs carrinho; `create_pix_payment` (`mercado_pago_pix_service.py`) faz POST MP com `payment_method_id: "pix"` e `external_reference = session.id`.
 4. Resposta inclui `payment_id`, QR code, copia-e-cola, `checkout_session_id`.
 5. Cliente paga no banco.
 6. **Webhook** MP chama `try_fulfill_mercadopago_payment` → GET pagamento na API MP → valida estado (`approved`/`authorized`), valor e método → `_fulfill` cria `Order` e marca sessão `FULFILLED`.
