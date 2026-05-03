@@ -65,6 +65,7 @@ class TestAlbumsEndpoint:
                 "date": datetime.now(timezone.utc).isoformat(),
                 "status": "PUBLISHED",
                 "category_slug": "mountain-bike",
+                "price_per_photo": 1,
             },
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
@@ -187,6 +188,7 @@ class TestAlbumsEndpoint:
             "status": "PUBLISHED",
             "location": "Test Location",
             "category_slug": "futebol",
+            "price_per_photo": 1,
         }
         response = client.post(
             "/api/albums/",
@@ -208,6 +210,7 @@ class TestAlbumsEndpoint:
                 "date": datetime.now(timezone.utc).isoformat(),
                 "status": "PUBLISHED",
                 "category_slug": "futebol",
+                "price_per_photo": 1,
             },
             headers={"Authorization": f"Bearer {sample_photographer_token}"},
         )
@@ -232,6 +235,7 @@ class TestAlbumsEndpoint:
             "date": (datetime.now() + timedelta(days=30)).isoformat(),
             "status": "PUBLISHED",
             "category": "FUTEBOL",
+            "price_per_photo": 1,
         }
         response = client.post(
             "/api/albums/",
