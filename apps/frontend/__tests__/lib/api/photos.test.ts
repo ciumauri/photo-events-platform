@@ -8,8 +8,10 @@ import {
   uploadPhoto,
   downloadPhoto,
   downloadPhotosAsZip,
+  downloadPhotosAsGalleryFiles,
   createShareDownloadLink,
   downloadSharedPhotosZip,
+  downloadSharedPhotosFromShareToken,
   deletePhoto,
   type ApiPhoto,
 } from "@/lib/api/photos"
@@ -23,6 +25,7 @@ jest.mock("@/lib/api/config", () => ({
     photosDownloadZip: "/api/photos/download-zip",
     photosShareDownloadLink: "/api/photos/share-download-link",
     photosShareDownload: "/api/photos/share-download",
+    photosShareDownloadManifest: "/api/photos/share-download-manifest",
     uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
   },
 }))
@@ -195,8 +198,37 @@ describe("lib/api/photos", () => {
         "http://test.api/api/photos/photo-1/download",
         expect.objectContaining({ method: "GET" })
       )
-      expect(openSpy).toHaveBeenCalledWith("https://cdn.com/photo.jpg", "_blank")
+      expect(openSpy).toHaveBeenCalledWith("https://cdn.com/photo.jpg", "_blank", "noopener,noreferrer")
       openSpy.mockRestore()
+    })
+
+    it("no iPhone abre a URL pré-assinada sem segundo fetch (Safari iOS)", async () => {
+      const prevUA = navigator.userAgent
+      const prevPlat = navigator.platform
+      const prevTouch = navigator.maxTouchPoints
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      })
+      Object.defineProperty(navigator, "platform", { configurable: true, value: "iPhone" })
+      Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 5 })
+      mockGetAccessToken.mockReturnValue("token")
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ download_url: "https://cdn.com/photo.jpg" }),
+      })
+      const openSpy = jest.spyOn(window, "open").mockImplementation(() => ({} as Window))
+      try {
+        await downloadPhoto("photo-1")
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        expect(openSpy).toHaveBeenCalledWith("https://cdn.com/photo.jpg", "_blank", "noopener,noreferrer")
+      } finally {
+        openSpy.mockRestore()
+        Object.defineProperty(navigator, "userAgent", { configurable: true, value: prevUA })
+        Object.defineProperty(navigator, "platform", { configurable: true, value: prevPlat })
+        Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: prevTouch })
+      }
     })
 
     it("lança quando response não ok", async () => {
@@ -217,6 +249,40 @@ describe("lib/api/photos", () => {
       })
       await expect(downloadPhoto("p1")).rejects.toThrow("URL de download não retornada")
     })
+  })
+
+  describe("downloadPhotosAsGalleryFiles", () => {
+    it("no desktop descarrega cada foto (sem partilha em lote)", async () => {
+      const restoreUrl = stubUrlObjectApi()
+      mockGetAccessToken.mockReturnValue("token")
+      const imgBlob = new Blob(["x"], { type: "image/jpeg" })
+      ;(global.fetch as jest.Mock)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve({ download_url: "https://cdn.com/a.jpg" }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve({ download_url: "https://cdn.com/b.jpg" }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          blob: () => Promise.resolve(imgBlob),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          blob: () => Promise.resolve(imgBlob),
+        })
+      const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+      try {
+        await downloadPhotosAsGalleryFiles(["id-1", "id-2"])
+        expect(clickSpy).toHaveBeenCalledTimes(2)
+        expect(global.fetch).toHaveBeenCalledTimes(4)
+      } finally {
+        clickSpy.mockRestore()
+        restoreUrl()
+      }
+    }, 15_000)
   })
 
   describe("downloadPhotosAsZip", () => {
@@ -297,6 +363,38 @@ describe("lib/api/photos", () => {
         await downloadSharedPhotosZip("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake")
         expect(global.fetch).toHaveBeenCalledWith(
           expect.stringContaining("/api/photos/share-download?token="),
+          expect.objectContaining({ method: "GET" }),
+        )
+        expect(clickSpy).toHaveBeenCalled()
+      } finally {
+        clickSpy.mockRestore()
+        restoreUrl()
+      }
+    })
+  })
+
+  describe("downloadSharedPhotosFromShareToken", () => {
+    it("GET manifest e descarrega imagem no desktop", async () => {
+      const restoreUrl = stubUrlObjectApi()
+      const imgBlob = new Blob(["x"], { type: "image/jpeg" })
+      ;(global.fetch as jest.Mock)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              photos: [{ photo_id: "ph-99", download_url: "https://cdn.com/a.jpg" }],
+            }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          blob: () => Promise.resolve(imgBlob),
+        })
+      const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+      try {
+        await downloadSharedPhotosFromShareToken("jwt-share-token")
+        expect(global.fetch).toHaveBeenNthCalledWith(
+          1,
+          expect.stringContaining("/api/photos/share-download-manifest?token="),
           expect.objectContaining({ method: "GET" }),
         )
         expect(clickSpy).toHaveBeenCalled()

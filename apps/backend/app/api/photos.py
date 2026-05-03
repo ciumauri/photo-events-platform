@@ -20,6 +20,8 @@ from app.schemas.photo import (
     DownloadZipBody,
     ShareDownloadLinkBody,
     ShareDownloadLinkResponse,
+    ShareDownloadManifestPhoto,
+    ShareDownloadManifestResponse,
 )
 from app.schemas.album import AlbumResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
@@ -368,9 +370,9 @@ def create_share_download_link(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Gera um JWT de curta duração para terceiros descarregarem o ZIP das fotos indicadas
-    sem login, desde que o utilizador autenticado tenha direito a descarregar cada foto
-    (ex.: comprou com pedido PAID ou álbum grátis).
+    Gera um JWT de curta duração para terceiros descarregarem as fotos indicadas
+    sem login (manifesto com URLs ou ZIP legado), desde que o utilizador autenticado tenha
+    direito a descarregar cada foto (ex.: comprou com pedido PAID ou álbum grátis).
     """
     max_photos = settings.share_download_max_photos
     unique_ids: list[UUID] = list(dict.fromkeys(body.photo_ids))
@@ -411,7 +413,22 @@ def download_shared_photos_zip(
     token: str = Query(..., min_length=20),
     db: Session = Depends(get_db),
 ):
-    """Descarrega ZIP usando JWT emitido por POST /share-download-link (sem autenticação)."""
+    """Descarrega ZIP usando JWT emitido por POST /share-download-link (sem autenticação). Legado."""
+    buyer_id, unique_ids = _decode_share_download_token(token)
+
+    data = _build_photos_zip_bytes(db, unique_ids, buyer_id)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="registraae-fotos-partilha.zip"',
+            "Content-Length": str(len(data)),
+        },
+    )
+
+
+def _decode_share_download_token(token: str) -> tuple[UUID, list[UUID]]:
+    """Valida JWT de partilha; devolve (buyer_id, lista de photo_ids) ou levanta HTTPException."""
     payload = decode_token(token)
     if not payload or payload.get("type") != "share_download":
         raise HTTPException(status_code=403, detail="Link inválido ou expirado.")
@@ -435,16 +452,62 @@ def download_shared_photos_zip(
 
     if not unique_ids:
         raise HTTPException(status_code=400, detail="Nenhuma foto no link.")
+    return buyer_id, unique_ids
 
-    data = _build_photos_zip_bytes(db, unique_ids, buyer_id)
-    return Response(
-        content=data,
-        media_type="application/zip",
-        headers={
-            "Content-Disposition": 'attachment; filename="registraae-fotos-partilha.zip"',
-            "Content-Length": str(len(data)),
-        },
-    )
+
+@router.get("/share-download-manifest", response_model=ShareDownloadManifestResponse)
+def share_download_manifest(
+    token: str = Query(..., min_length=20),
+    db: Session = Depends(get_db),
+):
+    """
+    Lista URLs pré-assinadas (Content-Disposition: attachment) para cada foto do token de partilha.
+    Permite ao frontend gravar imagens na galeria (iOS/Android) sem um único ZIP.
+    """
+    buyer_id, unique_ids = _decode_share_download_token(token)
+
+    service = PhotoService(db)
+    storage = StorageService()
+    from app.repositories.album_repository import AlbumRepository
+
+    album_repo = AlbumRepository(db)
+    out: list[ShareDownloadManifestPhoto] = []
+
+    for pid in unique_ids:
+        photo = service.get_photo(pid)
+        if not photo:
+            raise HTTPException(status_code=404, detail=f"Foto não encontrada: {pid}")
+        album = album_repo.get_by_id(photo.album_id)
+        if not album:
+            raise HTTPException(status_code=404, detail="Álbum não encontrado")
+        if not _photo_download_allowed_for_buyer(db, pid, photo, album, buyer_id):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Sem permissão para a foto {pid} neste link.",
+            )
+        if not _photo_paths_ready(photo):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Foto {pid} ainda em processamento. Tente mais tarde.",
+            )
+        if not photo.original_path:
+            raise HTTPException(status_code=500, detail=f"Original em falta para {pid}")
+
+        ext = os.path.splitext(photo.original_path or "")[1].lower()
+        if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+            ext = ".jpg"
+        attachment_name = f"foto-{pid}{ext}"
+        download_url = storage.get_presigned_url(
+            photo.original_path,
+            expiration=3600,
+            attachment_filename=attachment_name,
+        )
+        if not download_url:
+            raise HTTPException(status_code=500, detail="Erro ao gerar URL de download")
+
+        out.append(ShareDownloadManifestPhoto(photo_id=pid, download_url=download_url))
+
+    return ShareDownloadManifestResponse(photos=out)
 
 
 @router.get("/{photo_id}", response_model=PhotoResponse)
@@ -561,8 +624,16 @@ def download_photo(
         )
 
     # Gerar URL pré-assinada para a foto original (sem watermark)
-    # Expiração de 1 hora para download
-    download_url = storage.get_presigned_url(photo.original_path, expiration=3600)
+    # Expiração de 1 hora; Content-Disposition attachment ajuda Safari iOS a gravar o ficheiro.
+    ext = os.path.splitext(photo.original_path or "")[1].lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+        ext = ".jpg"
+    attachment_name = f"foto-{photo_id}{ext}"
+    download_url = storage.get_presigned_url(
+        photo.original_path,
+        expiration=3600,
+        attachment_filename=attachment_name,
+    )
 
     if not download_url:
         raise HTTPException(status_code=500, detail="Erro ao gerar URL de download")

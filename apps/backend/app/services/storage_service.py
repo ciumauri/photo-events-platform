@@ -100,7 +100,13 @@ class StorageService:
         except ClientError as e:
             self._raise_s3_write_error(e)
 
-    def get_presigned_url(self, s3_path: str, expiration: int = 3600) -> Optional[str]:
+    def get_presigned_url(
+        self,
+        s3_path: str,
+        expiration: int = 3600,
+        *,
+        attachment_filename: Optional[str] = None,
+    ) -> Optional[str]:
         try:
             if s3_path.startswith("s3://"):
                 path_parts = s3_path.replace("s3://", "").split("/", 1)
@@ -110,8 +116,15 @@ class StorageService:
                 bucket = self.bucket_name
                 key = s3_path
 
+            params: dict = {"Bucket": bucket, "Key": key}
+            if attachment_filename:
+                # Força descarga com nome sugerido (Safari iOS ignora muito `a.download` em blobs cross-origin).
+                safe = attachment_filename.replace('"', "").replace("\\", "").replace("\r", "").replace("\n", "")
+                if safe:
+                    params["ResponseContentDisposition"] = f'attachment; filename="{safe}"'
+
             return self.s3_client.generate_presigned_url(
-                "get_object", Params={"Bucket": bucket, "Key": key}, ExpiresIn=expiration
+                "get_object", Params=params, ExpiresIn=expiration
             )
 
         except ClientError as e:

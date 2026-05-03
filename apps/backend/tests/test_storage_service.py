@@ -143,6 +143,22 @@ class TestStorageService:
         assert call_kw["Params"]["Key"] == "photos/album/photo.jpg"
 
     @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_presigned_url_attachment_disposition(self, mock_build):
+        mock_client = Mock()
+        mock_client.generate_presigned_url.return_value = "https://presigned.com/photo"
+        mock_build.return_value = (mock_client, "my-bucket", _cfg(bucket="my-bucket"))
+
+        service = StorageService()
+        result = service.get_presigned_url(
+            "photos/album/photo.jpg",
+            expiration=900,
+            attachment_filename="foto-abc.png",
+        )
+        assert result == "https://presigned.com/photo"
+        params = mock_client.generate_presigned_url.call_args[1]["Params"]
+        assert params["ResponseContentDisposition"] == 'attachment; filename="foto-abc.png"'
+
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
     def test_get_public_url_tebi(self, mock_build):
         mock_client = Mock()
         mock_build.return_value = (mock_client, "bucket", _cfg(bucket="bucket"))

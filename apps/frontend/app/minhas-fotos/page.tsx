@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Search, Download, ImageIcon, Calendar, Filter, Loader2 } from "lucide-react"
-import { fetchPurchasedPhotos, downloadPhoto, downloadPhotosAsZip } from "@/lib/api"
+import { fetchPurchasedPhotos, downloadPhoto, downloadPhotosAsGalleryFiles } from "@/lib/api"
 import { getSiteUrl } from "@/lib/site-url"
 import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import { toast } from "@/lib/utils/toast"
@@ -110,12 +110,13 @@ export default function MyPhotosPage() {
     if (list.length === 0) return
     setIsDownloadingAll(true)
     try {
-      await downloadPhotosAsZip(list.map((item) => item.photo.id))
-      toast.success("ZIP a descarregar", {
-        description: `${list.length} foto(s) num único ficheiro.`,
+      await downloadPhotosAsGalleryFiles(list.map((item) => item.photo.id))
+      toast.success("Download das fotos", {
+        description:
+          "No telemóvel pode abrir-se a partilha para guardar na Galeria ou nos Ficheiros. No computador, cada foto descarrega em seguida.",
       })
     } catch (err) {
-      toast.error("Não foi possível gerar o ZIP", {
+      toast.error("Não foi possível descarregar as fotos", {
         description: err instanceof Error ? err.message : "Tente novamente.",
         duration: 6000,
       })

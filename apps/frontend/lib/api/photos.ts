@@ -27,6 +27,96 @@ export interface PhotoUploadResponse {
     created_at: string
 }
 
+/** iPhone / iPad / iPod e iPadOS com Safari “desktop”. */
+function isAppleTouchDevice(): boolean {
+    if (typeof navigator === "undefined") return false
+    const ua = navigator.userAgent || ""
+    if (/iP(?:hone|ad|od)/.test(ua)) return true
+    if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return true
+    return false
+}
+
+/** Telemóvel / tablet onde convém “Guardar imagem” ou partilha nativa em vez de só ZIP. */
+function isTouchGalleryDevice(): boolean {
+    if (typeof navigator === "undefined") return false
+    if (isAppleTouchDevice()) return true
+    return /Android/i.test(navigator.userAgent || "")
+}
+
+/**
+ * Safari iOS: após vários `await`, o gesto do utilizador deixa de contar — `<a download>` com blob
+ * ou URL cross-origin falha. URL pré-assinada com `Content-Disposition: attachment` + nova aba
+ * ou iframe costuma disparar a gravação nos Ficheiros / Fotos.
+ */
+function triggerIosFriendlyPresignedDownload(url: string): void {
+    const tab = window.open(url, "_blank", "noopener,noreferrer")
+    if (tab) return
+
+    const iframe = document.createElement("iframe")
+    iframe.setAttribute("aria-hidden", "true")
+    Object.assign(iframe.style, {
+        position: "fixed",
+        width: "1px",
+        height: "1px",
+        opacity: "0",
+        border: "0",
+        pointerEvents: "none",
+        top: "0",
+        left: "0",
+    })
+    iframe.src = url
+    document.body.appendChild(iframe)
+    window.setTimeout(() => {
+        try {
+            iframe.remove()
+        } catch {
+            try {
+                document.body.removeChild(iframe)
+            } catch {
+                /* ignore */
+            }
+        }
+    }, 600_000)
+}
+
+/** Descarga de blob (imagem ou ZIP): em telemóvel a partilha nativa costuma levar à Galeria / Ficheiros. */
+async function triggerBlobDownload(blob: Blob, filename: string): Promise<void> {
+    const touch = isTouchGalleryDevice()
+
+    if (touch && typeof navigator !== "undefined" && "share" in navigator && "canShare" in navigator) {
+        try {
+            const type = blob.type || "application/octet-stream"
+            const file = new File([blob], filename, { type })
+            const data: ShareData = { files: [file], title: filename }
+            if (navigator.canShare?.(data)) {
+                await navigator.share(data)
+                return
+            }
+        } catch (e) {
+            const err = e as { name?: string }
+            if (err?.name === "AbortError") return
+            /* continuar */
+        }
+    }
+
+    const blobUrl = window.URL.createObjectURL(blob)
+    try {
+        const a = document.createElement("a")
+        a.href = blobUrl
+        a.download = filename
+        if (touch) {
+            a.target = "_blank"
+            a.rel = "noopener noreferrer"
+        }
+        a.style.display = "none"
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+    } finally {
+        window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), touch ? 120_000 : 15_000)
+    }
+}
+
 /**
  * Converte foto da API para o tipo do frontend
  */
@@ -173,6 +263,116 @@ export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUpl
     }
 }
 
+/** Máximo de ficheiros numa única partilha nativa (iOS/Android); acima disso descarrega uma a uma. */
+const MAX_GALLERY_SHARE_FILES = 20
+
+async function fetchPhotoDownloadPresignedUrl(photoId: string): Promise<string> {
+    const token = getAccessToken()
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photoDownload(photoId)}`, {
+        method: "GET",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+
+    if (!response.ok) {
+        let errorMessage = response.statusText
+        try {
+            const errorData = (await response.json()) as { detail?: string; message?: string }
+            errorMessage = errorData.detail || errorData.message || errorMessage
+        } catch {
+            /* ignore */
+        }
+        throw new Error(errorMessage)
+    }
+
+    const data = (await response.json()) as { download_url: string }
+    const downloadUrl = data?.download_url
+    if (!downloadUrl) {
+        throw new Error("URL de download não retornada pelo servidor")
+    }
+    return downloadUrl
+}
+
+async function fetchImageFileFromPresignedDownloadUrl(photoId: string, downloadUrl: string): Promise<File> {
+    const imageResponse = await fetch(downloadUrl, { mode: "cors" })
+    if (!imageResponse.ok) throw new Error("Falha ao baixar imagem")
+    const blob = await imageResponse.blob()
+    const ext = /\.(jpe?g|png|gif|webp)$/i.exec(downloadUrl)?.[1]?.toLowerCase()
+    const suffix = ext === "jpeg" ? "jpg" : ext || "jpg"
+    const mime = blob.type || (suffix === "jpg" ? "image/jpeg" : `image/${suffix}`)
+    return new File([blob], `foto-${photoId}.${suffix}`, { type: mime })
+}
+
+export type PresignedPhotoRow = { photoId: string; downloadUrl: string }
+
+/**
+ * Grava várias imagens (galeria / partilha): no telemóvel tenta `navigator.share` com todos os ficheiros;
+ * senão abre cada URL (Safari iOS) ou descarrega via blob no desktop.
+ */
+export async function downloadImagesFromPresignedRows(rows: PresignedPhotoRow[]): Promise<void> {
+    if (rows.length === 0) return
+
+    const tryBatchShare =
+        isTouchGalleryDevice() &&
+        typeof navigator !== "undefined" &&
+        "share" in navigator &&
+        "canShare" in navigator &&
+        rows.length <= MAX_GALLERY_SHARE_FILES
+
+    if (tryBatchShare) {
+        try {
+            const files: File[] = []
+            for (const { photoId, downloadUrl } of rows) {
+                files.push(await fetchImageFileFromPresignedDownloadUrl(photoId, downloadUrl))
+            }
+            const sharePayload: ShareData = { files, title: `${rows.length} fotos` }
+            if (navigator.canShare?.(sharePayload)) {
+                await navigator.share(sharePayload)
+                return
+            }
+        } catch (e) {
+            const err = e as { name?: string }
+            if (err?.name === "AbortError") return
+            /* continuar */
+        }
+    }
+
+    for (let i = 0; i < rows.length; i++) {
+        const { photoId, downloadUrl } = rows[i]
+        if (isAppleTouchDevice()) {
+            triggerIosFriendlyPresignedDownload(downloadUrl)
+        } else {
+            try {
+                const imageResponse = await fetch(downloadUrl, { mode: "cors" })
+                if (!imageResponse.ok) throw new Error("Falha ao baixar imagem")
+                const blob = await imageResponse.blob()
+                const ext = /\.(jpe?g|png|gif|webp)$/i.exec(downloadUrl)?.[1]?.toLowerCase()
+                const suffix = ext === "jpeg" ? "jpg" : ext || "jpg"
+                await triggerBlobDownload(blob, `foto-${photoId}.${suffix}`)
+            } catch {
+                window.open(downloadUrl, "_blank", "noopener,noreferrer")
+            }
+        }
+        if (i < rows.length - 1) {
+            await new Promise((r) => setTimeout(r, 500))
+        }
+    }
+}
+
+/**
+ * Várias fotos com sessão (Minhas fotos / pagamento): obtém URL por foto no backend e grava como imagens.
+ */
+export async function downloadPhotosAsGalleryFiles(photoIds: string[]): Promise<void> {
+    const ids = [...new Set(photoIds.map((id) => id.trim()).filter(Boolean))]
+    if (ids.length === 0) {
+        throw new Error("Nenhuma foto selecionada")
+    }
+    const rows: PresignedPhotoRow[] = []
+    for (const id of ids) {
+        rows.push({ photoId: id, downloadUrl: await fetchPhotoDownloadPresignedUrl(id) })
+    }
+    await downloadImagesFromPresignedRows(rows)
+}
+
 /**
  * Faz download de uma foto (original sem watermark)
  * Permite download se:
@@ -181,50 +381,24 @@ export async function uploadPhoto(albumId: string, file: File): Promise<PhotoUpl
  * - O usuário comprou a foto
  */
 export async function downloadPhoto(photoId: string): Promise<void> {
-    const token = getAccessToken()
-
     try {
-        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photoDownload(photoId)}`, {
-            method: "GET",
-            headers: token ? {
-                Authorization: `Bearer ${token}`,
-            } : {},
-        })
+        const downloadUrl = await fetchPhotoDownloadPresignedUrl(photoId)
 
-        if (!response.ok) {
-            let errorMessage = response.statusText
-            try {
-                const errorData = await response.json()
-                errorMessage = errorData.detail || errorData.message || errorMessage
-            } catch {
-                // Se não conseguir parsear JSON, usar statusText
-            }
-            throw new Error(errorMessage)
+        if (isAppleTouchDevice()) {
+            triggerIosFriendlyPresignedDownload(downloadUrl)
+            return
         }
 
-        const data = await response.json() as { download_url: string }
-        const downloadUrl = data?.download_url
-        if (!downloadUrl) {
-            throw new Error("URL de download não retornada pelo servidor")
-        }
-
-        // Tentar forçar download (fetch + blob + <a download>) — funciona melhor em mobile
+        // Desktop / Android: fetch + blob; no Android a partilha nativa (triggerBlobDownload) ajuda a gravar na galeria
         try {
             const imageResponse = await fetch(downloadUrl, { mode: "cors" })
             if (!imageResponse.ok) throw new Error("Falha ao baixar imagem")
             const blob = await imageResponse.blob()
-            const blobUrl = window.URL.createObjectURL(blob)
-            const a = document.createElement("a")
-            a.href = blobUrl
-            a.download = `foto-${photoId}.jpg`
-            a.style.display = "none"
-            document.body.appendChild(a)
-            a.click()
-            document.body.removeChild(a)
-            window.URL.revokeObjectURL(blobUrl)
+            const ext = /\.(jpe?g|png|gif|webp)$/i.exec(downloadUrl)?.[1]?.toLowerCase()
+            const suffix = ext === "jpeg" ? "jpg" : ext || "jpg"
+            await triggerBlobDownload(blob, `foto-${photoId}.${suffix}`)
         } catch {
-            // Fallback: abrir em nova aba (ex.: CORS bloqueia fetch em alguns storages)
-            window.open(downloadUrl, "_blank")
+            window.open(downloadUrl, "_blank", "noopener,noreferrer")
         }
     } catch (error) {
         console.error("Error downloading photo:", error)
@@ -234,7 +408,7 @@ export async function downloadPhoto(photoId: string): Promise<void> {
 
 /**
  * Descarrega várias fotos num único ZIP (POST /api/photos/download-zip).
- * Um só ficheiro evita o browser a bloquear vários downloads programáticos.
+ * Mantido para integrações; no site prefira `downloadPhotosAsGalleryFiles` para o utilizador gravar imagens.
  */
 export interface ShareDownloadLinkResult {
   token: string
@@ -242,7 +416,7 @@ export interface ShareDownloadLinkResult {
 }
 
 /**
- * Gera JWT para terceiros descarregarem ZIP sem login (válido algumas horas).
+ * Gera JWT para terceiros descarregarem o ficheiro (ZIP no endpoint de partilha) sem login.
  * Requer sessão; o servidor valida que o utilizador pode descarregar cada foto.
  */
 export async function createShareDownloadLink(
@@ -287,7 +461,7 @@ export async function createShareDownloadLink(
 }
 
 /**
- * Descarrega ZIP usando token de partilha (GET sem Authorization).
+ * Descarrega ZIP usando token de partilha (GET sem Authorization). Legado; prefira `downloadSharedPhotosFromShareToken`.
  */
 export async function downloadSharedPhotosZip(shareToken: string): Promise<void> {
   const t = shareToken.trim()
@@ -312,15 +486,48 @@ export async function downloadSharedPhotosZip(shareToken: string): Promise<void>
   }
 
   const blob = await response.blob()
-  const blobUrl = window.URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = blobUrl
-  a.download = `registraae-fotos-partilha-${Date.now()}.zip`
-  a.style.display = "none"
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  window.URL.revokeObjectURL(blobUrl)
+  await triggerBlobDownload(blob, `registraae-fotos-partilha-${Date.now()}.zip`)
+}
+
+/** Manifesto JSON (URLs pré-assinadas) para o mesmo JWT que o ZIP de partilha. */
+export async function fetchShareDownloadManifest(shareToken: string): Promise<PresignedPhotoRow[]> {
+  const t = shareToken.trim()
+  if (!t) {
+    throw new Error("Token em falta")
+  }
+  const q = encodeURIComponent(t)
+  const response = await fetch(
+    `${API_BASE_URL}${API_ENDPOINTS.photosShareDownloadManifest}?token=${q}`,
+    { method: "GET" },
+  )
+
+  if (!response.ok) {
+    let errorMessage = response.statusText
+    try {
+      const errorData = (await response.json()) as { detail?: string }
+      if (errorData.detail) errorMessage = errorData.detail
+    } catch {
+      /* ignore */
+    }
+    throw new Error(errorMessage)
+  }
+
+  const data = (await response.json()) as {
+    photos?: { photo_id: string; download_url: string }[]
+  }
+  return (data.photos ?? []).map((p) => ({
+    photoId: String(p.photo_id),
+    downloadUrl: p.download_url,
+  }))
+}
+
+/** Abrir link de partilha sem login: grava imagens na galeria (sem ZIP). */
+export async function downloadSharedPhotosFromShareToken(shareToken: string): Promise<void> {
+  const rows = await fetchShareDownloadManifest(shareToken)
+  if (rows.length === 0) {
+    throw new Error("O link não contém fotos.")
+  }
+  await downloadImagesFromPresignedRows(rows)
 }
 
 export async function downloadPhotosAsZip(photoIds: string[]): Promise<void> {
@@ -351,15 +558,7 @@ export async function downloadPhotosAsZip(photoIds: string[]): Promise<void> {
   }
 
   const blob = await response.blob()
-  const blobUrl = window.URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = blobUrl
-  a.download = `registraae-fotos-${Date.now()}.zip`
-  a.style.display = "none"
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  window.URL.revokeObjectURL(blobUrl)
+  await triggerBlobDownload(blob, `registraae-fotos-${Date.now()}.zip`)
 }
 
 export interface PurchasedPhotoRow {

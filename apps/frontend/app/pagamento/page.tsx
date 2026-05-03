@@ -17,7 +17,7 @@ import {
   createOrder,
   createGuestOrder,
   downloadPhoto,
-  downloadPhotosAsZip,
+  downloadPhotosAsGalleryFiles,
   createShareDownloadLink,
 } from "@/lib/api"
 import { getAccessToken, persistAuthSessionFromGuestCheckout } from "@/lib/api/auth"
@@ -313,12 +313,13 @@ function PaymentContent() {
     if (!requireAuthForDownload()) return
     setIsDownloadingAll(true)
     try {
-      await downloadPhotosAsZip(cartItems.map((item) => item.photo.id))
-      toast.success("ZIP a descarregar", {
-        description: `${cartItems.length} foto(s) num único ficheiro.`,
+      await downloadPhotosAsGalleryFiles(cartItems.map((item) => item.photo.id))
+      toast.success("Download das fotos", {
+        description:
+          "No telemóvel pode abrir-se a partilha para guardar na galeria; em alternativa, cada foto descarrega em sequência.",
       })
     } catch (err) {
-      toast.error("Não foi possível gerar o ZIP", {
+      toast.error("Não foi possível descarregar as fotos", {
         description: err instanceof Error ? err.message : "Tente novamente.",
         duration: 6000,
       })
@@ -339,7 +340,7 @@ function PaymentContent() {
         const res = await createShareDownloadLink([item.photo.id])
         url = `${getSiteUrl()}/partilha-fotos?t=${encodeURIComponent(res.token)}`
         const exp = new Date(res.expires_at)
-        text = `Descarregue a foto original (ZIP). O link expira em ${exp.toLocaleString("pt-PT")}.`
+        text = `Descarregue a foto original por este link. Expira em ${exp.toLocaleString("pt-PT")}.`
       } catch (err) {
         toast.error("Não foi possível gerar o link de partilha", {
           description: err instanceof Error ? err.message : "Tente novamente.",
@@ -360,7 +361,7 @@ function PaymentContent() {
       toast.success("Link copiado", {
         description: albumAllowsPublicAlbumSharePage(item.album)
           ? "Cole onde quiser partilhar."
-          : "Válido só por algumas horas; quem abrir descarrega o ZIP.",
+          : "Válido só por algumas horas; quem abrir obtém o ficheiro original.",
       })
     } catch {
       toast.error("Não foi possível copiar o link")

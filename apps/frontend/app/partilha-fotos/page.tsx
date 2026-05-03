@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react"
-import { downloadSharedPhotosZip } from "@/lib/api/photos"
+import { downloadSharedPhotosFromShareToken } from "@/lib/api/photos"
 import { Header } from "@/components/header"
 
 function PartilhaFotosContent() {
@@ -22,11 +22,13 @@ function PartilhaFotosContent() {
     let cancelled = false
     setPhase("loading")
     setMessage("")
-    downloadSharedPhotosZip(t.trim())
+    downloadSharedPhotosFromShareToken(t.trim())
       .then(() => {
         if (!cancelled) {
           setPhase("ok")
-          setMessage("O ficheiro ZIP deve começar a descarregar. Se não vir nada, verifique o bloqueador de pop-ups.")
+          setMessage(
+            "No telemóvel pode abrir-se a partilha para guardar nas Fotos ou nos Ficheiros. No computador, cada imagem descarrega em seguida. Se não vir nada, verifique o bloqueador de pop-ups.",
+          )
         }
       })
       .catch((e) => {
@@ -47,7 +49,7 @@ function PartilhaFotosContent() {
         {phase === "loading" ? (
           <>
             <Loader2 className="mx-auto h-12 w-12 animate-spin text-brand" aria-hidden />
-            <h1 className="mt-6 text-xl font-semibold sm:text-2xl">A preparar o download…</h1>
+            <h1 className="mt-6 text-xl font-semibold sm:text-2xl">A preparar as suas fotos…</h1>
             <p className="mt-2 text-sm text-muted-foreground">Aguarde um momento.</p>
           </>
         ) : null}
