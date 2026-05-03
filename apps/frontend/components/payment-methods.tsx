@@ -20,6 +20,7 @@ import {
   type PhotoCheckoutSessionPollResult,
 } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
+import { cn } from "@/lib/utils"
 import type { PaymentMethod } from "@/lib/api/orders"
 
 /** Passado ao concluir o pedido; o backend confirma pagamento com MP/Stripe antes de gravar. */
@@ -112,7 +113,7 @@ export function PaymentMethods({
   const [config, setConfig] = useState<PublicCheckoutConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [configLoading, setConfigLoading] = useState(true)
-  /** `null` = ainda não escolheu (quando PIX e cartão estão ambos ativos). */
+  /** `null` só quando um único meio está activo (já implícito); com PIX+cartão vem PIX por defeito após carregar a config. */
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [pixCopied, setPixCopied] = useState(false)
@@ -152,7 +153,7 @@ export function PaymentMethods({
     try {
       const c = await getPublicPaymentConfig()
       setConfig(c)
-      if (c.pix.enabled && c.card.enabled) setSelectedMethod(null)
+      if (c.pix.enabled && c.card.enabled) setSelectedMethod("pix")
       else if (c.pix.enabled && !c.card.enabled) setSelectedMethod("pix")
       else if (!c.pix.enabled && c.card.enabled) setSelectedMethod("card")
       else setSelectedMethod(null)
@@ -473,38 +474,64 @@ export function PaymentMethods({
             Forma de pagamento
           </CardTitle>
           <CardDescription className="wrap-break-word">
-            Escolha o método. O processamento fica a cargo de cada gateway, conforme definido no painel
-            (PIX e cartão podem ser roteados para fornecedores diferentes).
+            O PIX vem selecionado por padrão; selecione a opção Cartão para mudar. O processamento fica a cargo de
+            cada gateway no painel (PIX e cartão podem ir a fornecedores diferentes).
           </CardDescription>
         </CardHeader>
         <CardContent className="min-w-0">
           {config.pix.enabled && config.card.enabled ? (
             <RadioGroup
-              value={selectedMethod ?? ""}
+              value={(selectedMethod ?? "pix") as PaymentMethod}
               onValueChange={(v) => setSelectedMethod(v as PaymentMethod)}
               className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
             >
               <div className="min-w-0">
-                <RadioGroupItem value="pix" id="pix" className="peer sr-only" />
+                <RadioGroupItem value="pix" id="pix" className="sr-only" />
                 <Label
                   htmlFor="pix"
-                  className="flex min-h-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-border bg-secondary/50 p-3 text-center transition-colors hover:bg-secondary sm:min-h-0 sm:justify-between sm:p-4 peer-data-[state=checked]:border-brand peer-data-[state=checked]:bg-brand/10"
+                  className={cn(
+                    "relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 p-3 text-center transition-all sm:min-h-0 sm:justify-between sm:p-4",
+                    (selectedMethod ?? "pix") === "pix"
+                      ? "border-brand bg-brand/15 shadow-md ring-2 ring-brand/50 ring-offset-2 ring-offset-background"
+                      : "border-border bg-secondary/40 opacity-90 hover:border-muted-foreground/30 hover:bg-secondary",
+                  )}
                 >
+                  {(selectedMethod ?? "pix") === "pix" ? (
+                    <span
+                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-primary-foreground shadow-sm"
+                      aria-hidden
+                    >
+                      <Check className="h-4 w-4" strokeWidth={2.5} />
+                    </span>
+                  ) : null}
                   <QrCode className="h-8 w-8 shrink-0 text-brand sm:mb-1" />
-                  <span className="font-medium">PIX</span>
+                  <span className="font-semibold">PIX</span>
                   <span className="line-clamp-2 wrap-break-word text-center text-xs text-muted-foreground">
                     {config.pix.display_name}
                   </span>
                 </Label>
               </div>
               <div className="min-w-0">
-                <RadioGroupItem value="card" id="card" className="peer sr-only" />
+                <RadioGroupItem value="card" id="card" className="sr-only" />
                 <Label
                   htmlFor="card"
-                  className="flex min-h-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-border bg-secondary/50 p-3 text-center transition-colors hover:bg-secondary sm:min-h-0 sm:justify-between sm:p-4 peer-data-[state=checked]:border-brand peer-data-[state=checked]:bg-brand/10"
+                  className={cn(
+                    "relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 p-3 text-center transition-all sm:min-h-0 sm:justify-between sm:p-4",
+                    (selectedMethod ?? "pix") === "card"
+                      ? "border-brand bg-brand/15 shadow-md ring-2 ring-brand/50 ring-offset-2 ring-offset-background"
+                      : "border-border bg-secondary/40 opacity-90 hover:border-muted-foreground/30 hover:bg-secondary",
+                  )}
                 >
+                  {(selectedMethod ?? "pix") === "card" ? (
+                    <span
+                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-primary-foreground shadow-sm"
+                      aria-hidden
+                    >
+                      <Check className="h-4 w-4" strokeWidth={2.5} />
+                    </span>
+                  ) : null}
                   <CreditCard className="h-8 w-8 shrink-0 text-brand sm:mb-1" />
-                  <span className="font-medium">Cartão</span>
+                  <span className="font-semibold">Cartão</span>
                   <span className="line-clamp-2 wrap-break-word text-center text-xs text-muted-foreground">
                     {config.card.display_name}
                   </span>
