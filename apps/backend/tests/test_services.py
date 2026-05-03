@@ -1,6 +1,7 @@
 """Testes para serviços"""
 
 import pytest
+from decimal import Decimal
 from uuid import uuid4
 from datetime import datetime, timedelta
 
@@ -40,6 +41,7 @@ class TestAlbumService:
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
             visible_in_public_list=True,
+            price_per_photo=Decimal("10.00"),
         )
         album2 = Album(
             id=uuid4(),
@@ -48,6 +50,7 @@ class TestAlbumService:
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
             visible_in_public_list=True,
+            price_per_photo=Decimal("10.00"),
         )
         db_session.add_all([album1, album2])
         db_session.commit()
@@ -72,6 +75,7 @@ class TestAlbumService:
                 date=datetime.now(),
                 status=AlbumStatus.PUBLISHED,
                 visible_in_public_list=True,
+                price_per_photo=Decimal("10.00"),
             )
             db_session.add(album)
         db_session.commit()
@@ -92,6 +96,7 @@ class TestAlbumService:
             date=datetime.now() + timedelta(days=30),
             status=AlbumStatus.PUBLISHED,
             category=AlbumCategory.FESTA,
+            price_per_photo=Decimal("10.00"),
         )
 
         created = service.create_album(album_data, sample_photographer.id)
@@ -107,6 +112,35 @@ class TestAlbumService:
         assert found is not None
         assert found.name == created.name
 
+    def test_create_album_free_download_zero_price(self, db_session, sample_photographer):
+        service = AlbumService(db_session)
+        created = service.create_album(
+            AlbumCreate(
+                name="Grátis",
+                date=datetime.now() + timedelta(days=1),
+                status=AlbumStatus.PUBLISHED,
+                category=AlbumCategory.FESTA,
+                allow_free_download=True,
+            ),
+            sample_photographer.id,
+        )
+        assert created.allow_free_download is True
+        assert created.price_per_photo == Decimal("0")
+
+    def test_create_album_rejects_price_below_one_when_not_free(self, db_session, sample_photographer):
+        service = AlbumService(db_session)
+        with pytest.raises(ValueError, match="mínimo"):
+            service.create_album(
+                AlbumCreate(
+                    name="Barato",
+                    date=datetime.now() + timedelta(days=1),
+                    status=AlbumStatus.PUBLISHED,
+                    category=AlbumCategory.FESTA,
+                    price_per_photo=Decimal("0.50"),
+                ),
+                sample_photographer.id,
+            )
+
     def test_update_album_success(self, db_session, sample_photographer):
         """Testa atualização de álbum com sucesso"""
         service = AlbumService(db_session)
@@ -119,6 +153,8 @@ class TestAlbumService:
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
             location="Original Location",
+            price_per_photo=Decimal("10.00"),
+            allow_free_download=False,
         )
         db_session.add(album)
         db_session.commit()
@@ -173,6 +209,8 @@ class TestAlbumService:
             name="Original Album",
             date=datetime.now(),
             status=AlbumStatus.PUBLISHED,
+            price_per_photo=Decimal("10.00"),
+            allow_free_download=False,
         )
         db_session.add(album)
         db_session.commit()
@@ -197,6 +235,8 @@ class TestAlbumService:
             status=AlbumStatus.PUBLISHED,
             location="Original Location",
             cover_image="original.jpg",
+            price_per_photo=Decimal("10.00"),
+            allow_free_download=False,
         )
         db_session.add(album)
         db_session.commit()

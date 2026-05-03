@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 from uuid import UUID
@@ -10,10 +12,31 @@ from app.models.user import UserRole
 from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
+MIN_PRICE_PER_PHOTO_BRL = Decimal("1.00")
+
+
 class AlbumService:
     def __init__(self, db: Session):
         self.repository = AlbumRepository(db)
         self.db = db  # Guardar referência ao db para uso em _get_photo_count
+
+    @staticmethod
+    def normalize_album_pricing(*, allow_free_download: bool, price_per_photo: Decimal | None) -> Decimal:
+        """
+        Download gratuito → preço por foto 0 (não cobrar).
+        Caso contrário → preço obrigatório, mínimo R$ 1,00.
+        """
+        if allow_free_download:
+            return Decimal("0")
+        if price_per_photo is None:
+            raise ValueError(
+                "Informe o preço por foto (mínimo R$ 1,00) ou ative «Download gratuito»."
+            )
+        if price_per_photo < MIN_PRICE_PER_PHOTO_BRL:
+            raise ValueError(
+                "O preço por foto deve ser no mínimo R$ 1,00 quando o download não é gratuito."
+            )
+        return price_per_photo
 
     def get_album(self, album_id: UUID) -> Album | None:
         """Obtém um álbum por ID"""
@@ -96,6 +119,11 @@ class AlbumService:
             cat_enum = album_data.category
             canonical_slug = None
 
+        allow_free = bool(album_data.allow_free_download or False)
+        price_norm = self.normalize_album_pricing(
+            allow_free_download=allow_free,
+            price_per_photo=album_data.price_per_photo,
+        )
         album = Album(
             photographer_id=photographer_id,
             name=album_data.name,
@@ -105,8 +133,8 @@ class AlbumService:
             cover_image=None,
             category=cat_enum,
             category_slug=canonical_slug,
-            price_per_photo=album_data.price_per_photo,
-            allow_free_download=album_data.allow_free_download or False,
+            price_per_photo=price_norm,
+            allow_free_download=allow_free,
             allow_progressive_discount=album_data.allow_progressive_discount or False,
             allows_subalbums=allows_sub,
             parent_album_id=parent_id,
@@ -145,6 +173,24 @@ class AlbumService:
                 update_data["category_slug"] = None
         elif "category" in update_data:
             update_data["category_slug"] = None
+
+        if "allow_free_download" in update_data or "price_per_photo" in update_data:
+            allow_free = bool(
+                update_data["allow_free_download"]
+                if "allow_free_download" in update_data
+                else album.allow_free_download
+            )
+            merged_price = (
+                update_data["price_per_photo"]
+                if "price_per_photo" in update_data
+                else album.price_per_photo
+            )
+            update_data["price_per_photo"] = self.normalize_album_pricing(
+                allow_free_download=allow_free,
+                price_per_photo=merged_price,
+            )
+            if "allow_free_download" in update_data:
+                update_data["allow_free_download"] = allow_free
 
         for field, value in update_data.items():
             setattr(album, field, value)

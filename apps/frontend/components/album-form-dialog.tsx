@@ -125,6 +125,19 @@ export function AlbumFormDialog({
     }
   }, [open, editingAlbum, parentForSubalbum]);
 
+  useEffect(() => {
+    if (!open) return;
+    if (albumAllowFreeDownload) {
+      setAlbumPricePerPhoto("");
+    } else {
+      setAlbumPricePerPhoto((prev) => {
+        const n = parseFloat(prev.replace(",", "."));
+        if (!prev.trim() || !Number.isFinite(n) || n < 1) return "1";
+        return prev;
+      });
+    }
+  }, [albumAllowFreeDownload, open]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -163,13 +176,27 @@ export function AlbumFormDialog({
       return;
     }
 
+    let pricePerPhotoPayload: number | undefined;
+    if (albumAllowFreeDownload) {
+      pricePerPhotoPayload = 0;
+    } else {
+      const raw = albumPricePerPhoto.trim().replace(",", ".");
+      const p = raw ? parseFloat(raw) : NaN;
+      if (!Number.isFinite(p) || p < 1) {
+        setError("Informe o preço por foto: mínimo R$ 1,00.");
+        setIsSubmitting(false);
+        return;
+      }
+      pricePerPhotoPayload = p;
+    }
+
     try {
       const basePayload = {
         name: albumName,
         date: dateValue.toISOString(),
         location: albumLocation || undefined,
         category_slug: albumCategory,
-        price_per_photo: albumPricePerPhoto ? parseFloat(albumPricePerPhoto) : undefined,
+        price_per_photo: pricePerPhotoPayload,
         allow_free_download: albumAllowFreeDownload,
         allow_progressive_discount: albumAllowProgressiveDiscount,
       };
@@ -303,41 +330,25 @@ export function AlbumFormDialog({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="albumCategorySelect">Categoria</Label>
-              {/* select nativo: valor sempre reflete no estado (evita payload com categoria errada) */}
-              <select
-                id="albumCategorySelect"
-                value={albumCategory}
-                onChange={(e) => setAlbumCategory(e.target.value)}
-                disabled={categoriesLoading || categoryOptions.length === 0}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
-              >
-                {categoriesLoading && categoryOptions.length === 0 ? (
-                  <option value={albumCategory}>Carregando categorias…</option>
-                ) : (
-                  categoryOptions.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="albumPricePerPhoto">Preço por foto (R$)</Label>
-              <Input
-                id="albumPricePerPhoto"
-                type="number"
-                step="0.01"
-                min="0"
-                value={albumPricePerPhoto}
-                onChange={(e) => setAlbumPricePerPhoto(e.target.value)}
-                placeholder="0.00"
-              />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="albumCategorySelect">Categoria</Label>
+            <select
+              id="albumCategorySelect"
+              value={albumCategory}
+              onChange={(e) => setAlbumCategory(e.target.value)}
+              disabled={categoriesLoading || categoryOptions.length === 0}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+            >
+              {categoriesLoading && categoryOptions.length === 0 ? (
+                <option value={albumCategory}>Carregando categorias…</option>
+              ) : (
+                categoryOptions.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))
+              )}
+            </select>
           </div>
 
           <div
@@ -360,6 +371,27 @@ export function AlbumFormDialog({
                   className="shrink-0"
                 />
               </div>
+              {albumAllowFreeDownload ? (
+                <div className="px-3 py-3 sm:px-4 sm:py-3.5">
+                  <p className="text-sm text-muted-foreground">
+                    Com download gratuito as fotos ficam sem cobrança — não precisa informar preço.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 px-3 py-3 sm:px-4 sm:py-3.5">
+                  <Label htmlFor="albumPricePerPhoto">Preço por foto (R$)</Label>
+                  <Input
+                    id="albumPricePerPhoto"
+                    type="number"
+                    step="0.01"
+                    min={1}
+                    value={albumPricePerPhoto}
+                    onChange={(e) => setAlbumPricePerPhoto(e.target.value)}
+                    placeholder="1.00"
+                  />
+                  <p className="text-xs text-muted-foreground">Mínimo R$ 1,00 por foto.</p>
+                </div>
+              )}
               <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
                 <Label
                   htmlFor="album-switch-progressive-discount"
