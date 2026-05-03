@@ -61,3 +61,14 @@ class ShareDownloadLinkBody(BaseModel):
 class ShareDownloadLinkResponse(BaseModel):
     token: str
     expires_at: datetime
+
+
+class ShareDownloadManifestPhoto(BaseModel):
+    """Uma foto no manifesto de partilha (URLs pré-assinadas para gravar na galeria)."""
+
+    photo_id: UUID
+    download_url: str
+
+
+class ShareDownloadManifestResponse(BaseModel):
+    photos: list[ShareDownloadManifestPhoto]

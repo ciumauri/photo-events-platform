@@ -61,6 +61,7 @@ export const API_ENDPOINTS = {
   photosDownloadZip: "/api/photos/download-zip",
   photosShareDownloadLink: "/api/photos/share-download-link",
   photosShareDownload: "/api/photos/share-download",
+  photosShareDownloadManifest: "/api/photos/share-download-manifest",
   uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
   photosByAlbum: (albumId: string) => `/api/photos/album/${albumId}`,
   photosPurchased: "/api/photos/purchased",

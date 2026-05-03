@@ -749,6 +749,62 @@ class TestPhotosAPI:
         zf = zipfile.ZipFile(BytesIO(r_zip.content))
         assert len(zf.namelist()) == 1
 
+    @patch("app.api.photos.StorageService")
+    def test_share_download_manifest_anonymous_with_valid_share_token(
+        self, mock_storage, client, db_session, sample_user, sample_album, sample_photo
+    ):
+        """GET /share-download-manifest devolve URLs pré-assinadas (sem ZIP)."""
+        sample_album.allow_free_download = False
+        sample_album.price_per_photo = Decimal("10.00")
+        db_session.commit()
+
+        order = Order(
+            id=uuid4(),
+            user_id=sample_user.id,
+            album_id=sample_album.id,
+            total_amount=Decimal("50.00"),
+            status=OrderStatus.PAID,
+        )
+        db_session.add(order)
+        db_session.flush()
+        order_item = OrderItem(
+            id=uuid4(),
+            order_id=order.id,
+            photo_id=sample_photo.id,
+            price=Decimal("50.00"),
+        )
+        db_session.add(order_item)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.get_presigned_url.return_value = "https://presigned.example/original.jpg"
+        mock_storage.return_value = mock_storage_instance
+
+        token_data = {
+            "sub": str(sample_user.id),
+            "email": sample_user.email,
+            "role": sample_user.role.value,
+        }
+        access = create_access_token(token_data)
+
+        r_link = client.post(
+            "/api/photos/share-download-link",
+            headers={"Authorization": f"Bearer {access}"},
+            json={"photo_ids": [str(sample_photo.id)]},
+        )
+        assert r_link.status_code == status.HTTP_200_OK
+        share_token = r_link.json()["token"]
+
+        r_m = client.get("/api/photos/share-download-manifest", params={"token": share_token})
+        assert r_m.status_code == status.HTTP_200_OK
+        body = r_m.json()
+        assert "photos" in body
+        assert len(body["photos"]) == 1
+        assert body["photos"][0]["photo_id"] == str(sample_photo.id)
+        assert body["photos"][0]["download_url"] == "https://presigned.example/original.jpg"
+        skwargs = mock_storage_instance.get_presigned_url.call_args.kwargs
+        assert str(sample_photo.id) in skwargs.get("attachment_filename", "")
+
     def test_share_download_invalid_token(self, client):
         """Token inválido deve devolver 403."""
         response = client.get(

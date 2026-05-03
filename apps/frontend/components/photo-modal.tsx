@@ -36,7 +36,7 @@ interface PhotoModalProps {
   hasAiAccess?: boolean // Se o usuário tem plano PRO ou superior
   /** URL da página (ex.: álbum) para partilhar / copiar link desta foto */
   sharePageUrl?: string | null
-  /** Álbum pago: gera link temporário para ZIP ao abrir o painel de partilha. */
+  /** Álbum pago: gera link temporário de descarga ao abrir o painel de partilha. */
   purchasedShareUsesExpiringLink?: boolean
 }
 
@@ -191,7 +191,7 @@ export function PhotoModal({
   const getShareMessage = () => {
     const url = getShareUrl()
     if (purchasedShareUsesExpiringLink && url) {
-      return `Descarregue a foto original (ZIP). O link expira em algumas horas: ${url}`
+      return `Descarregue a foto original por este link (expira em algumas horas): ${url}`
     }
     if (album?.name) {
       return `Veja as fotos do álbum «${album.name}»: ${url}`
@@ -559,7 +559,7 @@ export function PhotoModal({
               </div>
               <p className="mb-5 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
                 {purchasedShareUsesExpiringLink
-                  ? "Este link permite que outra pessoa descarregue a foto original (ZIP) sem iniciar sessão. Expira ao fim de algumas horas."
+                  ? "Este link permite que outra pessoa descarregue a foto original sem iniciar sessão. No telemóvel pode usar «Guardar imagem» ou Partilhar. Expira ao fim de algumas horas."
                   : "Partilhe com os seus amigos usando o link abaixo ou pelas redes sociais."}
               </p>
               {shareLinkLoading ? (
