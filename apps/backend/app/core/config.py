@@ -1,6 +1,7 @@
 from urllib.parse import urlparse, urlunparse
 
-from pydantic_settings import BaseSettings
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 def _normalize_database_url(url: str) -> str:
@@ -17,9 +18,26 @@ def _normalize_database_url(url: str) -> str:
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
     # App
     app_name: str = "Photo Events Platform"
     debug: bool = False
+    # development | staging | production — validação extra no startup se production
+    environment: str = Field(default="development", validation_alias="ENVIRONMENT")
+
+    # Hosts permitidos no Host header (TrustedHostMiddleware). Separados por vírgula; * = qualquer (só dev).
+    trusted_hosts: str = Field(default="*", validation_alias="TRUSTED_HOSTS")
+    # Documentação OpenAPI/Swagger e ReDoc
+    expose_api_docs: bool = Field(default=True, validation_alias="EXPOSE_API_DOCS")
+    security_headers_enabled: bool = Field(default=True, validation_alias="SECURITY_HEADERS_ENABLED")
+
+    # Rate limit global (Redis opcional; sem URL usa memória no processo)
+    rate_limit_enabled: bool = Field(default=True, validation_alias="RATE_LIMIT_ENABLED")
+    rate_limit_redis_url: str = Field(default="", validation_alias="RATE_LIMIT_REDIS_URL")
+    rate_limit_requests_per_minute: int = Field(default=120, validation_alias="RATE_LIMIT_REQUESTS_PER_MINUTE")
+    # Se true, o IP para rate limit usa o primeiro X-Forwarded-For (atrás de proxy/CDN)
+    trust_proxy_headers: bool = Field(default=False, validation_alias="TRUST_PROXY_HEADERS")
 
     # Database (nome do banco deve ser photo_events; photo_events_user é o usuário)
     database_url: str = "postgresql://user:password@localhost:5432/photo_events"
@@ -104,10 +122,12 @@ class Settings(BaseSettings):
             self.cors_origins if isinstance(self.cors_origins, list) else ["http://localhost:3000"]
         )
 
-    class Config:
-        env_file = ".env"
-        case_sensitive = False
-        extra = "ignore"  # Ignorar campos extras no .env
+    @property
+    def trusted_hosts_list(self) -> list[str]:
+        raw = (self.trusted_hosts or "").strip()
+        if not raw or raw == "*":
+            return ["*"]
+        return [h.strip() for h in raw.split(",") if h.strip()]
 
 
 settings = Settings()

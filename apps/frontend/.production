@@ -1,0 +1,5 @@
+NEXT_PUBLIC_SERVER_URL=https://api.registraae.com
+NEXT_PUBLIC_API_URL=
+NEXT_PUBLIC_SITE_URL=https://registraae.com
+SITE_URL=https://registraae.com
+DISABLE_NEXT_SECURITY_HEADERS=false
