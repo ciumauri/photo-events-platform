@@ -172,6 +172,14 @@
     @apply border-border outline-ring/50;
   }
 
+  /* Safari recente: sem isto, controlos nativos (input) podem ficar invisíveis com tema .dark + prefers light */
+  html.dark {
+    color-scheme: dark;
+  }
+  html:not(.dark) {
+    color-scheme: light;
+  }
+
   body {
     @apply bg-background text-foreground;
   }

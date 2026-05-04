@@ -642,12 +642,14 @@ export function PaymentMethods({
                       <Label htmlFor="pix-payer-doc">CPF ou CNPJ</Label>
                       <Input
                         id="pix-payer-doc"
+                        type="tel"
+                        name="payer-document"
                         value={pixPayerDoc}
                         onChange={(e) => setPixPayerDoc(maskCpfCnpjInput(e.target.value))}
                         placeholder="000.000.000-00"
                         className="bg-secondary font-mono"
-                        inputMode="numeric"
                         autoComplete="off"
+                        enterKeyHint="done"
                       />
                     </div>
                     <div className="flex items-start gap-2">
