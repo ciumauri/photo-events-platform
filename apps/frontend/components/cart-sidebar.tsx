@@ -23,13 +23,14 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
   const groups = useMemo(() => {
     const byAlbum = new Map<
       string,
-      { albumName: string; albumId: string; items: CartItem[]; subtotal: number }
+      { albumName: string; albumId: string; photographerName: string; items: CartItem[]; subtotal: number }
     >()
     for (const it of items) {
       const key = it.album.id
       const g = byAlbum.get(key) ?? {
         albumName: it.album.name,
         albumId: it.album.id,
+        photographerName: it.album.photographerName || "",
         items: [],
         subtotal: 0,
       }
@@ -71,6 +72,9 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                     <div className="flex items-baseline justify-between gap-3 px-1">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{g.albumName}</p>
+                        {g.photographerName ? (
+                          <p className="truncate text-xs text-muted-foreground">por {g.photographerName}</p>
+                        ) : null}
                         <p className="text-xs text-muted-foreground">
                           {g.items.length} foto{g.items.length !== 1 ? "s" : ""}
                         </p>

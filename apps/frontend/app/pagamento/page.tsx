@@ -111,6 +111,33 @@ function PaymentContent() {
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
+  const cartGroupsByAlbum = useMemo(() => {
+    const byAlbum = new Map<
+      string,
+      {
+        albumId: string
+        albumName: string
+        photographerName: string
+        items: { photo: Photo; album: Album }[]
+        subtotal: number
+      }
+    >()
+    for (const it of cartItems) {
+      const key = it.album.id
+      const g = byAlbum.get(key) ?? {
+        albumId: it.album.id,
+        albumName: it.album.name,
+        photographerName: it.album.photographerName || "",
+        items: [],
+        subtotal: 0,
+      }
+      g.items.push(it)
+      g.subtotal += it.photo.price
+      byAlbum.set(key, g)
+    }
+    return Array.from(byAlbum.values())
+  }, [cartItems])
+
   const photoPurchaseForCheckout = useMemo(() => {
     const items = cartItems.map((item) => ({
       album_id: item.album.id,
@@ -525,43 +552,63 @@ function PaymentContent() {
                 <CardTitle>Resumo do Pedido</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {cartItems.map((item) => (
-                  <div
-                    key={item.photo.id}
-                    className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap"
-                  >
-                    <div
-                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md"
-                      onContextMenu={(e) => e.preventDefault()}
-                    >
-                      <Image
-                        src={item.photo.thumbnailUrl || "/placeholder.svg"}
-                        alt="Foto"
-                        fill
-                        className="object-cover"
-                        sizes="64px"
-                        onContextMenu={(e) => e.preventDefault()}
-                        draggable={false}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
-                      <p className="wrap-break-word text-sm font-medium line-clamp-2">{item.album.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
-                      <p className="whitespace-nowrap text-sm font-medium">
-                        R$ {item.photo.price.toFixed(2)}
+                {cartGroupsByAlbum.map((g) => (
+                  <div key={g.albumId} className="space-y-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{g.albumName}</p>
+                        {g.photographerName ? (
+                          <p className="truncate text-xs text-muted-foreground">por {g.photographerName}</p>
+                        ) : null}
+                        <p className="text-xs text-muted-foreground">
+                          {g.items.length} foto{g.items.length !== 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-xs font-medium text-muted-foreground">
+                        Subtotal: R$ {g.subtotal.toFixed(2)}
                       </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleRemoveItem(item.photo.id)}
-                        aria-label="Excluir foto do pedido"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                    </div>
+
+                    <div className="space-y-4">
+                      {g.items.map((item) => (
+                        <div
+                          key={item.photo.id}
+                          className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap"
+                        >
+                          <div
+                            className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md"
+                            onContextMenu={(e) => e.preventDefault()}
+                          >
+                            <Image
+                              src={item.photo.thumbnailUrl || "/placeholder.svg"}
+                              alt="Foto"
+                              fill
+                              className="object-cover"
+                              sizes="64px"
+                              onContextMenu={(e) => e.preventDefault()}
+                              draggable={false}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
+                            <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                          </div>
+                          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                            <p className="whitespace-nowrap text-sm font-medium">
+                              R$ {item.photo.price.toFixed(2)}
+                            </p>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                              onClick={() => handleRemoveItem(item.photo.id)}
+                              aria-label="Excluir foto do pedido"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}
