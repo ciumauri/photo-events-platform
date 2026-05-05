@@ -40,7 +40,8 @@ import type { Photo, Album } from "@/lib/types"
 import { Suspense } from "react"
 import Loading from "./loading"
 
-type PurchaseTypeFilter = "all" | "compras"
+/** Hoje só há fluxo digital; `entregas` reserva UI e ramos para envio físico futuro (sem dados ainda). */
+type PurchaseTypeFilter = "all" | "compras" | "entregas"
 type StatusFilter = "all" | "concluidas" | "pendentes" | "canceladas"
 
 function isValidEmail(s: string): boolean {
@@ -141,18 +142,18 @@ export default function MyPhotosPage() {
     [groupSessions],
   )
 
+  const isDigitalTipo = tipoCompra === "all" || tipoCompra === "compras"
+
   const showComprasGrid =
-    (tipoCompra === "all" || tipoCompra === "compras") &&
+    isDigitalTipo &&
     (statusFiltro === "all" || statusFiltro === "concluidas") &&
     isAuthenticated
 
   const showPendings =
-    (tipoCompra === "all" || tipoCompra === "compras") &&
-    (statusFiltro === "all" || statusFiltro === "pendentes")
+    isDigitalTipo && (statusFiltro === "all" || statusFiltro === "pendentes")
 
   const showCanceled =
-    (tipoCompra === "all" || tipoCompra === "compras") &&
-    (statusFiltro === "all" || statusFiltro === "canceladas")
+    isDigitalTipo && (statusFiltro === "all" || statusFiltro === "canceladas")
 
   const filteredPhotos = useMemo(() => {
     return purchasedPhotos.filter((item) => {
@@ -282,7 +283,8 @@ export default function MyPhotosPage() {
         <div className="mb-8">
           <h1 className="text-2xl font-bold sm:text-3xl">Minhas Fotos</h1>
           <p className="mt-1 text-muted-foreground">
-            Compras concluídas, pendentes de pagamento e histórico — sem perder o carrinho.
+            Fotos digitais para download: compras concluídas, pendentes e histórico. Entregas físicas poderão ser
+            acrescentadas no futuro (há um filtro «em breve» só informativo).
           </p>
         </div>
 
@@ -327,8 +329,9 @@ export default function MyPhotosPage() {
               <SelectValue placeholder="Tipo de compra" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos os tipos</SelectItem>
-              <SelectItem value="compras">Compras (fotos digitais)</SelectItem>
+              <SelectItem value="all">Todos (digitais hoje)</SelectItem>
+              <SelectItem value="compras">Fotos digitais</SelectItem>
+              <SelectItem value="entregas">Entregas físicas (em breve)</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFiltro} onValueChange={(v) => setStatusFiltro(v as StatusFilter)}>
@@ -344,6 +347,17 @@ export default function MyPhotosPage() {
             </SelectContent>
           </Select>
         </div>
+
+        {tipoCompra === "entregas" ? (
+          <div className="mb-10 rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">Entregas físicas ainda não estão activas</p>
+            <p className="mt-2">
+              O site trabalha hoje só com <strong className="text-foreground">downloads digitais</strong>. Se no futuro
+              quiser oferecer envio de impressões ou álbuns, este filtro passará a listar pedidos e estados de entrega —
+              a estrutura de tipos no código já está preparada para esse passo.
+            </p>
+          </div>
+        ) : null}
 
         {showPendings ? (
           <section className="mb-10">
