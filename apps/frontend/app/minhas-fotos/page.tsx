@@ -40,7 +40,7 @@ import type { Photo, Album } from "@/lib/types"
 import { Suspense } from "react"
 import Loading from "./loading"
 
-type PurchaseTypeFilter = "all" | "compras" | "entregas"
+type PurchaseTypeFilter = "all" | "compras"
 type StatusFilter = "all" | "concluidas" | "pendentes" | "canceladas"
 
 function isValidEmail(s: string): boolean {
@@ -329,7 +329,6 @@ export default function MyPhotosPage() {
             <SelectContent>
               <SelectItem value="all">Todos os tipos</SelectItem>
               <SelectItem value="compras">Compras (fotos digitais)</SelectItem>
-              <SelectItem value="entregas">Entregas</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFiltro} onValueChange={(v) => setStatusFiltro(v as StatusFilter)}>
@@ -420,12 +419,6 @@ export default function MyPhotosPage() {
               </ul>
             )}
           </section>
-        ) : null}
-
-        {tipoCompra === "entregas" ? (
-          <div className="mb-10 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Entregas físicas ainda não estão disponíveis nesta versão. Use «Compras» para fotos digitais.
-          </div>
         ) : null}
 
         {showComprasGrid ? (
