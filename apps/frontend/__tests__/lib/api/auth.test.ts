@@ -136,7 +136,7 @@ describe("lib/api/auth", () => {
       })
       try {
         await login({ email: "a@b.com", password: "x" })
-        expect.fail("deveria lançar")
+        throw new Error("esperado: login rejeita")
       } catch (e) {
         expect(e).toBeInstanceOf(AuthError)
         expect((e as Error).message).toBe("Erro 502: Bad Gateway")
@@ -159,7 +159,7 @@ describe("lib/api/auth", () => {
 
     it("em development, avisa no console em erro inesperado no login", async () => {
       const prev = process.env.NODE_ENV
-      process.env.NODE_ENV = "development"
+      Reflect.set(process.env, "NODE_ENV", "development")
       const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {})
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
@@ -168,7 +168,7 @@ describe("lib/api/auth", () => {
       await expect(login({ email: "a@b.com", password: "x" })).rejects.toThrow(AuthError)
       expect(warnSpy).toHaveBeenCalled()
       warnSpy.mockRestore()
-      process.env.NODE_ENV = prev
+      Reflect.set(process.env, "NODE_ENV", prev)
     })
   })
 
