@@ -36,10 +36,11 @@ function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { user, refreshUser } = useAuth()
-  const { clearCart, removeFromCart } = useCart()
+  const { cart, clearCart, removeFromCart } = useCart()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [cartItems, setCartItems] = useState<{ photo: Photo; album: Album }[]>([])
+  const multiAlbumToastShownRef = useRef(false)
   const [customerEmail, setCustomerEmail] = useState("")
   const [customerName, setCustomerName] = useState("")
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
@@ -49,7 +50,26 @@ function PaymentContent() {
 
   useEffect(() => {
     async function loadCartItems() {
-      const itemIds = searchParams.get("items")?.split(",") || []
+      // Fonte de verdade: carrinho (persistido no localStorage). O query param é só fallback legado.
+      if (cart.length > 0) {
+        const albums = Array.from(new Set(cart.map((i) => i.album.id)))
+        if (albums.length > 1 && !multiAlbumToastShownRef.current) {
+          multiAlbumToastShownRef.current = true
+          toast.info("Carrinho com vários álbuns", {
+            description: "O checkout finaliza um álbum por vez. Remova os itens de outros álbuns para continuar.",
+            duration: 9000,
+          })
+        }
+        const albumId = albums[0]
+        const items = cart
+          .filter((i) => i.album.id === albumId)
+          .map((i) => ({ photo: i.photo, album: i.album }))
+        setCartItems(items)
+        setIsLoading(false)
+        return
+      }
+
+      const itemIds = searchParams.get("items")?.split(",").filter(Boolean) || []
       const albumId = searchParams.get("album") || searchParams.get("event") // Compatibilidade com URLs antigas
 
       if (itemIds.length === 0) {
@@ -106,13 +126,13 @@ function PaymentContent() {
       }
     }
 
-    loadCartItems()
-  }, [searchParams, router])
+    void loadCartItems()
+  }, [searchParams, router, cart])
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
   const photoPurchaseForCheckout = useMemo(() => {
-    const albumId = searchParams.get("album") || searchParams.get("event")
+    const albumId = cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")
     if (!albumId || cartItems.length === 0) return undefined
     return {
       albumId,
@@ -183,13 +203,11 @@ function PaymentContent() {
     removeFromCart(photoId)
     const newItems = cartItems.filter((i) => i.photo.id !== photoId)
     setCartItems(newItems)
-    const albumId = searchParams.get("album") || searchParams.get("event")
     if (newItems.length === 0) {
+      const albumId = cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")
       router.push(albumId ? `/album/${albumId}` : "/albuns")
       return
     }
-    const newIds = newItems.map((i) => i.photo.id).join(",")
-    router.replace(`/pagamento?items=${newIds}&album=${albumId || ""}`)
   }
 
   const handlePaymentComplete = async (pay: {
@@ -558,7 +576,7 @@ function PaymentContent() {
                       />
                     </div>
                     <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
-                      <p className="break-words text-sm font-medium line-clamp-2">{item.album.name}</p>
+                      <p className="wrap-break-word text-sm font-medium line-clamp-2">{item.album.name}</p>
                       <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
                     </div>
                     <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">

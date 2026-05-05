@@ -173,6 +173,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = (photo: Photo, album: Album) => {
     setCart((currentCart) => {
+      // O checkout atual processa um álbum por vez (preço/itens dependem do álbum).
+      // Para evitar que itens "sumam" no pagamento, bloqueamos misturar álbuns no mesmo carrinho.
+      const existingAlbumId = currentCart[0]?.album?.id
+      if (existingAlbumId && existingAlbumId !== album.id) {
+        toast.info("Carrinho por álbum", {
+          description: "Finalize a compra do álbum atual ou limpe o carrinho para comprar de outro álbum.",
+          duration: 9000,
+          action: {
+            label: "Limpar e adicionar",
+            onClick: () => {
+              setCart([{ photo, album }])
+              setCartOpen(true)
+            },
+          },
+        })
+        return currentCart
+      }
+
       // Verificar se a foto já está no carrinho
       if (currentCart.some((item) => item.photo.id === photo.id)) {
         toast.info("Foto já está no carrinho", {
