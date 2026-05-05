@@ -40,7 +40,7 @@ describe("lib/api/config", () => {
       delete process.env.NEXT_PUBLIC_API_URL
       delete process.env.VERCEL
       delete process.env.NEXT_PUBLIC_VERCEL_URL
-      process.env.NODE_ENV = "test"
+      Reflect.set(process.env, "NODE_ENV", "test")
       jest.resetModules()
       const { getApiBaseUrl } = require("@/lib/api/config")
       expect(getApiBaseUrl()).toBe("http://localhost:8000")

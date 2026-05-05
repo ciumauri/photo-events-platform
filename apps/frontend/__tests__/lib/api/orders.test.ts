@@ -28,7 +28,11 @@ describe("lib/api/orders", () => {
     it("lança quando não há token", async () => {
       ;(Storage.prototype.getItem as jest.Mock).mockReturnValue(null)
       await expect(
-        createOrder({ album_id: "a1", items: [{ photo_id: "p1", price: 2 }] })
+        createOrder({
+          album_id: "a1",
+          items: [{ photo_id: "p1", price: 2 }],
+          payment_method: "pix",
+        })
       ).rejects.toThrow("Usuário não autenticado")
       expect(global.fetch).not.toHaveBeenCalled()
     })
@@ -43,7 +47,11 @@ describe("lib/api/orders", () => {
         items: [{ id: "i1", photo_id: "p1", price: 5 }],
       }
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(orderResponse) })
-      const data: OrderCreate = { album_id: "a1", items: [{ photo_id: "p1", price: 5 }] }
+      const data: OrderCreate = {
+        album_id: "a1",
+        items: [{ photo_id: "p1", price: 5 }],
+        payment_method: "pix",
+      }
       const result = await createOrder(data)
       expect(result).toEqual(orderResponse)
       expect(global.fetch).toHaveBeenCalledWith(
@@ -62,7 +70,11 @@ describe("lib/api/orders", () => {
         json: () => Promise.resolve({ detail: "Álbum não encontrado" }),
       })
       await expect(
-        createOrder({ album_id: "a1", items: [{ photo_id: "p1", price: 1 }] })
+        createOrder({
+          album_id: "a1",
+          items: [{ photo_id: "p1", price: 1 }],
+          payment_method: "pix",
+        })
       ).rejects.toThrow("Álbum não encontrado")
     })
   })
@@ -84,6 +96,7 @@ describe("lib/api/orders", () => {
         customer_email: "guest@test.com",
         customer_name: "Guest",
         items: [{ photo_id: "p1", price: 10 }],
+        payment_method: "card",
       }
       const result = await createGuestOrder(data)
       expect(result).toEqual(orderResponse)
@@ -107,6 +120,7 @@ describe("lib/api/orders", () => {
           album_id: "a1",
           customer_email: "x",
           items: [],
+          payment_method: "pix",
         })
       ).rejects.toThrow("Email inválido")
     })
