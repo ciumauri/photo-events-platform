@@ -157,6 +157,62 @@ class OrderService:
         
         return order
 
+    def create_order_from_verified_payment_group(
+        self,
+        order_data: OrderCreate,
+        user_id: UUID,
+    ) -> Order:
+        """
+        Cria pedido PAID sem revalidar comprovativo no gateway.
+
+        Uso: quando um pagamento único (já verificado no gateway) precisa ser
+        dividido em múltiplos pedidos (um por álbum) para repasse/comissão.
+        """
+        subtotal = sum(item.price for item in order_data.items)
+        album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
+        if not album:
+            raise ValueError("Álbum não encontrado")
+
+        for item_data in order_data.items:
+            photo = self.db.query(Photo).filter(Photo.id == item_data.photo_id).first()
+            if not photo:
+                raise ValueError(f"Foto {item_data.photo_id} não encontrada")
+            if photo.album_id != order_data.album_id:
+                raise ValueError("Todas as fotos do pedido devem pertencer ao álbum indicado")
+
+        allow_discount = getattr(album, "allow_progressive_discount", False)
+        total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
+
+        try:
+            pay_provider = PaymentRoutingService(self.db).resolve_provider(order_data.payment_method)
+        except ValueError as e:
+            raise ValueError(str(e)) from e
+
+        order = Order(
+            user_id=user_id,
+            album_id=order_data.album_id,
+            total_amount=total,
+            status=OrderStatus.PAID,
+            payment_provider=pay_provider,
+            mercado_pago_payment_id=None,
+            stripe_payment_intent_id=None,
+        )
+
+        self.db.add(order)
+        self.db.flush()
+
+        for item_data in order_data.items:
+            order_item = OrderItem(
+                order_id=order.id,
+                photo_id=item_data.photo_id,
+                price=item_data.price,
+            )
+            self.db.add(order_item)
+
+        self.db.commit()
+        self.db.refresh(order)
+        return order
+
     def create_guest_order(
         self,
         order_data: GuestOrderCreate
@@ -253,6 +309,64 @@ class OrderService:
             len(order_data.items)
         )
         
+        return order, user, is_new_user
+
+    def create_guest_order_from_verified_payment_group(
+        self,
+        order_data: GuestOrderCreate,
+    ) -> tuple[Order, User, bool]:
+        """
+        Versão guest de create_order_from_verified_payment_group.
+        Não revalida comprovativo no gateway (o grupo já foi verificado).
+        """
+        em = (str(order_data.customer_email or "")).strip().lower()
+
+        subtotal = sum(item.price for item in order_data.items)
+        album = self.db.query(Album).filter(Album.id == order_data.album_id).first()
+        if not album:
+            raise ValueError("Álbum não encontrado")
+
+        for item_data in order_data.items:
+            photo = self.db.query(Photo).filter(Photo.id == item_data.photo_id).first()
+            if not photo:
+                raise ValueError(f"Foto {item_data.photo_id} não encontrada")
+            if photo.album_id != order_data.album_id:
+                raise ValueError("Todas as fotos do pedido devem pertencer ao álbum indicado")
+
+        allow_discount = getattr(album, "allow_progressive_discount", False)
+        total = self._apply_progressive_discount(subtotal, len(order_data.items), allow_discount)
+
+        try:
+            pay_provider = PaymentRoutingService(self.db).resolve_provider(order_data.payment_method)
+        except ValueError as e:
+            raise ValueError(str(e)) from e
+
+        user, is_new_user = self._get_or_create_user_by_email(order_data.customer_email, order_data.customer_name)
+
+        order = Order(
+            user_id=user.id,
+            customer_email=order_data.customer_email,
+            album_id=order_data.album_id,
+            total_amount=total,
+            status=OrderStatus.PAID,
+            payment_provider=pay_provider,
+            mercado_pago_payment_id=None,
+            stripe_payment_intent_id=None,
+        )
+
+        self.db.add(order)
+        self.db.flush()
+
+        for item_data in order_data.items:
+            order_item = OrderItem(
+                order_id=order.id,
+                photo_id=item_data.photo_id,
+                price=item_data.price,
+            )
+            self.db.add(order_item)
+
+        self.db.commit()
+        self.db.refresh(order)
         return order, user, is_new_user
 
     def get_order_by_id(self, order_id: UUID) -> Optional[Order]:

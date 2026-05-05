@@ -66,6 +66,38 @@ def build_order_items_and_total(
     return out, total
 
 
+def build_group_items_and_total(
+    db: Session,
+    raw_items: list[dict[str, Any]],
+) -> tuple[dict[UUID, list[OrderItemCreate]], Decimal]:
+    """
+    valida itens multi-álbum e calcula total como soma dos subtotais por álbum
+    aplicando desconto progressivo por álbum.
+
+    raw_items: [{ "album_id", "photo_id", "price" }]
+    returns: (items_por_album, total)
+    """
+    if not raw_items:
+        raise ValueError("Carrinho vazio")
+
+    by_album_raw: dict[UUID, list[dict[str, Any]]] = {}
+    for it in raw_items:
+        try:
+            aid = UUID(str(it.get("album_id", "")))
+        except Exception as e:
+            raise ValueError("Item de carrinho inválido") from e
+        by_album_raw.setdefault(aid, []).append(it)
+
+    by_album_items: dict[UUID, list[OrderItemCreate]] = {}
+    total = Decimal("0")
+    for aid, lst in by_album_raw.items():
+        items, album_total = build_order_items_and_total(db, aid, lst)
+        by_album_items[aid] = items
+        total += album_total
+
+    return by_album_items, total.quantize(Decimal("0.01"))
+
+
 def items_to_json_string(items: list[OrderItemCreate]) -> str:
     return json.dumps(
         [{"photo_id": str(x.photo_id), "price": str(x.price)} for x in items],

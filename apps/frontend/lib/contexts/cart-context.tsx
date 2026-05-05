@@ -42,6 +42,7 @@ interface CartContextType {
   setCartOpen: (open: boolean) => void
   addToCart: (photo: Photo, album: Album) => void
   removeFromCart: (photoId: string) => void
+  removeManyFromCart: (photoIds: string[]) => void
   clearCart: (options?: { silent?: boolean }) => void
   isInCart: (photoId: string) => boolean
   cartTotal: number
@@ -203,6 +204,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })
   }
 
+  const removeManyFromCart = (photoIds: string[]) => {
+    const set = new Set(photoIds)
+    setCart((currentCart) => currentCart.filter((item) => !set.has(item.photo.id)))
+  }
+
   const clearCart = (options?: { silent?: boolean }) => {
     setCart([])
     localStorage.removeItem(CART_STORAGE_KEY)
@@ -228,6 +234,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setCartOpen,
         addToCart,
         removeFromCart,
+        removeManyFromCart,
         clearCart,
         isInCart,
         cartTotal,

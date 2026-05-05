@@ -35,6 +35,12 @@ export type PhotoPurchaseDraftBody = {
   customer_name?: string
 }
 
+/** Corpo alinhado a `PhotoPurchaseGroupDraft` (backend). */
+export type PhotoPurchaseGroupDraftBody = {
+  items: { album_id: string; photo_id: string; price: number }[]
+  customer_name?: string
+}
+
 function buildAuthHeaders(accessToken: string | null | undefined): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" }
   if (accessToken) h.Authorization = `Bearer ${accessToken}`
@@ -55,6 +61,7 @@ export async function createMercadoPagoPixPayment(
     payer_document: string
     description?: string
     photo_purchase?: PhotoPurchaseDraftBody
+    photo_purchase_group?: PhotoPurchaseGroupDraftBody
   },
   accessToken?: string | null,
 ): Promise<MercadoPagoPixPaymentResult> {
@@ -68,6 +75,7 @@ export async function createMercadoPagoPixPayment(
       payer_document: body.payer_document,
       ...(body.description ? { description: body.description } : {}),
       ...(body.photo_purchase ? { photo_purchase: body.photo_purchase } : {}),
+      ...(body.photo_purchase_group ? { photo_purchase_group: body.photo_purchase_group } : {}),
     }),
   })
   if (!res.ok) {
@@ -96,6 +104,7 @@ export async function createStripePaymentIntent(
     transaction_amount: number
     payer_email?: string
     photo_purchase?: PhotoPurchaseDraftBody
+    photo_purchase_group?: PhotoPurchaseGroupDraftBody
   },
   accessToken?: string | null,
 ): Promise<StripePaymentIntentResult> {
@@ -106,6 +115,7 @@ export async function createStripePaymentIntent(
       transaction_amount: body.transaction_amount,
       ...(body.payer_email ? { payer_email: body.payer_email } : {}),
       ...(body.photo_purchase ? { photo_purchase: body.photo_purchase } : {}),
+      ...(body.photo_purchase_group ? { photo_purchase_group: body.photo_purchase_group } : {}),
     }),
   })
   if (!res.ok) {
@@ -171,6 +181,7 @@ export async function getPublicPaymentConfig(): Promise<PublicCheckoutConfig> {
 export type PhotoCheckoutSessionPollResult = {
   status: string
   order_id?: string
+  order_ids?: string[]
   access_token?: string
   refresh_token?: string
   is_new_user?: boolean

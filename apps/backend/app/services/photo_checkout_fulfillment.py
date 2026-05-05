@@ -3,18 +3,25 @@
 from __future__ import annotations
 
 import logging
+import json
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
 from app.models.photo_checkout_session import PhotoCheckoutSession, PhotoCheckoutStatus
+from app.models.photo_checkout_group_session import PhotoCheckoutGroupSession, PhotoCheckoutGroupStatus
 from app.models.user import User
 from app.schemas.order import GuestOrderCreate, OrderCreate, OrderItemCreate
 from app.services.mercado_pago_payment_verify import get_mercado_pago_payment, verify_mercado_pago_payment_for_order
 from app.services.mercado_pago_settings_service import MercadoPagoSettingsService
 from app.services.order_service import OrderService
-from app.services.photo_purchase_pricing import build_order_items_and_total, items_to_json_string, order_items_from_json
+from app.services.photo_purchase_pricing import (
+    build_group_items_and_total,
+    build_order_items_and_total,
+    items_to_json_string,
+    order_items_from_json,
+)
 from app.services.stripe_payment_intent_verify import get_stripe_payment_intent, verify_stripe_payment_intent_for_order
 from app.services.stripe_settings_service import StripeSettingsService
 
@@ -51,6 +58,41 @@ def create_photo_checkout_session(
         items_json=items_to_json_string(_items),
         expected_total=total,
         status=PhotoCheckoutStatus.PENDING.value,
+    )
+    db.add(s)
+    db.flush()
+    return s
+
+
+def create_photo_checkout_group_session(
+    db: Session,
+    *,
+    items_raw: list[dict],
+    customer_email: str,
+    customer_name: str | None,
+    user_id: UUID | None,
+    assert_total: Decimal,
+) -> PhotoCheckoutGroupSession:
+    email_l = (customer_email or "").strip().lower()
+    if not email_l:
+        raise ValueError("Indique o email do pagador.")
+    by_album_items, total = build_group_items_and_total(db, items_raw)
+    if abs(total - assert_total) > Decimal("0.02"):
+        raise ValueError("O total enviado não bate com o carrinho. Atualize a página e tente de novo.")
+    if user_id:
+        u = db.query(User).filter(User.id == user_id).first()
+        if u and (u.email or "").strip().lower() != email_l:
+            raise ValueError("O email do pagador deve ser o da conta com sessão iniciada.")
+    # Guardamos o raw para reconstituir por álbum no fulfillment.
+    sid = uuid4()
+    s = PhotoCheckoutGroupSession(
+        id=sid,
+        customer_email=email_l,
+        customer_name=(customer_name or "").strip() or None,
+        user_id=user_id,
+        items_json=json.dumps(items_raw, ensure_ascii=False),
+        expected_total=total,
+        status=PhotoCheckoutGroupStatus.PENDING.value,
     )
     db.add(s)
     db.flush()
@@ -101,6 +143,63 @@ def _fulfill(
         log.error("Sessão %s desapareceu após criar pedido", session.id)
 
 
+def _fulfill_group(
+    db: Session,
+    session: PhotoCheckoutGroupSession,
+    payment_method: str,
+    mercadopago_payment_id: int | None,
+    stripe_intent: str | None,
+) -> list[UUID]:
+    """
+    Cria N pedidos (um por álbum). A verificação do gateway é feita 1x no total do grupo,
+    então os pedidos individuais são gravados como PAID sem repetir comprovativo (evita
+    colidir nos campos unique de payment_id).
+    """
+    raw_items = json.loads(session.items_json or "[]")
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ValueError("Carrinho vazio")
+
+    by_album_items, _ = build_group_items_and_total(db, raw_items)
+
+    created_ids: list[UUID] = []
+    svc = OrderService(db)
+    for aid, ois in by_album_items.items():
+        # OrderService aplica desconto progressivo baseado no album; `ois` já tem price por item,
+        # mas o total será recalculado no serviço, garantindo consistência.
+        if session.user_id:
+            o = OrderCreate(
+                album_id=aid,
+                items=ois,
+                payment_method=payment_method,  # type: ignore[arg-type]
+                mercado_pago_payment_id=None,
+                stripe_payment_intent_id=None,
+            )
+            order = svc.create_order_from_verified_payment_group(o, session.user_id)
+        else:
+            g = GuestOrderCreate(
+                album_id=aid,
+                customer_email=session.customer_email,
+                customer_name=session.customer_name,
+                items=ois,
+                payment_method=payment_method,  # type: ignore[arg-type]
+                mercado_pago_payment_id=None,
+                stripe_payment_intent_id=None,
+            )
+            order, _, _ = svc.create_guest_order_from_verified_payment_group(g)
+        created_ids.append(order.id)
+
+    s2 = db.query(PhotoCheckoutGroupSession).filter(PhotoCheckoutGroupSession.id == session.id).first()
+    if s2:
+        s2.status = PhotoCheckoutGroupStatus.FULFILLED.value
+        if mercadopago_payment_id is not None:
+            s2.mercado_pago_payment_id = str(mercadopago_payment_id)
+        if stripe_intent:
+            s2.stripe_payment_intent_id = stripe_intent
+        s2.order_ids_json = json.dumps([str(x) for x in created_ids], ensure_ascii=False)
+        db.add(s2)
+        db.commit()
+    return created_ids
+
 def try_fulfill_mercadopago_payment(
     db: Session,
     payment_id: int,
@@ -115,6 +214,47 @@ def try_fulfill_mercadopago_payment(
     except ValueError as e:
         log.warning("MP fulfill %s: GET payment falhou (token/ambiente errado?): %s", payment_id, e)
         return False
+
+    # Primeiro: sessão multi-álbum (1 pagamento → N pedidos)
+    gs = (
+        db.query(PhotoCheckoutGroupSession)
+        .filter(PhotoCheckoutGroupSession.mercado_pago_payment_id == str(payment_id))
+        .first()
+    )
+    if not gs:
+        extg = str((data or {}).get("external_reference", "") or "").strip()
+        if extg:
+            try:
+                gs = db.get(PhotoCheckoutGroupSession, UUID(extg))
+            except Exception:
+                gs = None
+    if gs is not None:
+        if gs.status == PhotoCheckoutGroupStatus.FULFILLED.value and (gs.order_ids_json or "").strip():
+            return True
+        stt = (data.get("status") or "").lower()
+        if stt not in ("approved", "authorized"):
+            return False
+        pmi = (data.get("payment_method_id") or "").lower()
+        is_pix = pmi == "pix"
+        try:
+            verify_mercado_pago_payment_for_order(
+                creds["access_token"],
+                payment_id,
+                gs.expected_total,
+                is_pix=is_pix,
+            )
+        except ValueError as e:
+            log.info("MP group webhook: ainda não dá para concluir: %s", e)
+            return False
+        # grava pid na sessão se ainda não tinha
+        if gs.mercado_pago_payment_id in (None, ""):
+            gs.mercado_pago_payment_id = str(payment_id)
+            db.add(gs)
+            db.commit()
+        m = "pix" if is_pix else "card"
+        _fulfill_group(db, gs, m, payment_id, None)
+        return True
+
     s = (
         db.query(PhotoCheckoutSession)
         .filter(PhotoCheckoutSession.mercado_pago_payment_id == str(payment_id))
@@ -183,6 +323,7 @@ def try_fulfill_stripe_payment_intent(
         return False
     meta = data.get("metadata") or {}
     sid_s = (meta.get("photo_checkout_session_id") or "").strip() if isinstance(meta, dict) else ""
+    gid_s = (meta.get("photo_checkout_group_session_id") or "").strip() if isinstance(meta, dict) else ""
     s: PhotoCheckoutSession | None
     s = (
         db.query(PhotoCheckoutSession)
@@ -194,6 +335,37 @@ def try_fulfill_stripe_payment_intent(
             s = db.get(PhotoCheckoutSession, UUID(sid_s))
         except Exception:
             s = None
+    gs: PhotoCheckoutGroupSession | None = None
+    if gid_s:
+        try:
+            gs = db.get(PhotoCheckoutGroupSession, UUID(gid_s))
+        except Exception:
+            gs = None
+    if gs is None:
+        gs = (
+            db.query(PhotoCheckoutGroupSession)
+            .filter(PhotoCheckoutGroupSession.stripe_payment_intent_id == payment_intent_id.strip())
+            .first()
+        )
+
+    if gs is not None:
+        if gs.status == PhotoCheckoutGroupStatus.FULFILLED.value and (gs.order_ids_json or "").strip():
+            return True
+        try:
+            verify_stripe_payment_intent_for_order(
+                creds["secret_key"],
+                payment_intent_id.strip(),
+                gs.expected_total,
+            )
+        except ValueError as e:
+            log.warning("Stripe group verify: %s", e)
+            return False
+        if not gs.stripe_payment_intent_id:
+            gs.stripe_payment_intent_id = payment_intent_id.strip()
+            db.add(gs)
+            db.commit()
+        _fulfill_group(db, gs, "card", None, payment_intent_id.strip())
+        return True
     if s is None:
         return False
     if s.status == PhotoCheckoutStatus.FULFILLED.value and s.order_id:

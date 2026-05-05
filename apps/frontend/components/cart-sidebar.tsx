@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { ShoppingCart, Trash2, CreditCard } from "lucide-react"
 import type { CartItem } from "@/lib/types"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
+import { useMemo } from "react"
 
 interface CartSidebarProps {
   isOpen: boolean
@@ -19,6 +20,25 @@ interface CartSidebarProps {
 
 export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }: CartSidebarProps) {
   const { subtotal, discount, total } = computeCartTotals(items)
+  const groups = useMemo(() => {
+    const byAlbum = new Map<
+      string,
+      { albumName: string; albumId: string; items: CartItem[]; subtotal: number }
+    >()
+    for (const it of items) {
+      const key = it.album.id
+      const g = byAlbum.get(key) ?? {
+        albumName: it.album.name,
+        albumId: it.album.id,
+        items: [],
+        subtotal: 0,
+      }
+      g.items.push(it)
+      g.subtotal += it.photo.price
+      byAlbum.set(key, g)
+    }
+    return Array.from(byAlbum.values())
+  }, [items])
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
@@ -45,38 +65,55 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
         ) : (
           <>
             <ScrollArea className="flex-1">
-              <div className="space-y-4 px-1 py-4 pr-2">
-                {items.map((item) => (
-                  <div
-                    key={item.photo.id}
-                    className="grid grid-cols-[64px_1fr_2.5rem] gap-3 rounded-lg border border-border bg-secondary/50 p-3"
-                  >
-                    <div className="relative col-span-1 h-16 w-16 overflow-hidden rounded-md">
-                      <Image
-                        src={item.photo.thumbnailUrl || "/placeholder.svg"}
-                        alt="Foto"
-                        fill
-                        className="object-cover"
-                        sizes="64px"
-                      />
-                    </div>
-                    <div className="col-span-1 min-w-0">
-                      <p className="text-sm font-medium line-clamp-1">{item.album.name}</p>
-                      <p className="truncate text-sm text-muted-foreground">Foto #{item.photo.id}</p>
-                      <p className="mt-1 font-medium text-brand">
-                        R$ {item.photo.price.toFixed(2)}
+              <div className="space-y-6 px-1 py-4 pr-2">
+                {groups.map((g) => (
+                  <div key={g.albumId} className="space-y-3">
+                    <div className="flex items-baseline justify-between gap-3 px-1">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{g.albumName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {g.items.length} foto{g.items.length !== 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-xs font-medium text-muted-foreground">
+                        Subtotal: R$ {g.subtotal.toFixed(2)}
                       </p>
                     </div>
-                    <div className="col-span-1 flex items-start justify-end">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => onRemoveItem(item.photo.id)}
-                        aria-label="Remover do carrinho"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+
+                    <div className="space-y-4">
+                      {g.items.map((item) => (
+                        <div
+                          key={item.photo.id}
+                          className="grid grid-cols-[64px_1fr_2.5rem] gap-3 rounded-lg border border-border bg-secondary/50 p-3"
+                        >
+                          <div className="relative col-span-1 h-16 w-16 overflow-hidden rounded-md">
+                            <Image
+                              src={item.photo.thumbnailUrl || "/placeholder.svg"}
+                              alt="Foto"
+                              fill
+                              className="object-cover"
+                              sizes="64px"
+                            />
+                          </div>
+                          <div className="col-span-1 min-w-0">
+                            <p className="truncate text-sm text-muted-foreground">
+                              Foto #{item.photo.id}
+                            </p>
+                            <p className="mt-1 font-medium text-brand">R$ {item.photo.price.toFixed(2)}</p>
+                          </div>
+                          <div className="col-span-1 flex items-start justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              onClick={() => onRemoveItem(item.photo.id)}
+                              aria-label="Remover do carrinho"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}

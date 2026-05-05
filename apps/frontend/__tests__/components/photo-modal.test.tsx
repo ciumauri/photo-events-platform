@@ -360,7 +360,7 @@ describe('PhotoModal Component', () => {
       />
     );
     fireEvent.click(screen.getByRole('button', { name: /partilhar foto ou link/i }));
-    expect(screen.getByRole('heading', { name: /^partilhar$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^compartilhar$/i })).toBeInTheDocument();
     const urlField = screen.getByRole('textbox', { name: /url para partilhar/i });
     expect(urlField).toHaveValue(shareUrl);
     const writeText = jest.fn().mockResolvedValue(undefined);
@@ -379,6 +379,6 @@ describe('PhotoModal Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /partilhar foto ou link/i }));
     const closeShareButtons = screen.getAllByRole('button', { name: /^fechar$/i });
     fireEvent.click(closeShareButtons[closeShareButtons.length - 1]);
-    expect(screen.queryByRole('heading', { name: /^partilhar$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^compartilhar$/i })).not.toBeInTheDocument();
   });
 });

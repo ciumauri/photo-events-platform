@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CreditCard, QrCode, Copy, Check, Loader2, AlertCircle, Clock } from "lucide-react"
 import {
   getPublicPaymentConfig,
@@ -17,6 +17,7 @@ import {
   type PublicCheckoutConfig,
   type MercadoPagoPixPaymentResult,
   type PhotoPurchaseDraftBody,
+  type PhotoPurchaseGroupDraftBody,
   type PhotoCheckoutSessionPollResult,
 } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
@@ -84,6 +85,10 @@ interface PaymentMethodsProps {
     albumId: string
     items: { photo_id: string; price: number }[]
   }
+  /** Carrinho multi-álbum: 1 pagamento, backend divide em N pedidos. */
+  photoPurchaseGroupDraft?: {
+    items: { album_id: string; photo_id: string; price: number }[]
+  }
   accessToken?: string | null
   onCheckoutSessionFulfilled?: (result: PhotoCheckoutSessionPollResult) => void
 }
@@ -99,6 +104,7 @@ export function PaymentMethods({
   onGuestEmailChange,
   onGuestNameChange,
   photoPurchaseDraft,
+  photoPurchaseGroupDraft,
   accessToken = null,
   onCheckoutSessionFulfilled,
 }: PaymentMethodsProps) {
@@ -254,7 +260,10 @@ export function PaymentMethods({
       return
     }
     let photoPurchase: PhotoPurchaseDraftBody | undefined
-    if (photoPurchaseDraft && photoPurchaseDraft.items.length > 0) {
+    let photoPurchaseGroup: PhotoPurchaseGroupDraftBody | undefined
+    if (photoPurchaseGroupDraft && photoPurchaseGroupDraft.items.length > 0) {
+      photoPurchaseGroup = { items: photoPurchaseGroupDraft.items }
+    } else if (photoPurchaseDraft && photoPurchaseDraft.items.length > 0) {
       photoPurchase = {
         album_id: photoPurchaseDraft.albumId,
         items: photoPurchaseDraft.items,
@@ -265,6 +274,7 @@ export function PaymentMethods({
       t: Number(total.toFixed(2)),
       a: photoPurchase?.album_id || null,
       i: photoPurchase?.items || [],
+      g: photoPurchaseGroup?.items || [],
       n: name,
       d: docDigits,
     })
@@ -288,6 +298,7 @@ export function PaymentMethods({
           email: effectivePayerEmail.toLowerCase(),
           total: Number(total.toFixed(2)),
           hasPhotoPurchase: !!photoPurchase,
+          hasPhotoPurchaseGroup: !!photoPurchaseGroup,
           payerName: name,
         })
       }
@@ -302,6 +313,14 @@ export function PaymentMethods({
             ? {
                 photo_purchase: {
                   ...photoPurchase,
+                  ...(name ? { customer_name: name } : {}),
+                },
+              }
+            : {}),
+          ...(photoPurchaseGroup
+            ? {
+                photo_purchase_group: {
+                  ...photoPurchaseGroup,
                   ...(name ? { customer_name: name } : {}),
                 },
               }
@@ -345,6 +364,7 @@ export function PaymentMethods({
     payerFullNameForPix,
     total,
     photoPurchaseDraft,
+    photoPurchaseGroupDraft,
     onCheckoutSessionFulfilled,
     accessToken,
     mpPixKey,
@@ -365,6 +385,17 @@ export function PaymentMethods({
     if (gn) b.customer_name = gn
     return b
   }, [photoPurchaseDraft, onCheckoutSessionFulfilled, guestName])
+
+  const stripePhotoPurchaseGroupBody = useMemo((): PhotoPurchaseGroupDraftBody | null => {
+    if (!photoPurchaseGroupDraft || !onCheckoutSessionFulfilled) return null
+    if (photoPurchaseGroupDraft.items.length === 0) return null
+    const b: PhotoPurchaseGroupDraftBody = {
+      items: photoPurchaseGroupDraft.items,
+    }
+    const gn = (guestName || "").trim()
+    if (gn) b.customer_name = gn
+    return b
+  }, [photoPurchaseGroupDraft, onCheckoutSessionFulfilled, guestName])
 
   const onStripeSessionReady = useCallback(
     (id: string | null) => {
@@ -402,6 +433,13 @@ export function PaymentMethods({
     }
     if (!mpPix?.payment_id) {
       toast.error("Gere o código PIX e pague no banco; depois use «Concluir pedido» aqui.")
+      return
+    }
+    if (onCheckoutSessionFulfilled) {
+      toast.info("Aguardando confirmação do pagamento", {
+        description: "Assim que o banco aprovar, a página atualiza automaticamente.",
+        duration: 6000,
+      })
       return
     }
     setIsProcessing(true)
@@ -457,7 +495,8 @@ export function PaymentMethods({
     )
   }
 
-  const showPaymentDetails = selectedMethod !== null
+  const tabsValue = (selectedMethod ??
+    (config?.pix.enabled ? "pix" : config?.card.enabled ? "card" : null)) as PaymentMethod | null
 
   const hasPixReceipt =
     !!mpPix &&
@@ -471,156 +510,68 @@ export function PaymentMethods({
       <Card className="min-w-0 border-border bg-card">
         <CardHeader className="min-w-0 space-y-2">
           <CardTitle className="text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
-            Forma de pagamento
+            Detalhes do pagamento
           </CardTitle>
           <CardDescription className="wrap-break-word">
-            O PIX vem selecionado por padrão; selecione a opção Cartão para mudar. O processamento fica a cargo de
-            cada gateway no painel (PIX e cartão podem ir a fornecedores diferentes).
+            Preencha os dados e finalize com PIX ou cartão. O email é usado pela plataforma e pelos gateways (Mercado Pago / Stripe).
           </CardDescription>
         </CardHeader>
-        <CardContent className="min-w-0">
-          {config.pix.enabled && config.card.enabled ? (
-            <RadioGroup
-              value={(selectedMethod ?? "pix") as PaymentMethod}
-              onValueChange={(v) => setSelectedMethod(v as PaymentMethod)}
-              className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
-            >
-              <div className="min-w-0">
-                <RadioGroupItem value="pix" id="pix" className="sr-only" />
-                <Label
-                  htmlFor="pix"
-                  className={cn(
-                    "relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 p-3 text-center transition-all sm:min-h-0 sm:justify-between sm:p-4",
-                    (selectedMethod ?? "pix") === "pix"
-                      ? "border-brand bg-brand/15 shadow-md ring-2 ring-brand/50 ring-offset-2 ring-offset-background"
-                      : "border-border bg-secondary/40 opacity-90 hover:border-muted-foreground/30 hover:bg-secondary",
-                  )}
-                >
-                  {(selectedMethod ?? "pix") === "pix" ? (
-                    <span
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-primary-foreground shadow-sm"
-                      aria-hidden
-                    >
-                      <Check className="h-4 w-4" strokeWidth={2.5} />
-                    </span>
-                  ) : null}
-                  <QrCode className="h-8 w-8 shrink-0 text-brand sm:mb-1" />
-                  <span className="font-semibold">PIX</span>
-                  <span className="line-clamp-2 wrap-break-word text-center text-xs text-muted-foreground">
-                    {config.pix.display_name}
-                  </span>
-                </Label>
+        <CardContent className="min-w-0 space-y-4">
+          {!isAuthenticated ? (
+            <div className="min-w-0 space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="checkout-guest-email">Email</Label>
+                <Input
+                  id="checkout-guest-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="seu@email.com"
+                  value={guestEmail}
+                  onChange={(e) => onGuestEmailChange?.(e.target.value)}
+                  className="bg-secondary"
+                />
               </div>
-              <div className="min-w-0">
-                <RadioGroupItem value="card" id="card" className="sr-only" />
-                <Label
-                  htmlFor="card"
-                  className={cn(
-                    "relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 p-3 text-center transition-all sm:min-h-0 sm:justify-between sm:p-4",
-                    (selectedMethod ?? "pix") === "card"
-                      ? "border-brand bg-brand/15 shadow-md ring-2 ring-brand/50 ring-offset-2 ring-offset-background"
-                      : "border-border bg-secondary/40 opacity-90 hover:border-muted-foreground/30 hover:bg-secondary",
-                  )}
-                >
-                  {(selectedMethod ?? "pix") === "card" ? (
-                    <span
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-primary-foreground shadow-sm"
-                      aria-hidden
-                    >
-                      <Check className="h-4 w-4" strokeWidth={2.5} />
-                    </span>
-                  ) : null}
-                  <CreditCard className="h-8 w-8 shrink-0 text-brand sm:mb-1" />
-                  <span className="font-semibold">Cartão</span>
-                  <span className="line-clamp-2 wrap-break-word text-center text-xs text-muted-foreground">
-                    {config.card.display_name}
-                  </span>
-                </Label>
+              <div className="space-y-2">
+                <Label htmlFor="checkout-guest-name">Nome completo</Label>
+                <Input
+                  id="checkout-guest-name"
+                  autoComplete="name"
+                  placeholder="Como no documento"
+                  value={guestName}
+                  onChange={(e) => onGuestNameChange?.(e.target.value)}
+                  className="bg-secondary"
+                />
               </div>
-            </RadioGroup>
-          ) : config.pix.enabled ? (
-            <div className="rounded-lg border border-border p-4 text-sm">
-              <p className="font-medium">PIX</p>
-              <p className="text-xs text-muted-foreground mt-1">Processado por {config.pix.display_name}</p>
             </div>
           ) : (
-            <div className="rounded-lg border border-border p-4 text-sm">
-              <p className="font-medium">Cartão</p>
-              <p className="text-xs text-muted-foreground mt-1">Processado por {config.card.display_name}</p>
-            </div>
+            <p className="wrap-break-word text-sm text-muted-foreground">
+              Conta: <span className="font-medium text-foreground">{authenticatedEmail || "—"}</span>
+            </p>
           )}
-        </CardContent>
-      </Card>
 
-      {showPaymentDetails ? (
-        <Card className="min-w-0 border-border bg-card">
-          <CardHeader className="min-w-0 space-y-2">
-            <CardTitle className="text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
-              Dados do pagamento
-            </CardTitle>
-            <CardDescription className="wrap-break-word">
-              Preencha uma vez para continuar. O email é usado pela plataforma e pelos gateways (Mercado Pago / Stripe).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="min-w-0 space-y-4">
-            {!isAuthenticated ? (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="checkout-guest-email">Email</Label>
-                  <Input
-                    id="checkout-guest-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="seu@email.com"
-                    value={guestEmail}
-                    onChange={(e) => onGuestEmailChange?.(e.target.value)}
-                    className="bg-secondary"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="checkout-guest-name">Nome completo</Label>
-                  <Input
-                    id="checkout-guest-name"
-                    autoComplete="name"
-                    placeholder="Como no documento"
-                    value={guestName}
-                    onChange={(e) => onGuestNameChange?.(e.target.value)}
-                    className="bg-secondary"
-                  />
-                </div>
-              </>
-            ) : (
-              <p className="wrap-break-word text-sm text-muted-foreground">
-                Conta:{" "}
-                <span className="font-medium text-foreground">{authenticatedEmail || "—"}</span>
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
+          <Separator />
 
-      {selectedMethod === "pix" && config.pix.enabled ? (
-        <Card className="min-w-0 border-border bg-card">
-          <CardHeader className="min-w-0 space-y-2">
-            <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
-              <QrCode className="h-5 w-5 shrink-0 text-brand" />
-              Pagamento via PIX
-            </CardTitle>
-            <CardDescription className="wrap-break-word">
-              {config.pix.provider === "mercado_pago" ? (
-                <>
-                  {isAuthenticated
-                    ? "Informe o nome como no documento e o CPF ou CNPJ (exigência Mercado Pago). Depois, gere o código PIX — o QR e o copia e cola aparecem no passo seguinte."
-                    : "Informe o CPF ou CNPJ do pagador (exigência Mercado Pago). O nome completo está no passo anterior. Depois, gere o código PIX."}
-                </>
-              ) : config.pix.provider === "stripe" ? (
-                <>PIX via Stripe no Brasil requer integração dedicada; neste fluxo use Mercado Pago no encaminhamento ou pague com cartão.</>
-              ) : (
-                <>Configure o PIX no painel admin.</>
-              )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="min-w-0 space-y-4">
+          <Tabs value={(tabsValue ?? "pix") as PaymentMethod} onValueChange={(v) => setSelectedMethod(v as PaymentMethod)}>
+            <TabsList className="w-full">
+              <TabsTrigger value="pix" className="flex-1" disabled={!config.pix.enabled}>
+                PIX
+              </TabsTrigger>
+              <TabsTrigger value="card" className="flex-1" disabled={!config.card.enabled}>
+                Cartão
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="pix" className="min-w-0 space-y-4">
+              <div className="text-sm text-muted-foreground">
+                {config.pix.provider === "mercado_pago"
+                  ? "Para PIX, o Mercado Pago exige CPF ou CNPJ do pagador."
+                  : config.pix.provider === "stripe"
+                    ? "PIX via Stripe no Brasil requer integração dedicada; neste fluxo use Mercado Pago no encaminhamento ou pague com cartão."
+                    : "Configure o PIX no painel admin."}
+              </div>
+
+              {tabsValue === "pix" && config.pix.enabled ? (
+                <div className="min-w-0 space-y-4">
             {config.pix.provider === "mercado_pago" ? (
               <>
                 {useMercadoPagoPix && !(mpPix?.payment_id && copyPixValue && !mpPixError && !mpPixLoading) ? (
@@ -642,12 +593,14 @@ export function PaymentMethods({
                       <Label htmlFor="pix-payer-doc">CPF ou CNPJ</Label>
                       <Input
                         id="pix-payer-doc"
+                        type="tel"
+                        name="payer-document"
                         value={pixPayerDoc}
                         onChange={(e) => setPixPayerDoc(maskCpfCnpjInput(e.target.value))}
                         placeholder="000.000.000-00"
                         className="bg-secondary font-mono"
-                        inputMode="numeric"
                         autoComplete="off"
+                        enterKeyHint="done"
                       />
                     </div>
                     <div className="flex items-start gap-2">
@@ -806,33 +759,32 @@ export function PaymentMethods({
                 )}
               </Button>
             </div>
-          </CardContent>
-        </Card>
-      ) : null}
+                </div>
+              ) : null}
+            </TabsContent>
 
-      {selectedMethod === "card" && config.card.enabled ? (
-        <Card className="min-w-0 border-border bg-card">
-          <CardHeader className="min-w-0 space-y-2">
-            <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl md:text-2xl">
-              <CreditCard className="h-5 w-5 shrink-0 text-brand" />
-              Cartão
-            </CardTitle>
-            <CardDescription className="wrap-break-word">
-              Pagamento seguro por {config.card.display_name}. Os dados do cartão são tratados apenas pelo gateway (Stripe
-              Elements ou Brick Mercado Pago), não pela Registraaê.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="min-w-0 space-y-4">
+            <TabsContent value="card" className="min-w-0 space-y-4">
+              <div className="text-sm text-muted-foreground">
+                Pagamento seguro por {config.card.display_name}. Os dados do cartão são tratados apenas pelo gateway (Stripe
+                Elements ou Brick Mercado Pago), não pela Registraaê.
+              </div>
+
+              {tabsValue === "card" && config.card.enabled ? (
+                <div className="min-w-0 space-y-4">
             {isValidEmail(effectivePayerEmail) ? (
               <div className="min-w-0 w-full max-w-full overflow-x-auto overscroll-x-contain">
                 {config.card.provider === "stripe" ? (
                   <StripeCardCheckout
                     total={total}
                     payerEmail={effectivePayerEmail}
-                    onPaymentComplete={({ stripePaymentIntentId }) =>
-                      void onPaymentComplete({ method: "card", stripePaymentIntentId })
-                    }
+                    onPaymentComplete={({ stripePaymentIntentId }) => {
+                      // Com sessão de checkout (photo_purchase/_group), o webhook conclui e o polling atualiza.
+                      if (!onCheckoutSessionFulfilled) {
+                        void onPaymentComplete({ method: "card", stripePaymentIntentId })
+                      }
+                    }}
                     photoPurchase={stripePhotoPurchaseBody}
+                    photoPurchaseGroup={stripePhotoPurchaseGroupBody}
                     accessToken={accessToken}
                     onCheckoutSessionReady={onCheckoutSessionFulfilled ? onStripeSessionReady : undefined}
                   />
@@ -855,12 +807,15 @@ export function PaymentMethods({
               <p className="wrap-break-word text-sm text-muted-foreground">
                 {isAuthenticated
                   ? "Não foi possível obter o email da conta. Inicie sessão novamente ou contacte o suporte."
-                  : "Preencha o email no passo «Dados do pagamento» para carregar o formulário de cartão."}
+                  : "Preencha o email acima para carregar o formulário de cartão."}
               </p>
             )}
-          </CardContent>
-        </Card>
-      ) : null}
+                </div>
+              ) : null}
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
 
       <Dialog open={pixQrModalOpen} onOpenChange={setPixQrModalOpen}>
         <DialogContent className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto border-border p-4 sm:max-w-lg sm:p-6">

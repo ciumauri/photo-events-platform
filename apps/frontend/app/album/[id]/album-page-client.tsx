@@ -1052,7 +1052,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         onRemoveItem={handleRemoveFromCart}
         onCheckout={() => {
           setCartOpen(false)
-          window.location.href = `/pagamento?items=${cart.map((i) => i.photo.id).join(",")}&album=${album?.id || ""}`
+          window.location.href = "/pagamento"
         }}
       />
 
