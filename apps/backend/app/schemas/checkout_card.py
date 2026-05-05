@@ -13,6 +13,8 @@ from app.schemas.photo_purchase_group_draft import PhotoPurchaseGroupDraft
 class StripePaymentIntentCreate(BaseModel):
     transaction_amount: Decimal = Field(gt=Decimal("0"), description="Valor em BRL")
     payer_email: EmailStr | None = None
+    """Opcional: hash do documento na sessão multi-álbum (alinhado ao PIX)."""
+    payer_document: str | None = Field(None, min_length=11, max_length=20)
     """Metadado no PaymentIntent (webhook Stripe) para concluir pedido automaticamente."""
     photo_purchase: Optional[PhotoPurchaseDraft] = None
     """Se enviado, cria sessão multi-álbum (metadata do PI) para concluir automaticamente."""

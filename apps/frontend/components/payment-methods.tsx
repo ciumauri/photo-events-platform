@@ -91,6 +91,13 @@ interface PaymentMethodsProps {
   }
   accessToken?: string | null
   onCheckoutSessionFulfilled?: (result: PhotoCheckoutSessionPollResult) => void
+  /** Sessão multi-álbum já gravada (rascunho ou retomada) — reutilizada no PIX para não duplicar cobrança. */
+  reuseCheckoutGroupSessionId?: string | null
+  /**
+   * Chamado com debounce quando email, nome e CPF/CNPJ são válidos e há carrinho multi-álbum
+   * (grava rascunho no servidor para «Minhas Fotos»).
+   */
+  onRetentionMetaChange?: (meta: { email: string; name: string; documentDigits: string } | null) => void
 }
 
 export function PaymentMethods({
@@ -107,6 +114,8 @@ export function PaymentMethods({
   photoPurchaseGroupDraft,
   accessToken = null,
   onCheckoutSessionFulfilled,
+  reuseCheckoutGroupSessionId = null,
+  onRetentionMetaChange,
 }: PaymentMethodsProps) {
   const debugCheckout = useMemo(() => {
     try {
@@ -215,7 +224,9 @@ export function PaymentMethods({
               : await pollPhotoCheckoutSessionByMercadoPagoPayment(target.paymentId)
           if (debugCheckout) console.debug("[checkout] poll result", p)
           if (cancelled || alreadyDone) return
-          if (p.status === "FULFILLED" && p.order_id) {
+          const fulfilled =
+            p.status === "FULFILLED" && Boolean(p.order_id || (p.order_ids && p.order_ids.length > 0))
+          if (fulfilled) {
             alreadyDone = true
             if (debugCheckout) console.debug("[checkout] poll fulfilled", { target, order_id: p.order_id })
             onCheckoutSessionFulfilled(p)
@@ -243,6 +254,40 @@ export function PaymentMethods({
     total > 0
 
   const payerFullNameForPix = isAuthenticated ? pixPayerName.trim() : (guestName || "").trim()
+
+  useEffect(() => {
+    if (!onRetentionMetaChange) return
+    if (!photoPurchaseGroupDraft?.items?.length) {
+      onRetentionMetaChange(null)
+      return
+    }
+    const docDigits = onlyDigits(pixPayerDoc)
+    const name = payerFullNameForPix
+    if (!isValidEmail(effectivePayerEmail) || !isValidCpfOrCnpjDigits(docDigits) || name.length < 2) {
+      onRetentionMetaChange(null)
+      return
+    }
+    const t = window.setTimeout(() => {
+      onRetentionMetaChange({
+        email: effectivePayerEmail.trim(),
+        name: name.trim(),
+        documentDigits: docDigits,
+      })
+    }, 1400)
+    return () => window.clearTimeout(t)
+  }, [
+    effectivePayerEmail,
+    payerFullNameForPix,
+    pixPayerDoc,
+    photoPurchaseGroupDraft,
+    onRetentionMetaChange,
+  ])
+
+  const stripePayerDocument = useMemo(() => {
+    const d = onlyDigits(pixPayerDoc)
+    if (isValidCpfOrCnpjDigits(d)) return d
+    return undefined
+  }, [pixPayerDoc])
 
   const requestMercadoPagoPix = useCallback(async () => {
     if (!useMercadoPagoPix || !isValidEmail(effectivePayerEmail)) {
@@ -277,6 +322,7 @@ export function PaymentMethods({
       g: photoPurchaseGroup?.items || [],
       n: name,
       d: docDigits,
+      r: reuseCheckoutGroupSessionId || null,
     })
     if (mpPixKey && mpPixKey === key && mpPix?.payment_id) {
       if (onCheckoutSessionFulfilled) {
@@ -325,6 +371,9 @@ export function PaymentMethods({
                 },
               }
             : {}),
+          ...(reuseCheckoutGroupSessionId && photoPurchaseGroup
+            ? { reuse_group_session_id: reuseCheckoutGroupSessionId }
+            : {}),
         },
         accessToken,
       )
@@ -372,6 +421,7 @@ export function PaymentMethods({
     mpPix?.checkout_session_id,
     debugCheckout,
     pixPayerDoc,
+    reuseCheckoutGroupSessionId,
   ])
 
   const stripePhotoPurchaseBody = useMemo((): PhotoPurchaseDraftBody | null => {
@@ -777,6 +827,7 @@ export function PaymentMethods({
                   <StripeCardCheckout
                     total={total}
                     payerEmail={effectivePayerEmail}
+                    payerDocument={stripePayerDocument}
                     onPaymentComplete={({ stripePaymentIntentId }) => {
                       // Com sessão de checkout (photo_purchase/_group), o webhook conclui e o polling atualiza.
                       if (!onCheckoutSessionFulfilled) {

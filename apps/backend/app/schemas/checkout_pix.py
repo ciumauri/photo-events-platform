@@ -25,10 +25,12 @@ class MercadoPagoPixPaymentCreate(BaseModel):
         description="CPF ou CNPJ válido (dígitos verificadores), com ou sem máscara.",
     )
     description: str | None = Field(None, max_length=240)
-    """Se enviado, cria session para webhook: external_reference = id da session."""
+    # Se enviado, cria session para webhook: external_reference = id da session.
     photo_purchase: Optional[PhotoPurchaseDraft] = None
-    """Se enviado, cria sessão multi-álbum: external_reference = id da sessão."""
+    # Se enviado, cria sessão multi-álbum: external_reference = id da sessão.
     photo_purchase_group: Optional[PhotoPurchaseGroupDraft] = None
+    # Reutiliza sessão de grupo existente (evita duplicar PIX ao retomar do checkout).
+    reuse_group_session_id: Optional[UUID] = None
 
     @field_validator("payer_full_name")
     @classmethod

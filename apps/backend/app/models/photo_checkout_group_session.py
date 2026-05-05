@@ -19,6 +19,7 @@ def _use_sqlite():
 class PhotoCheckoutGroupStatus(str, Enum):
     PENDING = "PENDING"
     FULFILLED = "FULFILLED"
+    CANCELED = "CANCELED"
 
 
 class PhotoCheckoutGroupSession(Base):
@@ -31,6 +32,8 @@ class PhotoCheckoutGroupSession(Base):
     )
     customer_email = Column(String(256), nullable=False)
     customer_name = Column(String(200), nullable=True)
+    payer_document_hash = Column(String(64), nullable=True, index=True)
+    payer_document_last4 = Column(String(4), nullable=True)
     user_id = Column(
         PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
         ForeignKey("users.id"),

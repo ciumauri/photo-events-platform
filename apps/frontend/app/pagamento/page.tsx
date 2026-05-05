@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react"
+import { isValidCpfOrCnpjDigits } from "@/lib/br-documents"
 import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
@@ -22,9 +23,15 @@ import {
 } from "@/lib/api"
 import { getAccessToken, persistAuthSessionFromGuestCheckout } from "@/lib/api/auth"
 import type { PhotoCheckoutSessionPollResult } from "@/lib/api/checkout"
+import {
+  getStoredCheckoutIdentityToken,
+  resumeGroupCheckoutSession,
+  storeCheckoutIdentityToken,
+  upsertGroupCheckoutDraft,
+} from "@/lib/api/checkout"
 import { getSiteUrl } from "@/lib/site-url"
 import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
-import type { Photo, Album } from "@/lib/types"
+import type { Photo, Album, CartItem } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
@@ -36,7 +43,7 @@ function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { user, refreshUser } = useAuth()
-  const { cart, clearCart, removeFromCart, removeManyFromCart } = useCart()
+  const { cart, removeFromCart, removeManyFromCart, replaceCart } = useCart()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [cartItems, setCartItems] = useState<{ photo: Photo; album: Album }[]>([])
@@ -47,17 +54,79 @@ function PaymentContent() {
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
   const paymentSuccessToastShownRef = useRef(false)
+  const [reuseCheckoutGroupSessionId, setReuseCheckoutGroupSessionId] = useState<string | null>(null)
 
   const cartItemsFromCart = useMemo(
     () => cart.map((i) => ({ photo: i.photo, album: i.album })),
     [cart],
   )
 
+  const resumeId = searchParams.get("resume")
+
+  useEffect(() => {
+    if (!resumeId) return
+    let cancelled = false
+    void (async () => {
+      setIsLoading(true)
+      try {
+        const token = getStoredCheckoutIdentityToken()
+        const data = await resumeGroupCheckoutSession(resumeId, getAccessToken(), token)
+        if (cancelled) return
+        if (data.status === "CANCELED") {
+          toast.error("Esta compra foi cancelada.")
+          router.replace("/pagamento")
+          return
+        }
+        const albumIds = [...new Set(data.items.map((i) => i.album_id))]
+        const cartBuilt: CartItem[] = []
+        for (const aid of albumIds) {
+          const album = await fetchAlbumById(aid)
+          if (!album) continue
+          const photos = await fetchPhotosByAlbumId(aid, album.pricePerPhoto)
+          for (const it of data.items.filter((x) => x.album_id === aid)) {
+            const photo = photos.find((p) => p.id === it.photo_id)
+            if (photo) {
+              cartBuilt.push({
+                photo: { ...photo, price: Number(it.price) },
+                album,
+              })
+            }
+          }
+        }
+        if (cartBuilt.length === 0) {
+          toast.error("Não foi possível carregar as fotos desta compra.")
+          router.replace("/pagamento")
+          return
+        }
+        replaceCart(cartBuilt)
+        setCustomerEmail(data.customer_email)
+        setCustomerName(data.customer_name || "")
+        setReuseCheckoutGroupSessionId(data.id)
+        router.replace("/pagamento", { scroll: false })
+      } catch (err) {
+        if (!cancelled) {
+          toast.error("Não foi possível retomar a compra", {
+            description: err instanceof Error ? err.message : "Tente novamente.",
+          })
+          router.replace("/pagamento")
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [resumeId, router, replaceCart])
+
   useEffect(() => {
     // Fonte de verdade: carrinho (persistido no localStorage). O query param é só fallback legado.
     if (cartItemsFromCart.length > 0) {
       setCartItems(cartItemsFromCart)
       setIsLoading(false)
+      return
+    }
+    if (searchParams.get("resume")) {
       return
     }
     // Fallback legado: URL com items/album (ex.: links antigos)
@@ -111,6 +180,33 @@ function PaymentContent() {
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
+  const cartGroupsByAlbum = useMemo(() => {
+    const byAlbum = new Map<
+      string,
+      {
+        albumId: string
+        albumName: string
+        photographerName: string
+        items: { photo: Photo; album: Album }[]
+        subtotal: number
+      }
+    >()
+    for (const it of cartItems) {
+      const key = it.album.id
+      const g = byAlbum.get(key) ?? {
+        albumId: it.album.id,
+        albumName: it.album.name,
+        photographerName: it.album.photographerName || "",
+        items: [],
+        subtotal: 0,
+      }
+      g.items.push(it)
+      g.subtotal += it.photo.price
+      byAlbum.set(key, g)
+    }
+    return Array.from(byAlbum.values())
+  }, [cartItems])
+
   const photoPurchaseForCheckout = useMemo(() => {
     const items = cartItems.map((item) => ({
       album_id: item.album.id,
@@ -120,6 +216,35 @@ function PaymentContent() {
     if (items.length === 0) return undefined
     return { items }
   }, [cartItems])
+
+  const handleRetentionMetaChange = useCallback(
+    (meta: { email: string; name: string; documentDigits: string } | null) => {
+      if (!meta || !photoPurchaseForCheckout?.items.length) return
+      if (!isValidCpfOrCnpjDigits(meta.documentDigits)) return
+      void (async () => {
+        try {
+          const res = await upsertGroupCheckoutDraft(
+            {
+              payer_email: meta.email,
+              payer_document: meta.documentDigits,
+              customer_name: meta.name,
+              transaction_amount: total,
+              photo_purchase_group: {
+                items: photoPurchaseForCheckout.items,
+                customer_name: meta.name,
+              },
+            },
+            getAccessToken(),
+          )
+          storeCheckoutIdentityToken(res.identity_token)
+          setReuseCheckoutGroupSessionId(res.checkout_group_session_id)
+        } catch {
+          /* retenção best-effort */
+        }
+      })()
+    },
+    [photoPurchaseForCheckout, total],
+  )
 
   const handleCheckoutSessionFulfilled = useCallback(
     async (p: PhotoCheckoutSessionPollResult) => {
@@ -515,6 +640,8 @@ function PaymentContent() {
               photoPurchaseGroupDraft={photoPurchaseForCheckout}
               accessToken={getAccessToken()}
               onCheckoutSessionFulfilled={handleCheckoutSessionFulfilled}
+              reuseCheckoutGroupSessionId={reuseCheckoutGroupSessionId}
+              onRetentionMetaChange={handleRetentionMetaChange}
             />
           </div>
 
@@ -525,43 +652,63 @@ function PaymentContent() {
                 <CardTitle>Resumo do Pedido</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {cartItems.map((item) => (
-                  <div
-                    key={item.photo.id}
-                    className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap"
-                  >
-                    <div
-                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md"
-                      onContextMenu={(e) => e.preventDefault()}
-                    >
-                      <Image
-                        src={item.photo.thumbnailUrl || "/placeholder.svg"}
-                        alt="Foto"
-                        fill
-                        className="object-cover"
-                        sizes="64px"
-                        onContextMenu={(e) => e.preventDefault()}
-                        draggable={false}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
-                      <p className="wrap-break-word text-sm font-medium line-clamp-2">{item.album.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
-                      <p className="whitespace-nowrap text-sm font-medium">
-                        R$ {item.photo.price.toFixed(2)}
+                {cartGroupsByAlbum.map((g) => (
+                  <div key={g.albumId} className="space-y-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{g.albumName}</p>
+                        {g.photographerName ? (
+                          <p className="truncate text-xs text-muted-foreground">por {g.photographerName}</p>
+                        ) : null}
+                        <p className="text-xs text-muted-foreground">
+                          {g.items.length} foto{g.items.length !== 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-xs font-medium text-muted-foreground">
+                        Subtotal: R$ {g.subtotal.toFixed(2)}
                       </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleRemoveItem(item.photo.id)}
-                        aria-label="Excluir foto do pedido"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                    </div>
+
+                    <div className="space-y-4">
+                      {g.items.map((item) => (
+                        <div
+                          key={item.photo.id}
+                          className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap"
+                        >
+                          <div
+                            className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md"
+                            onContextMenu={(e) => e.preventDefault()}
+                          >
+                            <Image
+                              src={item.photo.thumbnailUrl || "/placeholder.svg"}
+                              alt="Foto"
+                              fill
+                              className="object-cover"
+                              sizes="64px"
+                              onContextMenu={(e) => e.preventDefault()}
+                              draggable={false}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">
+                            <p className="truncate text-xs text-muted-foreground">Foto #{item.photo.id}</p>
+                          </div>
+                          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+                            <p className="whitespace-nowrap text-sm font-medium">
+                              R$ {item.photo.price.toFixed(2)}
+                            </p>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                              onClick={() => handleRemoveItem(item.photo.id)}
+                              aria-label="Excluir foto do pedido"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}

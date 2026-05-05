@@ -62,6 +62,8 @@ export async function createMercadoPagoPixPayment(
     description?: string
     photo_purchase?: PhotoPurchaseDraftBody
     photo_purchase_group?: PhotoPurchaseGroupDraftBody
+    /** Evita duplicar sessão ao retomar compra (Minhas Fotos / rascunho). */
+    reuse_group_session_id?: string
   },
   accessToken?: string | null,
 ): Promise<MercadoPagoPixPaymentResult> {
@@ -76,6 +78,7 @@ export async function createMercadoPagoPixPayment(
       ...(body.description ? { description: body.description } : {}),
       ...(body.photo_purchase ? { photo_purchase: body.photo_purchase } : {}),
       ...(body.photo_purchase_group ? { photo_purchase_group: body.photo_purchase_group } : {}),
+      ...(body.reuse_group_session_id ? { reuse_group_session_id: body.reuse_group_session_id } : {}),
     }),
   })
   if (!res.ok) {
@@ -103,6 +106,7 @@ export async function createStripePaymentIntent(
   body: {
     transaction_amount: number
     payer_email?: string
+    payer_document?: string
     photo_purchase?: PhotoPurchaseDraftBody
     photo_purchase_group?: PhotoPurchaseGroupDraftBody
   },
@@ -114,6 +118,7 @@ export async function createStripePaymentIntent(
     body: JSON.stringify({
       transaction_amount: body.transaction_amount,
       ...(body.payer_email ? { payer_email: body.payer_email } : {}),
+      ...(body.payer_document ? { payer_document: body.payer_document } : {}),
       ...(body.photo_purchase ? { photo_purchase: body.photo_purchase } : {}),
       ...(body.photo_purchase_group ? { photo_purchase_group: body.photo_purchase_group } : {}),
     }),
@@ -231,4 +236,194 @@ export async function pollPhotoCheckoutSessionByMercadoPagoPayment(
     throw new Error(msg)
   }
   return res.json() as Promise<PhotoCheckoutSessionPollResult>
+}
+
+export const CHECKOUT_IDENTITY_STORAGE_KEY = "registraae_checkout_identity"
+
+export function getStoredCheckoutIdentityToken(): string | null {
+  if (typeof window === "undefined") return null
+  try {
+    return localStorage.getItem(CHECKOUT_IDENTITY_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function storeCheckoutIdentityToken(token: string): void {
+  if (typeof window === "undefined") return
+  try {
+    localStorage.setItem(CHECKOUT_IDENTITY_STORAGE_KEY, token)
+  } catch {
+    /* ignore */
+  }
+}
+
+export type GroupCheckoutDraftUpsertBody = {
+  payer_email: string
+  payer_document: string
+  customer_name?: string
+  transaction_amount: number
+  photo_purchase_group: PhotoPurchaseGroupDraftBody
+}
+
+export type GroupCheckoutDraftUpsertResult = {
+  checkout_group_session_id: string
+  identity_token: string
+  expected_total: string
+}
+
+export async function upsertGroupCheckoutDraft(
+  body: GroupCheckoutDraftUpsertBody,
+  accessToken?: string | null,
+): Promise<GroupCheckoutDraftUpsertResult> {
+  const res = await fetch(`${API_BASE_URL}/api/checkout/group-draft`, {
+    method: "POST",
+    headers: buildAuthHeaders(accessToken ?? null),
+    body: JSON.stringify({
+      payer_email: body.payer_email,
+      payer_document: body.payer_document,
+      transaction_amount: body.transaction_amount,
+      ...(body.customer_name ? { customer_name: body.customer_name } : {}),
+      photo_purchase_group: body.photo_purchase_group,
+    }),
+  })
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = (await res.json()) as { detail?: string | string[] }
+      const d = j.detail
+      msg = Array.isArray(d) ? d.join(", ") : d || msg
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+  return res.json() as Promise<GroupCheckoutDraftUpsertResult>
+}
+
+export type GroupSessionListItem = {
+  id: string
+  status: string
+  expected_total: string
+  created_at: string
+  item_count: number
+  album_ids: string[]
+  has_open_payment: boolean
+  customer_email: string
+  customer_name?: string | null
+}
+
+function buildCheckoutSessionHeaders(accessToken: string | null, identityToken: string | null): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json" }
+  if (accessToken) h.Authorization = `Bearer ${accessToken}`
+  if (identityToken) h["X-Checkout-Identity"] = identityToken
+  return h
+}
+
+export async function fetchMyGroupSessions(
+  accessToken: string | null,
+  identityToken: string | null,
+): Promise<GroupSessionListItem[]> {
+  if (!accessToken && !identityToken) {
+    throw new Error("É necessário sessão ou identidade de checkout.")
+  }
+  const res = await fetch(`${API_BASE_URL}/api/checkout/my-group-sessions`, {
+    method: "GET",
+    headers: buildCheckoutSessionHeaders(accessToken, identityToken),
+    cache: "no-store",
+  })
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = (await res.json()) as { detail?: string }
+      if (j.detail) msg = typeof j.detail === "string" ? j.detail : msg
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+  return res.json() as Promise<GroupSessionListItem[]>
+}
+
+export type GroupSessionResumeResult = {
+  id: string
+  status: string
+  customer_email: string
+  customer_name?: string | null
+  expected_total: string
+  items: { album_id: string; photo_id: string; price: number }[]
+  mercado_pago_payment_id?: string | null
+  stripe_payment_intent_id?: string | null
+}
+
+export async function resumeGroupCheckoutSession(
+  sessionId: string,
+  accessToken: string | null,
+  identityToken: string | null,
+): Promise<GroupSessionResumeResult> {
+  if (!accessToken && !identityToken) {
+    throw new Error("É necessário sessão ou identidade de checkout.")
+  }
+  const res = await fetch(`${API_BASE_URL}/api/checkout/group-sessions/${encodeURIComponent(sessionId)}/resume`, {
+    method: "GET",
+    headers: buildCheckoutSessionHeaders(accessToken, identityToken),
+    cache: "no-store",
+  })
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = (await res.json()) as { detail?: string }
+      if (j.detail) msg = typeof j.detail === "string" ? j.detail : msg
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+  return res.json() as Promise<GroupSessionResumeResult>
+}
+
+export async function cancelGroupCheckoutSession(
+  sessionId: string,
+  accessToken: string | null,
+  identityToken: string | null,
+): Promise<void> {
+  if (!accessToken && !identityToken) {
+    throw new Error("É necessário sessão ou identidade de checkout.")
+  }
+  const res = await fetch(`${API_BASE_URL}/api/checkout/group-sessions/${encodeURIComponent(sessionId)}/cancel`, {
+    method: "POST",
+    headers: buildCheckoutSessionHeaders(accessToken, identityToken),
+  })
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = (await res.json()) as { detail?: string }
+      if (j.detail) msg = typeof j.detail === "string" ? j.detail : msg
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+}
+
+export async function createCheckoutIdentityTokenApi(body: {
+  email: string
+  payer_document: string
+}): Promise<{ identity_token: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/checkout/identity-token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = (await res.json()) as { detail?: string }
+      if (j.detail) msg = typeof j.detail === "string" ? j.detail : msg
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+  return res.json() as Promise<{ identity_token: string }>
 }

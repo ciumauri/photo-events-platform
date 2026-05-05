@@ -27,6 +27,8 @@ def upgrade() -> None:
         sa.Column("id", uu, primary_key=True, nullable=False),
         sa.Column("customer_email", sa.String(256), nullable=False),
         sa.Column("customer_name", sa.String(200), nullable=True),
+        sa.Column("payer_document_hash", sa.String(64), nullable=True),
+        sa.Column("payer_document_last4", sa.String(4), nullable=True),
         sa.Column("user_id", uu, sa.ForeignKey("users.id"), nullable=True),
         sa.Column("items_json", sa.Text(), nullable=False),
         sa.Column("expected_total", sa.Numeric(10, 2), nullable=False),
@@ -42,9 +44,13 @@ def upgrade() -> None:
     op.create_index(
         "ix_pcgs_stripe_pi", "photo_checkout_group_sessions", ["stripe_payment_intent_id"], unique=True
     )
+    op.create_index(
+        "ix_pcgs_doc_hash", "photo_checkout_group_sessions", ["payer_document_hash"], unique=False
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("ix_pcgs_doc_hash", table_name="photo_checkout_group_sessions")
     op.drop_index("ix_pcgs_stripe_pi", table_name="photo_checkout_group_sessions")
     op.drop_index("ix_pcgs_mercadopago_pid", table_name="photo_checkout_group_sessions")
     op.drop_table("photo_checkout_group_sessions")
