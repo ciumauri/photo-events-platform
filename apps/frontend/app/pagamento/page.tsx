@@ -36,11 +36,11 @@ function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { user, refreshUser } = useAuth()
-  const { cart, clearCart, removeFromCart } = useCart()
+  const { cart, clearCart, removeFromCart, removeManyFromCart } = useCart()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [cartItems, setCartItems] = useState<{ photo: Photo; album: Album }[]>([])
-  const multiAlbumToastShownRef = useRef(false)
+  // Multi-álbum: o pagamento é 1x, e o backend divide em N pedidos.
   const [customerEmail, setCustomerEmail] = useState("")
   const [customerName, setCustomerName] = useState("")
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
@@ -48,58 +48,40 @@ function PaymentContent() {
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
   const paymentSuccessToastShownRef = useRef(false)
 
+  const cartItemsFromCart = useMemo(
+    () => cart.map((i) => ({ photo: i.photo, album: i.album })),
+    [cart],
+  )
+
   useEffect(() => {
-    async function loadCartItems() {
-      // Fonte de verdade: carrinho (persistido no localStorage). O query param é só fallback legado.
-      if (cart.length > 0) {
-        const albums = Array.from(new Set(cart.map((i) => i.album.id)))
-        if (albums.length > 1 && !multiAlbumToastShownRef.current) {
-          multiAlbumToastShownRef.current = true
-          toast.info("Carrinho com vários álbuns", {
-            description: "O checkout finaliza um álbum por vez. Remova os itens de outros álbuns para continuar.",
-            duration: 9000,
-          })
-        }
-        const albumId = albums[0]
-        const items = cart
-          .filter((i) => i.album.id === albumId)
-          .map((i) => ({ photo: i.photo, album: i.album }))
-        setCartItems(items)
-        setIsLoading(false)
-        return
-      }
-
+    // Fonte de verdade: carrinho (persistido no localStorage). O query param é só fallback legado.
+    if (cartItemsFromCart.length > 0) {
+      setCartItems(cartItemsFromCart)
+      setIsLoading(false)
+      return
+    }
+    // Fallback legado: URL com items/album (ex.: links antigos)
+    void (async () => {
       const itemIds = searchParams.get("items")?.split(",").filter(Boolean) || []
-      const albumId = searchParams.get("album") || searchParams.get("event") // Compatibilidade com URLs antigas
-
+      const albumId = searchParams.get("album") || searchParams.get("event")
       if (itemIds.length === 0) {
         router.push("/")
         return
       }
-
       try {
-        // Buscar álbum
         const album = albumId ? await fetchAlbumById(albumId) : null
         if (!album) {
           router.push("/")
           return
         }
-
-        // Buscar fotos com o preço do álbum
         const photos = await fetchPhotosByAlbumId(albumId || "", album.pricePerPhoto)
         const items = itemIds
           .map((id) => {
             const photo = photos.find((p) => p.id === id)
-            if (photo && album) {
-              return { photo, album }
-            }
-            return null
+            return photo ? { photo, album } : null
           })
           .filter(Boolean) as { photo: Photo; album: Album }[]
-
         setCartItems(items)
-
-        // Restaurar ecrã "Pagamento confirmado" após F5 (token já pode existir antes do `user` hidratar)
         try {
           const raw = typeof window !== "undefined" ? sessionStorage.getItem(PAGAMENTO_OK_KEY) : null
           if (raw && albumId) {
@@ -124,45 +106,40 @@ function PaymentContent() {
       } finally {
         setIsLoading(false)
       }
-    }
-
-    void loadCartItems()
-  }, [searchParams, router, cart])
+    })()
+  }, [cartItemsFromCart, searchParams, router])
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
   const photoPurchaseForCheckout = useMemo(() => {
-    const albumId = cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")
-    if (!albumId || cartItems.length === 0) return undefined
-    return {
-      albumId,
-      items: cartItems.map((item) => ({ photo_id: item.photo.id, price: item.photo.price })),
-    }
-  }, [searchParams, cartItems])
+    const items = cartItems.map((item) => ({
+      album_id: item.album.id,
+      photo_id: item.photo.id,
+      price: item.photo.price,
+    }))
+    if (items.length === 0) return undefined
+    return { items }
+  }, [cartItems])
 
   const handleCheckoutSessionFulfilled = useCallback(
     async (p: PhotoCheckoutSessionPollResult) => {
       if (paymentComplete) return
-      if (p.status !== "FULFILLED" || !p.order_id) return
+      if (p.status !== "FULFILLED" || (!p.order_id && (!p.order_ids || p.order_ids.length === 0))) return
       if (p.error) {
         toast.error("Não foi possível concluir a sessão automaticamente", {
           description: p.error,
         })
         return
       }
+      const paidPhotoIds = cartItems.map((i) => i.photo.id)
       if (user) {
-        clearCart({ silent: true })
-        setPaymentComplete(true)
+        removeManyFromCart(paidPhotoIds)
+        if (cart.length - paidPhotoIds.length <= 0) setPaymentComplete(true)
         try {
-          const albumId = searchParams.get("album") || searchParams.get("event")
-          if (albumId) {
-            const photoIds = cartItems.map((i) => i.photo.id).sort()
-            if (typeof window !== "undefined") {
-              sessionStorage.setItem(
-                PAGAMENTO_OK_KEY,
-                JSON.stringify({ albumId, photoIds, at: Date.now() }),
-              )
-            }
+          const albumId = (cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")) ?? ""
+          const photoIds = paidPhotoIds.slice().sort()
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(PAGAMENTO_OK_KEY, JSON.stringify({ albumId, photoIds, at: Date.now() }))
           }
         } catch {
           /* ignore */
@@ -176,18 +153,13 @@ function PaymentContent() {
           user: p.user,
         })
         await refreshUser()
-        clearCart({ silent: true })
-        setPaymentComplete(true)
+        removeManyFromCart(paidPhotoIds)
+        if (cart.length - paidPhotoIds.length <= 0) setPaymentComplete(true)
         try {
-          const albumId = searchParams.get("album") || searchParams.get("event")
-          if (albumId) {
-            const photoIds = cartItems.map((i) => i.photo.id).sort()
-            if (typeof window !== "undefined") {
-              sessionStorage.setItem(
-                PAGAMENTO_OK_KEY,
-                JSON.stringify({ albumId, photoIds, at: Date.now() }),
-              )
-            }
+          const albumId = (cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")) ?? ""
+          const photoIds = paidPhotoIds.slice().sort()
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(PAGAMENTO_OK_KEY, JSON.stringify({ albumId, photoIds, at: Date.now() }))
           }
         } catch {
           /* ignore */
@@ -196,7 +168,7 @@ function PaymentContent() {
       }
       toast.error("Conclusão do pedido incompleta. Use «Concluir pedido» se já pagou.", { duration: 8000 })
     },
-    [paymentComplete, user, cartItems, searchParams, clearCart, refreshUser],
+    [paymentComplete, user, cartItems, searchParams, refreshUser, removeManyFromCart, cart.length],
   )
 
   const handleRemoveItem = (photoId: string) => {
@@ -223,11 +195,7 @@ function PaymentContent() {
       return
     }
 
-    const albumId = searchParams.get("album") || searchParams.get("event") // Compatibilidade com URLs antigas
-    if (!albumId) {
-      toast.error("Álbum não encontrado")
-      return
-    }
+    const albumId = cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")
 
     setIsProcessingPayment(true)
 
@@ -251,7 +219,7 @@ function PaymentContent() {
       if (user) {
         // Usuário autenticado
         await createOrder({
-          album_id: albumId,
+          album_id: albumId!,
           items,
           payment_method: pay.method,
           ...gatewayProof,
@@ -265,7 +233,7 @@ function PaymentContent() {
         }
 
         const guestRes = await createGuestOrder({
-          album_id: albumId,
+          album_id: albumId!,
           customer_email: customerEmail,
           customer_name: customerName || undefined,
           items,
@@ -277,14 +245,15 @@ function PaymentContent() {
         await refreshUser()
       }
 
-      clearCart({ silent: true })
-      setPaymentComplete(true)
+      const paidPhotoIds = cartItems.map((i) => i.photo.id)
+      removeManyFromCart(paidPhotoIds)
+      if (cart.length - paidPhotoIds.length <= 0) setPaymentComplete(true)
       try {
-        const photoIds = cartItems.map((i) => i.photo.id).sort()
+        const photoIds = paidPhotoIds.slice().sort()
         if (typeof window !== "undefined") {
           sessionStorage.setItem(
             PAGAMENTO_OK_KEY,
-            JSON.stringify({ albumId, photoIds, at: Date.now() }),
+            JSON.stringify({ albumId: albumId || "", photoIds, at: Date.now() }),
           )
         }
       } catch {
@@ -543,7 +512,7 @@ function PaymentContent() {
               onGuestNameChange={setCustomerName}
               onPaymentComplete={handlePaymentComplete}
               isProcessing={isProcessingPayment}
-              photoPurchaseDraft={photoPurchaseForCheckout}
+              photoPurchaseGroupDraft={photoPurchaseForCheckout}
               accessToken={getAccessToken()}
               onCheckoutSessionFulfilled={handleCheckoutSessionFulfilled}
             />

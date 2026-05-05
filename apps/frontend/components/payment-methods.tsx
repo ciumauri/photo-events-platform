@@ -17,6 +17,7 @@ import {
   type PublicCheckoutConfig,
   type MercadoPagoPixPaymentResult,
   type PhotoPurchaseDraftBody,
+  type PhotoPurchaseGroupDraftBody,
   type PhotoCheckoutSessionPollResult,
 } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
@@ -84,6 +85,10 @@ interface PaymentMethodsProps {
     albumId: string
     items: { photo_id: string; price: number }[]
   }
+  /** Carrinho multi-álbum: 1 pagamento, backend divide em N pedidos. */
+  photoPurchaseGroupDraft?: {
+    items: { album_id: string; photo_id: string; price: number }[]
+  }
   accessToken?: string | null
   onCheckoutSessionFulfilled?: (result: PhotoCheckoutSessionPollResult) => void
 }
@@ -99,6 +104,7 @@ export function PaymentMethods({
   onGuestEmailChange,
   onGuestNameChange,
   photoPurchaseDraft,
+  photoPurchaseGroupDraft,
   accessToken = null,
   onCheckoutSessionFulfilled,
 }: PaymentMethodsProps) {
@@ -254,7 +260,10 @@ export function PaymentMethods({
       return
     }
     let photoPurchase: PhotoPurchaseDraftBody | undefined
-    if (photoPurchaseDraft && photoPurchaseDraft.items.length > 0) {
+    let photoPurchaseGroup: PhotoPurchaseGroupDraftBody | undefined
+    if (photoPurchaseGroupDraft && photoPurchaseGroupDraft.items.length > 0) {
+      photoPurchaseGroup = { items: photoPurchaseGroupDraft.items }
+    } else if (photoPurchaseDraft && photoPurchaseDraft.items.length > 0) {
       photoPurchase = {
         album_id: photoPurchaseDraft.albumId,
         items: photoPurchaseDraft.items,
@@ -265,6 +274,7 @@ export function PaymentMethods({
       t: Number(total.toFixed(2)),
       a: photoPurchase?.album_id || null,
       i: photoPurchase?.items || [],
+      g: photoPurchaseGroup?.items || [],
       n: name,
       d: docDigits,
     })
@@ -288,6 +298,7 @@ export function PaymentMethods({
           email: effectivePayerEmail.toLowerCase(),
           total: Number(total.toFixed(2)),
           hasPhotoPurchase: !!photoPurchase,
+          hasPhotoPurchaseGroup: !!photoPurchaseGroup,
           payerName: name,
         })
       }
@@ -302,6 +313,14 @@ export function PaymentMethods({
             ? {
                 photo_purchase: {
                   ...photoPurchase,
+                  ...(name ? { customer_name: name } : {}),
+                },
+              }
+            : {}),
+          ...(photoPurchaseGroup
+            ? {
+                photo_purchase_group: {
+                  ...photoPurchaseGroup,
                   ...(name ? { customer_name: name } : {}),
                 },
               }
@@ -345,6 +364,7 @@ export function PaymentMethods({
     payerFullNameForPix,
     total,
     photoPurchaseDraft,
+    photoPurchaseGroupDraft,
     onCheckoutSessionFulfilled,
     accessToken,
     mpPixKey,
@@ -365,6 +385,17 @@ export function PaymentMethods({
     if (gn) b.customer_name = gn
     return b
   }, [photoPurchaseDraft, onCheckoutSessionFulfilled, guestName])
+
+  const stripePhotoPurchaseGroupBody = useMemo((): PhotoPurchaseGroupDraftBody | null => {
+    if (!photoPurchaseGroupDraft || !onCheckoutSessionFulfilled) return null
+    if (photoPurchaseGroupDraft.items.length === 0) return null
+    const b: PhotoPurchaseGroupDraftBody = {
+      items: photoPurchaseGroupDraft.items,
+    }
+    const gn = (guestName || "").trim()
+    if (gn) b.customer_name = gn
+    return b
+  }, [photoPurchaseGroupDraft, onCheckoutSessionFulfilled, guestName])
 
   const onStripeSessionReady = useCallback(
     (id: string | null) => {
@@ -402,6 +433,13 @@ export function PaymentMethods({
     }
     if (!mpPix?.payment_id) {
       toast.error("Gere o código PIX e pague no banco; depois use «Concluir pedido» aqui.")
+      return
+    }
+    if (onCheckoutSessionFulfilled) {
+      toast.info("Aguardando confirmação do pagamento", {
+        description: "Assim que o banco aprovar, a página atualiza automaticamente.",
+        duration: 6000,
+      })
       return
     }
     setIsProcessing(true)
@@ -739,10 +777,14 @@ export function PaymentMethods({
                   <StripeCardCheckout
                     total={total}
                     payerEmail={effectivePayerEmail}
-                    onPaymentComplete={({ stripePaymentIntentId }) =>
-                      void onPaymentComplete({ method: "card", stripePaymentIntentId })
-                    }
+                    onPaymentComplete={({ stripePaymentIntentId }) => {
+                      // Com sessão de checkout (photo_purchase/_group), o webhook conclui e o polling atualiza.
+                      if (!onCheckoutSessionFulfilled) {
+                        void onPaymentComplete({ method: "card", stripePaymentIntentId })
+                      }
+                    }}
                     photoPurchase={stripePhotoPurchaseBody}
+                    photoPurchaseGroup={stripePhotoPurchaseGroupBody}
                     accessToken={accessToken}
                     onCheckoutSessionReady={onCheckoutSessionFulfilled ? onStripeSessionReady : undefined}
                   />

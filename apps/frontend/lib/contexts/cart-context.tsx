@@ -42,6 +42,7 @@ interface CartContextType {
   setCartOpen: (open: boolean) => void
   addToCart: (photo: Photo, album: Album) => void
   removeFromCart: (photoId: string) => void
+  removeManyFromCart: (photoIds: string[]) => void
   clearCart: (options?: { silent?: boolean }) => void
   isInCart: (photoId: string) => boolean
   cartTotal: number
@@ -173,24 +174,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = (photo: Photo, album: Album) => {
     setCart((currentCart) => {
-      // O checkout atual processa um álbum por vez (preço/itens dependem do álbum).
-      // Para evitar que itens "sumam" no pagamento, bloqueamos misturar álbuns no mesmo carrinho.
-      const existingAlbumId = currentCart[0]?.album?.id
-      if (existingAlbumId && existingAlbumId !== album.id) {
-        toast.info("Carrinho por álbum", {
-          description: "Finalize a compra do álbum atual ou limpe o carrinho para comprar de outro álbum.",
-          duration: 9000,
-          action: {
-            label: "Limpar e adicionar",
-            onClick: () => {
-              setCart([{ photo, album }])
-              setCartOpen(true)
-            },
-          },
-        })
-        return currentCart
-      }
-
       // Verificar se a foto já está no carrinho
       if (currentCart.some((item) => item.photo.id === photo.id)) {
         toast.info("Foto já está no carrinho", {
@@ -221,6 +204,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })
   }
 
+  const removeManyFromCart = (photoIds: string[]) => {
+    const set = new Set(photoIds)
+    setCart((currentCart) => currentCart.filter((item) => !set.has(item.photo.id)))
+  }
+
   const clearCart = (options?: { silent?: boolean }) => {
     setCart([])
     localStorage.removeItem(CART_STORAGE_KEY)
@@ -246,6 +234,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setCartOpen,
         addToCart,
         removeFromCart,
+        removeManyFromCart,
         clearCart,
         isInCart,
         cartTotal,

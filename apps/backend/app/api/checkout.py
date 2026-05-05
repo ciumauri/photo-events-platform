@@ -4,6 +4,7 @@ Configuração pública de checkout (encaminhamento, chaves publicáveis) + sess
 
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -13,6 +14,7 @@ from app.api.dependencies import OptionalUser
 from app.core.database import get_db
 from app.models.order import Order
 from app.models.photo_checkout_session import PhotoCheckoutSession, PhotoCheckoutStatus
+from app.models.photo_checkout_group_session import PhotoCheckoutGroupSession, PhotoCheckoutGroupStatus
 from app.models.user import User
 from app.schemas.checkout_card import (
     MercadoPagoCardPaymentCreate,
@@ -31,6 +33,7 @@ from app.services.mercado_pago_user_messages import friendly_mercado_pago_error
 from app.services.payment_routing_service import PaymentRoutingService
 from app.services.photo_checkout_fulfillment import (
     create_photo_checkout_session,
+    create_photo_checkout_group_session,
     try_fulfill_mercadopago_payment,
     try_fulfill_stripe_payment_intent,
 )
@@ -87,6 +90,49 @@ def _poll_photo_checkout_session_by_row(
     return PhotoCheckoutSessionPollResponse(status="FULFILLED", order_id=o.id, error="sem user")
 
 
+def _poll_photo_checkout_group_session_by_row(
+    session_id: UUID,
+    response: Response,
+    db: Session,
+    s: PhotoCheckoutGroupSession | None,
+) -> PhotoCheckoutSessionPollResponse:
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    if s is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada")
+    if s.status != PhotoCheckoutGroupStatus.FULFILLED.value or not (s.order_ids_json or "").strip():
+        try:
+            if s.mercado_pago_payment_id:
+                try_fulfill_mercadopago_payment(db, int(str(s.mercado_pago_payment_id)))
+            elif s.stripe_payment_intent_id:
+                try_fulfill_stripe_payment_intent(db, str(s.stripe_payment_intent_id))
+        except Exception:
+            pass
+        s = db.get(PhotoCheckoutGroupSession, session_id)
+        if s is None or s.status != PhotoCheckoutGroupStatus.FULFILLED.value or not (s.order_ids_json or "").strip():
+            return PhotoCheckoutSessionPollResponse(status=(s.status if s else "PENDING"))
+    try:
+        ids_raw = json.loads(s.order_ids_json or "[]")
+        ids = [UUID(str(x)) for x in (ids_raw or [])]
+    except Exception:
+        ids = []
+    owner = db.get(User, s.user_id) if s.user_id else db.query(User).filter(User.email == s.customer_email).first()
+    if s.user_id and owner is not None:
+        return PhotoCheckoutSessionPollResponse(status="FULFILLED", order_ids=ids)
+    if owner is not None and not s.user_id:
+        access, refresh, u = build_guest_session_tokens(owner)
+        return PhotoCheckoutSessionPollResponse(
+            status="FULFILLED",
+            order_ids=ids,
+            access_token=access,
+            refresh_token=refresh,
+            is_new_user=False,
+            user=u.model_dump(),
+        )
+    return PhotoCheckoutSessionPollResponse(status="FULFILLED", order_ids=ids, error="sem user")
+
+
 @router.get(
     "/payment-config",
     response_model=PublicCheckoutConfigResponse,
@@ -103,7 +149,21 @@ def get_payment_config(db: Session = Depends(get_db)):
 )
 def poll_photo_checkout_session(session_id: UUID, response: Response, db: Session = Depends(get_db)):
     s = db.get(PhotoCheckoutSession, session_id)
-    return _poll_photo_checkout_session_by_row(session_id, response, db, s)
+    if s is not None:
+        return _poll_photo_checkout_session_by_row(session_id, response, db, s)
+    # Compat: sessões multi-álbum reutilizam o mesmo campo checkout_session_id no cliente.
+    gs = db.get(PhotoCheckoutGroupSession, session_id)
+    return _poll_photo_checkout_group_session_by_row(session_id, response, db, gs)
+
+
+@router.get(
+    "/photo-group-sessions/{session_id}/poll",
+    response_model=PhotoCheckoutSessionPollResponse,
+    summary="Estado da sessão de compra multi-álbum (polling após PIX/Stripe)",
+)
+def poll_photo_checkout_group_session(session_id: UUID, response: Response, db: Session = Depends(get_db)):
+    s = db.get(PhotoCheckoutGroupSession, session_id)
+    return _poll_photo_checkout_group_session_by_row(session_id, response, db, s)
 
 
 @router.get(
@@ -122,9 +182,37 @@ def poll_photo_checkout_session_by_mercadopago_payment(
         .filter(PhotoCheckoutSession.mercado_pago_payment_id == pid)
         .first()
     )
+    if s is not None:
+        return _poll_photo_checkout_session_by_row(s.id, response, db, s)
+    gs = (
+        db.query(PhotoCheckoutGroupSession)
+        .filter(PhotoCheckoutGroupSession.mercado_pago_payment_id == pid)
+        .first()
+    )
+    if gs is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada para este pagamento")
+    return _poll_photo_checkout_group_session_by_row(gs.id, response, db, gs)
+
+
+@router.get(
+    "/mercadopago/payments/{payment_id}/group-session-poll",
+    response_model=PhotoCheckoutSessionPollResponse,
+    summary="Poll pela sessão de checkout multi-álbum associada ao pagamento MP",
+)
+def poll_photo_checkout_group_session_by_mercadopago_payment(
+    payment_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    pid = str(int(payment_id))
+    s = (
+        db.query(PhotoCheckoutGroupSession)
+        .filter(PhotoCheckoutGroupSession.mercado_pago_payment_id == pid)
+        .first()
+    )
     if s is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sessão não encontrada para este pagamento")
-    return _poll_photo_checkout_session_by_row(s.id, response, db, s)
+    return _poll_photo_checkout_group_session_by_row(s.id, response, db, s)
 
 
 @router.post(
@@ -153,7 +241,10 @@ def create_mercado_pago_pix_payment(
 
     ext_ref: str | None = None
     session: PhotoCheckoutSession | None = None
+    group_session: PhotoCheckoutGroupSession | None = None
     user_id = current_user.id if current_user is not None else None
+    if body.photo_purchase is not None and body.photo_purchase_group is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Envie apenas um carrinho: photo_purchase ou photo_purchase_group.")
     if body.photo_purchase is not None:
         try:
             items_raw = [i.model_dump(mode="json") for i in body.photo_purchase.items]
@@ -168,6 +259,21 @@ def create_mercado_pago_pix_payment(
                 assert_total=body.transaction_amount,
             )
             ext_ref = str(session.id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    if body.photo_purchase_group is not None:
+        try:
+            items_raw = [i.model_dump(mode="json") for i in body.photo_purchase_group.items]
+            cust_name = body.photo_purchase_group.customer_name or body.payer_full_name
+            group_session = create_photo_checkout_group_session(
+                db,
+                items_raw=items_raw,
+                customer_email=str(body.payer_email),
+                customer_name=cust_name,
+                user_id=user_id,
+                assert_total=body.transaction_amount,
+            )
+            ext_ref = str(group_session.id)
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
@@ -199,6 +305,11 @@ def create_mercado_pago_pix_payment(
         if s2 is not None:
             s2.mercado_pago_payment_id = str(int(raw["payment_id"]))
             db.add(s2)
+    if group_session is not None:
+        s2 = db.get(PhotoCheckoutGroupSession, group_session.id)
+        if s2 is not None:
+            s2.mercado_pago_payment_id = str(int(raw["payment_id"]))
+            db.add(s2)
     db.commit()
 
     return MercadoPagoPixPaymentResponse(
@@ -206,7 +317,7 @@ def create_mercado_pago_pix_payment(
         status=raw["status"],
         qr_code=raw["qr_code"],
         qr_code_base64=raw["qr_code_base64"],
-        checkout_session_id=session.id if session is not None else None,
+        checkout_session_id=session.id if session is not None else (group_session.id if group_session is not None else None),
     )
 
 
@@ -250,7 +361,10 @@ def create_stripe_payment_intent_route(
 
     user_id = current_user.id if current_user is not None else None
     session: PhotoCheckoutSession | None = None
+    group_session: PhotoCheckoutGroupSession | None = None
     meta: dict[str, str] = {}
+    if body.photo_purchase is not None and body.photo_purchase_group is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Envie apenas um carrinho: photo_purchase ou photo_purchase_group.")
     if body.photo_purchase is not None and body.payer_email:
         try:
             items_raw = [i.model_dump(mode="json") for i in body.photo_purchase.items]
@@ -264,6 +378,20 @@ def create_stripe_payment_intent_route(
                 assert_total=body.transaction_amount,
             )
             meta["photo_checkout_session_id"] = str(session.id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    if body.photo_purchase_group is not None and body.payer_email:
+        try:
+            items_raw = [i.model_dump(mode="json") for i in body.photo_purchase_group.items]
+            group_session = create_photo_checkout_group_session(
+                db,
+                items_raw=items_raw,
+                customer_email=str(body.payer_email),
+                customer_name=body.photo_purchase_group.customer_name,
+                user_id=user_id,
+                assert_total=body.transaction_amount,
+            )
+            meta["photo_checkout_group_session_id"] = str(group_session.id)
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
@@ -284,13 +412,18 @@ def create_stripe_payment_intent_route(
         if s2 is not None:
             s2.stripe_payment_intent_id = str(pi["payment_intent_id"])
             db.add(s2)
+    if group_session is not None and pi.get("payment_intent_id"):
+        s2 = db.get(PhotoCheckoutGroupSession, group_session.id)
+        if s2 is not None:
+            s2.stripe_payment_intent_id = str(pi["payment_intent_id"])
+            db.add(s2)
     db.commit()
 
     return StripePaymentIntentResponse(
         client_secret=pi["client_secret"],
         payment_intent_id=pi["payment_intent_id"],
         publishable_key=pk,
-        checkout_session_id=session.id if session is not None else None,
+        checkout_session_id=session.id if session is not None else (group_session.id if group_session is not None else None),
     )
 
 

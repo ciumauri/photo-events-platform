@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field
 
 from app.schemas.photo_purchase_draft import PhotoPurchaseDraft
+from app.schemas.photo_purchase_group_draft import PhotoPurchaseGroupDraft
 
 
 class StripePaymentIntentCreate(BaseModel):
@@ -14,6 +15,8 @@ class StripePaymentIntentCreate(BaseModel):
     payer_email: EmailStr | None = None
     """Metadado no PaymentIntent (webhook Stripe) para concluir pedido automaticamente."""
     photo_purchase: Optional[PhotoPurchaseDraft] = None
+    """Se enviado, cria sessão multi-álbum (metadata do PI) para concluir automaticamente."""
+    photo_purchase_group: Optional[PhotoPurchaseGroupDraft] = None
 
 
 class StripePaymentIntentResponse(BaseModel):

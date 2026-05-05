@@ -5,7 +5,7 @@ import { loadStripe } from "@stripe/stripe-js"
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { createStripePaymentIntent, type PhotoPurchaseDraftBody } from "@/lib/api/checkout"
+import { createStripePaymentIntent, type PhotoPurchaseDraftBody, type PhotoPurchaseGroupDraftBody } from "@/lib/api/checkout"
 import { toast } from "@/lib/utils/toast"
 
 function isValidEmail(s: string): boolean {
@@ -58,6 +58,7 @@ export function StripeCardCheckout({
   onPaymentComplete,
   /** Carrinho: associa PaymentIntent a sessão no servidor (webhook + poll). */
   photoPurchase,
+  photoPurchaseGroup,
   accessToken,
   onCheckoutSessionReady,
 }: {
@@ -65,6 +66,7 @@ export function StripeCardCheckout({
   payerEmail: string
   onPaymentComplete: (detail: { stripePaymentIntentId: string }) => void
   photoPurchase?: PhotoPurchaseDraftBody | null
+  photoPurchaseGroup?: PhotoPurchaseGroupDraftBody | null
   accessToken?: string | null
   onCheckoutSessionReady?: (checkoutSessionId: string | null) => void
 }) {
@@ -89,12 +91,16 @@ export function StripeCardCheckout({
       transaction_amount: number
       payer_email: string
       photo_purchase?: PhotoPurchaseDraftBody
+      photo_purchase_group?: PhotoPurchaseGroupDraftBody
     } = {
       transaction_amount: Number(total.toFixed(2)),
       payer_email: payerEmail.trim(),
     }
     if (photoPurchase && photoPurchase.items.length > 0) {
       body.photo_purchase = photoPurchase
+    }
+    if (photoPurchaseGroup && photoPurchaseGroup.items.length > 0) {
+      body.photo_purchase_group = photoPurchaseGroup
     }
     void createStripePaymentIntent(body, accessToken ?? null)
       .then((res) => {
@@ -115,7 +121,7 @@ export function StripeCardCheckout({
     return () => {
       cancelled = true
     }
-  }, [total, payerEmail, photoPurchase, accessToken, onCheckoutSessionReady])
+  }, [total, payerEmail, photoPurchase, photoPurchaseGroup, accessToken, onCheckoutSessionReady])
 
   const stripePromise = useMemo(
     () => (publishableKey ? loadStripe(publishableKey) : null),

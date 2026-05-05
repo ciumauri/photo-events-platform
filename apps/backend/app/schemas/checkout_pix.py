@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.photo_purchase_draft import PhotoPurchaseDraft
+from app.schemas.photo_purchase_group_draft import PhotoPurchaseGroupDraft
 from app.utils.br_documents import parse_cpf_or_cnpj
 
 
@@ -26,6 +27,8 @@ class MercadoPagoPixPaymentCreate(BaseModel):
     description: str | None = Field(None, max_length=240)
     """Se enviado, cria session para webhook: external_reference = id da session."""
     photo_purchase: Optional[PhotoPurchaseDraft] = None
+    """Se enviado, cria sessão multi-álbum: external_reference = id da sessão."""
+    photo_purchase_group: Optional[PhotoPurchaseGroupDraft] = None
 
     @field_validator("payer_full_name")
     @classmethod
