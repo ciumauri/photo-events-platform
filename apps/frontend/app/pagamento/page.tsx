@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react"
+import { isValidCpfOrCnpjDigits } from "@/lib/br-documents"
 import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
@@ -22,9 +23,15 @@ import {
 } from "@/lib/api"
 import { getAccessToken, persistAuthSessionFromGuestCheckout } from "@/lib/api/auth"
 import type { PhotoCheckoutSessionPollResult } from "@/lib/api/checkout"
+import {
+  getStoredCheckoutIdentityToken,
+  resumeGroupCheckoutSession,
+  storeCheckoutIdentityToken,
+  upsertGroupCheckoutDraft,
+} from "@/lib/api/checkout"
 import { getSiteUrl } from "@/lib/site-url"
 import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
-import type { Photo, Album } from "@/lib/types"
+import type { Photo, Album, CartItem } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
@@ -36,7 +43,7 @@ function PaymentContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { user, refreshUser } = useAuth()
-  const { cart, clearCart, removeFromCart, removeManyFromCart } = useCart()
+  const { cart, removeFromCart, removeManyFromCart, replaceCart } = useCart()
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [cartItems, setCartItems] = useState<{ photo: Photo; album: Album }[]>([])
@@ -47,17 +54,79 @@ function PaymentContent() {
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
   const paymentSuccessToastShownRef = useRef(false)
+  const [reuseCheckoutGroupSessionId, setReuseCheckoutGroupSessionId] = useState<string | null>(null)
 
   const cartItemsFromCart = useMemo(
     () => cart.map((i) => ({ photo: i.photo, album: i.album })),
     [cart],
   )
 
+  const resumeId = searchParams.get("resume")
+
+  useEffect(() => {
+    if (!resumeId) return
+    let cancelled = false
+    void (async () => {
+      setIsLoading(true)
+      try {
+        const token = getStoredCheckoutIdentityToken()
+        const data = await resumeGroupCheckoutSession(resumeId, getAccessToken(), token)
+        if (cancelled) return
+        if (data.status === "CANCELED") {
+          toast.error("Esta compra foi cancelada.")
+          router.replace("/pagamento")
+          return
+        }
+        const albumIds = [...new Set(data.items.map((i) => i.album_id))]
+        const cartBuilt: CartItem[] = []
+        for (const aid of albumIds) {
+          const album = await fetchAlbumById(aid)
+          if (!album) continue
+          const photos = await fetchPhotosByAlbumId(aid, album.pricePerPhoto)
+          for (const it of data.items.filter((x) => x.album_id === aid)) {
+            const photo = photos.find((p) => p.id === it.photo_id)
+            if (photo) {
+              cartBuilt.push({
+                photo: { ...photo, price: Number(it.price) },
+                album,
+              })
+            }
+          }
+        }
+        if (cartBuilt.length === 0) {
+          toast.error("Não foi possível carregar as fotos desta compra.")
+          router.replace("/pagamento")
+          return
+        }
+        replaceCart(cartBuilt)
+        setCustomerEmail(data.customer_email)
+        setCustomerName(data.customer_name || "")
+        setReuseCheckoutGroupSessionId(data.id)
+        router.replace("/pagamento", { scroll: false })
+      } catch (err) {
+        if (!cancelled) {
+          toast.error("Não foi possível retomar a compra", {
+            description: err instanceof Error ? err.message : "Tente novamente.",
+          })
+          router.replace("/pagamento")
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [resumeId, router, replaceCart])
+
   useEffect(() => {
     // Fonte de verdade: carrinho (persistido no localStorage). O query param é só fallback legado.
     if (cartItemsFromCart.length > 0) {
       setCartItems(cartItemsFromCart)
       setIsLoading(false)
+      return
+    }
+    if (searchParams.get("resume")) {
       return
     }
     // Fallback legado: URL com items/album (ex.: links antigos)
@@ -147,6 +216,35 @@ function PaymentContent() {
     if (items.length === 0) return undefined
     return { items }
   }, [cartItems])
+
+  const handleRetentionMetaChange = useCallback(
+    (meta: { email: string; name: string; documentDigits: string } | null) => {
+      if (!meta || !photoPurchaseForCheckout?.items.length) return
+      if (!isValidCpfOrCnpjDigits(meta.documentDigits)) return
+      void (async () => {
+        try {
+          const res = await upsertGroupCheckoutDraft(
+            {
+              payer_email: meta.email,
+              payer_document: meta.documentDigits,
+              customer_name: meta.name,
+              transaction_amount: total,
+              photo_purchase_group: {
+                items: photoPurchaseForCheckout.items,
+                customer_name: meta.name,
+              },
+            },
+            getAccessToken(),
+          )
+          storeCheckoutIdentityToken(res.identity_token)
+          setReuseCheckoutGroupSessionId(res.checkout_group_session_id)
+        } catch {
+          /* retenção best-effort */
+        }
+      })()
+    },
+    [photoPurchaseForCheckout, total],
+  )
 
   const handleCheckoutSessionFulfilled = useCallback(
     async (p: PhotoCheckoutSessionPollResult) => {
@@ -542,6 +640,8 @@ function PaymentContent() {
               photoPurchaseGroupDraft={photoPurchaseForCheckout}
               accessToken={getAccessToken()}
               onCheckoutSessionFulfilled={handleCheckoutSessionFulfilled}
+              reuseCheckoutGroupSessionId={reuseCheckoutGroupSessionId}
+              onRetentionMetaChange={handleRetentionMetaChange}
             />
           </div>
 

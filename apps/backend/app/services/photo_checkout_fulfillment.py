@@ -24,6 +24,7 @@ from app.services.photo_purchase_pricing import (
 )
 from app.services.stripe_payment_intent_verify import get_stripe_payment_intent, verify_stripe_payment_intent_for_order
 from app.services.stripe_settings_service import StripeSettingsService
+from app.utils.checkout_identity import document_hash
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +90,72 @@ def create_photo_checkout_group_session(
         id=sid,
         customer_email=email_l,
         customer_name=(customer_name or "").strip() or None,
+        user_id=user_id,
+        items_json=json.dumps(items_raw, ensure_ascii=False),
+        expected_total=total,
+        status=PhotoCheckoutGroupStatus.PENDING.value,
+    )
+    db.add(s)
+    db.flush()
+    return s
+
+
+def upsert_photo_checkout_group_draft(
+    db: Session,
+    *,
+    items_raw: list[dict],
+    customer_email: str,
+    customer_name: str | None,
+    payer_document_digits: str,
+    user_id: UUID | None,
+    assert_total: Decimal,
+) -> PhotoCheckoutGroupSession:
+    """
+    Grava/atualiza rascunho multi-álbum sem id de gateway (retenção: abandonou antes do PIX/cartão).
+    Um rascunho aberto por combinação email + hash(documento).
+    """
+    email_l = (customer_email or "").strip().lower()
+    if not email_l:
+        raise ValueError("Indique o email do pagador.")
+    dh = document_hash(payer_document_digits)
+    _items, total = build_group_items_and_total(db, items_raw)
+    if abs(total - assert_total) > Decimal("0.02"):
+        raise ValueError("O total enviado não bate com o carrinho. Atualize a página e tente de novo.")
+    if user_id:
+        u = db.query(User).filter(User.id == user_id).first()
+        if u and (u.email or "").strip().lower() != email_l:
+            raise ValueError("O email do pagador deve ser o da conta com sessão iniciada.")
+    last4 = payer_document_digits[-4:] if len(payer_document_digits) >= 4 else None
+
+    existing = (
+        db.query(PhotoCheckoutGroupSession)
+        .filter(
+            PhotoCheckoutGroupSession.customer_email == email_l,
+            PhotoCheckoutGroupSession.payer_document_hash == dh,
+            PhotoCheckoutGroupSession.status == PhotoCheckoutGroupStatus.PENDING.value,
+            PhotoCheckoutGroupSession.mercado_pago_payment_id.is_(None),
+            PhotoCheckoutGroupSession.stripe_payment_intent_id.is_(None),
+        )
+        .order_by(PhotoCheckoutGroupSession.created_at.desc())
+        .first()
+    )
+    if existing:
+        existing.items_json = json.dumps(items_raw, ensure_ascii=False)
+        existing.expected_total = total
+        existing.customer_name = (customer_name or "").strip() or None
+        if user_id:
+            existing.user_id = user_id
+        db.add(existing)
+        db.flush()
+        return existing
+
+    sid = uuid4()
+    s = PhotoCheckoutGroupSession(
+        id=sid,
+        customer_email=email_l,
+        customer_name=(customer_name or "").strip() or None,
+        payer_document_hash=dh,
+        payer_document_last4=last4,
         user_id=user_id,
         items_json=json.dumps(items_raw, ensure_ascii=False),
         expected_total=total,

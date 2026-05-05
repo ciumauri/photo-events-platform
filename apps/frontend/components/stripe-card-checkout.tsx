@@ -55,6 +55,7 @@ function StripeConfirmButton({ onSuccess }: { onSuccess: (paymentIntentId: strin
 export function StripeCardCheckout({
   total,
   payerEmail,
+  payerDocument,
   onPaymentComplete,
   /** Carrinho: associa PaymentIntent a sessão no servidor (webhook + poll). */
   photoPurchase,
@@ -64,6 +65,8 @@ export function StripeCardCheckout({
 }: {
   total: number
   payerEmail: string
+  /** CPF/CNPJ só dígitos — opcional; grava hash na sessão multi-álbum no backend. */
+  payerDocument?: string
   onPaymentComplete: (detail: { stripePaymentIntentId: string }) => void
   photoPurchase?: PhotoPurchaseDraftBody | null
   photoPurchaseGroup?: PhotoPurchaseGroupDraftBody | null
@@ -90,11 +93,15 @@ export function StripeCardCheckout({
     const body: {
       transaction_amount: number
       payer_email: string
+      payer_document?: string
       photo_purchase?: PhotoPurchaseDraftBody
       photo_purchase_group?: PhotoPurchaseGroupDraftBody
     } = {
       transaction_amount: Number(total.toFixed(2)),
       payer_email: payerEmail.trim(),
+    }
+    if (photoPurchaseGroup && photoPurchaseGroup.items.length > 0 && payerDocument) {
+      body.payer_document = payerDocument
     }
     if (photoPurchase && photoPurchase.items.length > 0) {
       body.photo_purchase = photoPurchase
@@ -121,7 +128,7 @@ export function StripeCardCheckout({
     return () => {
       cancelled = true
     }
-  }, [total, payerEmail, photoPurchase, photoPurchaseGroup, accessToken, onCheckoutSessionReady])
+  }, [total, payerEmail, payerDocument, photoPurchase, photoPurchaseGroup, accessToken, onCheckoutSessionReady])
 
   const stripePromise = useMemo(
     () => (publishableKey ? loadStripe(publishableKey) : null),

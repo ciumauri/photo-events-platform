@@ -43,6 +43,8 @@ interface CartContextType {
   addToCart: (photo: Photo, album: Album) => void
   removeFromCart: (photoId: string) => void
   removeManyFromCart: (photoIds: string[]) => void
+  /** Substitui o carrinho (ex.: retomar rascunho do checkout). */
+  replaceCart: (items: CartItem[]) => void
   clearCart: (options?: { silent?: boolean }) => void
   isInCart: (photoId: string) => boolean
   cartTotal: number
@@ -209,6 +211,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart((currentCart) => currentCart.filter((item) => !set.has(item.photo.id)))
   }
 
+  const replaceCart = (items: CartItem[]) => {
+    setCart(items)
+    if (items.length > 0) {
+      saveCartToStorage(items)
+    } else {
+      localStorage.removeItem(CART_STORAGE_KEY)
+    }
+    previousCartLengthRef.current = items.length
+  }
+
   const clearCart = (options?: { silent?: boolean }) => {
     setCart([])
     localStorage.removeItem(CART_STORAGE_KEY)
@@ -235,6 +247,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToCart,
         removeFromCart,
         removeManyFromCart,
+        replaceCart,
         clearCart,
         isInCart,
         cartTotal,
