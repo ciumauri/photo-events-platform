@@ -14,7 +14,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select"
 import { Search, Download, ImageIcon, Calendar, Filter, Loader2, ShoppingBag, Package } from "lucide-react"
 import {
@@ -43,6 +42,19 @@ import Loading from "./loading"
 /** Hoje só há fluxo digital; `entregas` reserva UI e ramos para envio físico futuro (sem dados ainda). */
 type PurchaseTypeFilter = "all" | "compras" | "entregas"
 type StatusFilter = "all" | "concluidas" | "pendentes" | "canceladas"
+
+const TIPO_COMPRA_LABEL: Record<PurchaseTypeFilter, string> = {
+  all: "Todos (digitais hoje)",
+  compras: "Fotos digitais",
+  entregas: "Entregas físicas (em breve)",
+}
+
+const STATUS_FILTRO_LABEL: Record<StatusFilter, string> = {
+  all: "Todos os status",
+  concluidas: "Concluídas",
+  pendentes: "Pendentes",
+  canceladas: "Canceladas",
+}
 
 function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
@@ -325,8 +337,10 @@ export default function MyPhotosPage() {
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <Select value={tipoCompra} onValueChange={(v) => setTipoCompra(v as PurchaseTypeFilter)}>
             <SelectTrigger className="w-full bg-secondary sm:w-56">
-              <ShoppingBag className="mr-2 h-4 w-4 shrink-0" />
-              <SelectValue placeholder="Tipo de compra" />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <ShoppingBag className="h-4 w-4 shrink-0" />
+                <span className="truncate text-left">{TIPO_COMPRA_LABEL[tipoCompra]}</span>
+              </div>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos (digitais hoje)</SelectItem>
@@ -336,8 +350,10 @@ export default function MyPhotosPage() {
           </Select>
           <Select value={statusFiltro} onValueChange={(v) => setStatusFiltro(v as StatusFilter)}>
             <SelectTrigger className="w-full bg-secondary sm:w-56">
-              <Package className="mr-2 h-4 w-4 shrink-0" />
-              <SelectValue placeholder="Status" />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Package className="h-4 w-4 shrink-0" />
+                <span className="truncate text-left">{STATUS_FILTRO_LABEL[statusFiltro]}</span>
+              </div>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os status</SelectItem>
@@ -497,8 +513,14 @@ export default function MyPhotosPage() {
               </div>
               <Select value={selectedAlbum} onValueChange={(value) => setSelectedAlbum(value as string)}>
                 <SelectTrigger className="w-full bg-secondary sm:w-64">
-                  <Filter className="mr-2 h-4 w-4" />
-                  <SelectValue placeholder="Filtrar por álbum" />
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Filter className="h-4 w-4 shrink-0" />
+                    <span className="truncate text-left">
+                      {selectedAlbum === "all"
+                        ? "Todos os álbuns"
+                        : albums.find((a) => a.id === selectedAlbum)?.name ?? "Álbum"}
+                    </span>
+                  </div>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos os álbuns</SelectItem>

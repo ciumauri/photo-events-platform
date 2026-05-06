@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
 import { isValidCpfOrCnpjDigits } from "@/lib/br-documents"
 import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
@@ -53,7 +53,6 @@ function PaymentContent() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
-  const paymentSuccessToastShownRef = useRef(false)
   const [reuseCheckoutGroupSessionId, setReuseCheckoutGroupSessionId] = useState<string | null>(null)
 
   const cartItemsFromCart = useMemo(
@@ -129,6 +128,10 @@ function PaymentContent() {
     if (searchParams.get("resume")) {
       return
     }
+    // Carrinho vazio após pagamento concluído: não enviar para / → /albuns.
+    if (paymentComplete) {
+      return
+    }
     // Fallback legado: URL com items/album (ex.: links antigos)
     void (async () => {
       const itemIds = searchParams.get("items")?.split(",").filter(Boolean) || []
@@ -176,7 +179,7 @@ function PaymentContent() {
         setIsLoading(false)
       }
     })()
-  }, [cartItemsFromCart, searchParams, router])
+  }, [cartItemsFromCart, searchParams, router, paymentComplete])
 
   const { subtotal, discount, total } = computeCartTotals(cartItems)
 
@@ -246,6 +249,34 @@ function PaymentContent() {
     [photoPurchaseForCheckout, total],
   )
 
+  const finalizePaidCheckout = useCallback(
+    (paidPhotoIds: string[]) => {
+      const albumId =
+        (cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")) ?? ""
+      const photoIds = paidPhotoIds.slice().sort()
+      try {
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem(PAGAMENTO_OK_KEY, JSON.stringify({ albumId, photoIds, at: Date.now() }))
+        }
+      } catch {
+        /* ignore */
+      }
+      setPaymentComplete(true)
+      const n = paidPhotoIds.length
+      toast.success("Pagamento confirmado!", {
+        description:
+          n === 1
+            ? "A sua foto está disponível em Minhas fotos. Se acabou de criar conta, verifique o email para definir a palavra-passe."
+            : `As suas ${n} fotos estão disponíveis em Minhas fotos. Se acabou de criar conta, verifique o email para definir a palavra-passe.`,
+        duration: 5200,
+        icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden />,
+      })
+      removeManyFromCart(paidPhotoIds)
+      router.replace("/minhas-fotos")
+    },
+    [cartItems, searchParams, removeManyFromCart, router],
+  )
+
   const handleCheckoutSessionFulfilled = useCallback(
     async (p: PhotoCheckoutSessionPollResult) => {
       if (paymentComplete) return
@@ -258,17 +289,7 @@ function PaymentContent() {
       }
       const paidPhotoIds = cartItems.map((i) => i.photo.id)
       if (user) {
-        removeManyFromCart(paidPhotoIds)
-        if (cart.length - paidPhotoIds.length <= 0) setPaymentComplete(true)
-        try {
-          const albumId = (cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")) ?? ""
-          const photoIds = paidPhotoIds.slice().sort()
-          if (typeof window !== "undefined") {
-            sessionStorage.setItem(PAGAMENTO_OK_KEY, JSON.stringify({ albumId, photoIds, at: Date.now() }))
-          }
-        } catch {
-          /* ignore */
-        }
+        finalizePaidCheckout(paidPhotoIds)
         return
       }
       if (p.access_token && p.refresh_token && p.user) {
@@ -278,22 +299,12 @@ function PaymentContent() {
           user: p.user,
         })
         await refreshUser()
-        removeManyFromCart(paidPhotoIds)
-        if (cart.length - paidPhotoIds.length <= 0) setPaymentComplete(true)
-        try {
-          const albumId = (cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")) ?? ""
-          const photoIds = paidPhotoIds.slice().sort()
-          if (typeof window !== "undefined") {
-            sessionStorage.setItem(PAGAMENTO_OK_KEY, JSON.stringify({ albumId, photoIds, at: Date.now() }))
-          }
-        } catch {
-          /* ignore */
-        }
+        finalizePaidCheckout(paidPhotoIds)
         return
       }
       toast.error("Conclusão do pedido incompleta. Use «Concluir pedido» se já pagou.", { duration: 8000 })
     },
-    [paymentComplete, user, cartItems, searchParams, refreshUser, removeManyFromCart, cart.length],
+    [paymentComplete, user, cartItems, finalizePaidCheckout, refreshUser],
   )
 
   const handleRemoveItem = (photoId: string) => {
@@ -371,19 +382,7 @@ function PaymentContent() {
       }
 
       const paidPhotoIds = cartItems.map((i) => i.photo.id)
-      removeManyFromCart(paidPhotoIds)
-      if (cart.length - paidPhotoIds.length <= 0) setPaymentComplete(true)
-      try {
-        const photoIds = paidPhotoIds.slice().sort()
-        if (typeof window !== "undefined") {
-          sessionStorage.setItem(
-            PAGAMENTO_OK_KEY,
-            JSON.stringify({ albumId: albumId || "", photoIds, at: Date.now() }),
-          )
-        }
-      } catch {
-        /* ignore */
-      }
+      finalizePaidCheckout(paidPhotoIds)
     } catch (error) {
       console.error("Error processing payment:", error)
       toast.error("Erro ao processar pagamento", {
@@ -479,21 +478,6 @@ function PaymentContent() {
       toast.error("Não foi possível copiar o link")
     }
   }
-
-  useEffect(() => {
-    if (!paymentComplete || cartItems.length === 0) return
-    if (paymentSuccessToastShownRef.current) return
-    paymentSuccessToastShownRef.current = true
-    const n = cartItems.length
-    toast.success("Pagamento confirmado!", {
-      description:
-        n === 1
-          ? "A sua foto está disponível para descarregar abaixo. Se acabou de criar conta, verifique o email para definir a palavra-passe."
-          : `As suas ${n} fotos estão disponíveis para descarregar abaixo. Se acabou de criar conta, verifique o email para definir a palavra-passe.`,
-      duration: 5200,
-      icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden />,
-    })
-  }, [paymentComplete, cartItems.length])
 
   if (isLoading) {
     return (
