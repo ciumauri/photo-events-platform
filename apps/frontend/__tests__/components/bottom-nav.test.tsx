@@ -106,7 +106,7 @@ describe('BottomNav Component', () => {
     render(<BottomNav />);
 
     const nav = screen.getByRole('navigation');
-    expect(nav).toHaveClass('sm:hidden');
+    expect(nav).toHaveClass('lg:hidden');
   });
 
   it('shows photographer links when photographer is logged in', () => {
