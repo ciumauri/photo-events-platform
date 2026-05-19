@@ -2,7 +2,9 @@
 
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_NARROW_CLASS } from "@/lib/page-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShoppingCart, ArrowRight, Sparkles } from "lucide-react"
@@ -26,20 +28,23 @@ export default function CarrinhoPlanosPage() {
   }
 
   return (
-    <>
-      <Header />
-      <main className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-        <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <div className="mb-8">
-            <Link
-              href="/planos"
-              className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-            >
-              ← Voltar aos planos
-            </Link>
-          </div>
-
-          <Card>
+    <PageShell>
+      <PageHero
+        size="compact"
+        align="left"
+        title={<>Carrinho de <span className="text-brand">planos</span></>}
+        description={`Plano ${plan.name} — assinatura mensal`}
+        top={
+          <Link
+            href="/planos"
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            ← Voltar aos planos
+          </Link>
+        }
+      />
+      <main className={PAGE_MAIN_NARROW_CLASS}>
+          <Card className="max-w-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ShoppingCart className="h-5 w-5" />
@@ -73,8 +78,7 @@ export default function CarrinhoPlanosPage() {
               </div>
             </CardContent>
           </Card>
-        </div>
       </main>
-    </>
+    </PageShell>
   )
 }

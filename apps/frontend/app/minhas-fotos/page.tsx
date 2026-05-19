@@ -2,7 +2,9 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react"
 import Link from "next/link"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
 import { PhotoCard } from "@/components/photo-card"
 import { PhotoModal } from "@/components/photo-modal"
 import { Input } from "@/components/ui/input"
@@ -276,30 +278,25 @@ export default function MyPhotosPage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen flex-col bg-background">
-        <Header />
-        <div className="flex flex-1 items-center justify-center">
+      <PageShell>
+        <div className="flex flex-1 items-center justify-center py-24">
           <Loader2 className="h-8 w-8 animate-spin text-brand" />
         </div>
-      </div>
+      </PageShell>
     )
   }
 
   const pageLoading = isAuthenticated && isLoadingPurchased
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
+    <PageShell>
+      <PageHero
+        align="left"
+        title="Minhas Fotos"
+        description="Fotos digitais para download: compras concluídas, pendentes e histórico. Entregas físicas poderão ser acrescentadas no futuro (há um filtro «em breve» só informativo)."
+      />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold sm:text-3xl">Minhas Fotos</h1>
-          <p className="mt-1 text-muted-foreground">
-            Fotos digitais para download: compras concluídas, pendentes e histórico. Entregas físicas poderão ser
-            acrescentadas no futuro (há um filtro «em breve» só informativo).
-          </p>
-        </div>
-
+      <main className={PAGE_MAIN_CLASS}>
         {!isAuthenticated ? (
           <Card className="mb-8 border-border bg-card">
             <CardContent className="space-y-4 p-4 sm:p-6">
@@ -635,6 +632,6 @@ export default function MyPhotosPage() {
           }
         />
       </Suspense>
-    </div>
+    </PageShell>
   )
 }

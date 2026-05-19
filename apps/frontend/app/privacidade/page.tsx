@@ -1,14 +1,20 @@
 "use client"
 
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_NARROW_CLASS } from "@/lib/page-layout"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
 
 export default function PrivacidadePage() {
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-4xl">
+    <PageShell>
+      <PageHero
+        size="compact"
+        title="Política de Privacidade"
+        description="Como tratamos e protegemos os seus dados (LGPD)."
+      />
+      <main className={PAGE_MAIN_NARROW_CLASS}>
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Política de Privacidade</CardTitle>
@@ -147,6 +153,6 @@ export default function PrivacidadePage() {
           </CardContent>
         </Card>
       </main>
-    </div>
+    </PageShell>
   )
 }

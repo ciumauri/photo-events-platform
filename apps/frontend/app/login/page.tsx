@@ -4,7 +4,9 @@ import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_FORM_CLASS } from "@/lib/page-layout"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -85,9 +87,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
-      <main className="flex-1 flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <PageShell>
+      <PageHero size="compact" title="Entrar" description="Aceda à sua conta para continuar." />
+      <main className={PAGE_MAIN_FORM_CLASS}>
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-bold">Entrar</CardTitle>
@@ -180,6 +182,6 @@ export default function LoginPage() {
           </div>
         </Card>
       </main>
-    </div>
+    </PageShell>
   )
 }

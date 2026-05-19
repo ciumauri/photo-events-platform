@@ -3,7 +3,9 @@
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_CLASS, PAGE_MAIN_NARROW_CLASS } from "@/lib/page-layout"
 import { PaymentMethods } from "@/components/payment-methods"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -51,17 +53,17 @@ function PagamentoPlanosContent() {
 
   if (paymentComplete) {
     return (
-      <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
-        <Header />
-        <main className="mx-auto w-full min-w-0 max-w-2xl flex-1 px-4 py-12 sm:px-6 lg:px-8">
+      <PageShell className="w-full min-w-0 overflow-x-clip">
+        <PageHero
+          size="compact"
+          title="Pagamento recebido!"
+          description={`A sua assinatura do Plano ${plan.name} será ativada em breve.`}
+        />
+        <main className={`${PAGE_MAIN_NARROW_CLASS} max-w-2xl`}>
           <div className="text-center">
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
               <CheckCircle2 className="h-10 w-10 text-success" />
             </div>
-            <h1 className="text-2xl font-bold sm:text-3xl">Pagamento recebido!</h1>
-            <p className="mt-2 text-muted-foreground">
-              Sua assinatura do Plano {plan.name} será ativada em breve.
-            </p>
           </div>
           <Card className="mt-8 border-border bg-card">
             <CardContent className="pt-6">
@@ -79,24 +81,28 @@ function PagamentoPlanosContent() {
             </Button>
           </div>
         </main>
-      </div>
+      </PageShell>
     )
   }
 
   return (
-    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
-      <Header />
-      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-        <Link
-          href={`/carrinho-planos?plan=${planId}`}
-          className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="mr-1 h-4 w-4" />
-          Voltar ao carrinho
-        </Link>
-
-        <h1 className="mb-8 text-2xl font-bold sm:text-3xl">Finalizar assinatura</h1>
-
+    <PageShell className="w-full min-w-0 overflow-x-clip">
+      <PageHero
+        size="compact"
+        align="left"
+        title="Finalizar assinatura"
+        description={`Plano ${plan.name} — assinatura mensal`}
+        top={
+          <Link
+            href={`/carrinho-planos?plan=${planId}`}
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft className="mr-1 h-4 w-4" />
+            Voltar ao carrinho
+          </Link>
+        }
+      />
+      <main className={`${PAGE_MAIN_CLASS} max-w-5xl`}>
         <div className="grid w-full min-w-0 gap-8 lg:grid-cols-5">
           <div className="min-w-0 space-y-6 lg:col-span-3">
             <PaymentMethods
@@ -142,15 +148,17 @@ function PagamentoPlanosContent() {
           </div>
         </div>
       </main>
-    </div>
+    </PageShell>
   )
 }
 
 function Loading() {
   return (
-    <div className="flex min-h-screen w-full min-w-0 items-center justify-center overflow-x-clip bg-background">
-      <Loader2 className="h-8 w-8 animate-spin text-brand" />
-    </div>
+    <PageShell className="w-full min-w-0 overflow-x-clip">
+      <div className="flex flex-1 items-center justify-center py-24">
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
+      </div>
+    </PageShell>
   )
 }
 

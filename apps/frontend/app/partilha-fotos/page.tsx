@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react"
 import { downloadSharedPhotosFromShareToken } from "@/lib/api/photos"
-import { Header } from "@/components/header"
+import { PageShell } from "@/components/page-shell"
 
 function PartilhaFotosContent() {
   const searchParams = useSearchParams()
@@ -43,9 +43,8 @@ function PartilhaFotosContent() {
   }, [t])
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <Header />
-      <main className="mx-auto flex max-w-lg flex-1 flex-col justify-center px-4 py-12 text-center">
+    <PageShell>
+      <main className="mx-auto flex max-w-lg flex-1 flex-col justify-center px-4 py-12 text-center sm:px-6 lg:px-8">
         {phase === "loading" ? (
           <>
             <Loader2 className="mx-auto h-12 w-12 animate-spin text-brand" aria-hidden />
@@ -77,7 +76,7 @@ function PartilhaFotosContent() {
           Ver álbuns
         </Link>
       </main>
-    </div>
+    </PageShell>
   )
 }
 
@@ -85,12 +84,11 @@ export default function PartilhaFotosPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col bg-background">
-          <Header />
-          <div className="flex flex-1 items-center justify-center">
+        <PageShell>
+          <div className="flex flex-1 items-center justify-center py-24">
             <Loader2 className="h-10 w-10 animate-spin text-brand" aria-hidden />
           </div>
-        </div>
+        </PageShell>
       }
     >
       <PartilhaFotosContent />

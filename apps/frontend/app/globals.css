@@ -21,12 +21,12 @@
   /* Primary assume o papel do Cinza Chumbo Escuro no tema Light */
   --primary: #171614; 
   --primary-foreground: #FFFFFF;
-  --primary-hover: #454A46;
+  --primary-hover: #1E1F1E;
   
-  --secondary: #454A46; 
+  --secondary: #1E1F1E; 
   --secondary-foreground: #FFFFFF;
   
-  --muted: #454A46;
+  --muted: #1E1F1E;
   --muted-foreground: color-mix(in srgb, #171614 60%, transparent);
   
   --accent: var(--brand);
@@ -44,7 +44,7 @@
   --sidebar-foreground: #171614;
   --sidebar-primary: #171614;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #454A46;
+  --sidebar-accent: #1E1F1E;
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: color-mix(in srgb, #171614 15%, transparent);
   --sidebar-ring: var(--brand);
@@ -64,19 +64,19 @@
   --background: #171614;
   --foreground: #FFFFFF;
   
-  --card: #454A46;
+  --card: #1E1F1E;
   --card-foreground: #FFFFFF;
-  --popover: #454A46;
+  --popover: #1E1F1E;
   --popover-foreground: #FFFFFF;
   
   --primary: #FFFFFF;
   --primary-foreground: #171614;
   --primary-hover: #FFA51F;
   
-  --secondary: #454A46;
+  --secondary: #1E1F1E;
   --secondary-foreground: #FFFFFF;
   
-  --muted: #454A46;
+  --muted: #1E1F1E;
   --muted-foreground: color-mix(in srgb, #FFFFFF 65%, transparent);
   
   --accent: var(--brand);
@@ -90,7 +90,7 @@
   --sidebar-foreground: #FFFFFF;
   --sidebar-primary: #FFFFFF;
   --sidebar-primary-foreground: #171614;
-  --sidebar-accent: #454A46;
+  --sidebar-accent: #1E1F1E;
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: color-mix(in srgb, #FFFFFF 20%, transparent);
   --sidebar-ring: var(--brand);
