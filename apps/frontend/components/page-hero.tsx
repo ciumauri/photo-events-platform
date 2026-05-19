@@ -38,8 +38,8 @@ export function PageHero({
         aria-hidden
       />
 
-      <div className="pointer-events-none absolute inset-0 bg-background/75 dark:bg-background/80" />
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/40 via-transparent to-background" />
+      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/80" />
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background" />
 
       <div
         className={cn(

@@ -120,7 +120,7 @@ export default function AlbunsPage() {
                 placeholder="Buscar álbuns por nome ou local..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 w-full rounded-full border-transparent bg-secondary/90 text-secondary-foreground backdrop-blur-xs transition-all placeholder:text-muted-foreground focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-brand"
+                className="h-12 w-full rounded-full border border-border/80 bg-background/95 text-foreground shadow-sm backdrop-blur-sm transition-all placeholder:text-muted-foreground focus-visible:border-brand/40 focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
             <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
@@ -129,7 +129,7 @@ export default function AlbunsPage() {
                 size="icon"
                 aria-label="Filtros"
                 onClick={() => setFilterDialogOpen(true)}
-                className="h-12 w-12 shrink-0 rounded-full border-border bg-background/80 text-foreground shadow-xs backdrop-blur-xs transition-colors hover:bg-secondary hover:text-brand"
+                className="h-12 w-12 shrink-0 rounded-full border border-border bg-background/95 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-brand/30 hover:bg-secondary hover:text-brand"
               >
                 <SlidersHorizontal className="h-5 w-5" />
               </Button>
@@ -201,8 +201,8 @@ export default function AlbunsPage() {
                   variant={active ? 'default' : 'outline'}
                   className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition-all duration-200 ${
                     active
-                      ? 'scale-105 border-transparent bg-brand text-brand-foreground shadow-xs'
-                      : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      ? 'scale-105 border-transparent bg-brand text-brand-foreground shadow-sm hover:bg-brand-hover'
+                      : 'border-border bg-background/95 text-foreground/80 shadow-sm hover:border-brand/25 hover:bg-secondary hover:text-foreground'
                   }`}
                   onClick={() => handleChipClick(category.value)}
                 >

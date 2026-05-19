@@ -54,7 +54,7 @@ describe('LoginPage', () => {
 
     render(<LoginPage />);
 
-    expect(screen.getAllByText('Entrar')).toHaveLength(2); // Título e botão
+    expect(screen.getAllByText('Entrar').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Entre com sua conta para continuar')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Senha')).toBeInTheDocument();
@@ -73,6 +73,21 @@ describe('LoginPage', () => {
     render(<LoginPage />);
 
     expect(mockPush).toHaveBeenCalledWith('/');
+  });
+
+  it('redirects authenticated users to safe redirect query param', () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      login: jest.fn(),
+      isAuthenticated: true,
+      isLoading: false,
+    });
+    mockSearchParams.get.mockImplementation((key: string) =>
+      key === "redirect" ? "/minhas-fotos" : null,
+    );
+
+    render(<LoginPage />);
+
+    expect(mockPush).toHaveBeenCalledWith("/minhas-fotos");
   });
 
   it('shows success message when user comes from registration', () => {

@@ -26,17 +26,14 @@ import {
 } from "@/lib/api"
 import {
   cancelGroupCheckoutSession,
-  createCheckoutIdentityTokenApi,
   fetchMyGroupSessions,
   getStoredCheckoutIdentityToken,
-  storeCheckoutIdentityToken,
   type GroupSessionListItem,
 } from "@/lib/api/checkout"
 import { getSiteUrl } from "@/lib/site-url"
 import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
-import { isValidCpfOrCnpjDigits } from "@/lib/br-documents"
 import type { Photo, Album } from "@/lib/types"
 import { Suspense } from "react"
 import Loading from "./loading"
@@ -58,25 +55,7 @@ const STATUS_FILTRO_LABEL: Record<StatusFilter, string> = {
   canceladas: "Canceladas",
 }
 
-function isValidEmail(s: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
-}
-
-function onlyDigits(s: string): string {
-  return s.replace(/\D/g, "")
-}
-
-function maskCpfCnpjInput(raw: string): string {
-  const d = onlyDigits(raw).slice(0, 14)
-  if (d.length <= 11) {
-    if (d.length <= 3) return d
-    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`
-    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`
-    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
-  }
-  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`
-  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
-}
+const LOGIN_REDIRECT = "/login?redirect=%2Fminhas-fotos"
 
 export default function MyPhotosPage() {
   const { isLoading: authLoading, isAuthenticated } = useAuth()
@@ -91,20 +70,16 @@ export default function MyPhotosPage() {
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
   const [groupSessions, setGroupSessions] = useState<GroupSessionListItem[]>([])
   const [loadingSessions, setLoadingSessions] = useState(false)
-  const [recoveryEmail, setRecoveryEmail] = useState("")
-  const [recoveryDoc, setRecoveryDoc] = useState("")
-  const [recoveryBusy, setRecoveryBusy] = useState(false)
   const [identityRefresh, setIdentityRefresh] = useState(0)
 
   const loadGroupSessions = useCallback(async () => {
-    const token = getStoredCheckoutIdentityToken()
-    if (!isAuthenticated && !token) {
+    if (!isAuthenticated) {
       setGroupSessions([])
       return
     }
     setLoadingSessions(true)
     try {
-      const rows = await fetchMyGroupSessions(getAccessToken(), token)
+      const rows = await fetchMyGroupSessions(getAccessToken(), getStoredCheckoutIdentityToken())
       setGroupSessions(rows)
     } catch {
       setGroupSessions([])
@@ -235,35 +210,6 @@ export default function MyPhotosPage() {
     }
   }
 
-  const handleRecoverySubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const em = recoveryEmail.trim()
-    const doc = onlyDigits(recoveryDoc)
-    if (!isValidEmail(em)) {
-      toast.error("Email inválido")
-      return
-    }
-    if (!isValidCpfOrCnpjDigits(doc)) {
-      toast.error("CPF ou CNPJ inválido")
-      return
-    }
-    setRecoveryBusy(true)
-    try {
-      const { identity_token } = await createCheckoutIdentityTokenApi({ email: em, payer_document: doc })
-      storeCheckoutIdentityToken(identity_token)
-      setIdentityRefresh((n) => n + 1)
-      toast.success("Identidade confirmada", {
-        description: "Compras pendentes atualizadas abaixo.",
-      })
-    } catch (err) {
-      toast.error("Não foi possível validar", {
-        description: err instanceof Error ? err.message : "Tente novamente.",
-      })
-    } finally {
-      setRecoveryBusy(false)
-    }
-  }
-
   const handleCancelSession = async (id: string) => {
     try {
       await cancelGroupCheckoutSession(id, getAccessToken(), getStoredCheckoutIdentityToken())
@@ -286,51 +232,49 @@ export default function MyPhotosPage() {
     )
   }
 
-  const pageLoading = isAuthenticated && isLoadingPurchased
+  const pageLoading = isLoadingPurchased
 
   return (
     <PageShell>
       <PageHero
         align="left"
-        title="Minhas Fotos"
-        description="Fotos digitais para download: compras concluídas, pendentes e histórico. Entregas físicas poderão ser acrescentadas no futuro (há um filtro «em breve» só informativo)."
+        title="Minhas fotos"
+        description={
+          isAuthenticated
+            ? "Baixe suas fotos digitais, acompanhe compras pendentes e o histórico de pedidos."
+            : "Faça login para acessar as fotos que você comprou e o status das suas compras."
+        }
       />
 
       <main className={PAGE_MAIN_CLASS}>
         {!isAuthenticated ? (
-          <Card className="mb-8 border-border bg-card">
-            <CardContent className="space-y-4 p-4 sm:p-6">
-              <p className="text-sm text-muted-foreground">
-                <Link href="/login" className="font-medium text-brand underline-offset-4 hover:underline">
-                  Inicie sessão
-                </Link>{" "}
-                para ver todas as fotos já compradas. Se abandonou um checkout, use o mesmo email e CPF/CNPJ do
-                pagamento para ver a compra pendente e continuar.
-              </p>
-              <form onSubmit={(e) => void handleRecoverySubmit(e)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Input
-                  type="email"
-                  placeholder="Email do checkout"
-                  value={recoveryEmail}
-                  onChange={(e) => setRecoveryEmail(e.target.value)}
-                  className="bg-secondary sm:col-span-2"
-                />
-                <Input
-                  type="tel"
-                  autoComplete="off"
-                  placeholder="CPF ou CNPJ"
-                  value={recoveryDoc}
-                  onChange={(e) => setRecoveryDoc(maskCpfCnpjInput(e.target.value))}
-                  className="bg-secondary font-mono sm:col-span-2 lg:col-span-1"
-                />
-                <Button type="submit" disabled={recoveryBusy} className="lg:col-span-1">
-                  {recoveryBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Mostrar pendentes"}
+          <div className="mx-auto max-w-3xl space-y-4">
+            <Card className="border-border bg-muted/40">
+              <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-lg font-semibold">Você não está logado</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Faça login para acessar sua conta e ver suas fotos.
+                  </p>
+                </div>
+                <Button asChild className="shrink-0 bg-brand hover:bg-brand">
+                  <Link href={LOGIN_REDIRECT}>Entrar</Link>
                 </Button>
-              </form>
-            </CardContent>
-          </Card>
-        ) : null}
-
+              </CardContent>
+            </Card>
+            <p className="text-sm text-muted-foreground">
+              Entre na sua conta para baixar suas fotos ou ver o status da sua compra.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Se você está procurando fotos para comprar,{" "}
+              <Link href="/albuns" className="font-medium text-brand underline-offset-4 hover:underline">
+                clique aqui
+              </Link>{" "}
+              para explorar os álbuns.
+            </p>
+          </div>
+        ) : (
+          <>
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <Select value={tipoCompra} onValueChange={(v) => setTipoCompra(v as PurchaseTypeFilter)}>
             <SelectTrigger className="w-full bg-secondary sm:w-56">
@@ -381,8 +325,7 @@ export default function MyPhotosPage() {
               </div>
             ) : pendingSessions.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nenhuma compra pendente. Ao preencher email e documento no checkout, o rascunho aparece aqui
-                automaticamente.
+                Nenhuma compra pendente no momento.
               </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -599,18 +542,11 @@ export default function MyPhotosPage() {
             )}
           </>
         ) : null}
-
-        {!isAuthenticated && statusFiltro === "concluidas" ? (
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Para ver fotos já liberadas (compras concluídas),{" "}
-            <Link href="/login" className="text-brand underline-offset-4 hover:underline">
-              inicie sessão
-            </Link>
-            .
-          </p>
-        ) : null}
+          </>
+        )}
       </main>
 
+      {isAuthenticated ? (
       <Suspense fallback={<Loading />}>
         <PhotoModal
           photo={viewingPhoto}
@@ -632,6 +568,7 @@ export default function MyPhotosPage() {
           }
         />
       </Suspense>
+      ) : null}
     </PageShell>
   )
 }

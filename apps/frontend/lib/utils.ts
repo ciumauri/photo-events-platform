@@ -6,6 +6,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMergeFn(clsx(inputs));
 }
 
+/** Path interno seguro para redirecionamento pós-login (evita open redirect). */
+export function getSafeRedirectPath(path: string | null | undefined, fallback = "/"): string {
+  if (!path || typeof path !== "string") return fallback
+  const trimmed = path.trim()
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback
+  return trimmed
+}
+
 // Export twMerge para uso direto quando necessário
 export { twMergeFn as twMerge };
 

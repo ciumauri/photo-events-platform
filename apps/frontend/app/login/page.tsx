@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
 import { Mail } from "lucide-react"
 import { getApiBaseUrl } from "@/lib/api/config"
+import { getSafeRedirectPath } from "@/lib/utils"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -26,18 +27,17 @@ export default function LoginPage() {
   const { login, isAuthenticated, isLoading: authLoading } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const redirectPath = getSafeRedirectPath(searchParams.get("redirect"))
 
   useEffect(() => {
-    // Redirecionar se já estiver autenticado
     if (!authLoading && isAuthenticated) {
-      router.push("/")
+      router.push(redirectPath)
     }
-    
-    // Verificar se veio do cadastro
+
     if (searchParams.get("registered") === "true") {
       setSuccess(true)
     }
-  }, [isAuthenticated, authLoading, router, searchParams])
+  }, [isAuthenticated, authLoading, router, searchParams, redirectPath])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -46,8 +46,7 @@ export default function LoginPage() {
 
     try {
       await login({ email, password })
-      // Toast será exibido pelo AuthContext
-      router.push("/")
+      router.push(redirectPath)
     } catch (err) {
       // Tratar erro silenciosamente - não propagar para evitar overlay do Next.js
       const errorMessage = err instanceof Error ? err.message : "Erro ao fazer login. Tente novamente."

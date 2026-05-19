@@ -7,92 +7,93 @@
   /* Marca: Paleta Variada 2 (Seu Laranja Solar Escolhido) */
   --brand: #F29100;
   --brand-hover: #FFA51F;
-  --brand-foreground: #FFFFFF;
+  --brand-foreground: #FBFBF2;
   
   /* Paleta Light */
-  --background: #FFFFFF;
+  --background: #FBFBF2;
   --foreground: #171614;
   
-  --card: #FFFFFF;
+  --card: #FBFBF2;
   --card-foreground: #171614;
-  --popover: #FFFFFF;
+  --popover: #FBFBF2;
   --popover-foreground: #171614;
   
   /* Primary assume o papel do Cinza Chumbo Escuro no tema Light */
   --primary: #171614; 
-  --primary-foreground: #FFFFFF;
-  --primary-hover: #1E1F1E;
+  --primary-foreground: #FBFBF2;
+  --primary-hover: #2a2926;
   
-  --secondary: #1E1F1E; 
-  --secondary-foreground: #FFFFFF;
+  /* Superfícies claras (inputs, chips, tabs) — não usar o chumbo escuro no light */
+  --secondary: color-mix(in srgb, #171614 7%, #FBFBF2);
+  --secondary-foreground: #171614;
   
-  --muted: #1E1F1E;
-  --muted-foreground: color-mix(in srgb, #171614 60%, transparent);
+  --muted: color-mix(in srgb, #171614 5%, #FBFBF2);
+  --muted-foreground: color-mix(in srgb, #171614 55%, transparent);
   
   --accent: var(--brand);
-  --accent-foreground: #FFFFFF;
+  --accent-foreground: #FBFBF2;
   
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: #FFFFFF;
+  --destructive-foreground: #FBFBF2;
   --border: color-mix(in srgb, #171614 15%, transparent);
   --input: color-mix(in srgb, #171614 10%, transparent);
   --ring: var(--brand);
   
   --radius: 0.5rem;
   
-  --sidebar: #FFFFFF;
+  --sidebar: #FBFBF2;
   --sidebar-foreground: #171614;
   --sidebar-primary: #171614;
-  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-primary-foreground: #FBFBF2;
   --sidebar-accent: #1E1F1E;
-  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-accent-foreground: #FBFBF2;
   --sidebar-border: color-mix(in srgb, #171614 15%, transparent);
   --sidebar-ring: var(--brand);
   
   --success: oklch(0.62 0.17 145);
-  --success-foreground: #FFFFFF;
+  --success-foreground: #FBFBF2;
   --warning: oklch(0.75 0.15 85);
   --warning-foreground: #171614;
   
   --surface: var(--card);
-  --surface-raised: #FFFFFF;
+  --surface-raised: #FBFBF2;
   --foreground-subtle: color-mix(in srgb, #171614 60%, transparent);
 }
 
 .dark {
   /* Inversão para o Modo Escuro utilizando o Cinza Chumbo Profundo */
   --background: #171614;
-  --foreground: #FFFFFF;
+  --foreground: #FBFBF2;
   
   --card: #1E1F1E;
-  --card-foreground: #FFFFFF;
+  --card-foreground: #FBFBF2;
   --popover: #1E1F1E;
-  --popover-foreground: #FFFFFF;
+  --popover-foreground: #FBFBF2;
   
-  --primary: #FFFFFF;
+  --primary: #FBFBF2;
   --primary-foreground: #171614;
   --primary-hover: #FFA51F;
   
   --secondary: #1E1F1E;
-  --secondary-foreground: #FFFFFF;
+  --secondary-foreground: #FBFBF2;
   
   --muted: #1E1F1E;
-  --muted-foreground: color-mix(in srgb, #FFFFFF 65%, transparent);
+  --muted-foreground: color-mix(in srgb, #FBFBF2 65%, transparent);
   
   --accent: var(--brand);
-  --accent-foreground: #FFFFFF;
+  --accent-foreground: #FBFBF2;
   
-  --border: color-mix(in srgb, #FFFFFF 20%, transparent);
-  --input: color-mix(in srgb, #FFFFFF 15%, transparent);
+  --border: color-mix(in srgb, #FBFBF2 20%, transparent);
+  --input: color-mix(in srgb, #FBFBF2 15%, transparent);
   --ring: var(--brand);
   
   --sidebar: #171614;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #FFFFFF;
+  --sidebar-foreground: #FBFBF2;
+  --sidebar-primary: #FBFBF2;
   --sidebar-primary-foreground: #171614;
   --sidebar-accent: #1E1F1E;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: color-mix(in srgb, #FFFFFF 20%, transparent);
+  --sidebar-accent-foreground: #FBFBF2;
+  --sidebar-border: color-mix(in srgb, #FBFBF2 20%, transparent);
   --sidebar-ring: var(--brand);
 }
 
@@ -141,6 +142,7 @@
   --color-primary-hover: var(--primary-hover);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-hover: var(--brand-hover);
 }
 
 @layer utilities {
@@ -155,9 +157,13 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
   html.dark { color-scheme: dark; }
   html:not(.dark) { color-scheme: light; }
-  body { @apply bg-background text-foreground; }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
 }
