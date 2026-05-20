@@ -4,6 +4,8 @@ const config: Config = {
     preset: 'ts-jest',
     testEnvironment: 'jsdom',
     moduleNameMapper: {
+        '^@/public/logo\\.png$': '<rootDir>/__mocks__/fileMock.js',
+        '^@/public/logo_\\.png$': '<rootDir>/__mocks__/fileMock.js',
         '^@/(.*)$': '<rootDir>/$1',
         '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
         '\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$': '<rootDir>/__mocks__/fileMock.js',

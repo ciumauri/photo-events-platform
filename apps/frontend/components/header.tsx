@@ -23,8 +23,8 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { CartSidebar } from "@/components/cart-sidebar"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { SiteLogo } from "@/components/site-logo"
 import {
-  Camera,
   Menu,
   X,
   ImageIcon,
@@ -176,12 +176,9 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-3 sm:px-4 lg:h-16 lg:gap-3 lg:px-6 xl:px-8">
-        <Link href="/albuns" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Camera className="h-6 w-6 shrink-0 text-brand sm:h-7 sm:w-7" />
-          <span className="text-base font-semibold tracking-tight sm:text-xl">Registraaê</span>
-        </Link>
+    <header className="sticky top-0 z-50 overflow-visible border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
+      <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
+        <SiteLogo href="/albuns" priority size="header" />
 
         {/* Desktop / tablet largo: ícones até xl; texto completo em xl+ */}
         <div className="hidden min-w-0 flex-1 items-center justify-between gap-2 lg:flex xl:gap-4">

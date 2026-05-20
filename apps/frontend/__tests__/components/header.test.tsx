@@ -27,6 +27,14 @@ jest.mock('@/lib/window-navigation', () => ({
   navigateToHome: () => mockNavigateToHome(),
 }));
 
+jest.mock('next/image', () => ({
+  __esModule: true,
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img {...props} />
+  ),
+}));
+
 // Mock do next/router
 jest.mock('next/router', () => ({
   useRouter() {
@@ -109,7 +117,7 @@ describe('Header Component', () => {
   it('renders logo and navigation', () => {
     render(<Header />);
 
-    expect(screen.getByText('Registraaê')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Registraaê' })).toBeInTheDocument();
     expect(screen.getByRole('navigation')).toBeInTheDocument();
   });
 
