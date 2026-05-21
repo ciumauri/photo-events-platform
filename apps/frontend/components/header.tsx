@@ -1,32 +1,30 @@
-"use client"
+'use client';
 
-import { useEffect, useState, type ReactNode } from "react"
-import Link from "next/link"
-import { useTheme } from "next-themes"
-import { toast } from "@/lib/utils/toast"
-import { useAuth } from "@/lib/contexts/auth-context"
-import { useCart } from "@/lib/contexts/cart-context"
-import { deleteAccount } from "@/lib/api/auth"
-import { navigateToCheckout, navigateToHome } from "@/lib/window-navigation"
-import type { Album } from "@/lib/types"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useTheme } from 'next-themes';
+import { toast } from '@/lib/utils/toast';
+import { useAuth } from '@/lib/contexts/auth-context';
+import { useCart } from '@/lib/contexts/cart-context';
+import { deleteAccount } from '@/lib/api/auth';
+import { navigateToCheckout, navigateToHome } from '@/lib/window-navigation';
+import type { Album } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Switch } from "@/components/ui/switch"
-import { Badge } from "@/components/ui/badge"
-import { CartSidebar } from "@/components/cart-sidebar"
-import { ConfirmDialog } from "@/components/confirm-dialog"
-import { SiteLogo } from "@/components/site-logo"
+} from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import { CartSidebar } from '@/components/cart-sidebar';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { SiteLogo } from '@/components/site-logo';
 import {
-  Menu,
-  X,
   ImageIcon,
   LogOut,
   LayoutDashboard,
@@ -39,10 +37,10 @@ import {
   Mail,
   UserX,
   CreditCard,
-} from "lucide-react"
+} from 'lucide-react';
 
 const navLinkClass =
-  "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm"
+  'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm';
 
 function HeaderNavLink({
   href,
@@ -50,16 +48,16 @@ function HeaderNavLink({
   icon,
   className,
   onClick,
-  variant = "desktop",
+  variant = 'desktop',
 }: {
-  href: string
-  label: string
-  icon: ReactNode
-  className?: string
-  onClick?: () => void
-  variant?: "desktop" | "mobile"
+  href: string;
+  label: string;
+  icon: ReactNode;
+  className?: string;
+  onClick?: () => void;
+  variant?: 'desktop' | 'mobile';
 }) {
-  const isMobile = variant === "mobile"
+  const isMobile = variant === 'mobile';
   return (
     <Link
       href={href}
@@ -67,31 +65,31 @@ function HeaderNavLink({
       onClick={onClick}
       className={cn(
         isMobile
-          ? "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand"
-          : cn(navLinkClass, "text-muted-foreground"),
-        className,
+          ? 'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand'
+          : cn(navLinkClass, 'text-muted-foreground'),
+        className
       )}
     >
       {icon}
-      <span className={isMobile ? undefined : "max-xl:sr-only"}>{label}</span>
+      <span className={isMobile ? undefined : 'max-xl:sr-only'}>{label}</span>
     </Link>
-  )
+  );
 }
 
 /** Evita mismatch de hidratação: `resolvedTheme` só existe no cliente (next-themes). */
 function ThemeToggleButton({
-  className = "h-9 w-9 shrink-0",
-  iconClassName = "h-4 w-4",
+  className = 'h-9 w-9 shrink-0',
+  iconClassName = 'h-4 w-4',
 }: {
-  className?: string
-  iconClassName?: string
+  className?: string;
+  iconClassName?: string;
 }) {
-  const { resolvedTheme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true)
-  }, [])
+    setMounted(true);
+  }, []);
 
   if (!mounted) {
     return (
@@ -103,81 +101,78 @@ function ThemeToggleButton({
         aria-label="Alternar tema"
         suppressHydrationWarning
       >
-        <Moon className={cn(iconClassName, "opacity-60")} aria-hidden />
+        <Moon className={cn(iconClassName, 'opacity-60')} aria-hidden />
       </Button>
-    )
+    );
   }
 
-  const isDark = resolvedTheme === "dark"
+  const isDark = resolvedTheme === 'dark';
   return (
     <Button
       type="button"
       variant="outline"
       size="icon"
       className={className}
-      aria-label={isDark ? "Ativar tema claro" : "Ativar tema escuro"}
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
     >
       {isDark ? <Sun className={iconClassName} /> : <Moon className={iconClassName} />}
     </Button>
-  )
+  );
 }
 
 export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
-  const { theme, setTheme } = useTheme()
-  const { user, logout, isLoading } = useAuth()
-  const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const { theme, setTheme } = useTheme();
+  const { user, logout, isLoading } = useAuth();
+  const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart();
 
-  const isLoggedIn = !!user
-  const isPhotographer = user?.role === "PHOTOGRAPHER"
-  const isAdmin = user?.role === "ADMIN"
+  const isLoggedIn = !!user;
+  const isPhotographer = user?.role === 'PHOTOGRAPHER';
+  const isAdmin = user?.role === 'ADMIN';
   /** Menu de perfil com tema e álbuns (fotógrafo e admin). */
-  const showPhotographerStyleProfile = isPhotographer || isAdmin
-  const hasAiAccess = user?.plan != null && user.plan !== "FREE"
-  const userName = user?.email?.split("@")[0] || ""
-  const profileImageUrl = user?.badge_image_url || user?.avatar || undefined
-
-  const closeMobileMenu = () => setMobileMenuOpen(false)
+  const showPhotographerStyleProfile = isPhotographer || isAdmin;
+  const hasAiAccess = user?.plan != null && user.plan !== 'FREE';
+  const userName = user?.email?.split('@')[0] || '';
+  const profileImageUrl = user?.badge_image_url || user?.avatar || undefined;
 
   const handleCheckout = () => {
     if (cart.length === 0) {
-      toast.error("Carrinho vazio", {
-        description: "Adicione fotos ao carrinho antes de finalizar a compra.",
-      })
-      return
+      toast.error('Carrinho vazio', {
+        description: 'Adicione fotos ao carrinho antes de finalizar a compra.',
+      });
+      return;
     }
 
-    const albumsMap = new Map<string, { album: Album; photoIds: string[] }>()
+    const albumsMap = new Map<string, { album: Album; photoIds: string[] }>();
 
     cart.forEach((item) => {
-      const albumId = item.album.id
+      const albumId = item.album.id;
       if (!albumsMap.has(albumId)) {
-        albumsMap.set(albumId, { album: item.album, photoIds: [] })
+        albumsMap.set(albumId, { album: item.album, photoIds: [] });
       }
-      albumsMap.get(albumId)!.photoIds.push(item.photo.id)
-    })
+      albumsMap.get(albumId)!.photoIds.push(item.photo.id);
+    });
 
     if (albumsMap.size === 1) {
-      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
-      const itemsParam = photoIds.join(",")
-      setCartOpen(false)
-      navigateToCheckout(albumId, itemsParam)
+      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0];
+      const itemsParam = photoIds.join(',');
+      setCartOpen(false);
+      navigateToCheckout(albumId, itemsParam);
     } else {
-      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
-      const itemsParam = photoIds.join(",")
-      setCartOpen(false)
-      navigateToCheckout(albumId, itemsParam)
-      toast.info("Múltiplos álbuns", {
-        description: "Por enquanto, apenas o primeiro álbum será processado.",
-      })
+      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0];
+      const itemsParam = photoIds.join(',');
+      setCartOpen(false);
+      navigateToCheckout(albumId, itemsParam);
+      toast.info('Múltiplos álbuns', {
+        description: 'Por enquanto, apenas o primeiro álbum será processado.',
+      });
     }
-  }
+  };
 
   return (
     <header className="sticky top-0 z-50 overflow-visible border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-      <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
+      <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
         <SiteLogo href="/albuns" priority size="header" />
 
         {/* Desktop / tablet largo: ícones até xl; texto completo em xl+ */}
@@ -280,12 +275,16 @@ export function Header() {
                       <DropdownMenuSeparator />
                       <div className="flex items-center justify-between px-2 py-1.5">
                         <div className="flex items-center gap-2">
-                          {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                          {theme === 'dark' ? (
+                            <Moon className="h-4 w-4" />
+                          ) : (
+                            <Sun className="h-4 w-4" />
+                          )}
                           <span className="text-sm">Tema escuro</span>
                         </div>
                         <Switch
-                          checked={theme === "dark"}
-                          onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
+                          checked={theme === 'dark'}
+                          onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
                         />
                       </div>
                       <DropdownMenuSeparator />
@@ -347,7 +346,11 @@ export function Header() {
                 >
                   <Link href="/login">Entrar</Link>
                 </Button>
-                <Button size="sm" className="h-9 shrink-0 px-2.5 text-xs xl:px-3 xl:text-sm" asChild>
+                <Button
+                  size="sm"
+                  className="h-9 shrink-0 px-2.5 text-xs xl:px-3 xl:text-sm"
+                  asChild
+                >
                   <Link href="/cadastro">Cadastrar</Link>
                 </Button>
                 <ThemeToggleButton />
@@ -355,131 +358,7 @@ export function Header() {
             )}
           </div>
         </div>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ml-auto h-9 w-9 shrink-0 lg:hidden"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-        >
-          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
       </div>
-
-      {mobileMenuOpen && (
-        <div className="border-t border-border bg-background lg:hidden">
-          <div className="space-y-0.5 px-3 py-2.5">
-            <Button
-              variant="ghost"
-              className="h-9 w-full cursor-pointer justify-start rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand"
-              onClick={() => {
-                setCartOpen(true)
-                closeMobileMenu()
-              }}
-            >
-              <ShoppingCart className="mr-2 h-3.5 w-3.5 shrink-0" />
-              Carrinho
-              {cartCount > 0 && (
-                <Badge className="ml-2 bg-brand px-1.5 text-[10px] text-white">{cartCount}</Badge>
-              )}
-            </Button>
-
-            <HeaderNavLink
-              variant="mobile"
-              href="/albuns"
-              label="Álbuns"
-              icon={<ImageIcon className="h-3.5 w-3.5 shrink-0" />}
-              onClick={closeMobileMenu}
-            />
-            <HeaderNavLink
-              variant="mobile"
-              href="/photo-ai-tutorial"
-              label="Melhorar com IA"
-              className="text-brand hover:text-brand"
-              icon={<Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />}
-              onClick={closeMobileMenu}
-            />
-            <HeaderNavLink
-              variant="mobile"
-              href="/planos"
-              label="Planos"
-              icon={<CreditCard className="h-3.5 w-3.5 shrink-0" />}
-              onClick={closeMobileMenu}
-            />
-            {showPhotographerStyleProfile ? (
-              <>
-                <HeaderNavLink
-                  variant="mobile"
-                  href="/meus-albuns"
-                  label="Meus álbuns"
-                  icon={<FolderOpen className="h-3.5 w-3.5 shrink-0" />}
-                  onClick={closeMobileMenu}
-                />
-                <HeaderNavLink
-                  variant="mobile"
-                  href="/dashboard"
-                  label="Dashboard"
-                  icon={<LayoutDashboard className="h-3.5 w-3.5 shrink-0" />}
-                  onClick={closeMobileMenu}
-                />
-              </>
-            ) : (
-              <HeaderNavLink
-                variant="mobile"
-                href="/minhas-fotos"
-                label="Minhas fotos"
-                icon={<ImageIcon className="h-3.5 w-3.5 shrink-0" />}
-                onClick={closeMobileMenu}
-              />
-            )}
-            <HeaderNavLink
-              variant="mobile"
-              href="/suporte"
-              label="Suporte"
-              icon={<Mail className="h-3.5 w-3.5 shrink-0" />}
-              onClick={closeMobileMenu}
-            />
-            {isAdmin && (
-              <HeaderNavLink
-                variant="mobile"
-                href="/admin"
-                label="Admin"
-                icon={<Shield className="h-3.5 w-3.5 shrink-0" />}
-                onClick={closeMobileMenu}
-              />
-            )}
-            {!isLoggedIn && (
-              <div className="flex flex-col gap-1.5 pt-3">
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 flex-1 bg-transparent text-sm hover:text-brand"
-                    asChild
-                  >
-                    <Link href="/login">Entrar</Link>
-                  </Button>
-                  <ThemeToggleButton className="h-8 w-8 shrink-0" iconClassName="h-3.5 w-3.5" />
-                  <Button size="sm" className="h-8 flex-1 text-sm" asChild>
-                    <Link href="/cadastro">Cadastrar</Link>
-                  </Button>
-                </div>
-              </div>
-            )}
-            {isLoggedIn && (
-              <Button
-                variant="ghost"
-                className="mt-3 h-9 w-full cursor-pointer justify-start rounded-md px-2.5 text-sm hover:bg-muted hover:text-brand"
-                onClick={logout}
-              >
-                <LogOut className="mr-2 h-3.5 w-3.5 shrink-0" />
-                Sair
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
 
       <ConfirmDialog
         open={deleteAccountOpen}
@@ -491,11 +370,11 @@ export function Header() {
         variant="destructive"
         onConfirm={async () => {
           try {
-            await deleteAccount()
-            toast.success("Conta excluída")
-            navigateToHome()
+            await deleteAccount();
+            toast.success('Conta excluída');
+            navigateToHome();
           } catch (e) {
-            toast.error(e instanceof Error ? e.message : "Erro ao excluir conta")
+            toast.error(e instanceof Error ? e.message : 'Erro ao excluir conta');
           }
         }}
       />
@@ -508,5 +387,5 @@ export function Header() {
         onCheckout={handleCheckout}
       />
     </header>
-  )
+  );
 }

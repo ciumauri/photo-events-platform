@@ -1,16 +1,19 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Search, ShoppingCart, ImageIcon, Calendar, Mail } from "lucide-react"
+import { Home, Search, ShoppingCart, ImageIcon, Calendar, Menu } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { MobileNavMenu } from "@/components/mobile-nav-menu"
 
 export function BottomNav() {
   const pathname = usePathname()
   const { cartCount, setCartOpen } = useCart()
   const { user } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
   const isPhotographer = user?.role === "PHOTOGRAPHER"
 
   const itemBase =
@@ -23,59 +26,67 @@ export function BottomNav() {
   const isHomeActive = isPhotographer ? pathname === "/meus-albuns" : pathname === "/albuns"
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 lg:hidden">
-      <div className="mx-auto grid max-w-7xl grid-cols-5 px-2">
-        <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus álbuns" : "Home"}>
-          <Home className="h-5 w-5" />
-          {isPhotographer ? "Álbuns" : "Home"}
-        </Link>
+    <>
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 lg:hidden">
+        <div className="mx-auto grid max-w-7xl grid-cols-5 px-2">
+          <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus álbuns" : "Home"}>
+            <Home className="h-5 w-5" />
+            {isPhotographer ? "Álbuns" : "Home"}
+          </Link>
 
-        <Link href="/albuns?focus=search" className={cn(itemBase, inactive)} aria-label="Buscar">
-          <Search className="h-5 w-5" />
-          Buscar
-        </Link>
+          <Link href="/albuns?focus=search" className={cn(itemBase, inactive)} aria-label="Buscar">
+            <Search className="h-5 w-5" />
+            Buscar
+          </Link>
 
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className={cn(itemBase, "relative", cartCount > 0 ? active : inactive)}
-          aria-label="Carrinho"
-        >
-          <ShoppingCart className="h-5 w-5" />
-          Carrinho
-          {cartCount > 0 && (
-            <span className="absolute right-5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[9px] font-semibold text-white">
-              {cartCount}
-            </span>
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className={cn(itemBase, "relative", cartCount > 0 ? active : inactive)}
+            aria-label="Carrinho"
+          >
+            <ShoppingCart className="h-5 w-5" />
+            Carrinho
+            {cartCount > 0 && (
+              <span className="absolute right-5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[9px] font-semibold text-white">
+                {cartCount}
+              </span>
+            )}
+          </button>
+
+          {isPhotographer ? (
+            <Link
+              href="/meus-albuns"
+              className={cn(itemBase, isActive("/meus-albuns") ? active : inactive)}
+              aria-label="Meus álbuns"
+            >
+              <Calendar className="h-5 w-5" />
+              Álbuns
+            </Link>
+          ) : (
+            <Link
+              href="/minhas-fotos"
+              className={cn(itemBase, isActive("/minhas-fotos") ? active : inactive)}
+              aria-label="Minhas fotos"
+            >
+              <ImageIcon className="h-5 w-5" />
+              Fotos
+            </Link>
           )}
-        </button>
 
-        {isPhotographer ? (
-          <Link
-            href="/meus-albuns"
-            className={cn(itemBase, isActive("/meus-albuns") ? active : inactive)}
-            aria-label="Meus álbuns"
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className={cn(itemBase, menuOpen ? active : inactive)}
+            aria-label="Abrir menu"
           >
-            <Calendar className="h-5 w-5" />
-            Álbuns
-          </Link>
-        ) : (
-          <Link
-            href="/minhas-fotos"
-            className={cn(itemBase, isActive("/minhas-fotos") ? active : inactive)}
-            aria-label="Minhas fotos"
-          >
-            <ImageIcon className="h-5 w-5" />
-            Fotos
-          </Link>
-        )}
+            <Menu className="h-5 w-5" />
+            Opções
+          </button>
+        </div>
+      </nav>
 
-        <Link href="/suporte" className={cn(itemBase, isActive("/suporte") ? active : inactive)} aria-label="Suporte">
-          <Mail className="h-5 w-5" />
-          Suporte
-        </Link>
-      </div>
-    </nav>
+      <MobileNavMenu open={menuOpen} onOpenChange={setMenuOpen} />
+    </>
   )
 }
-
