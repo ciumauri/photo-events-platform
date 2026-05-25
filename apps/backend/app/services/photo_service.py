@@ -14,6 +14,7 @@ from app.repositories.photo_repository import PhotoRepository
 from app.repositories.album_repository import AlbumRepository
 from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
+from app.services.image_orientation import normalize_image_bytes_exif
 from app.services.thumbnail_service import ThumbnailService
 
 try:
@@ -161,10 +162,11 @@ class PhotoService:
         processed_file_content, ai_ok = self._apply_ai_if_requested(
             raw_file_content, treat_with_ai, ai_style
         )
+        processed_file_content = normalize_image_bytes_exif(processed_file_content)
         original_path, watermark_path, thumbnail_path = self._upload_derivatives(
             album, photo_id, processed_file_content, filename
         )
-        face_embedding = self._face_embedding_from(raw_file_content)
+        face_embedding = self._face_embedding_from(processed_file_content)
 
         if existing:
             existing.original_path = original_path
@@ -278,6 +280,7 @@ class PhotoService:
             return
 
         raw = self.storage.download_file(photo.staging_path)
+        raw = normalize_image_bytes_exif(raw)
         try:
             self.storage.delete_photo(photo.staging_path)
         except Exception as e:
