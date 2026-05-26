@@ -1,19 +1,11 @@
+from __future__ import annotations
+
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from uuid import UUID
 from typing import Optional
 
 from app.schemas.album import AlbumResponse
-
-
-class PhotoListResponse(BaseModel):
-    """Listagem paginada de fotos de um álbum."""
-
-    items: list["PhotoResponse"]
-    total: int
-    page: int
-    page_size: int
-    has_more: bool
 
 
 class PhotoResponse(BaseModel):
@@ -31,6 +23,16 @@ class PhotoResponse(BaseModel):
     processing_error: Optional[str] = None
     celery_task_id: Optional[str] = None
     created_at: datetime
+
+
+class PhotoListResponse(BaseModel):
+    """Listagem paginada de fotos de um álbum."""
+
+    items: list[PhotoResponse]
+    total: int
+    page: int
+    page_size: int
+    has_more: bool
 
 
 class PhotoUploadResponse(BaseModel):
