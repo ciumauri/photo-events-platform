@@ -23,23 +23,22 @@ function albumSearchInput() {
   return screen.getByPlaceholderText((text) => /Buscar.*lbuns por nome ou local/i.test(text));
 }
 
-// Mock do next/navigation
 jest.mock('next/navigation', () => ({
   useSearchParams: jest.fn(),
 }));
 
-// Mock da API
 jest.mock('@/lib/api', () => ({
   fetchAlbums: jest.fn(),
 }));
 
-// Mock dos componentes
 jest.mock('@/components/header', () => ({
   Header: () => <div data-testid="header">Header</div>,
 }));
 
 jest.mock('@/components/album-card', () => ({
-  AlbumCard: ({ album }: { album: any }) => <div data-testid="album-card">{album.name}</div>,
+  AlbumCard: ({ album }: { album: { name: string } }) => (
+    <div data-testid="album-card">{album.name}</div>
+  ),
 }));
 
 const mockAlbums = [
@@ -81,6 +80,17 @@ const mockAlbums = [
   },
 ];
 
+async function applyFiltersFromDialog() {
+  fireEvent.click(screen.getByLabelText('Filtros'));
+  await waitFor(() => {
+    expect(screen.getByText('Filtros')).toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  await waitFor(() => {
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument();
+  });
+}
+
 describe('AlbunsPage', () => {
   const mockSearchParams = { get: jest.fn() };
 
@@ -110,8 +120,7 @@ describe('AlbunsPage', () => {
   it('renders search input', () => {
     render(<AlbunsPage />);
 
-    const searchInput = albumSearchInput();
-    expect(searchInput).toBeInTheDocument();
+    expect(albumSearchInput()).toBeInTheDocument();
   });
 
   it('renders category chips', () => {
@@ -122,113 +131,118 @@ describe('AlbunsPage', () => {
     });
   });
 
-  it('loads and displays albums', async () => {
+  it('loads and displays albums without count on initial view', async () => {
     render(<AlbunsPage />);
 
-    // Espera carregar os álbuns
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
-      expect(screen.getByText('Festa de Aniversário')).toBeInTheDocument();
-      expect(screen.getByText('Festa Junina')).toBeInTheDocument();
     });
+
+    expect(screen.queryByText(/álbuns encontrados/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Exibindo/i)).not.toBeInTheDocument();
   });
 
-  it('shows loading state initially', () => {
+  it('shows loading spinner without album count text', () => {
     (fetchAlbums as jest.Mock).mockImplementation(() => new Promise(() => {}));
 
     render(<AlbunsPage />);
 
-    expect(screen.getByText('Carregando álbuns...')).toBeInTheDocument();
+    expect(screen.queryByText(/álbuns encontrados/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Carregando álbuns' })).toBeInTheDocument();
   });
 
   it('filters albums by search query', async () => {
     render(<AlbunsPage />);
 
-    // Espera carregar os álbuns
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
-      expect(screen.getByText('Festa de Aniversário')).toBeInTheDocument();
     });
 
-    const searchInput = albumSearchInput();
-    fireEvent.change(searchInput, { target: { value: 'Casamento' } });
+    fireEvent.change(albumSearchInput(), { target: { value: 'Casamento' } });
 
-    // Verifica que apenas o álbum de casamento aparece
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
+      expect(screen.queryByText('Festa de Aniversário')).not.toBeInTheDocument();
     });
   });
 
-  it('filters albums by category', async () => {
+  it('filters albums by category chip', async () => {
     render(<AlbunsPage />);
 
-    // Espera carregar os álbuns
     await waitFor(() => {
-      expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
-      expect(screen.getByText('Festa de Aniversário')).toBeInTheDocument();
       expect(screen.getByText('Festa Junina')).toBeInTheDocument();
     });
 
-    const festasChip = screen.getByText('Festas');
-    fireEvent.click(festasChip);
+    fireEvent.click(screen.getByText('Festas'));
 
-    // Verifica que apenas o álbum de festa aparece
     await waitFor(() => {
       expect(screen.getByText('Festa Junina')).toBeInTheDocument();
+      expect(screen.queryByText('Casamento João e Maria')).not.toBeInTheDocument();
     });
   });
 
-  it('opens filter dialog when filter button is clicked', () => {
+  it('opens filter dialog with city and date options', async () => {
     render(<AlbunsPage />);
 
-    const filterButton = screen.getByLabelText('Filtros');
-    fireEvent.click(filterButton);
+    await waitFor(() => {
+      expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
+    });
 
-    expect(screen.getByText('Filtrar por categoria')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Filtros'));
+
+    expect(screen.getByText('Filtros')).toBeInTheDocument();
+    expect(screen.getByText('Cidade')).toBeInTheDocument();
+    expect(screen.getByText('Data')).toBeInTheDocument();
+  });
+
+  it('shows competitor-style results heading after applying filters', async () => {
+    render(<AlbunsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
+    });
+
+    await applyFiltersFromDialog();
+
+    expect(screen.getByRole('heading', { level: 2, name: /Exibindo 3 álbuns/i })).toBeInTheDocument();
   });
 
   it('shows no results message when no albums match filters', async () => {
     render(<AlbunsPage />);
 
-    // Espera carregar os álbuns
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
     });
 
-    const searchInput = albumSearchInput();
-    fireEvent.change(searchInput, { target: { value: 'Não existe' } });
+    fireEvent.change(albumSearchInput(), { target: { value: 'Não existe' } });
 
     await waitFor(() => {
       expect(screen.getByText('Nenhum álbum encontrado')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Tente ajustar sua busca ou filtros')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tente ajustar os termos de pesquisa ou remover os filtros selecionados.')
+    ).toBeInTheDocument();
   });
 
   it('clears filters when clear button is clicked', async () => {
     render(<AlbunsPage />);
 
-    // Espera carregar os álbuns
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
     });
 
-    const searchInput = albumSearchInput();
-    fireEvent.change(searchInput, { target: { value: 'Não existe' } });
+    fireEvent.change(albumSearchInput(), { target: { value: 'Não existe' } });
 
-    // Espera mostrar "nenhum resultado"
     await waitFor(() => {
       expect(screen.getByText('Nenhum álbum encontrado')).toBeInTheDocument();
     });
 
-    // Agora o botão deve estar visível
-    const clearButton = screen.getByText('Limpar filtros');
-    fireEvent.click(clearButton);
+    fireEvent.click(screen.getByText('Limpar filtros'));
 
-    // Verifica que os álbuns voltam a aparecer
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
-      expect(screen.getByText('Festa de Aniversário')).toBeInTheDocument();
+      expect(screen.queryByText(/Exibindo/i)).not.toBeInTheDocument();
     });
   });
 });
