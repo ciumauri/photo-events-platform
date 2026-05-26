@@ -185,8 +185,39 @@ class TestPhotosAPI:
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert isinstance(data, list)
-        assert len(data) >= 2
+        assert isinstance(data, dict)
+        assert len(data["items"]) >= 2
+        assert data["total"] >= 2
+        assert data["page"] == 1
+        assert data["has_more"] is False
+
+    @patch("app.api.photos.StorageService")
+    def test_list_photos_by_album_pagination(self, mock_storage, client, db_session, sample_album):
+        """Paginação da listagem por álbum"""
+        for i in range(5):
+            db_session.add(
+                Photo(
+                    id=uuid4(),
+                    album_id=sample_album.id,
+                    original_path=f"s3://bucket/photo{i}.jpg",
+                    watermark_path=f"s3://bucket/wm{i}.jpg",
+                )
+            )
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.get_presigned_url.return_value = "https://presigned-url.com/w.jpg"
+        mock_storage.return_value = mock_storage_instance
+
+        r1 = client.get(f"/api/photos/album/{sample_album.id}?page=1&page_size=2")
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert len(d1["items"]) == 2
+        assert d1["total"] >= 5
+        assert d1["has_more"] is True
+
+        r2 = client.get(f"/api/photos/album/{sample_album.id}?page=2&page_size=2")
+        assert len(r2.json()["items"]) == 2
 
     @patch("app.api.photos.StorageService")
     def test_get_photo_by_id(self, mock_storage, client, sample_photo):

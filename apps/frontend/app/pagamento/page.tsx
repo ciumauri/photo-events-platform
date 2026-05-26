@@ -83,7 +83,10 @@ function PaymentContent() {
         for (const aid of albumIds) {
           const album = await fetchAlbumById(aid)
           if (!album) continue
-          const photos = await fetchPhotosByAlbumId(aid, album.pricePerPhoto)
+          const itemPhotoIds = data.items
+            .filter((x) => x.album_id === aid)
+            .map((x) => x.photo_id)
+          const photos = await fetchPhotosByAlbumId(aid, album.pricePerPhoto, itemPhotoIds)
           for (const it of data.items.filter((x) => x.album_id === aid)) {
             const photo = photos.find((p) => p.id === it.photo_id)
             if (photo) {
@@ -148,7 +151,7 @@ function PaymentContent() {
           router.push("/")
           return
         }
-        const photos = await fetchPhotosByAlbumId(albumId || "", album.pricePerPhoto)
+        const photos = await fetchPhotosByAlbumId(albumId || "", album.pricePerPhoto, itemIds)
         const items = itemIds
           .map((id) => {
             const photo = photos.find((p) => p.id === id)

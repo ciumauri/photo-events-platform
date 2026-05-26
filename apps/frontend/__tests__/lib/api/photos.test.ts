@@ -5,6 +5,7 @@ import {
   mapApiPhotoToPhoto,
   fetchPhotoOriginalImage,
   fetchPhotosByAlbumId,
+  fetchPhotosByAlbumPage,
   uploadPhoto,
   downloadPhoto,
   downloadPhotosAsZip,
@@ -123,27 +124,65 @@ describe("lib/api/photos", () => {
     })
   })
 
-  describe("fetchPhotosByAlbumId", () => {
-    it("retorna fotos mapeadas com preço do álbum", async () => {
-      const apiPhotos: ApiPhoto[] = [
-        {
-          id: "1",
-          album_id: "a1",
-          original_path: "/o",
-          watermark_path: "/w",
-          watermark_url: "https://w.jpg",
-          thumbnail_url: "https://t.jpg",
-          created_at: "2024-01-01",
-        },
-      ]
+  describe("fetchPhotosByAlbumPage", () => {
+    it("retorna página mapeada com preço do álbum", async () => {
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve(apiPhotos),
+        json: () =>
+          Promise.resolve({
+            items: [
+              {
+                id: "1",
+                album_id: "a1",
+                original_path: "/o",
+                watermark_path: "/w",
+                watermark_url: "https://w.jpg",
+                thumbnail_url: "https://t.jpg",
+                created_at: "2024-01-01",
+              },
+            ],
+            total: 120,
+            page: 1,
+            page_size: 100,
+            has_more: true,
+          }),
       })
-      const result = await fetchPhotosByAlbumId("a1", 3)
+      const result = await fetchPhotosByAlbumPage("a1", { pricePerPhoto: 3 })
+      expect(result.items).toHaveLength(1)
+      expect(result.items[0].price).toBe(3)
+      expect(result.total).toBe(120)
+      expect(result.hasMore).toBe(true)
+      expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("page=1")
+      expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("page_size=100")
+    })
+  })
+
+  describe("fetchPhotosByAlbumId", () => {
+    it("busca por ids sem paginar todas as páginas", async () => {
+      ;(global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            items: [
+              {
+                id: "p9",
+                album_id: "a1",
+                original_path: "/o",
+                watermark_path: "/w",
+                watermark_url: "https://w.jpg",
+                thumbnail_url: "https://t.jpg",
+                created_at: "2024-01-01",
+              },
+            ],
+            total: 1,
+            page: 1,
+            page_size: 1,
+            has_more: false,
+          }),
+      })
+      const result = await fetchPhotosByAlbumId("a1", 2, ["p9"])
       expect(result).toHaveLength(1)
-      expect(result[0].price).toBe(3)
-      expect(result[0].thumbnailUrl).toBe("https://t.jpg")
+      expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("ids=p9")
     })
 
     it("lança quando response não ok", async () => {
