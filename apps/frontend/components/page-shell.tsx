@@ -7,12 +7,19 @@ type PageShellProps = {
   children: ReactNode
   className?: string
   showHeader?: boolean
+  /** Header fixo e transparente sobre o hero; ganha fundo ao rolar. */
+  headerOverlay?: boolean
 }
 
-export function PageShell({ children, className, showHeader = true }: PageShellProps) {
+export function PageShell({
+  children,
+  className,
+  showHeader = true,
+  headerOverlay = false,
+}: PageShellProps) {
   return (
     <div className={cn(PAGE_SHELL_CLASS, className)}>
-      {showHeader && <Header />}
+      {showHeader && <Header variant={headerOverlay ? "overlay" : "default"} />}
       {children}
     </div>
   )

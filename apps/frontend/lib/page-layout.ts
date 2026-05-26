@@ -11,3 +11,7 @@ export const PAGE_MAIN_NARROW_CLASS =
 
 export const PAGE_MAIN_FORM_CLASS =
   "mx-auto flex w-full max-w-[100rem] flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-8 xl:px-10"
+
+/** Espaço superior do hero quando o header transparente sobrepõe o mosaico. */
+export const PAGE_HERO_UNDER_HEADER_CLASS =
+  "pt-32 pb-16 sm:pt-36 sm:pb-20 lg:pt-44 lg:pb-20"

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { PAGE_HERO_UNDER_HEADER_CLASS } from '@/lib/page-layout';
 
 type PageHeroProps = {
   title: ReactNode;
@@ -10,6 +11,8 @@ type PageHeroProps = {
   align?: 'center' | 'left';
   /** Conteúdo acima do título (ex.: botão voltar) */
   top?: ReactNode;
+  /** Hero começa no topo da página, por baixo do header transparente. */
+  underHeader?: boolean;
 };
 
 export function PageHero({
@@ -19,6 +22,7 @@ export function PageHero({
   size = 'default',
   align = 'center',
   top,
+  underHeader = false,
 }: PageHeroProps) {
   const isCompact = size === 'compact';
   const isCenter = align === 'center';
@@ -43,7 +47,13 @@ export function PageHero({
       <div
         className={cn(
           'relative z-10 mx-auto w-full max-w-400 px-4 sm:px-6 lg:px-8 xl:px-10',
-          isCompact ? 'py-10 sm:py-12' : 'py-16 sm:py-20'
+          isCompact
+            ? underHeader
+              ? 'pt-28 pb-10 sm:pt-32 sm:pb-12'
+              : 'py-10 sm:py-12'
+            : underHeader
+              ? PAGE_HERO_UNDER_HEADER_CLASS
+              : 'py-16 sm:py-20'
         )}
       >
         {top ? <div className="mb-4">{top}</div> : null}

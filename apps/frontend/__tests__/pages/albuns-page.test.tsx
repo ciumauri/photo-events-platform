@@ -110,15 +110,30 @@ describe('AlbunsPage', () => {
     });
   });
 
-  it('always shows city and date filter selects', async () => {
+  it('hides city and date filters when showing all albums', async () => {
     render(<AlbunsPage />);
 
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Cidade')).toBeInTheDocument();
-    expect(screen.getByText('Data')).toBeInTheDocument();
+    expect(screen.queryByText('Cidade')).not.toBeInTheDocument();
+    expect(screen.queryByText('Data')).not.toBeInTheDocument();
+  });
+
+  it('shows city and date filters when a category chip is active', async () => {
+    render(<AlbunsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Festa Junina')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Festas'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Cidade')).toBeInTheDocument();
+      expect(screen.getByText('Data')).toBeInTheDocument();
+    });
   });
 
   it('loads albums without count on initial view', async () => {

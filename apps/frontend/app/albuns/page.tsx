@@ -179,8 +179,9 @@ export default function AlbunsPage() {
     selectedCategories.length === 1 && selectedCategories[0] === value;
 
   return (
-    <PageShell>
+    <PageShell headerOverlay>
       <PageHero
+        underHeader
         title={
           <>
             Seus melhores momentos, salvos <span className="text-brand">para sempre</span>.
@@ -217,7 +218,7 @@ export default function AlbunsPage() {
               <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-xl border-border bg-popover p-5 text-popover-foreground shadow-xl">
                 <DialogTitle className="text-lg font-bold">Filtrar por categoria</DialogTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Selecione uma ou mais categorias. Use os filtros de cidade e data abaixo da busca.
+                  Selecione uma ou mais categorias. Cidade e data aparecem ao filtrar os resultados.
                 </p>
 
                 <div className="mt-4">
@@ -295,52 +296,52 @@ export default function AlbunsPage() {
       </PageHero>
 
       <main className={PAGE_MAIN_CLASS}>
-        <div className="mb-6 flex flex-col gap-4 border-b border-border pb-4">
-          {showResultsSummary && (
+        {showResultsSummary && (
+          <div className="mb-6 flex flex-col gap-4 border-b border-border pb-4">
             <h2 className="text-xl font-bold tracking-tight text-foreground">{resultsHeading}</h2>
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Select
-              value={selectedCity}
-              onValueChange={(v) => setSelectedCity(v as string)}
-            >
-              <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
-                <span className="truncate text-left">
-                  {selectedCity === ALL_CITIES_VALUE ? 'Cidade' : selectedCity}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_CITIES_VALUE}>Todas as cidades</SelectItem>
-                {cityOptions.map((city) => (
-                  <SelectItem key={city} value={city}>
-                    {city}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Select
+                value={selectedCity}
+                onValueChange={(v) => setSelectedCity(v as string)}
+              >
+                <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
+                  <span className="truncate text-left">
+                    {selectedCity === ALL_CITIES_VALUE ? 'Cidade' : selectedCity}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CITIES_VALUE}>Todas as cidades</SelectItem>
+                  {cityOptions.map((city) => (
+                    <SelectItem key={city} value={city}>
+                      {city}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <Select
-              value={selectedDateMonth}
-              onValueChange={(v) => setSelectedDateMonth(v as string)}
-            >
-              <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
-                <span className="truncate text-left">
-                  {selectedDateMonth === ALL_DATES_VALUE
-                    ? 'Data'
-                    : formatAlbumDateMonthLabel(selectedDateMonth)}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_DATES_VALUE}>Todas as datas</SelectItem>
-                {dateMonthOptions.map((monthKey) => (
-                  <SelectItem key={monthKey} value={monthKey}>
-                    {formatAlbumDateMonthLabel(monthKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <Select
+                value={selectedDateMonth}
+                onValueChange={(v) => setSelectedDateMonth(v as string)}
+              >
+                <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
+                  <span className="truncate text-left">
+                    {selectedDateMonth === ALL_DATES_VALUE
+                      ? 'Data'
+                      : formatAlbumDateMonthLabel(selectedDateMonth)}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_DATES_VALUE}>Todas as datas</SelectItem>
+                  {dateMonthOptions.map((monthKey) => (
+                    <SelectItem key={monthKey} value={monthKey}>
+                      {formatAlbumDateMonthLabel(monthKey)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </div>
+        )}
 
         {isLoading ? (
           <div

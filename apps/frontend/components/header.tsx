@@ -121,7 +121,12 @@ function ThemeToggleButton({
   );
 }
 
-export function Header() {
+type HeaderProps = {
+  variant?: 'default' | 'overlay';
+};
+
+export function Header({ variant = 'default' }: HeaderProps) {
+  const isOverlay = variant === 'overlay';
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { theme, setTheme } = useTheme();
@@ -181,8 +186,14 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 overflow-visible bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 transition-[border-color]',
-        scrolled ? 'border-b border-border' : 'border-b border-transparent'
+        'top-0 z-50 overflow-visible transition-[background-color,border-color,box-shadow,backdrop-filter]',
+        isOverlay ? 'fixed inset-x-0' : 'sticky',
+        scrolled || !isOverlay
+          ? 'border-b border-border bg-background/95 shadow-sm backdrop-blur supports-backdrop-filter:bg-background/80'
+          : 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none',
+        isOverlay &&
+          !scrolled &&
+          '[&_nav_a]:text-foreground/85 [&_button]:text-foreground/90'
       )}
     >
       <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
