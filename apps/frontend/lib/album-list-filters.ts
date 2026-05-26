@@ -39,6 +39,20 @@ export function albumMatchesDateMonth(album: Album, selectedDateMonth: string): 
   return albumMonthKey(album.date) === selectedDateMonth;
 }
 
+export function hasActiveAlbumFilters(options: {
+  searchQuery: string;
+  selectedCategories: string[];
+  selectedCity: string;
+  selectedDateMonth: string;
+}): boolean {
+  return (
+    options.searchQuery.trim().length > 0 ||
+    options.selectedCategories.length > 0 ||
+    options.selectedCity !== ALL_CITIES_VALUE ||
+    options.selectedDateMonth !== ALL_DATES_VALUE
+  );
+}
+
 export function filterAlbums(
   albums: Album[],
   options: {
@@ -46,13 +60,11 @@ export function filterAlbums(
     selectedCategories: string[];
     selectedCity: string;
     selectedDateMonth: string;
-    applyCityAndDate: boolean;
   }
 ): Album[] {
   return albums.filter((album) => {
     if (!albumMatchesSearch(album, options.searchQuery)) return false;
     if (!albumMatchesCategories(album, options.selectedCategories)) return false;
-    if (!options.applyCityAndDate) return true;
     if (!albumMatchesCity(album, options.selectedCity)) return false;
     if (!albumMatchesDateMonth(album, options.selectedDateMonth)) return false;
     return true;
@@ -82,12 +94,16 @@ export function formatAlbumDateMonthLabel(monthKey: string): string {
 
 export function formatAlbumResultsHeading(
   count: number,
-  context: { searchQuery?: string; categoryLabel?: string }
+  context: { searchQuery?: string; categoryLabel?: string; cityLabel?: string; dateLabel?: string }
 ): string {
   const formattedCount = count.toLocaleString('pt-BR');
   const albumWord = count === 1 ? 'álbum' : 'álbuns';
   let heading = `Exibindo ${formattedCount} ${albumWord}`;
-  const term = context.searchQuery?.trim() || context.categoryLabel?.trim();
+  const term =
+    context.searchQuery?.trim() ||
+    context.categoryLabel?.trim() ||
+    context.cityLabel?.trim() ||
+    context.dateLabel?.trim();
   if (term) {
     heading += ` de '${term}'`;
   }

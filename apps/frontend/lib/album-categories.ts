@@ -74,7 +74,6 @@ const AGGREGATE_SLUG_LABELS: Record<string, string> = {
 
 /** Chips da home — valores são slugs que existem na API ou filtros agregados. */
 export const MAIN_HOME_CATEGORIES: { value: string; label: string }[] = [
-    { value: "all", label: "Todos" },
     { value: "festas", label: "Festas" },
     { value: "festival", label: "Festivais" },
     { value: "corrida", label: "Corrida" },
