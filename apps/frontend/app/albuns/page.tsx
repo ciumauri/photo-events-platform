@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PageHero } from '@/components/page-hero';
 import { PageShell } from '@/components/page-shell';
@@ -9,6 +9,12 @@ import { AlbumCard } from '@/components/album-card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
 import { Search, SlidersHorizontal, Loader2 } from 'lucide-react';
 import { fetchAlbums } from '@/lib/api';
 import type { Album } from '@/lib/types';
@@ -17,6 +23,15 @@ import {
   fetchAlbumCategoryOptions,
   type AlbumCategoryOption,
 } from '@/lib/album-categories';
+import {
+  ALL_CITIES_VALUE,
+  ALL_DATES_VALUE,
+  filterAlbums,
+  formatAlbumDateMonthLabel,
+  formatAlbumResultsHeading,
+  uniqueAlbumCities,
+  uniqueAlbumDateMonths,
+} from '@/lib/album-list-filters';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -24,6 +39,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 export default function AlbunsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedCity, setSelectedCity] = useState(ALL_CITIES_VALUE);
+  const [selectedDateMonth, setSelectedDateMonth] = useState(ALL_DATES_VALUE);
+  const [filtersPanelVisible, setFiltersPanelVisible] = useState(false);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +50,9 @@ export default function AlbunsPage() {
   const [filterDialogOpen, setFilterDialogOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState('');
   const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([]);
+  const [draftCategories, setDraftCategories] = useState<string[]>([]);
+  const [draftCity, setDraftCity] = useState(ALL_CITIES_VALUE);
+  const [draftDateMonth, setDraftDateMonth] = useState(ALL_DATES_VALUE);
 
   useEffect(() => {
     void fetchAlbumCategoryOptions()
@@ -72,14 +93,48 @@ export default function AlbunsPage() {
     c.label.toLowerCase().includes(categorySearch.toLowerCase())
   );
 
-  const filteredAlbums = albums.filter((album) => {
-    const matchesSearch =
-      album.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      album.location.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory =
-      !hasCategoryFilter ||
-      selectedCategories.some((sel) => sel === album.category || sel === album.categoryGroup);
-    return matchesSearch && matchesCategory;
+  const cityOptions = useMemo(() => uniqueAlbumCities(albums), [albums]);
+  const dateMonthOptions = useMemo(() => uniqueAlbumDateMonths(albums), [albums]);
+
+  const filteredAlbums = useMemo(
+    () =>
+      filterAlbums(albums, {
+        searchQuery,
+        selectedCategories,
+        selectedCity,
+        selectedDateMonth,
+        applyCityAndDate: filtersPanelVisible,
+      }),
+    [
+      albums,
+      searchQuery,
+      selectedCategories,
+      selectedCity,
+      selectedDateMonth,
+      filtersPanelVisible,
+    ]
+  );
+
+  const resultsCategoryLabel = useMemo(() => {
+    if (selectedCategories.length === 0) return undefined;
+    if (selectedCategories.length === 1) {
+      const chip = MAIN_HOME_CATEGORIES.find((c) => c.value === selectedCategories[0]);
+      if (chip) return chip.label;
+      const option = categoryOptions.find((c) => c.value === selectedCategories[0]);
+      return option?.label;
+    }
+    return selectedCategories
+      .map((value) => {
+        const chip = MAIN_HOME_CATEGORIES.find((c) => c.value === value);
+        if (chip) return chip.label;
+        return categoryOptions.find((c) => c.value === value)?.label ?? value;
+      })
+      .join(', ');
+  }, [selectedCategories, categoryOptions]);
+
+  const resultsHeading = formatAlbumResultsHeading(filteredAlbums.length, {
+    searchQuery: searchQuery.trim() ? searchQuery : undefined,
+    categoryLabel: !searchQuery.trim() ? resultsCategoryLabel : undefined,
   });
 
   const handleChipClick = (value: string) => {
@@ -90,10 +145,37 @@ export default function AlbunsPage() {
     }
   };
 
-  const toggleCategoryFilter = (value: string) => {
-    setSelectedCategories((prev) =>
+  const toggleDraftCategory = (value: string) => {
+    setDraftCategories((prev) =>
       prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
     );
+  };
+
+  const openFilterDialog = () => {
+    setDraftCategories(selectedCategories);
+    setDraftCity(selectedCity);
+    setDraftDateMonth(selectedDateMonth);
+    setCategorySearch('');
+    setFilterDialogOpen(true);
+  };
+
+  const applyFilters = () => {
+    setSelectedCategories(draftCategories);
+    setSelectedCity(draftCity);
+    setSelectedDateMonth(draftDateMonth);
+    setFiltersPanelVisible(true);
+    setFilterDialogOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedCategories([]);
+    setSelectedCity(ALL_CITIES_VALUE);
+    setSelectedDateMonth(ALL_DATES_VALUE);
+    setDraftCategories([]);
+    setDraftCity(ALL_CITIES_VALUE);
+    setDraftDateMonth(ALL_DATES_VALUE);
+    setFiltersPanelVisible(false);
   };
 
   const isChipActive = (value: string) => {
@@ -131,19 +213,68 @@ export default function AlbunsPage() {
                 variant="outline"
                 size="icon"
                 aria-label="Filtros"
-                onClick={() => setFilterDialogOpen(true)}
+                onClick={openFilterDialog}
                 className="h-12 w-12 shrink-0 rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:border-brand/30 hover:bg-secondary hover:text-brand"
               >
                 <SlidersHorizontal className="h-5 w-5" />
               </Button>
 
               <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-xl border-border bg-popover p-5 text-popover-foreground shadow-xl">
-                <DialogTitle className="text-lg font-bold">Filtrar por categoria</DialogTitle>
+                <DialogTitle className="text-lg font-bold">Filtros</DialogTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Selecione uma ou mais categorias para filtrar os álbuns.
+                  Refine por cidade, data e categoria. Os resultados aparecem após aplicar.
                 </p>
 
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Cidade
+                    </label>
+                    <Select value={draftCity} onValueChange={setDraftCity}>
+                      <SelectTrigger className="w-full">
+                        <span className="truncate text-left">
+                          {draftCity === ALL_CITIES_VALUE ? 'Todas as cidades' : draftCity}
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={ALL_CITIES_VALUE}>Todas as cidades</SelectItem>
+                        {cityOptions.map((city) => (
+                          <SelectItem key={city} value={city}>
+                            {city}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Data
+                    </label>
+                    <Select value={draftDateMonth} onValueChange={setDraftDateMonth}>
+                      <SelectTrigger className="w-full">
+                        <span className="truncate text-left">
+                          {draftDateMonth === ALL_DATES_VALUE
+                            ? 'Todas as datas'
+                            : formatAlbumDateMonthLabel(draftDateMonth)}
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={ALL_DATES_VALUE}>Todas as datas</SelectItem>
+                        {dateMonthOptions.map((monthKey) => (
+                          <SelectItem key={monthKey} value={monthKey}>
+                            {formatAlbumDateMonthLabel(monthKey)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="mt-4">
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Categoria
+                  </label>
                   <Input
                     placeholder="Buscar categorias..."
                     value={categorySearch}
@@ -152,16 +283,16 @@ export default function AlbunsPage() {
                   />
                 </div>
 
-                <ScrollArea className="mt-4 max-h-60 pr-2">
+                <ScrollArea className="mt-3 max-h-48 pr-2">
                   <div className="space-y-1">
                     {filteredCategoryOptions.map((c) => {
-                      const checked = selectedCategories.includes(c.value);
+                      const checked = draftCategories.includes(c.value);
                       return (
                         <button
                           key={c.value}
                           type="button"
                           className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-secondary"
-                          onClick={() => toggleCategoryFilter(c.value)}
+                          onClick={() => toggleDraftCategory(c.value)}
                         >
                           <span>{c.label}</span>
                           <Checkbox
@@ -179,14 +310,18 @@ export default function AlbunsPage() {
                     variant="outline"
                     size="sm"
                     className="rounded-lg border-border text-muted-foreground hover:bg-secondary"
-                    onClick={() => setSelectedCategories([])}
+                    onClick={() => {
+                      setDraftCategories([]);
+                      setDraftCity(ALL_CITIES_VALUE);
+                      setDraftDateMonth(ALL_DATES_VALUE);
+                    }}
                   >
                     Limpar
                   </Button>
                   <Button
                     size="sm"
                     className="rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover"
-                    onClick={() => setFilterDialogOpen(false)}
+                    onClick={applyFilters}
                   >
                     Aplicar
                   </Button>
@@ -218,18 +353,53 @@ export default function AlbunsPage() {
       </PageHero>
 
       <main className={PAGE_MAIN_CLASS}>
-        <div className="mb-6 flex items-center justify-between border-b border-border pb-4">
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            {isLoading
-              ? 'Carregando álbuns...'
-              : error
-                ? 'Erro ao carregar álbuns'
-                : `${filteredAlbums.length} ${filteredAlbums.length !== 1 ? 'álbuns encontrados' : 'álbum encontrado'}`}
-          </h2>
-        </div>
+        {filtersPanelVisible && (
+          <div className="mb-6 border-b border-border pb-4">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">{resultsHeading}</h2>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Select value={selectedCity} onValueChange={setSelectedCity}>
+                <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
+                  <span className="truncate text-left">
+                    {selectedCity === ALL_CITIES_VALUE ? 'Cidade' : selectedCity}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CITIES_VALUE}>Todas as cidades</SelectItem>
+                  {cityOptions.map((city) => (
+                    <SelectItem key={city} value={city}>
+                      {city}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={selectedDateMonth} onValueChange={setSelectedDateMonth}>
+                <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
+                  <span className="truncate text-left">
+                    {selectedDateMonth === ALL_DATES_VALUE
+                      ? 'Data'
+                      : formatAlbumDateMonthLabel(selectedDateMonth)}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_DATES_VALUE}>Todas as datas</SelectItem>
+                  {dateMonthOptions.map((monthKey) => (
+                    <SelectItem key={monthKey} value={monthKey}>
+                      {formatAlbumDateMonthLabel(monthKey)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-24">
+          <div
+            className="flex items-center justify-center py-24"
+            role="status"
+            aria-label="Carregando álbuns"
+          >
             <Loader2 className="h-10 w-10 animate-spin text-brand" />
           </div>
         ) : error ? (
@@ -265,10 +435,7 @@ export default function AlbunsPage() {
             <Button
               variant="outline"
               className="mt-6 rounded-xl border-border bg-transparent text-foreground hover:bg-secondary"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategories([]);
-              }}
+              onClick={clearAllFilters}
             >
               Limpar filtros
             </Button>
