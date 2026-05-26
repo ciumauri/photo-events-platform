@@ -10,6 +10,7 @@ import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotoUpload } from "@/components/photo-upload"
+import { AlbumPhotosPagination } from "@/components/album-photos-pagination"
 import { PhotoAIModal } from "@/components/photo-ai/photo-ai-modal"
 import { ImageEditor } from "@/components/image-editor"
 import { Button } from "@/components/ui/button"
@@ -47,6 +48,8 @@ import type { Photo, Album } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { toast } from "@/lib/utils/toast"
+import { cn } from "@/lib/utils"
+import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
 import { Loader2 } from "lucide-react"
 
 export default function AlbumPageClient({ id }: { id: string }) {
@@ -54,9 +57,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [albumPhotos, setAlbumPhotos] = useState<Photo[]>([])
   const [totalPhotoCount, setTotalPhotoCount] = useState(0)
   const [photosPage, setPhotosPage] = useState(1)
-  const [photosPageSize, setPhotosPageSize] = useState(DEFAULT_ALBUM_PHOTOS_PAGE_SIZE)
-  const [hasMorePhotos, setHasMorePhotos] = useState(false)
-  const [isLoadingMorePhotos, setIsLoadingMorePhotos] = useState(false)
+  const photosPageSize = DEFAULT_ALBUM_PHOTOS_PAGE_SIZE
+  const [isLoadingPhotosPage, setIsLoadingPhotosPage] = useState(false)
   const [facialResultPhotos, setFacialResultPhotos] = useState<Photo[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -94,12 +96,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   // Reconhecimento facial: apenas para cliente, não para fotógrafo/admin
   const isClient = !user || (user.role !== "PHOTOGRAPHER" && user.role !== "ADMIN")
 
-  const loadPhotosPage = async (
-    albumData: Album,
-    page: number,
-    pageSize: number,
-    append: boolean
-  ) => {
+  const loadPhotosPage = async (albumData: Album, page: number, pageSize: number) => {
     const batch = await fetchPhotosByAlbumPage(id, {
       page,
       pageSize,
@@ -107,8 +104,15 @@ export default function AlbumPageClient({ id }: { id: string }) {
     })
     setTotalPhotoCount(batch.total)
     setPhotosPage(batch.page)
-    setHasMorePhotos(batch.hasMore)
-    setAlbumPhotos((prev) => (append ? [...prev, ...batch.items] : batch.items))
+    setAlbumPhotos(batch.items)
+    return batch
+  }
+
+  const reloadCurrentPhotosPage = async (albumData: Album, page = photosPage) => {
+    let batch = await loadPhotosPage(albumData, page, photosPageSize)
+    if (batch.items.length === 0 && batch.total > 0 && batch.page > 1) {
+      batch = await loadPhotosPage(albumData, batch.page - 1, photosPageSize)
+    }
     return batch
   }
 
@@ -141,15 +145,13 @@ export default function AlbumPageClient({ id }: { id: string }) {
       if (folderRoot) {
         setAlbumPhotos([])
         setTotalPhotoCount(0)
-        setHasMorePhotos(false)
       } else {
         try {
-          await loadPhotosPage(albumData, 1, photosPageSize, false)
+          await loadPhotosPage(albumData, 1, photosPageSize)
         } catch (photoError) {
           console.warn("Error loading photos:", photoError)
           setAlbumPhotos([])
           setTotalPhotoCount(0)
-          setHasMorePhotos(false)
         }
       }
     } catch (err) {
@@ -161,16 +163,20 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
   }
 
-  const handleLoadMorePhotos = async () => {
-    if (!album || !hasMorePhotos || isLoadingMorePhotos) return
-    setIsLoadingMorePhotos(true)
+  const handlePhotosPageChange = async (nextPage: number) => {
+    if (!album || isLoadingPhotosPage) return
+    const totalPages = Math.max(1, Math.ceil(totalPhotoCount / photosPageSize))
+    if (nextPage < 1 || nextPage > totalPages) return
+
+    setIsLoadingPhotosPage(true)
     try {
-      await loadPhotosPage(album, photosPage + 1, photosPageSize, true)
+      await loadPhotosPage(album, nextPage, photosPageSize)
+      document.getElementById("album-photos-grid")?.scrollIntoView({ behavior: "smooth", block: "start" })
     } catch (e) {
-      console.error("Error loading more photos:", e)
-      toast.error("Não foi possível carregar mais fotos.")
+      console.error("Error loading photos page:", e)
+      toast.error("Não foi possível carregar esta página de fotos.")
     } finally {
-      setIsLoadingMorePhotos(false)
+      setIsLoadingPhotosPage(false)
     }
   }
 
@@ -197,23 +203,20 @@ export default function AlbumPageClient({ id }: { id: string }) {
       ticks += 1
       try {
         const batch = await fetchPhotosByAlbumPage(id, {
-          page: 1,
+          page: photosPage,
           pageSize: photosPageSize,
           pricePerPhoto: album.pricePerPhoto,
         })
         setTotalPhotoCount(batch.total)
-        setHasMorePhotos(batch.hasMore)
-        setAlbumPhotos((prev) => {
-          if (prev.length <= batch.items.length) return batch.items
-          return [...batch.items, ...prev.slice(batch.items.length)]
-        })
+        setPhotosPage(batch.page)
+        setAlbumPhotos(batch.items)
       } catch {
         /* ignorar rede intermitente */
       }
       if (ticks >= maxTicks) clearInterval(iv)
     }, 3000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto, photosPageSize])
+  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto, photosPage, photosPageSize])
 
   useEffect(() => {
     if (album) {
@@ -383,9 +386,6 @@ export default function AlbumPageClient({ id }: { id: string }) {
         results[index].status === "fulfilled"
       )
 
-      // Remover da lista local
-      setAlbumPhotos((prev) => prev.filter((p) => !successfulIds.includes(p.id)))
-
       // Remover do carrinho se estiver
       successfulIds.forEach((photoId) => {
         if (isInCart(photoId)) {
@@ -412,6 +412,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
           description: "Não foi possível deletar as fotos. Tente novamente.",
         })
       }
+
+      if (successful > 0 && album) {
+        await reloadCurrentPhotosPage(album)
+      }
     } catch (error) {
       console.error("Error deleting photos:", error)
       toast.error("Erro ao deletar fotos", {
@@ -434,9 +438,6 @@ export default function AlbumPageClient({ id }: { id: string }) {
     try {
       await deletePhoto(photoId)
 
-      // Remover da lista local
-      setAlbumPhotos((prev) => prev.filter((p) => p.id !== photoId))
-
       // Remover do carrinho se estiver
       if (isInCart(photoId)) {
         removeFromCart(photoId)
@@ -445,6 +446,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
       // Fechar modal se estiver visualizando a foto deletada
       if (viewingPhoto?.id === photoId) {
         setViewingPhoto(null)
+      }
+
+      if (album) {
+        await reloadCurrentPhotosPage(album)
       }
 
       toast.success("Foto deletada com sucesso", {
@@ -647,7 +652,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
   if (isLoading) {
     return (
       <PageShell>
-        <div className="flex flex-1 flex-col items-center justify-center py-24">
+        <div
+          className={cn(
+            'flex flex-1 flex-col items-center justify-center py-24',
+            PAGE_HEADER_OFFSET_CLASS
+          )}
+        >
           <Loader2 className="h-8 w-8 animate-spin text-brand" />
           <p className="mt-4 text-muted-foreground">Carregando álbum...</p>
         </div>
@@ -658,7 +668,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
   if (error || !album) {
     return (
       <PageShell>
-        <div className="flex flex-1 flex-col items-center justify-center px-4 py-24">
+        <div
+          className={cn(
+            'flex flex-1 flex-col items-center justify-center px-4 py-24',
+            PAGE_HEADER_OFFSET_CLASS
+          )}
+        >
           <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
           <p className="mt-2 text-muted-foreground">{error || "O álbum solicitado não existe."}</p>
           <Link href="/albuns">
@@ -680,27 +695,34 @@ export default function AlbumPageClient({ id }: { id: string }) {
           sizes="100vw"
         />
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
-            <div className="mb-2 sm:mb-4 flex flex-wrap items-center gap-3">
+        <div
+          className={cn(
+            'absolute left-0 right-0 top-0 z-10 px-3 sm:px-4 md:px-6 lg:px-8',
+            PAGE_HEADER_OFFSET_CLASS
+          )}
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
+            <Link
+              href="/albuns"
+              className="inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Voltar para álbuns</span>
+              <span className="sm:hidden">Voltar</span>
+            </Link>
+            {album.parentAlbumId ? (
               <Link
-                href="/albuns"
-                className="inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
+                href={`/album/${album.parentAlbumId}`}
+                className="inline-flex items-center text-xs sm:text-sm text-brand hover:underline"
               >
                 <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
-                <span className="hidden sm:inline">Voltar para álbuns</span>
-                <span className="sm:hidden">Voltar</span>
+                Álbum principal
               </Link>
-              {album.parentAlbumId ? (
-                <Link
-                  href={`/album/${album.parentAlbumId}`}
-                  className="inline-flex items-center text-xs sm:text-sm text-brand hover:underline"
-                >
-                  <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
-                  Álbum principal
-                </Link>
-              ) : null}
-            </div>
+            ) : null}
+          </div>
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
+          <div className="mx-auto max-w-7xl">
             <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{album.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
@@ -812,7 +834,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                     setIsRefreshingPhotosAfterUpload(true)
                     try {
                       if (album) {
-                        await loadPhotosPage(album, 1, photosPageSize, false)
+                        await loadPhotosPage(album, 1, photosPageSize)
                       }
                     } catch (error) {
                       console.error("Error reloading photos:", error)
@@ -1033,14 +1055,24 @@ export default function AlbumPageClient({ id }: { id: string }) {
               </div>
             )}
 
-            {facialResults.length === 0 && totalPhotoCount > 0 && (
-              <p className="mb-3 text-xs sm:text-sm text-muted-foreground">
-                Exibindo {albumPhotos.length} de {totalPhotoCount} fotos
-                {hasMorePhotos ? " (100 por página — carregue mais abaixo)" : ""}
-              </p>
+            {facialResults.length === 0 && totalPhotoCount > photosPageSize && (
+              <AlbumPhotosPagination
+                placement="top"
+                page={photosPage}
+                total={totalPhotoCount}
+                pageSize={photosPageSize}
+                onPageChange={(p) => void handlePhotosPageChange(p)}
+                isLoading={isLoadingPhotosPage}
+              />
             )}
 
-            <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            <div
+              id="album-photos-grid"
+              className={cn(
+                'grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
+                isLoadingPhotosPage && 'pointer-events-none opacity-60'
+              )}
+            >
               {displayPhotos.map((photo) => {
                 const photoIsInCart = isInCart(photo.id)
                 const isSelected = isOwner
@@ -1068,26 +1100,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
               })}
             </div>
 
-            {facialResults.length === 0 && hasMorePhotos && displayPhotos.length > 0 && (
-              <div className="mt-6 flex justify-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="min-w-[200px]"
-                  onClick={() => void handleLoadMorePhotos()}
-                  disabled={isLoadingMorePhotos}
-                >
-                  {isLoadingMorePhotos ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Carregando...
-                    </>
-                  ) : (
-                    `Carregar mais (${Math.min(photosPageSize, totalPhotoCount - albumPhotos.length)} fotos)`
-                  )}
-                </Button>
-              </div>
+            {facialResults.length === 0 && totalPhotoCount > 0 && (
+              <AlbumPhotosPagination
+                page={photosPage}
+                total={totalPhotoCount}
+                pageSize={photosPageSize}
+                onPageChange={(p) => void handlePhotosPageChange(p)}
+                isLoading={isLoadingPhotosPage}
+              />
             )}
 
             {displayPhotos.length === 0 && (

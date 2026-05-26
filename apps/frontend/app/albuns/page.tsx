@@ -179,9 +179,8 @@ export default function AlbunsPage() {
     selectedCategories.length === 1 && selectedCategories[0] === value;
 
   return (
-    <PageShell headerOverlay>
+    <PageShell>
       <PageHero
-        underHeader
         title={
           <>
             Seus melhores momentos, salvos <span className="text-brand">para sempre</span>.

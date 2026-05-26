@@ -22,7 +22,7 @@ export function PageHero({
   size = 'default',
   align = 'center',
   top,
-  underHeader = false,
+  underHeader = true,
 }: PageHeroProps) {
   const isCompact = size === 'compact';
   const isCenter = align === 'center';

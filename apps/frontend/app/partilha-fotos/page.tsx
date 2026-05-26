@@ -6,6 +6,8 @@ import Link from "next/link"
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react"
 import { downloadSharedPhotosFromShareToken } from "@/lib/api/photos"
 import { PageShell } from "@/components/page-shell"
+import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
+import { cn } from "@/lib/utils"
 
 function PartilhaFotosContent() {
   const searchParams = useSearchParams()
@@ -44,7 +46,12 @@ function PartilhaFotosContent() {
 
   return (
     <PageShell>
-      <main className="mx-auto flex max-w-lg flex-1 flex-col justify-center px-4 py-12 text-center sm:px-6 lg:px-8">
+      <main
+        className={cn(
+          'mx-auto flex max-w-lg flex-1 flex-col justify-center px-4 py-12 text-center sm:px-6 lg:px-8',
+          PAGE_HEADER_OFFSET_CLASS
+        )}
+      >
         {phase === "loading" ? (
           <>
             <Loader2 className="mx-auto h-12 w-12 animate-spin text-brand" aria-hidden />
