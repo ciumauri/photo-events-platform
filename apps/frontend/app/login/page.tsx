@@ -4,7 +4,9 @@ import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_FORM_CLASS } from "@/lib/page-layout"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -14,6 +16,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
 import { Mail } from "lucide-react"
 import { getApiBaseUrl } from "@/lib/api/config"
+import { getSafeRedirectPath } from "@/lib/utils"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -24,18 +27,17 @@ export default function LoginPage() {
   const { login, isAuthenticated, isLoading: authLoading } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const redirectPath = getSafeRedirectPath(searchParams.get("redirect"))
 
   useEffect(() => {
-    // Redirecionar se já estiver autenticado
     if (!authLoading && isAuthenticated) {
-      router.push("/")
+      router.push(redirectPath)
     }
-    
-    // Verificar se veio do cadastro
+
     if (searchParams.get("registered") === "true") {
       setSuccess(true)
     }
-  }, [isAuthenticated, authLoading, router, searchParams])
+  }, [isAuthenticated, authLoading, router, searchParams, redirectPath])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -44,8 +46,7 @@ export default function LoginPage() {
 
     try {
       await login({ email, password })
-      // Toast será exibido pelo AuthContext
-      router.push("/")
+      router.push(redirectPath)
     } catch (err) {
       // Tratar erro silenciosamente - não propagar para evitar overlay do Next.js
       const errorMessage = err instanceof Error ? err.message : "Erro ao fazer login. Tente novamente."
@@ -85,9 +86,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
-      <main className="flex-1 flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <PageShell>
+      <PageHero size="compact" title="Entrar" description="Aceda à sua conta para continuar." />
+      <main className={PAGE_MAIN_FORM_CLASS}>
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-bold">Entrar</CardTitle>
@@ -180,6 +181,6 @@ export default function LoginPage() {
           </div>
         </Card>
       </main>
-    </div>
+    </PageShell>
   )
 }

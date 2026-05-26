@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { Header } from "@/components/header"
+import { PageShell } from "@/components/page-shell"
 import { PhotoCard } from "@/components/photo-card"
 import { PhotoModal } from "@/components/photo-modal"
 import { CartSidebar } from "@/components/cart-sidebar"
@@ -585,29 +585,31 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-brand" />
-        <p className="mt-4 text-muted-foreground">Carregando álbum...</p>
-      </div>
+      <PageShell>
+        <div className="flex flex-1 flex-col items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-brand" />
+          <p className="mt-4 text-muted-foreground">Carregando álbum...</p>
+        </div>
+      </PageShell>
     )
   }
 
   if (error || !album) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
-        <p className="mt-2 text-muted-foreground">{error || "O álbum solicitado não existe."}</p>
-        <Link href="/albuns">
-          <Button className="mt-4">Voltar para Home</Button>
-        </Link>
-      </div>
+      <PageShell>
+        <div className="flex flex-1 flex-col items-center justify-center px-4 py-24">
+          <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
+          <p className="mt-2 text-muted-foreground">{error || "O álbum solicitado não existe."}</p>
+          <Link href="/albuns">
+            <Button className="mt-4">Voltar para Home</Button>
+          </Link>
+        </div>
+      </PageShell>
     )
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
-
+    <PageShell>
       <div className="relative h-48 sm:h-64 md:h-80">
         <AlbumCoverMedia
           src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
@@ -1258,6 +1260,6 @@ export default function AlbumPageClient({ id }: { id: string }) {
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

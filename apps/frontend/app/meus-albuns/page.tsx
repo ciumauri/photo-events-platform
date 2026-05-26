@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { toast } from '@/lib/utils/toast';
-import { Header } from '@/components/header';
+import { PageHero } from '@/components/page-hero';
+import { PageShell } from '@/components/page-shell';
+import { PAGE_MAIN_CLASS } from '@/lib/page-layout';
 import { ProtectedRoute } from '@/components/protected-route';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -90,36 +92,34 @@ export default function MeusAlbunsPage() {
 
   return (
     <ProtectedRoute allowedRoles={['PHOTOGRAPHER']}>
-      <div className="flex min-h-screen flex-col bg-background">
-        <Header />
-
-        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-                <Calendar className="h-8 w-8 text-brand" />
-                Meus álbuns
-              </h1>
-              <p className="mt-1 text-muted-foreground">
-                Sua página. Crie e edite álbuns; envie fotos ao abrir cada álbum.
-              </p>
-              <p className="mt-1 max-w-xl text-xs text-muted-foreground">
-                Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar pastas ou carregar fotos dentro de cada pasta.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/dashboard">
-                  <LayoutDashboard className="mr-2 h-4 w-4" />
-                  Dashboard
-                </Link>
-              </Button>
-              <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Novo álbum
-              </Button>
-            </div>
+      <PageShell>
+        <PageHero
+          align="left"
+          title={
+            <span className="flex items-center gap-2">
+              <Calendar className="h-8 w-8 text-brand" />
+              Meus álbuns
+            </span>
+          }
+          description="Sua página. Crie e edite álbuns; envie fotos ao abrir cada álbum."
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/dashboard">
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                Dashboard
+              </Link>
+            </Button>
+            <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Novo álbum
+            </Button>
           </div>
+        </PageHero>
+        <main className={PAGE_MAIN_CLASS}>
+        <p className="mb-8 max-w-xl text-sm text-muted-foreground">
+          Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar pastas ou carregar fotos dentro de cada pasta.
+        </p>
 
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
@@ -211,7 +211,7 @@ export default function MeusAlbunsPage() {
             </div>
           )}
         </main>
-      </div>
+      </PageShell>
 
       {/* Album Form Dialogs */}
       <AlbumFormDialog

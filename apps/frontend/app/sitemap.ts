@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next"
 import { getApiBaseUrlFromEnv } from "@/lib/api/config"
-import { getSiteUrl } from "@/lib/site-url"
+import { getSiteUrl, isPreviewDeployment } from "@/lib/site-url"
 
 type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]["changeFrequency"]>
 
@@ -24,6 +24,11 @@ type ApiAlbumRow = {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Deploy preview: sitemap com URLs de outro host gera "URL não permitido" no GSC.
+  if (isPreviewDeployment()) {
+    return []
+  }
+
   const base = getSiteUrl()
   const now = new Date()
 

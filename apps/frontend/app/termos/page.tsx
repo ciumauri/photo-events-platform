@@ -1,14 +1,20 @@
 "use client"
 
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_NARROW_CLASS } from "@/lib/page-layout"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
 
 export default function TermosPage() {
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-4xl">
+    <PageShell>
+      <PageHero
+        size="compact"
+        title="Termos de Uso"
+        description="Regras e condições para utilizar a plataforma Registraaê."
+      />
+      <main className={PAGE_MAIN_NARROW_CLASS}>
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Termos de Uso</CardTitle>
@@ -120,6 +126,6 @@ export default function TermosPage() {
           </CardContent>
         </Card>
       </main>
-    </div>
+    </PageShell>
   )
 }

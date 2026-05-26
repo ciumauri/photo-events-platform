@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { Camera, Heart, Mail } from "lucide-react"
+import { Heart, Mail } from "lucide-react"
+import { SiteLogo } from "@/components/site-logo"
 import { useAuth } from "@/lib/contexts/auth-context"
 
 export function Footer() {
@@ -15,10 +16,7 @@ export function Footer() {
         <div className="grid gap-8 md:grid-cols-4">
           {/* Logo e Descrição */}
           <div className="space-y-4">
-            <Link href={isPhotographer ? "/meus-albuns" : "/albuns"} className="flex items-center gap-2 text-foreground hover:text-brand transition-colors">
-              <Camera className="h-6 w-6" />
-              <span className="text-xl font-semibold">Registraaê</span>
-            </Link>
+            <SiteLogo href={isPhotographer ? "/meus-albuns" : "/albuns"} />
             <p className="text-sm text-muted-foreground">
               Sua plataforma para encontrar e comprar fotos de álbuns.
               Momentos especiais capturados para você.

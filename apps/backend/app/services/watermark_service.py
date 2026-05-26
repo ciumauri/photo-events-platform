@@ -8,6 +8,8 @@ compressão JPEG eficiente e ficheiros menores que o original.
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 
+from app.services.image_orientation import open_image_with_exif_orientation
+
 # Preview web: bastam ~1600px no maior lado; JPEG com mais artefatos = menos MB.
 DEMO_WATERMARK_MAX_EDGE = 1680
 DEMO_WATERMARK_JPEG_QUALITY = 70
@@ -27,8 +29,7 @@ class WatermarkService:
         Returns:
             Imagem com marca d'água em bytes
         """
-        # Abrir imagem
-        image = Image.open(BytesIO(image_bytes))
+        image = open_image_with_exif_orientation(image_bytes)
 
         # Converter para RGBA se necessário
         if image.mode != "RGBA":

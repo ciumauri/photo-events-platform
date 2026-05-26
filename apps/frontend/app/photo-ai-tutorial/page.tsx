@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_NARROW_CLASS } from "@/lib/page-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -80,20 +82,20 @@ export default function PhotoAITutorialPage() {
   ]
 
   return (
-    <>
-      <Header />
-      <main className="min-h-screen bg-linear-to-b from-background to-muted/20">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <div className="text-center mb-12">
-            <div className="flex items-center justify-center gap-2 mb-4">
-              <Sparkles className="h-8 w-8 text-brand" />
-              <h1 className="text-4xl font-bold">Melhorar com IA</h1>
-              <Sparkles className="h-8 w-8 text-brand" />
-            </div>
-            <p className="text-xl text-muted-foreground mb-2">Melhore suas fotos com IA em poucos cliques</p>
-            <Badge className="bg-brand text-white">Para Fotógrafos</Badge>
-          </div>
-
+    <PageShell>
+      <PageHero
+        title={
+          <span className="inline-flex items-center justify-center gap-2">
+            <Sparkles className="h-8 w-8 text-brand" />
+            Melhorar com <span className="text-brand">IA</span>
+            <Sparkles className="h-8 w-8 text-brand" />
+          </span>
+        }
+        description="Melhore as suas fotos com IA em poucos cliques."
+      >
+        <Badge className="bg-brand text-brand-foreground">Para Fotógrafos</Badge>
+      </PageHero>
+      <main className={PAGE_MAIN_NARROW_CLASS}>
           <Card className="mb-8 border-brand/20 bg-brand/10">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">
@@ -280,8 +282,7 @@ export default function PhotoAITutorialPage() {
               </Link>
             </div>
           </div>
-        </div>
       </main>
-    </>
+    </PageShell>
   )
 }

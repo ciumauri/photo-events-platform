@@ -9,7 +9,12 @@ import { Calendar, MapPin, User } from "lucide-react"
 import type { Album } from "@/lib/types"
 import { getCategoryLabel } from "@/lib/album-categories"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
-import { AlbumCoverMedia } from "@/components/album-cover-media"
+import {
+  AlbumCoverMedia,
+  isAlbumCoverRemoteUrl,
+  type AlbumCoverDisplayMode,
+} from "@/components/album-cover-media"
+import { cn } from "@/lib/utils"
 
 interface AlbumCardProps {
   album: Album
@@ -36,6 +41,15 @@ export function AlbumCard({ album }: AlbumCardProps) {
 
   const categoryLabel = getCategoryLabel(album.category)
   const photographerDisplay = (album.photographerName || album.photographerSlug || "").trim()
+  const [coverDisplayMode, setCoverDisplayMode] = useState<AlbumCoverDisplayMode>(() =>
+    isAlbumCoverRemoteUrl(album.coverImage) ? "photo" : "empty",
+  )
+
+  useEffect(() => {
+    setCoverDisplayMode(isAlbumCoverRemoteUrl(album.coverImage) ? "photo" : "empty")
+  }, [album.id, album.coverImage])
+
+  const hasPhotoCover = coverDisplayMode === "photo"
 
   return (
     <Card
@@ -57,19 +71,25 @@ export function AlbumCard({ album }: AlbumCardProps) {
           alt={album.name}
           imageClassName="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          onDisplayModeChange={setCoverDisplayMode}
         />
 
         <div
-          className="pointer-events-none absolute inset-0 z-1 bg-linear-to-t from-black/80 via-black/35 to-black/25"
+          className={cn(
+            "pointer-events-none absolute inset-0 z-1",
+            hasPhotoCover
+              ? "bg-linear-to-t from-black/80 via-black/35 to-black/25"
+              : "bg-linear-to-t from-background/85 via-background/40 to-transparent dark:from-black/75 dark:via-black/35 dark:to-black/15",
+          )}
           aria-hidden
         />
 
         <Link
           href={`/${album.photographerSlug}`}
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto absolute left-4 top-4 z-30 flex max-w-[min(100%-2rem,calc(100%-5rem))] items-center gap-2 rounded-lg border border-border/20 bg-white/95 px-2 py-1.5 text-[#282F3D] shadow-sm transition-colors hover:bg-white dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-50"
+          className="pointer-events-auto absolute left-4 top-4 z-30 flex max-w-[min(100%-2rem,calc(100%-5rem))] items-center gap-2 rounded-lg border border-border bg-card/95 px-2 py-1.5 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-secondary"
         >
-          <span className="relative flex h-5 w-5 shrink-0 overflow-hidden rounded-md bg-zinc-200 dark:bg-zinc-300">
+          <span className="relative flex h-5 w-5 shrink-0 overflow-hidden rounded-md bg-muted">
             {album.photographerBadgeUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -78,25 +98,35 @@ export function AlbumCard({ album }: AlbumCardProps) {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <User className="m-auto h-3 w-3 text-zinc-600" strokeWidth={2} aria-hidden />
+              <User className="m-auto h-3 w-3 text-muted-foreground" strokeWidth={2} aria-hidden />
             )}
           </span>
           <p className="truncate text-left text-xs font-medium leading-5">{photographerDisplay}</p>
         </Link>
 
         {categoryLabel ? (
-          <Badge className="absolute bottom-4 right-4 z-30 border-0 bg-brand px-2 py-1 text-[11px] font-medium text-white shadow-sm">
+          <Badge className="absolute bottom-4 right-4 z-30 border-0 bg-brand px-2 py-1 text-[11px] font-medium text-brand-foreground shadow-sm">
             {categoryLabel}
           </Badge>
         ) : null}
 
         <div className="pointer-events-none absolute inset-0 z-2 flex flex-col p-5 sm:p-6">
           <div className="flex flex-1 flex-col justify-end">
-            <h3 className="text-balance text-xl font-semibold leading-snug text-white sm:text-2xl sm:leading-9">
+            <h3
+              className={cn(
+                "text-balance text-xl font-semibold leading-snug sm:text-2xl sm:leading-9",
+                hasPhotoCover ? "text-white" : "text-foreground",
+              )}
+            >
               <span className="line-clamp-3 tracking-tight">{album.name}</span>
             </h3>
           </div>
-          <div className="mt-3 flex flex-col gap-1.5 text-white">
+          <div
+            className={cn(
+              "mt-3 flex flex-col gap-1.5",
+              hasPhotoCover ? "text-white" : "text-foreground",
+            )}
+          >
             <div className="flex w-full items-center gap-2">
               <MapPin className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
               <p className="truncate text-sm font-medium leading-6 sm:text-[14px] sm:leading-6">

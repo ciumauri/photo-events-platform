@@ -1,8 +1,8 @@
 .PHONY: help dev dev-up dev-down dev-logs dev-build prod prod-up prod-down prod-logs prod-build build clean logs shell-frontend shell-backend migrate makemigrations
 
-# Variáveis
-COMPOSE_DEV = docker-compose -f docker-compose.yml -f docker-compose.dev.yml
-COMPOSE_PROD = docker-compose -f docker-compose.yml
+# Variáveis (plugin `docker compose` — o binário antigo docker-compose v2.18 pode travar no build)
+COMPOSE_DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml
+COMPOSE_PROD = docker compose -f docker-compose.yml
 
 # Ajuda
 help:

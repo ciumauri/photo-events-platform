@@ -6,7 +6,9 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { toast } from "@/lib/utils/toast"
 import Link from "next/link"
 import Image from "next/image"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
 import { PaymentMethods } from "@/components/payment-methods"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -481,19 +483,26 @@ function PaymentContent() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen w-full min-w-0 items-center justify-center overflow-x-clip bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-brand" />
-      </div>
+      <PageShell className="w-full min-w-0 overflow-x-clip">
+        <div className="flex flex-1 items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-brand" />
+        </div>
+      </PageShell>
     )
   }
 
   if (paymentComplete) {
     return (
-      <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
-        <Header />
-        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <PageShell className="w-full min-w-0 overflow-x-clip">
+        <PageHero
+          size="compact"
+          align="left"
+          title="Suas Fotos"
+          description="Descarregue ou compartilhe as fotos que acabou de comprar."
+        />
+        <main className={`${PAGE_MAIN_CLASS} max-w-7xl`}>
           <Card className="min-w-0 border-border bg-card">
-            <CardHeader className="min-w-0 space-y-1">
+            <CardHeader className="min-w-0 space-y-1 sr-only">
               <CardTitle className="text-xl sm:text-2xl">Suas Fotos</CardTitle>
               <CardDescription>Descarregue ou compartilhe as fotos que acabou de comprar.</CardDescription>
             </CardHeader>
@@ -589,25 +598,29 @@ function PaymentContent() {
             </Link>
           </div>
         </main>
-      </div>
+      </PageShell>
     )
   }
 
   return (
-    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background">
-      <Header />
+    <PageShell className="w-full min-w-0 overflow-x-clip">
+      <PageHero
+        size="compact"
+        align="left"
+        title="Finalizar compra"
+        description="Escolha a forma de pagamento e conclua o pedido"
+        top={
+          <Link
+            href="/albuns"
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft className="mr-1 h-4 w-4" />
+            Voltar
+          </Link>
+        }
+      />
 
-      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-        <Link
-          href="/albuns"
-          className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="mr-1 h-4 w-4" />
-          Voltar
-        </Link>
-
-        <h1 className="mb-8 text-2xl font-bold sm:text-3xl">Finalizar Compra</h1>
-
+      <main className={`${PAGE_MAIN_CLASS} max-w-5xl`}>
         <div className="grid w-full min-w-0 gap-8 lg:grid-cols-5">
           {/* Payment Methods */}
           <div className="min-w-0 space-y-6 lg:col-span-3">
@@ -731,7 +744,7 @@ function PaymentContent() {
           </div>
         </div>
       </main>
-    </div>
+    </PageShell>
   )
 }
 

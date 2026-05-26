@@ -1,7 +1,13 @@
 import type { MetadataRoute } from "next"
-import { getSiteUrl } from "@/lib/site-url"
+import { getSiteUrl, isPreviewDeployment } from "@/lib/site-url"
 
 export default function robots(): MetadataRoute.Robots {
+  if (isPreviewDeployment()) {
+    return {
+      rules: { userAgent: "*", disallow: "/" },
+    }
+  }
+
   const base = getSiteUrl()
   return {
     rules: {

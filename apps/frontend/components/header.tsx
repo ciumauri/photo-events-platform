@@ -1,424 +1,365 @@
-"use client"
+'use client';
 
-import { useState } from "react"
-import Link from "next/link"
-import { useTheme } from "next-themes"
-import { toast } from "@/lib/utils/toast"
-import { useAuth } from "@/lib/contexts/auth-context"
-import { useCart } from "@/lib/contexts/cart-context"
-import { deleteAccount } from "@/lib/api/auth"
-import { navigateToCheckout, navigateToHome } from "@/lib/window-navigation"
-import type { Album } from "@/lib/types"
-import { Button } from "@/components/ui/button"
+import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useTheme } from 'next-themes';
+import { toast } from '@/lib/utils/toast';
+import { useAuth } from '@/lib/contexts/auth-context';
+import { useCart } from '@/lib/contexts/cart-context';
+import { deleteAccount } from '@/lib/api/auth';
+import { navigateToCheckout, navigateToHome } from '@/lib/window-navigation';
+import type { Album } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Switch } from "@/components/ui/switch"
-import { Badge } from "@/components/ui/badge"
-import { CartSidebar } from "@/components/cart-sidebar"
-import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Camera, Menu, X, ImageIcon, LogOut, LayoutDashboard, Sun, Moon, ShoppingCart, Shield, Sparkles, FolderOpen, Mail, UserX, CreditCard } from "lucide-react"
+} from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import { CartSidebar } from '@/components/cart-sidebar';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { SiteLogo } from '@/components/site-logo';
+import {
+  ImageIcon,
+  LogOut,
+  LayoutDashboard,
+  Sun,
+  Moon,
+  ShoppingCart,
+  Shield,
+  Sparkles,
+  FolderOpen,
+  Mail,
+  UserX,
+  CreditCard,
+} from 'lucide-react';
+
+const navLinkClass =
+  'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm';
+
+function HeaderNavLink({
+  href,
+  label,
+  icon,
+  className,
+  onClick,
+  variant = 'desktop',
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  className?: string;
+  onClick?: () => void;
+  variant?: 'desktop' | 'mobile';
+}) {
+  const isMobile = variant === 'mobile';
+  return (
+    <Link
+      href={href}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        isMobile
+          ? 'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand'
+          : cn(navLinkClass, 'text-muted-foreground'),
+        className
+      )}
+    >
+      {icon}
+      <span className={isMobile ? undefined : 'max-xl:sr-only'}>{label}</span>
+    </Link>
+  );
+}
+
+/** Evita mismatch de hidratação: `resolvedTheme` só existe no cliente (next-themes). */
+function ThemeToggleButton({
+  className = 'h-9 w-9 shrink-0',
+  iconClassName = 'h-4 w-4',
+}: {
+  className?: string;
+  iconClassName?: string;
+}) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className={className}
+        aria-label="Alternar tema"
+        suppressHydrationWarning
+      >
+        <Moon className={cn(iconClassName, 'opacity-60')} aria-hidden />
+      </Button>
+    );
+  }
+
+  const isDark = resolvedTheme === 'dark';
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      className={className}
+      aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+    >
+      {isDark ? <Sun className={iconClassName} /> : <Moon className={iconClassName} />}
+    </Button>
+  );
+}
 
 export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
-  const { theme, setTheme, resolvedTheme } = useTheme()
-  const { user, logout, isLoading } = useAuth()
-  const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart()
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const { theme, setTheme } = useTheme();
+  const { user, logout, isLoading } = useAuth();
+  const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart();
 
-  const isLoggedIn = !!user
-  const isPhotographer = user?.role === "PHOTOGRAPHER"
-  const isAdmin = user?.role === "ADMIN"
+  const isLoggedIn = !!user;
+  const isPhotographer = user?.role === 'PHOTOGRAPHER';
+  const isAdmin = user?.role === 'ADMIN';
   /** Menu de perfil com tema e álbuns (fotógrafo e admin). */
-  const showPhotographerStyleProfile = isPhotographer || isAdmin
-  const hasAiAccess = user?.plan != null && user.plan !== "FREE"
-  const userName = user?.email?.split("@")[0] || ""
-  const profileImageUrl = user?.badge_image_url || user?.avatar || undefined
+  const showPhotographerStyleProfile = isPhotographer || isAdmin;
+  const hasAiAccess = user?.plan != null && user.plan !== 'FREE';
+  const userName = user?.email?.split('@')[0] || '';
+  const profileImageUrl = user?.badge_image_url || user?.avatar || undefined;
 
   const handleCheckout = () => {
     if (cart.length === 0) {
-      toast.error("Carrinho vazio", {
-        description: "Adicione fotos ao carrinho antes de finalizar a compra.",
-      })
-      return
+      toast.error('Carrinho vazio', {
+        description: 'Adicione fotos ao carrinho antes de finalizar a compra.',
+      });
+      return;
     }
 
-    // Agrupar fotos por álbum
-    const albumsMap = new Map<string, { album: Album; photoIds: string[] }>()
+    const albumsMap = new Map<string, { album: Album; photoIds: string[] }>();
 
     cart.forEach((item) => {
-      const albumId = item.album.id
+      const albumId = item.album.id;
       if (!albumsMap.has(albumId)) {
-        albumsMap.set(albumId, { album: item.album, photoIds: [] })
+        albumsMap.set(albumId, { album: item.album, photoIds: [] });
       }
-      albumsMap.get(albumId)!.photoIds.push(item.photo.id)
-    })
+      albumsMap.get(albumId)!.photoIds.push(item.photo.id);
+    });
 
-    // Se houver apenas um álbum, passar os parâmetros na URL
     if (albumsMap.size === 1) {
-      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
-      const itemsParam = photoIds.join(",")
-      setCartOpen(false)
-      navigateToCheckout(albumId, itemsParam)
+      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0];
+      const itemsParam = photoIds.join(',');
+      setCartOpen(false);
+      navigateToCheckout(albumId, itemsParam);
     } else {
-      // Múltiplos álbuns - passar via state ou criar uma página de resumo
-      // Por enquanto, vamos usar o primeiro álbum
-      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0]
-      const itemsParam = photoIds.join(",")
-      setCartOpen(false)
-      navigateToCheckout(albumId, itemsParam)
-      toast.info("Múltiplos álbuns", {
-        description: "Por enquanto, apenas o primeiro álbum será processado.",
-      })
+      const [albumId, { photoIds }] = Array.from(albumsMap.entries())[0];
+      const itemsParam = photoIds.join(',');
+      setCartOpen(false);
+      navigateToCheckout(albumId, itemsParam);
+      toast.info('Múltiplos álbuns', {
+        description: 'Por enquanto, apenas o primeiro álbum será processado.',
+      });
     }
-  }
+  };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/albuns" className="flex items-center gap-2">
-          <Camera className="h-7 w-7 text-brand" />
-          <span className="text-xl font-semibold tracking-tight">Registraaê</span>
-        </Link>
+    <header className="sticky top-0 z-50 overflow-visible border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
+      <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
+        <SiteLogo href="/albuns" priority size="header" />
 
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-5 md:flex">
-          <Link href="/albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-            <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-            Álbuns
-          </Link>
-          <Link href="/photo-ai-tutorial" className="flex items-center gap-1.5 text-sm text-brand transition-colors hover:text-brand cursor-pointer">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
-            Melhorar com IA
-          </Link>
-          <Link href="/planos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-            <CreditCard className="h-3.5 w-3.5 shrink-0" />
-            Planos
-          </Link>
-          {isPhotographer ? (
-            <>
-              <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-                <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
-                Dashboard
-              </Link>
-              <Link href="/meus-albuns" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-                <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                Meus álbuns
-              </Link>
-            </>
-          ) : (
-            <Link href="/minhas-fotos" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-              <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-              Minhas fotos
-            </Link>
-          )}
-          <Link href="/suporte" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-            <Mail className="h-3.5 w-3.5 shrink-0" />
-            Suporte
-          </Link>
-          {isAdmin && (
-            <Link href="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand cursor-pointer">
-              <Shield className="h-3.5 w-3.5 shrink-0" />
-              Admin
-            </Link>
-          )}
-        </nav>
-
-        {/* Desktop User Menu */}
-        <div className="hidden items-center gap-4 md:flex">
-          {/* Carrinho */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="relative gap-2 hover:text-brand"
-            onClick={() => setCartOpen(true)}
-            aria-label="Carrinho"
-          >
-            <ShoppingCart className="h-5 w-5" />
-            <span className="hidden sm:inline">Carrinho</span>
-            {cartCount > 0 && (
-              <Badge
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white p-0 text-xs"
-              >
-                {cartCount}
-              </Badge>
+        {/* Desktop / tablet largo: ícones até xl; texto completo em xl+ */}
+        <div className="hidden min-w-0 flex-1 items-center justify-between gap-2 lg:flex xl:gap-4">
+          <nav className="flex min-w-0 flex-1 flex-nowrap items-center justify-center gap-0.5 overflow-hidden sm:gap-1 xl:gap-4">
+            <HeaderNavLink
+              href="/albuns"
+              label="Álbuns"
+              icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+            />
+            <HeaderNavLink
+              href="/photo-ai-tutorial"
+              label="Melhorar com IA"
+              className="text-brand hover:text-brand"
+              icon={<Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" />}
+            />
+            <HeaderNavLink
+              href="/planos"
+              label="Planos"
+              icon={<CreditCard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+            />
+            {isPhotographer ? (
+              <>
+                <HeaderNavLink
+                  href="/dashboard"
+                  label="Dashboard"
+                  icon={<LayoutDashboard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+                />
+                <HeaderNavLink
+                  href="/meus-albuns"
+                  label="Meus álbuns"
+                  icon={<FolderOpen className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+                />
+              </>
+            ) : (
+              <HeaderNavLink
+                href="/minhas-fotos"
+                label="Minhas fotos"
+                icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+              />
             )}
-          </Button>
+            <HeaderNavLink
+              href="/suporte"
+              label="Suporte"
+              icon={<Mail className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+            />
+            {isAdmin && (
+              <HeaderNavLink
+                href="/admin"
+                label="Admin"
+                icon={<Shield className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
+              />
+            )}
+          </nav>
 
-          {isLoggedIn ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-                  <Avatar className="h-9 w-9">
-                    <AvatarImage src={profileImageUrl} alt={userName} />
-                    <AvatarFallback className="bg-brand text-white">
-                      {userName.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end">
-                <div className="flex items-center gap-2 p-2">
-                  <Avatar className="h-9 w-9 shrink-0">
-                    <AvatarImage src={profileImageUrl} alt={userName} />
-                    <AvatarFallback className="bg-brand text-white text-sm">
-                      {userName.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex flex-col space-y-1 leading-none">
-                    <p className="truncate font-medium">{userName}</p>
-                  </div>
-                </div>
-                {showPhotographerStyleProfile ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    <div className="flex items-center justify-between px-2 py-1.5">
-                      <div className="flex items-center gap-2">
-                        {theme === "dark" ? (
-                          <Moon className="h-4 w-4" />
-                        ) : (
-                          <Sun className="h-4 w-4" />
-                        )}
-                        <span className="text-sm">Tema escuro</span>
-                      </div>
-                      <Switch
-                        checked={theme === "dark"}
-                        onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-                      />
-                    </div>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link href="/dashboard" className="flex items-center">
-                        <LayoutDashboard className="mr-2 h-4 w-4" />
-                        Dashboard
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/meus-albuns" className="flex items-center">
-                        <FolderOpen className="mr-2 h-4 w-4" />
-                        Meus álbuns
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/planos" className="flex items-center">
-                        <CreditCard className="mr-2 h-4 w-4" />
-                        Planos
-                      </Link>
-                    </DropdownMenuItem>
-                  </>
-                ) : (
-                  <DropdownMenuItem asChild>
-                    <Link href="/minhas-fotos" className="flex items-center">
-                      <ImageIcon className="mr-2 h-4 w-4" />
-                      Minhas Fotos
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-                {isAdmin && (
-                  <DropdownMenuItem asChild>
-                    <Link href="/admin" className="flex items-center">
-                      <Shield className="mr-2 h-4 w-4" />
-                      Admin
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-
-                {!isAdmin && (
-                  <DropdownMenuItem onClick={() => setDeleteAccountOpen(true)}>
-                    <UserX className="mr-2 h-4 w-4" />
-                    Excluir minha conta
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={logout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Sair
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" className="hover:text-brand" asChild>
-                <Link href="/login">Entrar</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link href="/cadastro">Cadastrar</Link>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-9 w-9 shrink-0"
-                aria-label={
-                  resolvedTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
-                }
-                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-              >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="h-4 w-4" />
-                ) : (
-                  <Moon className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Mobile Menu Button */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="md:hidden"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-        >
-          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
-      </div>
-
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div className="border-t border-border bg-background md:hidden">
-          <div className="space-y-0.5 px-3 py-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 xl:gap-3">
             <Button
               variant="ghost"
-              className="w-full justify-start h-9 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand rounded-md px-2.5 cursor-pointer"
-              onClick={() => {
-                setCartOpen(true)
-                setMobileMenuOpen(false)
-              }}
+              size="sm"
+              className="relative h-9 shrink-0 gap-1.5 px-2 hover:text-brand xl:gap-2 xl:px-3"
+              onClick={() => setCartOpen(true)}
+              aria-label="Carrinho"
+              title="Carrinho"
             >
-              <ShoppingCart className="mr-2 h-3.5 w-3.5 shrink-0" />
-              Carrinho
+              <ShoppingCart className="h-5 w-5 shrink-0" />
+              <span className="max-xl:sr-only">Carrinho</span>
               {cartCount > 0 && (
-                <Badge className="ml-2 bg-brand text-white text-[10px] px-1.5">
+                <Badge className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand p-0 text-xs text-white">
                   {cartCount}
                 </Badge>
               )}
             </Button>
 
-            <Link
-              href="/albuns"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-              Álbuns
-            </Link>
-            <Link
-              href="/photo-ai-tutorial"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-brand hover:bg-secondary hover:text-brand cursor-pointer"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
-              Melhorar com IA
-            </Link>
-            <Link
-              href="/planos"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <CreditCard className="h-3.5 w-3.5 shrink-0" />
-              Planos
-            </Link>
-            {showPhotographerStyleProfile ? (
-              <>
-                <Link
-                  href="/meus-albuns"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                  Meus álbuns
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
-                  Dashboard
-                </Link>
-              </>
+            {isLoggedIn ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="relative h-9 w-9 shrink-0 rounded-full">
+                    <Avatar className="h-9 w-9">
+                      <AvatarImage src={profileImageUrl} alt={userName} />
+                      <AvatarFallback className="bg-brand text-white">
+                        {userName.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56" align="end">
+                  <div className="flex items-center gap-2 p-2">
+                    <Avatar className="h-9 w-9 shrink-0">
+                      <AvatarImage src={profileImageUrl} alt={userName} />
+                      <AvatarFallback className="bg-brand text-sm text-white">
+                        {userName.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex min-w-0 flex-col space-y-1 leading-none">
+                      <p className="truncate font-medium">{userName}</p>
+                    </div>
+                  </div>
+                  {showPhotographerStyleProfile ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <div className="flex items-center justify-between px-2 py-1.5">
+                        <div className="flex items-center gap-2">
+                          {theme === 'dark' ? (
+                            <Moon className="h-4 w-4" />
+                          ) : (
+                            <Sun className="h-4 w-4" />
+                          )}
+                          <span className="text-sm">Tema escuro</span>
+                        </div>
+                        <Switch
+                          checked={theme === 'dark'}
+                          onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+                        />
+                      </div>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <Link href="/dashboard" className="flex items-center">
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          Dashboard
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/meus-albuns" className="flex items-center">
+                          <FolderOpen className="mr-2 h-4 w-4" />
+                          Meus álbuns
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/planos" className="flex items-center">
+                          <CreditCard className="mr-2 h-4 w-4" />
+                          Planos
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  ) : (
+                    <DropdownMenuItem asChild>
+                      <Link href="/minhas-fotos" className="flex items-center">
+                        <ImageIcon className="mr-2 h-4 w-4" />
+                        Minhas Fotos
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {isAdmin && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin" className="flex items-center">
+                        <Shield className="mr-2 h-4 w-4" />
+                        Admin
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+
+                  {!isAdmin && (
+                    <DropdownMenuItem onClick={() => setDeleteAccountOpen(true)}>
+                      <UserX className="mr-2 h-4 w-4" />
+                      Excluir minha conta
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={logout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Sair
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
-              <Link
-                href="/minhas-fotos"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-                Minhas fotos
-              </Link>
-            )}
-            <Link
-              href="/suporte"
-              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Mail className="h-3.5 w-3.5 shrink-0" />
-              Suporte
-            </Link>
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand cursor-pointer"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <Shield className="h-3.5 w-3.5 shrink-0" />
-                Admin
-              </Link>
-            )}
-            {!isLoggedIn && (
-              <div className="flex flex-col gap-1.5 pt-3">
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 flex-1 text-sm bg-transparent hover:text-brand"
-                    asChild
-                  >
-                    <Link href="/login">Entrar</Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 shrink-0"
-                    aria-label={
-                      resolvedTheme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"
-                    }
-                    onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-                  >
-                    {resolvedTheme === "dark" ? (
-                      <Sun className="h-3.5 w-3.5" />
-                    ) : (
-                      <Moon className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                  <Button size="sm" className="h-8 flex-1 text-sm" asChild>
-                    <Link href="/cadastro">Cadastrar</Link>
-                  </Button>
-                </div>
+              <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 shrink-0 px-2 text-xs hover:text-brand xl:px-3 xl:text-sm"
+                  asChild
+                >
+                  <Link href="/login">Entrar</Link>
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-9 shrink-0 px-2.5 text-xs xl:px-3 xl:text-sm"
+                  asChild
+                >
+                  <Link href="/cadastro">Cadastrar</Link>
+                </Button>
+                <ThemeToggleButton />
               </div>
-            )}
-            {isLoggedIn && (
-              <Button
-                variant="ghost"
-                className="mt-3 w-full justify-start h-9 text-sm rounded-md px-2.5 cursor-pointer hover:bg-muted hover:text-brand"
-                onClick={logout}
-              >
-                <LogOut className="mr-2 h-3.5 w-3.5 shrink-0" />
-                Sair
-              </Button>
             )}
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Confirmação de exclusão de conta (LGPD) */}
       <ConfirmDialog
         open={deleteAccountOpen}
         onOpenChange={setDeleteAccountOpen}
@@ -429,16 +370,15 @@ export function Header() {
         variant="destructive"
         onConfirm={async () => {
           try {
-            await deleteAccount()
-            toast.success("Conta excluída")
-            navigateToHome()
+            await deleteAccount();
+            toast.success('Conta excluída');
+            navigateToHome();
           } catch (e) {
-            toast.error(e instanceof Error ? e.message : "Erro ao excluir conta")
+            toast.error(e instanceof Error ? e.message : 'Erro ao excluir conta');
           }
         }}
       />
 
-      {/* Cart Sidebar */}
       <CartSidebar
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
@@ -447,5 +387,5 @@ export function Header() {
         onCheckout={handleCheckout}
       />
     </header>
-  )
+  );
 }

@@ -9,6 +9,7 @@ import random
 from PIL import Image, ImageDraw, ImageFont
 from typing import BinaryIO
 
+from app.services.image_orientation import open_image_with_exif_orientation
 from app.services.watermark_utils import anti_ai_burnin
 
 
@@ -27,8 +28,7 @@ class ThumbnailService:
         Returns:
             Miniatura em bytes
         """
-        # Abrir imagem
-        image = Image.open(BytesIO(image_bytes))
+        image = open_image_with_exif_orientation(image_bytes)
         
         # Converter para RGB se necessário
         if image.mode != 'RGB':

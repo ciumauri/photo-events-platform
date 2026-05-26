@@ -17,6 +17,14 @@ jest.mock('@/lib/contexts/auth-context', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
+jest.mock('next/image', () => ({
+  __esModule: true,
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img {...props} />
+  ),
+}));
+
 describe('Footer Component', () => {
   beforeEach(() => {
     mockUseAuth.mockReturnValue({ user: null });
@@ -25,7 +33,7 @@ describe('Footer Component', () => {
   it('renders footer with logo', () => {
     render(<Footer />);
 
-    expect(screen.getByText('Registraaê')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Registraaê' })).toBeInTheDocument();
   });
 
   it('renders quick links section', () => {
@@ -78,7 +86,7 @@ describe('Footer Component', () => {
     mockUseAuth.mockReturnValue({ user: { role: 'PHOTOGRAPHER' } });
     render(<Footer />);
 
-    const logoLink = screen.getByText('Registraaê').closest('a');
+    const logoLink = screen.getByRole('img', { name: 'Registraaê' }).closest('a');
     expect(logoLink).toHaveAttribute('href', '/meus-albuns');
 
     expect(screen.getByRole('link', { name: 'Meus álbuns' })).toHaveAttribute('href', '/meus-albuns');

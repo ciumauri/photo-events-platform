@@ -1,6 +1,18 @@
-import { cn } from '@/lib/utils';
+import { cn, getSafeRedirectPath } from '@/lib/utils';
 
 describe('Utils', () => {
+  describe('getSafeRedirectPath', () => {
+    it('returns fallback for external or invalid paths', () => {
+      expect(getSafeRedirectPath(null)).toBe('/');
+      expect(getSafeRedirectPath('//evil.com')).toBe('/');
+      expect(getSafeRedirectPath('https://evil.com')).toBe('/');
+    });
+
+    it('returns internal paths unchanged', () => {
+      expect(getSafeRedirectPath('/minhas-fotos')).toBe('/minhas-fotos');
+    });
+  });
+
   describe('cn (className utility)', () => {
     it('merges class names correctly', () => {
       const result = cn('class1', 'class2');

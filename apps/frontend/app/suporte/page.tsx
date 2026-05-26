@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react"
 import { useSearchParams } from "next/navigation"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -87,9 +89,16 @@ export default function SuportePage() {
   ]
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <Header />
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl">
+    <PageShell>
+      <PageHero
+        title={
+          <>
+            Central de <span className="text-brand">Suporte</span>
+          </>
+        }
+        description="Envie sua dúvida ou consulte as perguntas frequentes."
+      />
+      <main className={PAGE_MAIN_CLASS}>
         <div className="grid gap-8 md:grid-cols-2">
           {/* Formulário de Contato */}
           <Card>
@@ -230,6 +239,6 @@ export default function SuportePage() {
           </div>
         </div>
       </main>
-    </div>
+    </PageShell>
   )
 }

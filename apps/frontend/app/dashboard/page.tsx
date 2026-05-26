@@ -3,7 +3,9 @@
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { toast } from "@/lib/utils/toast"
-import { Header } from "@/components/header"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { StatsCard } from "@/components/stats-card"
 import { Button } from "@/components/ui/button"
@@ -288,26 +290,19 @@ export default function DashboardPage() {
 
   return (
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER"]}>
-      <div className="flex flex-col min-h-screen bg-background">
-        <Header />
+      <PageShell>
+        <PageHero
+          align="left"
+          title="Dashboard"
+          description="Gerencie seus álbuns e acompanhe suas vendas"
+        >
+          <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Novo álbum
+          </Button>
+        </PageHero>
 
-        <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 sm:px-6 lg:px-8">
-          {/* Page Header */}
-          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1>
-              <p className="mt-1 text-muted-foreground">
-                Gerencie seus álbuns e acompanhe suas vendas
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Novo álbum
-              </Button>
-            </div>
-          </div>
-
+        <main className={`${PAGE_MAIN_CLASS} overflow-x-hidden`}>
           {/* Stats Grid */}
           <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatsCard
@@ -906,7 +901,7 @@ export default function DashboardPage() {
           }}
         />
 
-      </div>
+      </PageShell>
     </ProtectedRoute>
   )
 }
