@@ -114,13 +114,16 @@ export default function AlbunsPage() {
         <div className="mx-auto max-w-2xl">
           <div className="flex gap-3">
             <div className="relative flex-1 group">
-              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-brand" />
+              <Search
+                className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-foreground/55 transition-colors group-focus-within:text-brand dark:text-foreground/65"
+                aria-hidden
+              />
               <Input
                 ref={searchInputRef}
                 placeholder="Buscar álbuns por nome ou local..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 w-full rounded-full border border-border/80 bg-background/95 text-foreground shadow-sm backdrop-blur-sm transition-all placeholder:text-muted-foreground focus-visible:border-brand/40 focus-visible:ring-2 focus-visible:ring-brand"
+                className="h-12 w-full rounded-full border border-border bg-card pl-12 text-foreground shadow-sm transition-all placeholder:text-foreground/55 focus-visible:border-brand/40 focus-visible:ring-2 focus-visible:ring-brand dark:placeholder:text-foreground/60"
               />
             </div>
             <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
@@ -129,7 +132,7 @@ export default function AlbunsPage() {
                 size="icon"
                 aria-label="Filtros"
                 onClick={() => setFilterDialogOpen(true)}
-                className="h-12 w-12 shrink-0 rounded-full border border-border bg-background/95 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-brand/30 hover:bg-secondary hover:text-brand"
+                className="h-12 w-12 shrink-0 rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:border-brand/30 hover:bg-secondary hover:text-brand"
               >
                 <SlidersHorizontal className="h-5 w-5" />
               </Button>

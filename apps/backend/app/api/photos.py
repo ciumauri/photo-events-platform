@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.services.photo_service import PhotoService
 from app.services.storage_service import StorageService
 from app.schemas.photo import (
+    PhotoListResponse,
     PhotoResponse,
     PhotoUploadResponse,
     PurchasedPhotoItem,
@@ -191,17 +192,54 @@ async def upload_photo(
         raise HTTPException(status_code=500, detail=f"Erro ao fazer upload: {error_detail}")
 
 
-@router.get("/album/{album_id}", response_model=list[PhotoResponse])
+@router.get("/album/{album_id}", response_model=PhotoListResponse)
 def list_photos_by_album(
     album_id: UUID,
+    page: int = 1,
+    page_size: int = 100,
+    ids: str | None = None,
     db: Session = Depends(get_db),
 ):
-    """Lista todas as fotos de um álbum"""
+    """
+    Lista fotos de um álbum (paginado).
+
+    - **page** / **page_size**: paginação (page_size máx. 100, padrão 100).
+    - **ids**: UUIDs separados por vírgula — devolve só essas fotos do álbum (sem paginar).
+    """
     service = PhotoService(db)
     storage = StorageService()
-    photos = service.list_photos_by_album(album_id)
 
-    return [_photo_to_response(photo, storage) for photo in photos]
+    if ids:
+        raw_ids = [s.strip() for s in ids.split(",") if s.strip()]
+        try:
+            photo_ids = [UUID(s) for s in raw_ids[:100]]
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail="ids inválidos") from e
+        photos = service.list_photos_by_album_ids(album_id, photo_ids)
+        items = [_photo_to_response(photo, storage) for photo in photos]
+        total = len(items)
+        return PhotoListResponse(
+            items=items,
+            total=total,
+            page=1,
+            page_size=total,
+            has_more=False,
+        )
+
+    photos, total = service.list_photos_by_album_paginated(
+        album_id, page=page, page_size=page_size
+    )
+    page = max(1, page)
+    page_size = max(1, min(100, page_size))
+    items = [_photo_to_response(photo, storage) for photo in photos]
+    has_more = page * page_size < total
+    return PhotoListResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        has_more=has_more,
+    )
 
 
 @router.get("/purchased", response_model=list[PurchasedPhotoItem])

@@ -32,7 +32,13 @@ import {
   FolderPlus,
   Pencil,
 } from "lucide-react"
-import { fetchAlbumById, fetchPhotosByAlbumId, deletePhoto, fetchSubalbumsByAlbumId } from "@/lib/api"
+import {
+  fetchAlbumById,
+  fetchPhotosByAlbumPage,
+  DEFAULT_ALBUM_PHOTOS_PAGE_SIZE,
+  deletePhoto,
+  fetchSubalbumsByAlbumId,
+} from "@/lib/api"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { AlbumCoverMedia } from "@/components/album-cover-media"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
@@ -46,6 +52,12 @@ import { Loader2 } from "lucide-react"
 export default function AlbumPageClient({ id }: { id: string }) {
   const [album, setAlbum] = useState<Album | null>(null)
   const [albumPhotos, setAlbumPhotos] = useState<Photo[]>([])
+  const [totalPhotoCount, setTotalPhotoCount] = useState(0)
+  const [photosPage, setPhotosPage] = useState(1)
+  const [photosPageSize, setPhotosPageSize] = useState(DEFAULT_ALBUM_PHOTOS_PAGE_SIZE)
+  const [hasMorePhotos, setHasMorePhotos] = useState(false)
+  const [isLoadingMorePhotos, setIsLoadingMorePhotos] = useState(false)
+  const [facialResultPhotos, setFacialResultPhotos] = useState<Photo[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -82,12 +94,31 @@ export default function AlbumPageClient({ id }: { id: string }) {
   // Reconhecimento facial: apenas para cliente, não para fotógrafo/admin
   const isClient = !user || (user.role !== "PHOTOGRAPHER" && user.role !== "ADMIN")
 
+  const loadPhotosPage = async (
+    albumData: Album,
+    page: number,
+    pageSize: number,
+    append: boolean
+  ) => {
+    const batch = await fetchPhotosByAlbumPage(id, {
+      page,
+      pageSize,
+      pricePerPhoto: albumData.pricePerPhoto,
+    })
+    setTotalPhotoCount(batch.total)
+    setPhotosPage(batch.page)
+    setHasMorePhotos(batch.hasMore)
+    setAlbumPhotos((prev) => (append ? [...prev, ...batch.items] : batch.items))
+    return batch
+  }
+
   const loadAlbumData = async () => {
     try {
       setIsLoading(true)
       setError(null)
+      setFacialResults([])
+      setFacialResultPhotos([])
 
-      // Buscar álbum
       const albumData = await fetchAlbumById(id)
       if (!albumData) {
         setError("Álbum não encontrado")
@@ -106,17 +137,19 @@ export default function AlbumPageClient({ id }: { id: string }) {
       }
       setSubalbums(subs)
 
-      // Álbum-pasta na raiz: não há fotos diretas; não chama a API de fotos
       const folderRoot = Boolean(albumData.allowsSubalbums && !albumData.parentAlbumId)
       if (folderRoot) {
         setAlbumPhotos([])
+        setTotalPhotoCount(0)
+        setHasMorePhotos(false)
       } else {
         try {
-          const photos = await fetchPhotosByAlbumId(id, albumData.pricePerPhoto)
-          setAlbumPhotos(photos)
+          await loadPhotosPage(albumData, 1, photosPageSize, false)
         } catch (photoError) {
           console.warn("Error loading photos:", photoError)
           setAlbumPhotos([])
+          setTotalPhotoCount(0)
+          setHasMorePhotos(false)
         }
       }
     } catch (err) {
@@ -125,6 +158,19 @@ export default function AlbumPageClient({ id }: { id: string }) {
       setError(errorMessage)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleLoadMorePhotos = async () => {
+    if (!album || !hasMorePhotos || isLoadingMorePhotos) return
+    setIsLoadingMorePhotos(true)
+    try {
+      await loadPhotosPage(album, photosPage + 1, photosPageSize, true)
+    } catch (e) {
+      console.error("Error loading more photos:", e)
+      toast.error("Não foi possível carregar mais fotos.")
+    } finally {
+      setIsLoadingMorePhotos(false)
     }
   }
 
@@ -150,15 +196,24 @@ export default function AlbumPageClient({ id }: { id: string }) {
     const iv = setInterval(async () => {
       ticks += 1
       try {
-        const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
-        setAlbumPhotos(photos)
+        const batch = await fetchPhotosByAlbumPage(id, {
+          page: 1,
+          pageSize: photosPageSize,
+          pricePerPhoto: album.pricePerPhoto,
+        })
+        setTotalPhotoCount(batch.total)
+        setHasMorePhotos(batch.hasMore)
+        setAlbumPhotos((prev) => {
+          if (prev.length <= batch.items.length) return batch.items
+          return [...batch.items, ...prev.slice(batch.items.length)]
+        })
       } catch {
         /* ignorar rede intermitente */
       }
       if (ticks >= maxTicks) clearInterval(iv)
     }, 3000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto])
+  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto, photosPageSize])
 
   useEffect(() => {
     if (album) {
@@ -470,6 +525,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       const matchingPhotos = await searchFacesInAlbum(id, file, 0.6, ac.signal)
 
       const resultIds = matchingPhotos.map((p) => p.id)
+      setFacialResultPhotos(matchingPhotos)
       setFacialResults(resultIds)
 
       setFacialSearchModalOpen(false)
@@ -523,6 +579,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       toast.error(errorMessage)
       setFacialResults([])
+      setFacialResultPhotos([])
       setFacialSearchModalOpen(false)
     } finally {
       if (facialSearchAbortRef.current === ac) {
@@ -534,10 +591,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   const displayPhotos = useMemo(() => {
     if (facialResults.length > 0) {
-      return albumPhotos.filter((p) => facialResults.includes(p.id))
+      return facialResultPhotos
     }
     return albumPhotos
-  }, [albumPhotos, facialResults])
+  }, [albumPhotos, facialResults.length, facialResultPhotos])
+
+  const photoCountLabel = facialResults.length > 0
+    ? displayPhotos.length
+    : totalPhotoCount || albumPhotos.length
 
   // URL pública do álbum para compartilhamento
   const albumShareUrl = useMemo(() => {
@@ -737,7 +798,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               <div className="flex flex-wrap items-center gap-2 mb-4 min-w-0">
                 <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2 truncate min-w-0">
                   <Settings2 className="h-5 w-5 shrink-0" />
-                  Fotos ({albumPhotos.length})
+                  Fotos ({totalPhotoCount || albumPhotos.length})
                 </h2>
                 <Badge variant="secondary" className="text-xs">
                   no álbum
@@ -751,8 +812,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                     setIsRefreshingPhotosAfterUpload(true)
                     try {
                       if (album) {
-                        const photos = await fetchPhotosByAlbumId(id, album.pricePerPhoto)
-                        setAlbumPhotos(photos)
+                        await loadPhotosPage(album, 1, photosPageSize, false)
                       }
                     } catch (error) {
                       console.error("Error reloading photos:", error)
@@ -883,6 +943,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   className="text-xs sm:text-sm shrink-0"
                   onClick={() => {
                     setFacialResults([])
+                    setFacialResultPhotos([])
                     setFacialSearchOpen(false)
                   }}
                 >
@@ -904,7 +965,11 @@ export default function AlbumPageClient({ id }: { id: string }) {
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
                   <ImageIcon className="mr-0.5 sm:mr-1 h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                  {displayPhotos.length} fotos
+                  {facialResults.length > 0
+                    ? `${displayPhotos.length} fotos`
+                    : albumPhotos.length < photoCountLabel
+                      ? `${albumPhotos.length} de ${photoCountLabel} fotos`
+                      : `${photoCountLabel} fotos`}
                 </Badge>
                 {!isOwner && (
                   <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
@@ -968,6 +1033,13 @@ export default function AlbumPageClient({ id }: { id: string }) {
               </div>
             )}
 
+            {facialResults.length === 0 && totalPhotoCount > 0 && (
+              <p className="mb-3 text-xs sm:text-sm text-muted-foreground">
+                Exibindo {albumPhotos.length} de {totalPhotoCount} fotos
+                {hasMorePhotos ? " (100 por página — carregue mais abaixo)" : ""}
+              </p>
+            )}
+
             <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {displayPhotos.map((photo) => {
                 const photoIsInCart = isInCart(photo.id)
@@ -995,6 +1067,28 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 )
               })}
             </div>
+
+            {facialResults.length === 0 && hasMorePhotos && displayPhotos.length > 0 && (
+              <div className="mt-6 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="min-w-[200px]"
+                  onClick={() => void handleLoadMorePhotos()}
+                  disabled={isLoadingMorePhotos}
+                >
+                  {isLoadingMorePhotos ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Carregando...
+                    </>
+                  ) : (
+                    `Carregar mais (${Math.min(photosPageSize, totalPhotoCount - albumPhotos.length)} fotos)`
+                  )}
+                </Button>
+              </div>
+            )}
 
             {displayPhotos.length === 0 && (
               <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">

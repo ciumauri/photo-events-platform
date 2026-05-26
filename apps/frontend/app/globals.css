@@ -78,7 +78,8 @@
   --secondary-foreground: #FBFBF2;
   
   --muted: #1E1F1E;
-  --muted-foreground: color-mix(in srgb, #FBFBF2 65%, transparent);
+  --muted-foreground: color-mix(in srgb, #FBFBF2 50%, transparent);
+  --foreground-subtle: color-mix(in srgb, #FBFBF2 60%, transparent);
   
   --accent: var(--brand);
   --accent-foreground: #FBFBF2;

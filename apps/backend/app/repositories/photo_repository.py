@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.photo import Photo, PhotoProcessingStatus
@@ -17,7 +17,37 @@ class PhotoRepository:
 
     def get_by_album(self, album_id: UUID) -> list[Photo]:
         """Obtém todas as fotos de um álbum"""
-        stmt = select(Photo).where(Photo.album_id == album_id)
+        stmt = (
+            select(Photo)
+            .where(Photo.album_id == album_id)
+            .order_by(Photo.created_at.desc())
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def count_by_album(self, album_id: UUID) -> int:
+        stmt = select(func.count()).select_from(Photo).where(Photo.album_id == album_id)
+        return int(self.db.scalar(stmt) or 0)
+
+    def get_by_album_paginated(
+        self, album_id: UUID, *, skip: int = 0, limit: int = 100
+    ) -> list[Photo]:
+        stmt = (
+            select(Photo)
+            .where(Photo.album_id == album_id)
+            .order_by(Photo.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get_by_album_and_ids(self, album_id: UUID, photo_ids: list[UUID]) -> list[Photo]:
+        if not photo_ids:
+            return []
+        stmt = (
+            select(Photo)
+            .where(Photo.album_id == album_id, Photo.id.in_(photo_ids))
+            .order_by(Photo.created_at.desc())
+        )
         return list(self.db.scalars(stmt).all())
 
     def save(self, photo: Photo) -> Photo:

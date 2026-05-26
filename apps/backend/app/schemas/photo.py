@@ -6,6 +6,16 @@ from typing import Optional
 from app.schemas.album import AlbumResponse
 
 
+class PhotoListResponse(BaseModel):
+    """Listagem paginada de fotos de um álbum."""
+
+    items: list["PhotoResponse"]
+    total: int
+    page: int
+    page_size: int
+    has_more: bool
+
+
 class PhotoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

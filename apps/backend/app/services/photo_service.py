@@ -453,6 +453,23 @@ class PhotoService:
     def list_photos_by_album(self, album_id: UUID) -> list[Photo]:
         return self.repository.get_by_album(album_id)
 
+    def list_photos_by_album_paginated(
+        self, album_id: UUID, *, page: int = 1, page_size: int = 100
+    ) -> tuple[list[Photo], int]:
+        page = max(1, page)
+        page_size = max(1, min(100, page_size))
+        total = self.repository.count_by_album(album_id)
+        skip = (page - 1) * page_size
+        photos = self.repository.get_by_album_paginated(
+            album_id, skip=skip, limit=page_size
+        )
+        return photos, total
+
+    def list_photos_by_album_ids(
+        self, album_id: UUID, photo_ids: list[UUID]
+    ) -> list[Photo]:
+        return self.repository.get_by_album_and_ids(album_id, photo_ids)
+
     def delete_photo(self, photo_id: UUID, photographer_id: UUID) -> bool:
         photo = self.repository.get_by_id(photo_id)
         if not photo:

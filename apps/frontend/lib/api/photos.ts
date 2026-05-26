@@ -27,6 +27,25 @@ export interface PhotoUploadResponse {
     created_at: string
 }
 
+export interface ApiPhotoListResponse {
+    items: ApiPhoto[]
+    total: number
+    page: number
+    page_size: number
+    has_more: boolean
+}
+
+export interface PaginatedAlbumPhotos {
+    items: Photo[]
+    total: number
+    page: number
+    pageSize: number
+    hasMore: boolean
+}
+
+export const DEFAULT_ALBUM_PHOTOS_PAGE_SIZE = 100
+export const MAX_ALBUM_PHOTOS_PAGE_SIZE = 100
+
 /** iPhone / iPad / iPod e iPadOS com Safari “desktop”. */
 function isAppleTouchDevice(): boolean {
     if (typeof navigator === "undefined") return false
@@ -184,30 +203,90 @@ export async function fetchPhotoOriginalImage(photoId: string): Promise<Blob> {
     return response.blob()
 }
 
-/**
- * Busca fotos de um álbum
- */
-export async function fetchPhotosByAlbumId(albumId: string, pricePerPhoto?: number): Promise<Photo[]> {
-    try {
-        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.photosByAlbum(albumId)}`, {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            cache: "no-store",
-        })
+function mapPhotoListResponse(
+    data: ApiPhotoListResponse,
+    pricePerPhoto?: number
+): PaginatedAlbumPhotos {
+    return {
+        items: data.items.map((photo) =>
+            mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, pricePerPhoto)
+        ),
+        total: data.total,
+        page: data.page,
+        pageSize: data.page_size,
+        hasMore: data.has_more,
+    }
+}
 
-        if (!response.ok) {
-            throw new Error(`Failed to fetch photos: ${response.statusText}`)
+/**
+ * Busca uma página de fotos do álbum (ou IDs específicos com `photoIds`).
+ */
+export async function fetchPhotosByAlbumPage(
+    albumId: string,
+    options?: {
+        page?: number
+        pageSize?: number
+        pricePerPhoto?: number
+        photoIds?: string[]
+    }
+): Promise<PaginatedAlbumPhotos> {
+    const page = options?.page ?? 1
+    const pageSize = Math.min(
+        MAX_ALBUM_PHOTOS_PAGE_SIZE,
+        Math.max(1, options?.pageSize ?? DEFAULT_ALBUM_PHOTOS_PAGE_SIZE)
+    )
+    const url = new URL(`${API_BASE_URL}${API_ENDPOINTS.photosByAlbum(albumId)}`)
+    if (options?.photoIds?.length) {
+        url.searchParams.set("ids", options.photoIds.join(","))
+    } else {
+        url.searchParams.set("page", String(page))
+        url.searchParams.set("page_size", String(pageSize))
+    }
+
+    const response = await fetch(url.toString(), {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+    })
+
+    if (!response.ok) {
+        throw new Error(`Failed to fetch photos: ${response.statusText}`)
+    }
+
+    const data: ApiPhotoListResponse = await response.json()
+    return mapPhotoListResponse(data, options?.pricePerPhoto)
+}
+
+/**
+ * Busca fotos por IDs (checkout) ou todas as páginas quando necessário.
+ */
+export async function fetchPhotosByAlbumId(
+    albumId: string,
+    pricePerPhoto?: number,
+    photoIds?: string[]
+): Promise<Photo[]> {
+    try {
+        if (photoIds?.length) {
+            const page = await fetchPhotosByAlbumPage(albumId, {
+                photoIds,
+                pricePerPhoto,
+            })
+            return page.items
         }
 
-        const data: ApiPhoto[] = await response.json()
-
-        // Usar thumbnail_url (sem marca d'água) para miniaturas, watermark_url para modal
-        // Usar preço do álbum para cada foto
-        return data.map((photo) =>
-            mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, pricePerPhoto)
-        )
+        const all: Photo[] = []
+        let pageNum = 1
+        while (true) {
+            const batch = await fetchPhotosByAlbumPage(albumId, {
+                page: pageNum,
+                pageSize: MAX_ALBUM_PHOTOS_PAGE_SIZE,
+                pricePerPhoto,
+            })
+            all.push(...batch.items)
+            if (!batch.hasMore) break
+            pageNum += 1
+        }
+        return all
     } catch (error) {
         console.error("Error fetching photos:", error)
         throw error
