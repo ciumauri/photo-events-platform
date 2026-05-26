@@ -106,7 +106,7 @@ export default function AlbunsPage() {
       <PageHero
         title={
           <>
-            Encontre suas fotos de <span className="text-brand">álbuns</span>
+            Seus melhores momentos, salvos <span className="text-brand">para sempre</span>.
           </>
         }
         description="Busque pelo álbum, encontre suas melhores fotos e faça download instantâneo após o pagamento."
