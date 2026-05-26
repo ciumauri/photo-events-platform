@@ -30,14 +30,15 @@ export function PageHero({
         isCompact ? 'min-h-[220px] sm:min-h-[260px]' : 'min-h-[380px]'
       )}
     >
+      {/* Mosaico em opacidade total; o véu escurece sem “apagar” a textura */}
       <div
-        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat opacity-[0.12] dark:opacity-[0.05]"
+        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/background.png')" }}
         aria-hidden
       />
 
-      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/88" />
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background dark:from-background/75 dark:via-background/40" />
+      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/82" />
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background dark:from-background/55 dark:via-background/22 dark:to-background" />
 
       <div
         className={cn(

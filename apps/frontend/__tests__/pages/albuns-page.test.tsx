@@ -94,7 +94,12 @@ describe('AlbunsPage', () => {
   it('renders page title and description', async () => {
     render(<AlbunsPage />);
 
-    expect(screen.getByText('Encontre suas fotos de álbuns')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Seus melhores momentos, salvos para sempre/i,
+      })
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         'Busque pelo álbum, encontre suas melhores fotos e faça download instantâneo após o pagamento.'
