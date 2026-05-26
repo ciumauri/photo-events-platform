@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import AlbunsPage from '@/app/albuns/page';
+import AlbunsPage from '@/app/(albuns)/page';
 import { useSearchParams } from 'next/navigation';
 import { fetchAlbums } from '@/lib/api';
 import { MAIN_HOME_CATEGORIES, fetchAlbumCategoryOptions } from '@/lib/album-categories';
@@ -12,7 +12,8 @@ const MOCK_CATEGORY_OPTIONS = [
 ];
 
 jest.mock('@/lib/album-categories', () => {
-  const actual = jest.requireActual<typeof import('@/lib/album-categories')>('@/lib/album-categories');
+  const actual =
+    jest.requireActual<typeof import('@/lib/album-categories')>('@/lib/album-categories');
   return {
     ...actual,
     fetchAlbumCategoryOptions: jest.fn(() => Promise.resolve(MOCK_CATEGORY_OPTIONS)),
@@ -159,7 +160,9 @@ describe('AlbunsPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Festa Junina')).toBeInTheDocument();
       expect(screen.queryByText('Casamento João e Maria')).not.toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 2, name: /Exibindo 1 álbum/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: /Exibindo 1 álbum/i })
+      ).toBeInTheDocument();
     });
 
     fireEvent.click(festasChip);
@@ -181,7 +184,9 @@ describe('AlbunsPage', () => {
     fireEvent.change(albumSearchInput(), { target: { value: 'Casamento' } });
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Exibindo 1 álbum de 'Casamento'/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: /Exibindo 1 álbum de 'Casamento'/i })
+      ).toBeInTheDocument();
     });
   });
 

@@ -19,10 +19,16 @@ type SiteLogoProps = {
   size?: SiteLogoSize
 }
 
-const sizeStyles: Record<SiteLogoSize, { wrapper: string; image: string }> = {
+const sizeStyles: Record<
+  SiteLogoSize,
+  { wrapper: string; image: string; link?: string }
+> = {
   header: {
-    wrapper: "origin-left scale-[2.85] sm:scale-[3.05] lg:scale-[3.25]",
-    image: "h-9 w-auto max-w-[12rem] object-contain object-left sm:h-10 lg:h-11",
+    /** Largura fixa reserva espaço no flex (o scale não altera o layout). */
+    link: "relative z-10 block h-9 w-[9.75rem] shrink-0 overflow-hidden sm:h-10 sm:w-[11.5rem] lg:h-11 lg:w-[13.5rem]",
+    wrapper:
+      "absolute left-0 top-1/2 inline-flex -translate-y-1/2 origin-left scale-[2.85] sm:scale-[3.05] lg:scale-[3.25]",
+    image: "h-9 w-auto object-contain object-left sm:h-10 lg:h-11",
   },
   default: {
     wrapper: "origin-left scale-[1.55] sm:scale-[1.7]",
@@ -48,41 +54,45 @@ export function SiteLogo({
   const isDark = mounted && resolvedTheme === "dark"
   const src = isDark ? brandLogoDark : brandLogo
 
-  const image = (
-    <span className={cn("inline-flex shrink-0 items-center", styles.wrapper)}>
+  const isHeader = size === "header"
+
+  const imageNode = (logoSrc: typeof brandLogo) => (
+    <span className={cn(!isHeader && "inline-flex shrink-0 items-center", styles.wrapper)}>
       <Image
-        src={src}
+        src={logoSrc}
         alt="Registraaê"
-        width={src.width}
-        height={src.height}
+        width={logoSrc.width}
+        height={logoSrc.height}
         priority={priority}
         className={cn(styles.image, imageClassName)}
       />
     </span>
   )
 
-  const content = !mounted ? (
-    <span className={cn("inline-flex shrink-0 items-center", styles.wrapper)}>
-      <Image
-        src={brandLogo}
-        alt="Registraaê"
-        width={brandLogo.width}
-        height={brandLogo.height}
-        priority={priority}
-        className={cn(styles.image, imageClassName)}
-      />
-    </span>
-  ) : (
-    image
-  )
+  const content = !mounted ? imageNode(brandLogo) : imageNode(src)
 
   if (href) {
     return (
-      <Link href={href} className={cn("inline-flex shrink-0 items-center overflow-visible", className)}>
+      <Link
+        href={href}
+        className={cn(
+          isHeader ? styles.link : "inline-flex shrink-0 items-center overflow-visible",
+          className
+        )}
+      >
         {content}
       </Link>
     )
   }
 
-  return <span className={cn("inline-flex shrink-0 items-center overflow-visible", className)}>{content}</span>
+  return (
+    <span
+      className={cn(
+        isHeader ? styles.link : "inline-flex shrink-0 items-center overflow-visible",
+        className
+      )}
+    >
+      {content}
+    </span>
+  )
 }
