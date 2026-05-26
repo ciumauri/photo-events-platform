@@ -49,6 +49,7 @@ function HeaderNavLink({
   className,
   onClick,
   variant = 'desktop',
+  onTransparentBar = false,
 }: {
   href: string;
   label: string;
@@ -56,6 +57,8 @@ function HeaderNavLink({
   className?: string;
   onClick?: () => void;
   variant?: 'desktop' | 'mobile';
+  /** Header fixo sem fundo — contraste forte sobre o hero. */
+  onTransparentBar?: boolean;
 }) {
   const isMobile = variant === 'mobile';
   return (
@@ -66,7 +69,12 @@ function HeaderNavLink({
       className={cn(
         isMobile
           ? 'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand'
-          : cn(navLinkClass, 'text-muted-foreground'),
+          : cn(
+              navLinkClass,
+              onTransparentBar
+                ? 'font-medium text-foreground hover:text-brand [text-shadow:0_1px_2px_rgba(255,255,255,0.85)] dark:[text-shadow:0_1px_3px_rgba(0,0,0,0.45)]'
+                : 'text-muted-foreground'
+            ),
         className
       )}
     >
@@ -178,14 +186,21 @@ export function Header() {
     }
   };
 
+  const onTransparentBar = !scrolled;
+
   return (
     <header
       className={cn(
         'fixed inset-x-0 top-0 z-50 overflow-visible transition-[background-color,border-color,box-shadow,backdrop-filter]',
         scrolled
           ? 'border-b border-border bg-background/95 shadow-sm backdrop-blur supports-backdrop-filter:bg-background/80'
-          : 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none',
-        !scrolled && '[&_nav_a]:text-foreground/85 [&_button]:text-foreground/90'
+          : cn(
+              'border-b border-transparent shadow-none',
+              'bg-background/35 backdrop-blur-sm supports-backdrop-filter:bg-background/25',
+              'dark:bg-transparent dark:backdrop-blur-none dark:supports-backdrop-filter:bg-transparent'
+            ),
+        onTransparentBar &&
+          '**:data-[slot=button]:border-border/60 **:data-[slot=button]:text-foreground **:data-[slot=button]:hover:text-brand dark:**:data-[slot=button]:border-border/40'
       )}
     >
       <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
@@ -197,17 +212,22 @@ export function Header() {
             <HeaderNavLink
               href="/albuns"
               label="Álbuns"
+              onTransparentBar={onTransparentBar}
               icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
             />
             <HeaderNavLink
               href="/photo-ai-tutorial"
               label="Melhorar com IA"
+              onTransparentBar={onTransparentBar}
               className="font-semibold text-foreground hover:text-brand"
-              icon={<Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" aria-hidden />}
+              icon={
+                <Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" aria-hidden />
+              }
             />
             <HeaderNavLink
               href="/planos"
               label="Planos"
+              onTransparentBar={onTransparentBar}
               icon={<CreditCard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
             />
             {isPhotographer ? (
@@ -215,11 +235,13 @@ export function Header() {
                 <HeaderNavLink
                   href="/dashboard"
                   label="Dashboard"
+                  onTransparentBar={onTransparentBar}
                   icon={<LayoutDashboard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
                 />
                 <HeaderNavLink
                   href="/meus-albuns"
                   label="Meus álbuns"
+                  onTransparentBar={onTransparentBar}
                   icon={<FolderOpen className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
                 />
               </>
@@ -227,18 +249,21 @@ export function Header() {
               <HeaderNavLink
                 href="/minhas-fotos"
                 label="Minhas fotos"
+                onTransparentBar={onTransparentBar}
                 icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
               />
             )}
             <HeaderNavLink
               href="/suporte"
               label="Suporte"
+              onTransparentBar={onTransparentBar}
               icon={<Mail className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
             />
             {isAdmin && (
               <HeaderNavLink
                 href="/admin"
                 label="Admin"
+                onTransparentBar={onTransparentBar}
                 icon={<Shield className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
               />
             )}
@@ -248,7 +273,10 @@ export function Header() {
             <Button
               variant="ghost"
               size="sm"
-              className="relative h-9 shrink-0 gap-1.5 px-2 hover:text-brand xl:gap-2 xl:px-3"
+              className={cn(
+                'relative h-9 shrink-0 gap-1.5 px-2 hover:text-brand xl:gap-2 xl:px-3',
+                onTransparentBar && 'bg-background/50 dark:bg-transparent'
+              )}
               onClick={() => setCartOpen(true)}
               aria-label="Carrinho"
               title="Carrinho"
@@ -357,7 +385,10 @@ export function Header() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-9 shrink-0 px-2 text-xs hover:text-brand xl:px-3 xl:text-sm"
+                  className={cn(
+                    'h-9 shrink-0 px-2 text-xs hover:text-brand xl:px-3 xl:text-sm',
+                    onTransparentBar && 'bg-background/50 dark:bg-transparent'
+                  )}
                   asChild
                 >
                   <Link href="/login">Entrar</Link>
@@ -369,7 +400,12 @@ export function Header() {
                 >
                   <Link href="/cadastro">Cadastrar</Link>
                 </Button>
-                <ThemeToggleButton />
+                <ThemeToggleButton
+                  className={cn(
+                    onTransparentBar &&
+                      'border-border/70 bg-background/80 dark:border-border/40 dark:bg-background/20'
+                  )}
+                />
               </div>
             )}
           </div>
