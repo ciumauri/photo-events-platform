@@ -30,16 +30,14 @@ export function PageHero({
         isCompact ? 'min-h-[220px] sm:min-h-[260px]' : 'min-h-[380px]'
       )}
     >
-      <div className="absolute top-0 left-0 z-10 h-1 w-full bg-brand" />
-
       <div
-        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
+        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat opacity-[0.12] dark:opacity-[0.05]"
         style={{ backgroundImage: "url('/background.png')" }}
         aria-hidden
       />
 
-      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/80" />
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background" />
+      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/88" />
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background dark:from-background/75 dark:via-background/40" />
 
       <div
         className={cn(

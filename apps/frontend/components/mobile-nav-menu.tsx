@@ -119,8 +119,8 @@ export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
           <MobileNavLink
             href="/photo-ai-tutorial"
             label="Melhorar com IA"
-            className="text-brand hover:text-brand"
-            icon={<Sparkles className="h-4 w-4 shrink-0 text-brand" />}
+            className="font-semibold text-foreground hover:text-brand"
+            icon={<Sparkles className="h-4 w-4 shrink-0 text-brand" aria-hidden />}
             onClick={close}
           />
           <MobileNavLink

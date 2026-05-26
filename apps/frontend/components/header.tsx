@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 
 const navLinkClass =
-  'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm';
+  'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm';
 
 function HeaderNavLink({
   href,
@@ -78,7 +78,7 @@ function HeaderNavLink({
 
 /** Evita mismatch de hidratação: `resolvedTheme` só existe no cliente (next-themes). */
 function ThemeToggleButton({
-  className = 'h-9 w-9 shrink-0',
+  className = 'h-9 w-9 shrink-0 rounded-full',
   iconClassName = 'h-4 w-4',
 }: {
   className?: string;
@@ -123,6 +123,7 @@ function ThemeToggleButton({
 
 export function Header() {
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { theme, setTheme } = useTheme();
   const { user, logout, isLoading } = useAuth();
   const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart();
@@ -135,6 +136,13 @@ export function Header() {
   const hasAiAccess = user?.plan != null && user.plan !== 'FREE';
   const userName = user?.email?.split('@')[0] || '';
   const profileImageUrl = user?.badge_image_url || user?.avatar || undefined;
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -171,7 +179,12 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 overflow-visible border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
+    <header
+      className={cn(
+        'sticky top-0 z-50 overflow-visible bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 transition-[border-color]',
+        scrolled ? 'border-b border-border' : 'border-b border-transparent'
+      )}
+    >
       <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
         <SiteLogo href="/albuns" priority size="header" />
 
@@ -186,8 +199,8 @@ export function Header() {
             <HeaderNavLink
               href="/photo-ai-tutorial"
               label="Melhorar com IA"
-              className="text-brand hover:text-brand"
-              icon={<Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" />}
+              className="font-semibold text-foreground hover:text-brand"
+              icon={<Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" aria-hidden />}
             />
             <HeaderNavLink
               href="/planos"
@@ -348,7 +361,7 @@ export function Header() {
                 </Button>
                 <Button
                   size="sm"
-                  className="h-9 shrink-0 px-2.5 text-xs xl:px-3 xl:text-sm"
+                  className="h-9 shrink-0 rounded-full px-4 text-xs xl:px-5 xl:text-sm"
                   asChild
                 >
                   <Link href="/cadastro">Cadastrar</Link>
