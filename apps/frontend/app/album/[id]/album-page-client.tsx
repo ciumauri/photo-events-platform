@@ -50,6 +50,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { toast } from "@/lib/utils/toast"
 import { cn } from "@/lib/utils"
 import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
+import { HeroBlackMask } from "@/components/hero-black-mask"
 import { Loader2 } from "lucide-react"
 
 export default function AlbumPageClient({ id }: { id: string }) {
@@ -694,7 +695,11 @@ export default function AlbumPageClient({ id }: { id: string }) {
           priority
           sizes="100vw"
         />
-        <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
+        <HeroBlackMask />
+        <div
+          className="pointer-events-none absolute inset-0 bg-linear-to-t from-background from-0% via-transparent via-40% to-transparent"
+          aria-hidden
+        />
         <div
           className={cn(
             'absolute left-0 right-0 top-0 z-10 px-3 sm:px-4 md:px-6 lg:px-8',
@@ -704,7 +709,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
             <Link
               href="/albuns"
-              className="inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center text-xs sm:text-sm text-white/85 hover:text-white"
             >
               <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />
               <span className="hidden sm:inline">Voltar para álbuns</span>
@@ -723,8 +728,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
         </div>
         <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
-            <h1 className="text-xl font-bold sm:text-2xl md:text-3xl lg:text-4xl leading-tight">{album.name}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
+            <h1 className="text-xl font-bold leading-tight text-white sm:text-2xl md:text-3xl lg:text-4xl">
+              {album.name}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-white/75">
               <span className="flex items-center gap-1">
                 <Calendar className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
                 <span className="truncate">{formattedDate}</span>

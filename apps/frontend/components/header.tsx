@@ -42,6 +42,9 @@ import {
 const navLinkClass =
   'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm';
 
+/** Mesmo padrão do busca/filtros/chips da home (rounded-full). */
+const headerPillClass = '!rounded-full';
+
 function HeaderNavLink({
   href,
   label,
@@ -49,6 +52,7 @@ function HeaderNavLink({
   className,
   onClick,
   variant = 'desktop',
+  onHeroOverlay = false,
 }: {
   href: string;
   label: string;
@@ -56,6 +60,7 @@ function HeaderNavLink({
   className?: string;
   onClick?: () => void;
   variant?: 'desktop' | 'mobile';
+  onHeroOverlay?: boolean;
 }) {
   const isMobile = variant === 'mobile';
   return (
@@ -66,7 +71,10 @@ function HeaderNavLink({
       className={cn(
         isMobile
           ? 'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand'
-          : cn(navLinkClass, 'text-muted-foreground'),
+          : cn(
+              navLinkClass,
+              onHeroOverlay ? 'text-white/90 hover:text-white' : 'text-muted-foreground'
+            ),
         className
       )}
     >
@@ -78,7 +86,7 @@ function HeaderNavLink({
 
 /** Evita mismatch de hidratação: `resolvedTheme` só existe no cliente (next-themes). */
 function ThemeToggleButton({
-  className = 'h-9 w-9 shrink-0 rounded-full',
+  className = 'h-9 w-9 shrink-0 rounded-full!',
   iconClassName = 'h-4 w-4',
 }: {
   className?: string;
@@ -178,14 +186,15 @@ export function Header() {
     }
   };
 
+  const onHeroOverlay = !scrolled;
+
   return (
     <header
       className={cn(
         'fixed inset-x-0 top-0 z-50 overflow-visible transition-[background-color,border-color,box-shadow,backdrop-filter]',
         scrolled
           ? 'border-b border-border bg-background/95 shadow-sm backdrop-blur supports-backdrop-filter:bg-background/80'
-          : 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none',
-        !scrolled && '[&_nav_a]:text-foreground/85 [&_button]:text-foreground/90'
+          : 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none'
       )}
     >
       <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
@@ -197,17 +206,25 @@ export function Header() {
             <HeaderNavLink
               href="/albuns"
               label="Álbuns"
+              onHeroOverlay={onHeroOverlay}
               icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
             />
             <HeaderNavLink
               href="/photo-ai-tutorial"
               label="Melhorar com IA"
-              className="font-semibold text-foreground hover:text-brand"
-              icon={<Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" aria-hidden />}
+              onHeroOverlay={onHeroOverlay}
+              className={cn(
+                'font-semibold hover:text-brand',
+                onHeroOverlay ? 'text-white' : 'text-foreground'
+              )}
+              icon={
+                <Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" aria-hidden />
+              }
             />
             <HeaderNavLink
               href="/planos"
               label="Planos"
+              onHeroOverlay={onHeroOverlay}
               icon={<CreditCard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
             />
             {isPhotographer ? (
@@ -215,11 +232,13 @@ export function Header() {
                 <HeaderNavLink
                   href="/dashboard"
                   label="Dashboard"
+                  onHeroOverlay={onHeroOverlay}
                   icon={<LayoutDashboard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
                 />
                 <HeaderNavLink
                   href="/meus-albuns"
                   label="Meus álbuns"
+                  onHeroOverlay={onHeroOverlay}
                   icon={<FolderOpen className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
                 />
               </>
@@ -227,18 +246,21 @@ export function Header() {
               <HeaderNavLink
                 href="/minhas-fotos"
                 label="Minhas fotos"
+                onHeroOverlay={onHeroOverlay}
                 icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
               />
             )}
             <HeaderNavLink
               href="/suporte"
               label="Suporte"
+              onHeroOverlay={onHeroOverlay}
               icon={<Mail className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
             />
             {isAdmin && (
               <HeaderNavLink
                 href="/admin"
                 label="Admin"
+                onHeroOverlay={onHeroOverlay}
                 icon={<Shield className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
               />
             )}
@@ -248,7 +270,11 @@ export function Header() {
             <Button
               variant="ghost"
               size="sm"
-              className="relative h-9 shrink-0 gap-1.5 px-2 hover:text-brand xl:gap-2 xl:px-3"
+              className={cn(
+                headerPillClass,
+                'relative h-9 shrink-0 gap-1.5 px-3 hover:text-brand xl:gap-2 xl:px-4',
+                onHeroOverlay && 'text-white/90 hover:bg-white/10 hover:text-white'
+              )}
               onClick={() => setCartOpen(true)}
               aria-label="Carrinho"
               title="Carrinho"
@@ -265,7 +291,10 @@ export function Header() {
             {isLoggedIn ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-9 w-9 shrink-0 rounded-full">
+                  <Button
+                    variant="ghost"
+                    className={cn(headerPillClass, 'relative h-9 w-9 shrink-0')}
+                  >
                     <Avatar className="h-9 w-9">
                       <AvatarImage src={profileImageUrl} alt={userName} />
                       <AvatarFallback className="bg-brand text-white">
@@ -357,19 +386,29 @@ export function Header() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-9 shrink-0 px-2 text-xs hover:text-brand xl:px-3 xl:text-sm"
+                  className={cn(
+                    headerPillClass,
+                    'h-9 shrink-0 px-4 text-xs hover:text-brand xl:px-5 xl:text-sm',
+                    onHeroOverlay && 'text-white/90 hover:bg-white/10 hover:text-white'
+                  )}
                   asChild
                 >
                   <Link href="/login">Entrar</Link>
                 </Button>
                 <Button
                   size="sm"
-                  className="h-9 shrink-0 rounded-full px-4 text-xs xl:px-5 xl:text-sm"
+                  className={cn(headerPillClass, 'h-9 shrink-0 px-5 text-xs xl:px-6 xl:text-sm')}
                   asChild
                 >
                   <Link href="/cadastro">Cadastrar</Link>
                 </Button>
-                <ThemeToggleButton />
+                <ThemeToggleButton
+                  className={cn(
+                    headerPillClass,
+                    onHeroOverlay &&
+                      'border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white'
+                  )}
+                />
               </div>
             )}
           </div>

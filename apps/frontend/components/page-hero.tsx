@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { PAGE_HERO_UNDER_HEADER_CLASS } from '@/lib/page-layout';
+import { HeroBlackMask } from '@/components/hero-black-mask';
 
 type PageHeroProps = {
   title: ReactNode;
@@ -30,19 +31,17 @@ export function PageHero({
   return (
     <section
       className={cn(
-        'relative flex items-center overflow-hidden border-b border-border bg-card/40',
+        'relative flex items-center overflow-hidden border-b border-border',
         isCompact ? 'min-h-[220px] sm:min-h-[260px]' : 'min-h-[380px]'
       )}
     >
-      {/* Mosaico em opacidade total; o véu escurece sem “apagar” a textura */}
       <div
         className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/background.png')" }}
         aria-hidden
       />
 
-      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/82" />
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background dark:from-background/55 dark:via-background/22 dark:to-background" />
+      <HeroBlackMask />
 
       <div
         className={cn(
@@ -56,12 +55,12 @@ export function PageHero({
               : 'py-16 sm:py-20'
         )}
       >
-        {top ? <div className="mb-4">{top}</div> : null}
+        {top ? <div className="mb-4 text-white/90">{top}</div> : null}
 
         <div className={cn(isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-3xl text-left')}>
           <h1
             className={cn(
-              'text-balance font-bold tracking-tight text-primary',
+              'text-balance font-bold tracking-tight text-white',
               isCompact ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl lg:text-6xl'
             )}
           >
@@ -70,7 +69,7 @@ export function PageHero({
           {description ? (
             <p
               className={cn(
-                'mt-4 text-pretty font-normal text-muted-foreground sm:mt-6',
+                'mt-4 text-pretty font-normal text-white/80 sm:mt-6',
                 isCompact ? 'text-base sm:text-lg' : 'mx-auto max-w-2xl text-lg sm:text-xl',
                 !isCenter && 'mx-0'
               )}
