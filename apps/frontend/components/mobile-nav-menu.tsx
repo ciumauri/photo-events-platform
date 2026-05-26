@@ -168,9 +168,13 @@ export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
                   </Link>
                 </Button>
                 <ThemeToggleButton className="h-9 w-9 shrink-0" iconClassName="h-4 w-4" />
-                <Button size="sm" className="h-9 flex-1" asChild>
+                <Button
+                  size="sm"
+                  className="h-9 flex-1 border-brand bg-brand text-brand-foreground hover:bg-brand-hover hover:text-brand-foreground"
+                  asChild
+                >
                   <Link href="/cadastro" onClick={close}>
-                    Cadastrar
+                    Criar conta
                   </Link>
                 </Button>
               </div>

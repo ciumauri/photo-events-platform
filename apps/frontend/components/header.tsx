@@ -397,10 +397,13 @@ export function Header() {
                 </Button>
                 <Button
                   size="sm"
-                  className={cn(headerPillClass, 'h-9 shrink-0 px-5 text-xs xl:px-6 xl:text-sm')}
+                  className={cn(
+                    headerPillClass,
+                    'h-9 shrink-0 border-brand bg-brand px-5 text-xs text-brand-foreground hover:bg-brand-hover hover:text-brand-foreground xl:px-6 xl:text-sm'
+                  )}
                   asChild
                 >
-                  <Link href="/cadastro">Cadastrar</Link>
+                  <Link href="/cadastro">Criar conta</Link>
                 </Button>
                 <ThemeToggleButton
                   className={cn(
