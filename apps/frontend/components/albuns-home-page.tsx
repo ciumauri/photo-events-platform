@@ -273,7 +273,7 @@ export function AlbunsHomePage() {
             </Dialog>
           </div>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <div className="mt-4 flex flex-wrap justify-center gap-2 sm:mt-5">
             {MAIN_HOME_CATEGORIES.map((category) => {
               const active = isChipActive(category.value);
               return (

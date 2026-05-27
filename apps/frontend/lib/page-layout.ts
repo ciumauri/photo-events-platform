@@ -15,6 +15,6 @@ export const PAGE_MAIN_FORM_CLASS =
 /** Altura do header fixo — compensar conteúdo que não usa PageHero. */
 export const PAGE_HEADER_OFFSET_CLASS = "pt-17 sm:pt-18 lg:pt-20"
 
-/** Espaço superior do hero quando o header transparente sobrepõe o mosaico (home com busca). */
-export const PAGE_HERO_UNDER_HEADER_CLASS =
-  "pt-32 pb-16 sm:pt-36 sm:pb-20 lg:pt-44 lg:pb-20"
+/** Espaço do hero da home (busca + chips) — um pouco mais compacto que o hero antigo. */
+export const PAGE_HERO_HOME_INNER_CLASS =
+  "pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16"

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { PAGE_HERO_UNDER_HEADER_CLASS } from '@/lib/page-layout';
+import { PAGE_HERO_HOME_INNER_CLASS } from '@/lib/page-layout';
 import { HeroBlackMask } from '@/components/hero-black-mask';
 
 type PageHeroProps = {
@@ -18,7 +18,7 @@ type PageHeroProps = {
 };
 
 const TITLE_BASE = 'text-balance font-bold tracking-tight text-white';
-const TITLE_HOME = 'text-4xl sm:text-5xl lg:text-6xl';
+const TITLE_HOME = 'text-3xl sm:text-4xl lg:text-5xl';
 /** Título das páginas internas (igual /cadastro). */
 const TITLE_PAGE = 'text-3xl sm:text-4xl';
 
@@ -42,7 +42,7 @@ export function PageHero({
     <section
       className={cn(
         'relative flex overflow-hidden border-b border-border',
-        isHome && 'min-h-[min(520px,88vh)] sm:min-h-[min(560px,90vh)]',
+        isHome && 'min-h-[min(420px,72vh)] sm:min-h-[min(460px,76vh)]',
         isCompactLike && COMPACT_SECTION_CLASS
       )}
     >
@@ -59,8 +59,8 @@ export function PageHero({
           'relative z-10 mx-auto w-full max-w-400 px-4 sm:px-6 lg:px-8 xl:px-10',
           isHome
             ? underHeader
-              ? PAGE_HERO_UNDER_HEADER_CLASS
-              : 'py-16 sm:py-20'
+              ? PAGE_HERO_HOME_INNER_CLASS
+              : 'py-12 sm:py-16'
             : isCompactLike
               ? underHeader
                 ? COMPACT_INNER_CLASS
@@ -75,9 +75,9 @@ export function PageHero({
           {description ? (
             <p
               className={cn(
-                'mt-4 text-pretty font-normal text-white/80 sm:mt-6',
-                isHome ? 'mx-auto max-w-2xl text-lg sm:text-xl' : 'text-base sm:text-lg',
-                isCenter && 'mx-auto max-w-2xl',
+                'mt-4 text-pretty font-normal text-white/80 sm:mt-5',
+                isHome ? 'mx-auto max-w-2xl text-base sm:text-lg' : 'text-base sm:text-lg',
+                isCenter && 'mx-auto max-w-3xl',
                 !isCenter && 'mx-0'
               )}
             >
