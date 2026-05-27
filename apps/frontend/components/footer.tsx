@@ -5,6 +5,8 @@ import { Heart, Mail } from "lucide-react"
 import { SiteLogo } from "@/components/site-logo"
 import { ALBUMS_HOME_PATH } from "@/lib/routes"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS } from "@/lib/page-layout"
+import { cn } from "@/lib/utils"
 
 export function Footer() {
   const currentYear = new Date().getFullYear()
@@ -13,7 +15,7 @@ export function Footer() {
 
   return (
     <footer className="border-t border-border bg-background">
-      <div className="container mx-auto px-4 py-8">
+      <div className={cn("mx-auto w-full py-10 sm:py-12", PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
         <div className="grid gap-8 md:grid-cols-4">
           {/* Logo e Descrição */}
           <div className="space-y-4">
@@ -45,6 +47,12 @@ export function Footer() {
                   Minhas Fotos
                 </Link>
               )}
+              <Link href="/quem-somos" className="text-sm text-muted-foreground hover:text-brand transition-colors">
+                Quem somos
+              </Link>
+              <Link href="/parceiros" className="text-sm text-muted-foreground hover:text-brand transition-colors">
+                Parceiros
+              </Link>
             </nav>
           </div>
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { PAGE_HERO_HOME_INNER_CLASS } from '@/lib/page-layout';
+import { PAGE_HERO_CONTAINER_CLASS, PAGE_HERO_HOME_INNER_CLASS } from '@/lib/page-layout';
 import { HeroBlackMask } from '@/components/hero-black-mask';
 
 type PageHeroProps = {
@@ -56,7 +56,7 @@ export function PageHero({
 
       <div
         className={cn(
-          'relative z-10 mx-auto w-full max-w-400 px-4 sm:px-6 lg:px-8 xl:px-10',
+          PAGE_HERO_CONTAINER_CLASS,
           isHome
             ? underHeader
               ? PAGE_HERO_HOME_INNER_CLASS

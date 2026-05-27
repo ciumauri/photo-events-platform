@@ -215,7 +215,7 @@ export function AlbunsHomePage() {
                 <SlidersHorizontal className="h-5 w-5" />
               </Button>
 
-              <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-xl border-border bg-popover p-5 text-popover-foreground shadow-xl">
+              <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl border-border bg-popover p-5 text-popover-foreground shadow-xl">
                 <DialogTitle className="text-lg font-bold">Filtrar por categoria</DialogTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Selecione uma ou mais categorias. Cidade e data aparecem ao filtrar os resultados.
@@ -226,7 +226,7 @@ export function AlbunsHomePage() {
                     placeholder="Buscar categorias..."
                     value={categorySearch}
                     onChange={(e) => setCategorySearch(e.target.value)}
-                    className="h-10 rounded-lg border-input text-sm focus-visible:ring-brand"
+                    className="h-10 rounded-xl border-input text-sm focus-visible:ring-brand"
                   />
                 </div>
 
@@ -238,7 +238,7 @@ export function AlbunsHomePage() {
                         <button
                           key={c.value}
                           type="button"
-                          className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-secondary"
                           onClick={() => toggleDraftCategory(c.value)}
                         >
                           <span>{c.label}</span>
@@ -256,14 +256,14 @@ export function AlbunsHomePage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-lg border-border text-muted-foreground hover:bg-secondary"
+                    className="rounded-xl border-border text-muted-foreground hover:bg-secondary"
                     onClick={() => setDraftCategories([])}
                   >
                     Limpar
                   </Button>
                   <Button
                     size="sm"
-                    className="rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover"
+                    className="rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover"
                     onClick={applyCategoryFilters}
                   >
                     Aplicar
@@ -352,7 +352,7 @@ export function AlbunsHomePage() {
             <Loader2 className="h-10 w-10 animate-spin text-brand" />
           </div>
         ) : error ? (
-          <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-xl border border-border bg-card p-8 py-20 text-center shadow-xs">
+          <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-border bg-card p-8 py-20 text-center shadow-xs">
             <div className="rounded-full bg-brand/10 p-4 text-brand">
               <Search className="h-8 w-8" />
             </div>
@@ -367,13 +367,13 @@ export function AlbunsHomePage() {
             </Button>
           </div>
         ) : filteredAlbums.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4 xl:gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {filteredAlbums.map((album) => (
               <AlbumCard key={album.id} album={album} />
             ))}
           </div>
         ) : (
-          <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-xl border border-border bg-card p-8 py-20 text-center shadow-xs">
+          <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-border bg-card p-8 py-20 text-center shadow-xs">
             <div className="rounded-full bg-secondary p-4 text-muted-foreground">
               <Search className="h-8 w-8" />
             </div>

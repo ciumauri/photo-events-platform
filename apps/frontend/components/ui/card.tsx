@@ -7,7 +7,7 @@ export function Card({ className, ...props }: CardProps) {
 	return (
 		<div
 			data-slot="card"
-			className={twMerge('bg-card flex flex-col gap-6 rounded-lg border border-border p-2 shadow-sm text-card-foreground', className)}
+			className={twMerge('bg-card flex flex-col gap-6 rounded-2xl border border-border p-2 shadow-sm text-card-foreground', className)}
 			{...props}
 		/>
 	)
