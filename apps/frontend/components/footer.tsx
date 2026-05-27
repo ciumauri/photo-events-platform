@@ -45,6 +45,12 @@ export function Footer() {
                   Minhas Fotos
                 </Link>
               )}
+              <Link href="/quem-somos" className="text-sm text-muted-foreground hover:text-brand transition-colors">
+                Quem somos
+              </Link>
+              <Link href="/parceiros" className="text-sm text-muted-foreground hover:text-brand transition-colors">
+                Parceiros
+              </Link>
             </nav>
           </div>
 
