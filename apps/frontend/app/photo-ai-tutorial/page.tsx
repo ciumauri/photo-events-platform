@@ -91,10 +91,11 @@ export default function PhotoAITutorialPage() {
           </>
         }
         description="Melhore as suas fotos com IA em poucos cliques."
-      >
-        <Badge className="bg-brand text-brand-foreground">Para Fotógrafos</Badge>
-      </PageHero>
+      />
       <main className={PAGE_MAIN_NARROW_CLASS}>
+        <p className="-mt-2 mb-6 text-center">
+          <Badge className="bg-brand text-brand-foreground">Para Fotógrafos</Badge>
+        </p>
           <Card className="mb-8 border-brand/20 bg-brand/10">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">

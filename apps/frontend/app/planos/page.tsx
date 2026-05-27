@@ -83,16 +83,17 @@ export default function PlanosPage() {
           </>
         }
         description="Escolha o plano ideal e use IA para melhorar suas fotos automaticamente."
-      >
-        <Link
-          href="/photo-ai-tutorial"
-          className="inline-block text-sm font-medium text-brand hover:underline"
-        >
-          Saiba como funciona a IA →
-        </Link>
-      </PageHero>
+      />
 
       <main className={PAGE_MAIN_CLASS}>
+        <p className="-mt-2 mb-8 text-center">
+          <Link
+            href="/photo-ai-tutorial"
+            className="text-sm font-medium text-brand hover:underline"
+          >
+            Saiba como funciona a IA →
+          </Link>
+        </p>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {PLANS.map((plan) => (
             <Card

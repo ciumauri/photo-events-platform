@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import {
-  PAGE_HERO_STANDARD_INNER_CLASS,
-  PAGE_HERO_UNDER_HEADER_CLASS,
-} from '@/lib/page-layout';
+import { PAGE_HERO_UNDER_HEADER_CLASS } from '@/lib/page-layout';
 import { HeroBlackMask } from '@/components/hero-black-mask';
 
 type PageHeroProps = {
@@ -12,8 +9,7 @@ type PageHeroProps = {
   children?: ReactNode;
   /**
    * home: tela principal (busca + chips);
-   * standard: páginas públicas (planos, suporte, minhas fotos…);
-   * compact: auth, checkout, legal.
+   * standard | compact: mesmo tamanho do hero de cadastro/login.
    */
   size?: 'home' | 'standard' | 'compact';
   align?: 'center' | 'left';
@@ -23,8 +19,11 @@ type PageHeroProps = {
 
 const TITLE_BASE = 'text-balance font-bold tracking-tight text-white';
 const TITLE_HOME = 'text-4xl sm:text-5xl lg:text-6xl';
-const TITLE_STANDARD = 'text-4xl sm:text-5xl lg:text-6xl';
-const TITLE_COMPACT = 'text-3xl sm:text-4xl';
+/** Título das páginas internas (igual /cadastro). */
+const TITLE_PAGE = 'text-3xl sm:text-4xl';
+
+const COMPACT_SECTION_CLASS = 'min-h-[220px] items-center sm:min-h-[260px]';
+const COMPACT_INNER_CLASS = 'pt-28 pb-10 sm:pt-32 sm:pb-12';
 
 export function PageHero({
   title,
@@ -36,17 +35,15 @@ export function PageHero({
   underHeader = true,
 }: PageHeroProps) {
   const isHome = size === 'home';
-  const isCompact = size === 'compact';
-  const isStandard = size === 'standard';
-  const isCenter = isStandard || isHome || align === 'center';
+  const isCompactLike = size === 'compact' || size === 'standard';
+  const isCenter = isCompactLike ? align === 'center' : isHome || align === 'center';
 
   return (
     <section
       className={cn(
         'relative flex overflow-hidden border-b border-border',
         isHome && 'min-h-[min(520px,88vh)] sm:min-h-[min(560px,90vh)]',
-        isStandard && 'min-h-[360px] items-center sm:min-h-[400px]',
-        isCompact && 'min-h-[220px] items-center sm:min-h-[260px]'
+        isCompactLike && COMPACT_SECTION_CLASS
       )}
     >
       <div
@@ -60,35 +57,27 @@ export function PageHero({
       <div
         className={cn(
           'relative z-10 mx-auto w-full max-w-400 px-4 sm:px-6 lg:px-8 xl:px-10',
-          isCompact
+          isHome
             ? underHeader
-              ? 'pt-28 pb-10 sm:pt-32 sm:pb-12'
-              : 'py-10 sm:py-12'
-            : underHeader
-              ? isHome
-                ? PAGE_HERO_UNDER_HEADER_CLASS
-                : PAGE_HERO_STANDARD_INNER_CLASS
+              ? PAGE_HERO_UNDER_HEADER_CLASS
+              : 'py-16 sm:py-20'
+            : isCompactLike
+              ? underHeader
+                ? COMPACT_INNER_CLASS
+                : 'py-10 sm:py-12'
               : 'py-16 sm:py-20'
         )}
       >
         {top ? <div className="mb-4 flex justify-start text-white/90">{top}</div> : null}
 
         <div className={cn(isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-3xl text-left')}>
-          <h1
-            className={cn(
-              TITLE_BASE,
-              isHome && TITLE_HOME,
-              isStandard && TITLE_STANDARD,
-              isCompact && TITLE_COMPACT
-            )}
-          >
-            {title}
-          </h1>
+          <h1 className={cn(TITLE_BASE, isHome ? TITLE_HOME : TITLE_PAGE)}>{title}</h1>
           {description ? (
             <p
               className={cn(
                 'mt-4 text-pretty font-normal text-white/80 sm:mt-6',
-                isCompact ? 'text-base sm:text-lg' : 'mx-auto max-w-2xl text-lg sm:text-xl',
+                isHome ? 'mx-auto max-w-2xl text-lg sm:text-xl' : 'text-base sm:text-lg',
+                isCenter && 'mx-auto max-w-2xl',
                 !isCenter && 'mx-0'
               )}
             >
@@ -98,7 +87,7 @@ export function PageHero({
         </div>
 
         {children ? (
-          <div className={cn('mt-8', isCenter && 'mx-auto max-w-2xl')}>{children}</div>
+          <div className={cn('mt-4', isCenter && 'mx-auto max-w-2xl')}>{children}</div>
         ) : null}
       </div>
     </section>
