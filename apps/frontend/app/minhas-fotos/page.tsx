@@ -237,8 +237,12 @@ export default function MyPhotosPage() {
   return (
     <PageShell>
       <PageHero
-        align="left"
-        title="Minhas fotos"
+        size="standard"
+        title={
+          <>
+            Minhas <span className="text-brand">Fotos</span>
+          </>
+        }
         description={
           isAuthenticated
             ? "Baixe suas fotos digitais, acompanhe compras pendentes e o histórico de pedidos."
@@ -267,7 +271,7 @@ export default function MyPhotosPage() {
             </p>
             <p className="text-sm text-muted-foreground">
               Se você está procurando fotos para comprar,{" "}
-              <Link href="/albuns" className="font-medium text-brand underline-offset-4 hover:underline">
+              <Link href="/" className="font-medium text-brand underline-offset-4 hover:underline">
                 clique aqui
               </Link>{" "}
               para explorar os álbuns.
@@ -485,7 +489,7 @@ export default function MyPhotosPage() {
                 <h3 className="mt-4 font-medium">Nenhuma foto comprada ainda</h3>
                 <p className="mt-1 text-sm text-muted-foreground">Explore os álbuns e compre suas primeiras fotos</p>
                 <Button className="mt-4" asChild>
-                  <a href="/albuns">Ver Álbuns</a>
+                  <a href="/">Ver Álbuns</a>
                 </Button>
               </div>
             ) : filteredPhotos.length === 0 ? (

@@ -7,7 +7,6 @@ type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]["changeFrequenc
 /** Rotas estáticas públicas (sem dados dinâmicos). */
 const STATIC_PATHS: Array<{ path: string; changeFrequency: ChangeFrequency; priority: number }> = [
   { path: "", changeFrequency: "daily", priority: 1 },
-  { path: "/albuns", changeFrequency: "daily", priority: 0.9 },
   { path: "/planos", changeFrequency: "weekly", priority: 0.85 },
   { path: "/suporte", changeFrequency: "monthly", priority: 0.6 },
   { path: "/privacidade", changeFrequency: "yearly", priority: 0.4 },

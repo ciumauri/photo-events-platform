@@ -97,7 +97,7 @@ export default function FotografoPage() {
           O perfil que você procura não existe ou não está disponível.
         </p>
         <Button asChild variant="outline">
-          <Link href="/albuns">
+          <Link href="/">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar ao início
           </Link>
@@ -111,7 +111,7 @@ export default function FotografoPage() {
       <FotografoCentered>
         <p className="text-destructive">{error}</p>
         <Button asChild variant="outline">
-          <Link href="/albuns">Voltar ao início</Link>
+          <Link href="/">Voltar ao início</Link>
         </Button>
       </FotografoCentered>
     )
@@ -122,12 +122,12 @@ export default function FotografoPage() {
   return (
     <PageShell>
       <PageHero
-        align="left"
+        size="standard"
         title={displayName}
         description="Álbuns deste fotógrafo"
         top={
-          <Button asChild variant="ghost" size="sm" className="-ml-1">
-            <Link href="/albuns">
+          <Button asChild variant="ghost" size="sm" className="text-white/90 hover:bg-white/10 hover:text-white">
+            <Link href="/">
               <ArrowLeft className="mr-2 h-4 w-4" />
               Voltar aos álbuns
             </Link>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
 import { toast } from '@/lib/utils/toast';
@@ -24,61 +24,80 @@ import { Badge } from '@/components/ui/badge';
 import { CartSidebar } from '@/components/cart-sidebar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SiteLogo } from '@/components/site-logo';
+import { ALBUMS_HOME_PATH } from '@/lib/routes';
 import {
-  ImageIcon,
   LogOut,
   LayoutDashboard,
   Sun,
   Moon,
-  ShoppingCart,
   Shield,
-  Sparkles,
   FolderOpen,
-  Mail,
   UserX,
   CreditCard,
+  ImageIcon,
 } from 'lucide-react';
 
 const navLinkClass =
-  'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-xs transition-colors hover:text-brand xl:px-0 xl:text-sm';
+  'shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-xs font-normal transition-colors xl:text-sm';
+
+/** Mesmo padrão do busca/filtros/chips da home (rounded-full). */
+const headerPillClass = '!rounded-full';
+
+/** Hover unificado: ghost no header (Carrinho, Entrar, avatar, tema). */
+function headerGhostHoverClass(onHeroOverlay: boolean) {
+  return cn(
+    'hover:text-brand',
+    onHeroOverlay && 'text-white/90 hover:bg-white/10 hover:text-white'
+  );
+}
+
+function HeaderNavSeparator({ onHeroOverlay = false }: { onHeroOverlay?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'shrink-0 select-none px-0.5 text-sm font-light leading-none',
+        onHeroOverlay ? 'text-white/40' : 'text-muted-foreground/45'
+      )}
+      aria-hidden
+    >
+      |
+    </span>
+  );
+}
 
 function HeaderNavLink({
   href,
   label,
-  icon,
   className,
   onClick,
-  variant = 'desktop',
+  onHeroOverlay = false,
 }: {
   href: string;
   label: string;
-  icon: ReactNode;
   className?: string;
   onClick?: () => void;
-  variant?: 'desktop' | 'mobile';
+  onHeroOverlay?: boolean;
 }) {
-  const isMobile = variant === 'mobile';
   return (
     <Link
       href={href}
       title={label}
       onClick={onClick}
       className={cn(
-        isMobile
-          ? 'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-brand'
-          : cn(navLinkClass, 'text-muted-foreground'),
+        navLinkClass,
+        onHeroOverlay ? 'text-white/90' : 'text-muted-foreground',
+        headerGhostHoverClass(onHeroOverlay),
         className
       )}
     >
-      {icon}
-      <span className={isMobile ? undefined : 'max-xl:sr-only'}>{label}</span>
+      {label}
     </Link>
   );
 }
 
 /** Evita mismatch de hidratação: `resolvedTheme` só existe no cliente (next-themes). */
 function ThemeToggleButton({
-  className = 'h-9 w-9 shrink-0 rounded-full',
+  className = 'h-9 w-9 shrink-0 rounded-full!',
   iconClassName = 'h-4 w-4',
 }: {
   className?: string;
@@ -95,7 +114,7 @@ function ThemeToggleButton({
     return (
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
         className={className}
         aria-label="Alternar tema"
@@ -110,7 +129,7 @@ function ThemeToggleButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       className={className}
       aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
@@ -178,80 +197,79 @@ export function Header() {
     }
   };
 
+  const onHeroOverlay = !scrolled;
+
+  const desktopNavItems = useMemo(() => {
+    const items: { href: string; label: string; highlight?: boolean }[] = [
+      { href: ALBUMS_HOME_PATH, label: 'Álbuns' },
+      { href: '/photo-ai-tutorial', label: 'Melhorar com IA', highlight: true },
+      { href: '/planos', label: 'Planos' },
+    ];
+    if (isPhotographer) {
+      items.push({ href: '/dashboard', label: 'Dashboard' });
+      items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
+    } else {
+      items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
+    }
+    items.push({ href: '/suporte', label: 'Suporte' });
+    if (isAdmin) {
+      items.push({ href: '/admin', label: 'Admin' });
+    }
+    return items;
+  }, [isPhotographer, isAdmin]);
+
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 overflow-visible bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 transition-[border-color]',
-        scrolled ? 'border-b border-border' : 'border-b border-transparent'
+        'fixed inset-x-0 top-0 z-50 overflow-x-hidden transition-[background-color,border-color,box-shadow,backdrop-filter]',
+        scrolled
+          ? 'border-b border-border bg-background/95 shadow-sm backdrop-blur supports-backdrop-filter:bg-background/80'
+          : 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none'
       )}
     >
-      <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-visible px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
-        <SiteLogo href="/albuns" priority size="header" />
+      <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-hidden px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
+        <SiteLogo href={ALBUMS_HOME_PATH} priority size="header" />
 
-        {/* Desktop / tablet largo: ícones até xl; texto completo em xl+ */}
         <div className="hidden min-w-0 flex-1 items-center justify-between gap-2 lg:flex xl:gap-4">
-          <nav className="flex min-w-0 flex-1 flex-nowrap items-center justify-center gap-0.5 overflow-hidden sm:gap-1 xl:gap-4">
-            <HeaderNavLink
-              href="/albuns"
-              label="Álbuns"
-              icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-            />
-            <HeaderNavLink
-              href="/photo-ai-tutorial"
-              label="Melhorar com IA"
-              className="font-semibold text-foreground hover:text-brand"
-              icon={<Sparkles className="h-4 w-4 shrink-0 text-brand xl:h-3.5 xl:w-3.5" aria-hidden />}
-            />
-            <HeaderNavLink
-              href="/planos"
-              label="Planos"
-              icon={<CreditCard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-            />
-            {isPhotographer ? (
-              <>
-                <HeaderNavLink
-                  href="/dashboard"
-                  label="Dashboard"
-                  icon={<LayoutDashboard className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-                />
-                <HeaderNavLink
-                  href="/meus-albuns"
-                  label="Meus álbuns"
-                  icon={<FolderOpen className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-                />
-              </>
-            ) : (
-              <HeaderNavLink
-                href="/minhas-fotos"
-                label="Minhas fotos"
-                icon={<ImageIcon className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-              />
-            )}
-            <HeaderNavLink
-              href="/suporte"
-              label="Suporte"
-              icon={<Mail className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-            />
-            {isAdmin && (
-              <HeaderNavLink
-                href="/admin"
-                label="Admin"
-                icon={<Shield className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />}
-              />
-            )}
-          </nav>
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden xl:gap-3">
+            <HeaderNavSeparator onHeroOverlay={onHeroOverlay} />
+            <nav
+              className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden xl:gap-3"
+              aria-label="Principal"
+            >
+              {desktopNavItems.map((item, index) => (
+                <Fragment key={item.href}>
+                  {index > 0 ? <HeaderNavSeparator onHeroOverlay={onHeroOverlay} /> : null}
+                  <HeaderNavLink
+                    href={item.href}
+                    label={item.label}
+                    onHeroOverlay={onHeroOverlay}
+                    className={
+                      item.highlight
+                        ? cn('font-semibold', onHeroOverlay ? 'text-white' : 'text-foreground')
+                        : undefined
+                    }
+                  />
+                </Fragment>
+              ))}
+            </nav>
+          </div>
 
           <div className="flex shrink-0 items-center gap-1.5 xl:gap-3">
+            <HeaderNavSeparator onHeroOverlay={onHeroOverlay} />
             <Button
               variant="ghost"
               size="sm"
-              className="relative h-9 shrink-0 gap-1.5 px-2 hover:text-brand xl:gap-2 xl:px-3"
+              className={cn(
+                headerPillClass,
+                'relative h-9 shrink-0 px-3 text-xs xl:px-4 xl:text-sm',
+                headerGhostHoverClass(onHeroOverlay)
+              )}
               onClick={() => setCartOpen(true)}
               aria-label="Carrinho"
               title="Carrinho"
             >
-              <ShoppingCart className="h-5 w-5 shrink-0" />
-              <span className="max-xl:sr-only">Carrinho</span>
+              Carrinho
               {cartCount > 0 && (
                 <Badge className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand p-0 text-xs text-white">
                   {cartCount}
@@ -262,7 +280,14 @@ export function Header() {
             {isLoggedIn ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-9 w-9 shrink-0 rounded-full">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      headerPillClass,
+                      'relative h-9 w-9 shrink-0',
+                      headerGhostHoverClass(onHeroOverlay)
+                    )}
+                  >
                     <Avatar className="h-9 w-9">
                       <AvatarImage src={profileImageUrl} alt={userName} />
                       <AvatarFallback className="bg-brand text-white">
@@ -354,19 +379,32 @@ export function Header() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-9 shrink-0 px-2 text-xs hover:text-brand xl:px-3 xl:text-sm"
+                  className={cn(
+                    headerPillClass,
+                    'h-9 shrink-0 px-4 text-xs xl:px-5 xl:text-sm',
+                    headerGhostHoverClass(onHeroOverlay)
+                  )}
                   asChild
                 >
                   <Link href="/login">Entrar</Link>
                 </Button>
                 <Button
                   size="sm"
-                  className="h-9 shrink-0 rounded-full px-4 text-xs xl:px-5 xl:text-sm"
+                  className={cn(
+                    headerPillClass,
+                    'h-9 shrink-0 border-brand bg-brand px-5 text-xs text-brand-foreground hover:bg-brand-hover hover:text-brand-foreground xl:px-6 xl:text-sm'
+                  )}
                   asChild
                 >
-                  <Link href="/cadastro">Cadastrar</Link>
+                  <Link href="/cadastro">Criar conta</Link>
                 </Button>
-                <ThemeToggleButton />
+                <ThemeToggleButton
+                  className={cn(
+                    headerPillClass,
+                    'h-9 w-9',
+                    headerGhostHoverClass(onHeroOverlay)
+                  )}
+                />
               </div>
             )}
           </div>

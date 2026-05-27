@@ -29,6 +29,7 @@ import {
   filterAlbums,
   formatAlbumDateMonthLabel,
   formatAlbumResultsHeading,
+  hasActiveAlbumFilters,
   uniqueAlbumCities,
   uniqueAlbumDateMonths,
 } from '@/lib/album-list-filters';
@@ -36,12 +37,11 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 
-export default function AlbunsPage() {
+export function AlbunsHomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedCity, setSelectedCity] = useState(ALL_CITIES_VALUE);
   const [selectedDateMonth, setSelectedDateMonth] = useState(ALL_DATES_VALUE);
-  const [filtersPanelVisible, setFiltersPanelVisible] = useState(false);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,8 +51,6 @@ export default function AlbunsPage() {
   const [categorySearch, setCategorySearch] = useState('');
   const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([]);
   const [draftCategories, setDraftCategories] = useState<string[]>([]);
-  const [draftCity, setDraftCity] = useState(ALL_CITIES_VALUE);
-  const [draftDateMonth, setDraftDateMonth] = useState(ALL_DATES_VALUE);
 
   useEffect(() => {
     void fetchAlbumCategoryOptions()
@@ -87,8 +85,6 @@ export default function AlbunsPage() {
     }
   }, [searchParams]);
 
-  const hasCategoryFilter = selectedCategories.length > 0;
-
   const filteredCategoryOptions = categoryOptions.filter((c) =>
     c.label.toLowerCase().includes(categorySearch.toLowerCase())
   );
@@ -96,32 +92,26 @@ export default function AlbunsPage() {
   const cityOptions = useMemo(() => uniqueAlbumCities(albums), [albums]);
   const dateMonthOptions = useMemo(() => uniqueAlbumDateMonths(albums), [albums]);
 
-  const filteredAlbums = useMemo(
-    () =>
-      filterAlbums(albums, {
-        searchQuery,
-        selectedCategories,
-        selectedCity,
-        selectedDateMonth,
-        applyCityAndDate: filtersPanelVisible,
-      }),
-    [
-      albums,
+  const filterState = useMemo(
+    () => ({
       searchQuery,
       selectedCategories,
       selectedCity,
       selectedDateMonth,
-      filtersPanelVisible,
-    ]
+    }),
+    [searchQuery, selectedCategories, selectedCity, selectedDateMonth]
   );
+
+  const showResultsSummary = hasActiveAlbumFilters(filterState);
+
+  const filteredAlbums = useMemo(() => filterAlbums(albums, filterState), [albums, filterState]);
 
   const resultsCategoryLabel = useMemo(() => {
     if (selectedCategories.length === 0) return undefined;
     if (selectedCategories.length === 1) {
       const chip = MAIN_HOME_CATEGORIES.find((c) => c.value === selectedCategories[0]);
       if (chip) return chip.label;
-      const option = categoryOptions.find((c) => c.value === selectedCategories[0]);
-      return option?.label;
+      return categoryOptions.find((c) => c.value === selectedCategories[0])?.label;
     }
     return selectedCategories
       .map((value) => {
@@ -134,15 +124,30 @@ export default function AlbunsPage() {
 
   const resultsHeading = formatAlbumResultsHeading(filteredAlbums.length, {
     searchQuery: searchQuery.trim() ? searchQuery : undefined,
-    categoryLabel: !searchQuery.trim() ? resultsCategoryLabel : undefined,
+    categoryLabel:
+      !searchQuery.trim() && selectedCity === ALL_CITIES_VALUE && selectedDateMonth === ALL_DATES_VALUE
+        ? resultsCategoryLabel
+        : undefined,
+    cityLabel:
+      !searchQuery.trim() && !resultsCategoryLabel && selectedCity !== ALL_CITIES_VALUE
+        ? selectedCity
+        : undefined,
+    dateLabel:
+      !searchQuery.trim() &&
+      !resultsCategoryLabel &&
+      selectedCity === ALL_CITIES_VALUE &&
+      selectedDateMonth !== ALL_DATES_VALUE
+        ? formatAlbumDateMonthLabel(selectedDateMonth)
+        : undefined,
   });
 
   const handleChipClick = (value: string) => {
-    if (value === 'all') {
-      setSelectedCategories([]);
-    } else {
-      setSelectedCategories([value]);
-    }
+    setSelectedCategories((prev) => {
+      if (prev.length === 1 && prev[0] === value) {
+        return [];
+      }
+      return [value];
+    });
   };
 
   const toggleDraftCategory = (value: string) => {
@@ -153,17 +158,12 @@ export default function AlbunsPage() {
 
   const openFilterDialog = () => {
     setDraftCategories(selectedCategories);
-    setDraftCity(selectedCity);
-    setDraftDateMonth(selectedDateMonth);
     setCategorySearch('');
     setFilterDialogOpen(true);
   };
 
-  const applyFilters = () => {
+  const applyCategoryFilters = () => {
     setSelectedCategories(draftCategories);
-    setSelectedCity(draftCity);
-    setSelectedDateMonth(draftDateMonth);
-    setFiltersPanelVisible(true);
     setFilterDialogOpen(false);
   };
 
@@ -173,19 +173,15 @@ export default function AlbunsPage() {
     setSelectedCity(ALL_CITIES_VALUE);
     setSelectedDateMonth(ALL_DATES_VALUE);
     setDraftCategories([]);
-    setDraftCity(ALL_CITIES_VALUE);
-    setDraftDateMonth(ALL_DATES_VALUE);
-    setFiltersPanelVisible(false);
   };
 
-  const isChipActive = (value: string) => {
-    if (value === 'all') return !hasCategoryFilter;
-    return hasCategoryFilter && selectedCategories.length === 1 && selectedCategories[0] === value;
-  };
+  const isChipActive = (value: string) =>
+    selectedCategories.length === 1 && selectedCategories[0] === value;
 
   return (
     <PageShell>
       <PageHero
+        size="home"
         title={
           <>
             Seus melhores momentos, salvos <span className="text-brand">para sempre</span>.
@@ -220,61 +216,12 @@ export default function AlbunsPage() {
               </Button>
 
               <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-xl border-border bg-popover p-5 text-popover-foreground shadow-xl">
-                <DialogTitle className="text-lg font-bold">Filtros</DialogTitle>
+                <DialogTitle className="text-lg font-bold">Filtrar por categoria</DialogTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Refine por cidade, data e categoria. Os resultados aparecem após aplicar.
+                  Selecione uma ou mais categorias. Cidade e data aparecem ao filtrar os resultados.
                 </p>
 
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Cidade
-                    </label>
-                    <Select value={draftCity} onValueChange={setDraftCity}>
-                      <SelectTrigger className="w-full">
-                        <span className="truncate text-left">
-                          {draftCity === ALL_CITIES_VALUE ? 'Todas as cidades' : draftCity}
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={ALL_CITIES_VALUE}>Todas as cidades</SelectItem>
-                        {cityOptions.map((city) => (
-                          <SelectItem key={city} value={city}>
-                            {city}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Data
-                    </label>
-                    <Select value={draftDateMonth} onValueChange={setDraftDateMonth}>
-                      <SelectTrigger className="w-full">
-                        <span className="truncate text-left">
-                          {draftDateMonth === ALL_DATES_VALUE
-                            ? 'Todas as datas'
-                            : formatAlbumDateMonthLabel(draftDateMonth)}
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={ALL_DATES_VALUE}>Todas as datas</SelectItem>
-                        {dateMonthOptions.map((monthKey) => (
-                          <SelectItem key={monthKey} value={monthKey}>
-                            {formatAlbumDateMonthLabel(monthKey)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
                 <div className="mt-4">
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Categoria
-                  </label>
                   <Input
                     placeholder="Buscar categorias..."
                     value={categorySearch}
@@ -283,7 +230,7 @@ export default function AlbunsPage() {
                   />
                 </div>
 
-                <ScrollArea className="mt-3 max-h-48 pr-2">
+                <ScrollArea className="mt-3 max-h-60 pr-2">
                   <div className="space-y-1">
                     {filteredCategoryOptions.map((c) => {
                       const checked = draftCategories.includes(c.value);
@@ -310,18 +257,14 @@ export default function AlbunsPage() {
                     variant="outline"
                     size="sm"
                     className="rounded-lg border-border text-muted-foreground hover:bg-secondary"
-                    onClick={() => {
-                      setDraftCategories([]);
-                      setDraftCity(ALL_CITIES_VALUE);
-                      setDraftDateMonth(ALL_DATES_VALUE);
-                    }}
+                    onClick={() => setDraftCategories([])}
                   >
                     Limpar
                   </Button>
                   <Button
                     size="sm"
                     className="rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover"
-                    onClick={applyFilters}
+                    onClick={applyCategoryFilters}
                   >
                     Aplicar
                   </Button>
@@ -330,7 +273,7 @@ export default function AlbunsPage() {
             </Dialog>
           </div>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <div className="mt-4 flex flex-wrap justify-center gap-2 sm:mt-5">
             {MAIN_HOME_CATEGORIES.map((category) => {
               const active = isChipActive(category.value);
               return (
@@ -353,11 +296,14 @@ export default function AlbunsPage() {
       </PageHero>
 
       <main className={PAGE_MAIN_CLASS}>
-        {filtersPanelVisible && (
-          <div className="mb-6 border-b border-border pb-4">
+        {showResultsSummary && (
+          <div className="mb-6 flex flex-col gap-4 border-b border-border pb-4">
             <h2 className="text-xl font-bold tracking-tight text-foreground">{resultsHeading}</h2>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Select value={selectedCity} onValueChange={setSelectedCity}>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Select
+                value={selectedCity}
+                onValueChange={(v) => setSelectedCity(v as string)}
+              >
                 <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
                   <span className="truncate text-left">
                     {selectedCity === ALL_CITIES_VALUE ? 'Cidade' : selectedCity}
@@ -373,7 +319,10 @@ export default function AlbunsPage() {
                 </SelectContent>
               </Select>
 
-              <Select value={selectedDateMonth} onValueChange={setSelectedDateMonth}>
+              <Select
+                value={selectedDateMonth}
+                onValueChange={(v) => setSelectedDateMonth(v as string)}
+              >
                 <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
                   <span className="truncate text-left">
                     {selectedDateMonth === ALL_DATES_VALUE

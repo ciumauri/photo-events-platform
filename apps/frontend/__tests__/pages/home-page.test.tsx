@@ -4,14 +4,16 @@ import HomePage from '@/app/page';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/auth-context';
 
-// Mock do next/navigation
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
 }));
 
-// Mock do auth context
 jest.mock('@/lib/contexts/auth-context', () => ({
   useAuth: jest.fn(),
+}));
+
+jest.mock('@/components/albuns-home-page', () => ({
+  AlbunsHomePage: () => <div data-testid="albuns-home">Álbuns home</div>,
 }));
 
 describe('HomePage', () => {
@@ -47,7 +49,7 @@ describe('HomePage', () => {
     expect(mockReplace).toHaveBeenCalledWith('/meus-albuns');
   });
 
-  it('redirects regular user to /albuns when user is not photographer', () => {
+  it('renders albums home for regular user', () => {
     (useAuth as jest.Mock).mockReturnValue({
       user: { role: 'CLIENT' },
       isLoading: false,
@@ -55,21 +57,11 @@ describe('HomePage', () => {
 
     render(<HomePage />);
 
-    expect(mockReplace).toHaveBeenCalledWith('/albuns');
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('albuns-home')).toBeInTheDocument();
   });
 
-  it('redirects to /albuns when user has no role', () => {
-    (useAuth as jest.Mock).mockReturnValue({
-      user: {},
-      isLoading: false,
-    });
-
-    render(<HomePage />);
-
-    expect(mockReplace).toHaveBeenCalledWith('/albuns');
-  });
-
-  it('redirects to /albuns when user is null', () => {
+  it('renders albums home when user is null', () => {
     (useAuth as jest.Mock).mockReturnValue({
       user: null,
       isLoading: false,
@@ -77,6 +69,7 @@ describe('HomePage', () => {
 
     render(<HomePage />);
 
-    expect(mockReplace).toHaveBeenCalledWith('/albuns');
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('albuns-home')).toBeInTheDocument();
   });
 });

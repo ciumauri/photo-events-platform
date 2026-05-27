@@ -94,29 +94,27 @@ export default function MeusAlbunsPage() {
     <ProtectedRoute allowedRoles={['PHOTOGRAPHER']}>
       <PageShell>
         <PageHero
-          align="left"
+          size="standard"
           title={
-            <span className="flex items-center gap-2">
-              <Calendar className="h-8 w-8 text-brand" />
-              Meus álbuns
-            </span>
+            <>
+              Meus <span className="text-brand">álbuns</span>
+            </>
           }
           description="Sua página. Crie e edite álbuns; envie fotos ao abrir cada álbum."
-        >
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard">
-                <LayoutDashboard className="mr-2 h-4 w-4" />
-                Dashboard
-              </Link>
-            </Button>
-            <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Novo álbum
-            </Button>
-          </div>
-        </PageHero>
+        />
         <main className={PAGE_MAIN_CLASS}>
+        <div className="mb-6 flex flex-wrap justify-center gap-2 sm:justify-start">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/dashboard">
+              <LayoutDashboard className="mr-2 h-4 w-4" />
+              Dashboard
+            </Link>
+          </Button>
+          <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Novo álbum
+          </Button>
+        </div>
         <p className="mb-8 max-w-xl text-sm text-muted-foreground">
           Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar pastas ou carregar fotos dentro de cada pasta.
         </p>

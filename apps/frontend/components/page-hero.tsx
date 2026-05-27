@@ -1,67 +1,83 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { PAGE_HERO_HOME_INNER_CLASS } from '@/lib/page-layout';
+import { HeroBlackMask } from '@/components/hero-black-mask';
 
 type PageHeroProps = {
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
-  /** default: hero alto; compact: páginas legais / auth */
-  size?: 'default' | 'compact';
+  /**
+   * home: tela principal (busca + chips);
+   * standard | compact: mesmo tamanho do hero de cadastro/login.
+   */
+  size?: 'home' | 'standard' | 'compact';
   align?: 'center' | 'left';
-  /** Conteúdo acima do título (ex.: botão voltar) */
   top?: ReactNode;
+  underHeader?: boolean;
 };
+
+const TITLE_BASE = 'text-balance font-bold tracking-tight text-white';
+const TITLE_HOME = 'text-3xl sm:text-4xl lg:text-5xl';
+/** Título das páginas internas (igual /cadastro). */
+const TITLE_PAGE = 'text-3xl sm:text-4xl';
+
+const COMPACT_SECTION_CLASS = 'min-h-[220px] items-center sm:min-h-[260px]';
+const COMPACT_INNER_CLASS = 'pt-28 pb-10 sm:pt-32 sm:pb-12';
 
 export function PageHero({
   title,
   description,
   children,
-  size = 'default',
+  size = 'standard',
   align = 'center',
   top,
+  underHeader = true,
 }: PageHeroProps) {
-  const isCompact = size === 'compact';
-  const isCenter = align === 'center';
+  const isHome = size === 'home';
+  const isCompactLike = size === 'compact' || size === 'standard';
+  const isCenter = isCompactLike ? align === 'center' : isHome || align === 'center';
 
   return (
     <section
       className={cn(
-        'relative flex items-center overflow-hidden border-b border-border bg-card/40',
-        isCompact ? 'min-h-[220px] sm:min-h-[260px]' : 'min-h-[380px]'
+        'relative flex overflow-hidden border-b border-border',
+        isHome && 'min-h-[min(420px,72vh)] sm:min-h-[min(460px,76vh)]',
+        isCompactLike && COMPACT_SECTION_CLASS
       )}
     >
-      {/* Mosaico em opacidade total; o véu escurece sem “apagar” a textura */}
       <div
         className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/background.png')" }}
         aria-hidden
       />
 
-      <div className="pointer-events-none absolute inset-0 bg-background/70 dark:bg-background/82" />
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/50 via-background/20 to-background dark:from-background/55 dark:via-background/22 dark:to-background" />
+      <HeroBlackMask />
 
       <div
         className={cn(
           'relative z-10 mx-auto w-full max-w-400 px-4 sm:px-6 lg:px-8 xl:px-10',
-          isCompact ? 'py-10 sm:py-12' : 'py-16 sm:py-20'
+          isHome
+            ? underHeader
+              ? PAGE_HERO_HOME_INNER_CLASS
+              : 'py-12 sm:py-16'
+            : isCompactLike
+              ? underHeader
+                ? COMPACT_INNER_CLASS
+                : 'py-10 sm:py-12'
+              : 'py-16 sm:py-20'
         )}
       >
-        {top ? <div className="mb-4">{top}</div> : null}
+        {top ? <div className="mb-4 flex justify-start text-white/90">{top}</div> : null}
 
         <div className={cn(isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-3xl text-left')}>
-          <h1
-            className={cn(
-              'text-balance font-bold tracking-tight text-primary',
-              isCompact ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl lg:text-6xl'
-            )}
-          >
-            {title}
-          </h1>
+          <h1 className={cn(TITLE_BASE, isHome ? TITLE_HOME : TITLE_PAGE)}>{title}</h1>
           {description ? (
             <p
               className={cn(
-                'mt-4 text-pretty font-normal text-muted-foreground sm:mt-6',
-                isCompact ? 'text-base sm:text-lg' : 'mx-auto max-w-2xl text-lg sm:text-xl',
+                'mt-4 text-pretty font-normal text-white/80 sm:mt-5',
+                isHome ? 'mx-auto max-w-2xl text-base sm:text-lg' : 'text-base sm:text-lg',
+                isCenter && 'mx-auto max-w-3xl',
                 !isCenter && 'mx-0'
               )}
             >
@@ -71,7 +87,7 @@ export function PageHero({
         </div>
 
         {children ? (
-          <div className={cn('mt-8', isCenter && 'mx-auto max-w-2xl')}>{children}</div>
+          <div className={cn('mt-4', isCenter && 'mx-auto max-w-2xl')}>{children}</div>
         ) : null}
       </div>
     </section>

@@ -48,7 +48,7 @@ export function AlbumFormDialog({
   const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false);
   /** Apenas álbum raiz: permite criar pastas por data ou sessão. */
   const [albumAllowsSubalbums, setAlbumAllowsSubalbums] = useState(false);
-  /** Apenas álbum raiz: aparece em /albuns e no perfil público. Novos álbuns começam desligado. */
+  /** Apenas álbum raiz: aparece na home (/) e no perfil público. Novos álbuns começam desligado. */
   const [albumVisibleInPublicList, setAlbumVisibleInPublicList] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

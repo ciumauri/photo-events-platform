@@ -91,6 +91,7 @@ export default function SuportePage() {
   return (
     <PageShell>
       <PageHero
+        size="standard"
         title={
           <>
             Central de <span className="text-brand">Suporte</span>

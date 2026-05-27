@@ -4,6 +4,7 @@ import {
   albumMonthKey,
   filterAlbums,
   formatAlbumResultsHeading,
+  hasActiveAlbumFilters,
   ALL_CITIES_VALUE,
   ALL_DATES_VALUE,
 } from '@/lib/album-list-filters';
@@ -34,17 +35,28 @@ describe('album-list-filters', () => {
     );
   });
 
-  it('filters by city and date only when applyCityAndDate is true', () => {
-    const albums = [baseAlbum];
+  it('detects active filters', () => {
     expect(
-      filterAlbums(albums, {
+      hasActiveAlbumFilters({
         searchQuery: '',
         selectedCategories: [],
-        selectedCity: 'Rio de Janeiro, RJ',
+        selectedCity: ALL_CITIES_VALUE,
         selectedDateMonth: ALL_DATES_VALUE,
-        applyCityAndDate: false,
       })
-    ).toHaveLength(1);
+    ).toBe(false);
+
+    expect(
+      hasActiveAlbumFilters({
+        searchQuery: '',
+        selectedCategories: [],
+        selectedCity: 'São Paulo, SP',
+        selectedDateMonth: ALL_DATES_VALUE,
+      })
+    ).toBe(true);
+  });
+
+  it('filters by city and date immediately', () => {
+    const albums = [baseAlbum];
 
     expect(
       filterAlbums(albums, {
@@ -52,9 +64,17 @@ describe('album-list-filters', () => {
         selectedCategories: [],
         selectedCity: 'Rio de Janeiro, RJ',
         selectedDateMonth: ALL_DATES_VALUE,
-        applyCityAndDate: true,
       })
     ).toHaveLength(0);
+
+    expect(
+      filterAlbums(albums, {
+        searchQuery: '',
+        selectedCategories: [],
+        selectedCity: 'São Paulo, SP',
+        selectedDateMonth: '2024-03',
+      })
+    ).toHaveLength(1);
 
     expect(albumMonthKey(baseAlbum.date)).toBe('2024-03');
     expect(albumMatchesDateMonth(baseAlbum, '2024-03')).toBe(true);

@@ -9,6 +9,7 @@ import Image from "next/image"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
 import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
+import { ALBUMS_HOME_PATH } from "@/lib/routes"
 import { PaymentMethods } from "@/components/payment-methods"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -133,7 +134,7 @@ function PaymentContent() {
     if (searchParams.get("resume")) {
       return
     }
-    // Carrinho vazio após pagamento concluído: não enviar para / → /albuns.
+    // Carrinho vazio após pagamento concluído: permanece na home de álbuns (/).
     if (paymentComplete) {
       return
     }
@@ -318,7 +319,7 @@ function PaymentContent() {
     setCartItems(newItems)
     if (newItems.length === 0) {
       const albumId = cartItems[0]?.album?.id || searchParams.get("album") || searchParams.get("event")
-      router.push(albumId ? `/album/${albumId}` : "/albuns")
+      router.push(albumId ? `/album/${albumId}` : ALBUMS_HOME_PATH)
       return
     }
   }
@@ -596,7 +597,7 @@ function PaymentContent() {
           </Card>
 
           <div className="mt-6 text-center">
-            <Link href="/albuns" className="text-sm text-muted-foreground hover:text-foreground">
+            <Link href={ALBUMS_HOME_PATH} className="text-sm text-muted-foreground hover:text-foreground">
               Voltar para álbuns
             </Link>
           </div>
@@ -614,7 +615,7 @@ function PaymentContent() {
         description="Escolha a forma de pagamento e conclua o pedido"
         top={
           <Link
-            href="/albuns"
+            href={ALBUMS_HOME_PATH}
             className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
             <ChevronLeft className="mr-1 h-4 w-4" />

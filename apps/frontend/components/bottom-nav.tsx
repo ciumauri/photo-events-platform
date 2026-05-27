@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { MobileNavMenu } from "@/components/mobile-nav-menu"
+import { ALBUMS_HOME_PATH } from "@/lib/routes"
 
 export function BottomNav() {
   const pathname = usePathname()
@@ -21,9 +22,10 @@ export function BottomNav() {
   const active = "text-foreground"
   const inactive = "text-muted-foreground"
 
-  const homeHref = isPhotographer ? "/meus-albuns" : "/albuns"
-  const isActive = (href: string) => (href === "/albuns" ? pathname === "/albuns" : pathname?.startsWith(href))
-  const isHomeActive = isPhotographer ? pathname === "/meus-albuns" : pathname === "/albuns"
+  const homeHref = isPhotographer ? "/meus-albuns" : ALBUMS_HOME_PATH
+  const isActive = (href: string) =>
+    href === ALBUMS_HOME_PATH ? pathname === ALBUMS_HOME_PATH : pathname?.startsWith(href)
+  const isHomeActive = isPhotographer ? pathname === "/meus-albuns" : pathname === ALBUMS_HOME_PATH
 
   return (
     <>
@@ -34,7 +36,7 @@ export function BottomNav() {
             {isPhotographer ? "Álbuns" : "Home"}
           </Link>
 
-          <Link href="/albuns?focus=search" className={cn(itemBase, inactive)} aria-label="Buscar">
+          <Link href={`${ALBUMS_HOME_PATH}?focus=search`} className={cn(itemBase, inactive)} aria-label="Buscar">
             <Search className="h-5 w-5" />
             Buscar
           </Link>
@@ -67,7 +69,7 @@ export function BottomNav() {
             <Link
               href="/minhas-fotos"
               className={cn(itemBase, isActive("/minhas-fotos") ? active : inactive)}
-              aria-label="Minhas fotos"
+              aria-label="Minhas Fotos"
             >
               <ImageIcon className="h-5 w-5" />
               Fotos

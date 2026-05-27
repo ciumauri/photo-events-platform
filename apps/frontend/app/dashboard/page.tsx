@@ -292,17 +292,22 @@ export default function DashboardPage() {
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER"]}>
       <PageShell>
         <PageHero
-          align="left"
-          title="Dashboard"
+          size="standard"
+          title={
+            <>
+              <span className="text-brand">Dashboard</span>
+            </>
+          }
           description="Gerencie seus álbuns e acompanhe suas vendas"
-        >
-          <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Novo álbum
-          </Button>
-        </PageHero>
+        />
 
         <main className={`${PAGE_MAIN_CLASS} overflow-x-hidden`}>
+          <div className="mb-6 flex justify-center sm:justify-start">
+            <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Novo álbum
+            </Button>
+          </div>
           {/* Stats Grid */}
           <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatsCard

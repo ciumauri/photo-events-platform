@@ -11,3 +11,10 @@ export const PAGE_MAIN_NARROW_CLASS =
 
 export const PAGE_MAIN_FORM_CLASS =
   "mx-auto flex w-full max-w-[100rem] flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-8 xl:px-10"
+
+/** Altura do header fixo — compensar conteúdo que não usa PageHero. */
+export const PAGE_HEADER_OFFSET_CLASS = "pt-17 sm:pt-18 lg:pt-20"
+
+/** Espaço do hero da home (busca + chips) — um pouco mais compacto que o hero antigo. */
+export const PAGE_HERO_HOME_INNER_CLASS =
+  "pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16"
