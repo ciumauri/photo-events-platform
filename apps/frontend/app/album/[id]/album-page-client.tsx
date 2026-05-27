@@ -49,6 +49,11 @@ import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { toast } from "@/lib/utils/toast"
 import { cn } from "@/lib/utils"
+import {
+  PAGE_CONTENT_MAX_CLASS,
+  PAGE_GUTTER_CLASS,
+  PAGE_MAIN_PY_CLASS,
+} from "@/lib/page-layout"
 import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
 import { ALBUMS_HOME_PATH } from "@/lib/routes"
 import { HeroBlackMask } from "@/components/hero-black-mask"
@@ -703,11 +708,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
         />
         <div
           className={cn(
-            'absolute left-0 right-0 top-0 z-10 px-3 sm:px-4 md:px-6 lg:px-8',
+            'absolute left-0 right-0 top-0 z-10',
+            PAGE_GUTTER_CLASS,
             PAGE_HEADER_OFFSET_CLASS
           )}
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
+          <div className={cn('mx-auto flex w-full flex-wrap items-center gap-3', PAGE_CONTENT_MAX_CLASS)}>
             <Link
               href={ALBUMS_HOME_PATH}
               className="inline-flex items-center text-xs sm:text-sm text-white/85 hover:text-white"
@@ -750,12 +756,19 @@ export default function AlbumPageClient({ id }: { id: string }) {
         </div>
       </div>
 
-      <main className="w-full min-w-0 mx-auto max-w-7xl px-2 sm:px-4 md:px-6 py-4 sm:py-6 lg:px-8 overflow-x-hidden">
+      <main
+        className={cn(
+          "w-full min-w-0 mx-auto overflow-x-hidden",
+          PAGE_CONTENT_MAX_CLASS,
+          PAGE_GUTTER_CLASS,
+          PAGE_MAIN_PY_CLASS
+        )}
+      >
         {(isShellParentAlbum || subalbums.length > 0) && (
           <section className="mb-6 sm:mb-8" aria-label="Subálbuns">
             <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Sessões e datas</h2>
             {subalbums.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {subalbums.map((sub) => (
                   <Card
                     key={sub.id}
@@ -1207,7 +1220,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       {/* Barra fixa inferior para DONO: selecionar todas, desmarcar, excluir fotos (mobile e desktop) */}
       {isOwner && selectedPhotosForDelete.size > 0 && (
         <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
-          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+          <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
               {/* Esquerda: contador + Selecionar todas + Deselecionar */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1 min-w-0">
@@ -1260,7 +1273,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
       {!isOwner && selectedPhotosForCart.size > 0 && (
         <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
-          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+          <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
               {/* Contador e deselecionar - à esquerda */}
               <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
@@ -1293,7 +1306,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para remover do carrinho, não mostrar para o dono */}
       {!isOwner && selectedPhotosForRemoveFromCart.size > 0 && (
         <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
-          <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 w-full">
+          <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
               {/* Contador e deselecionar - à esquerda */}
               <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">

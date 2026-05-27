@@ -5,7 +5,7 @@ import * as React from 'react'
 
 export const buttonVariants = tv({
 	base: [
-		'inline-flex cursor-pointer items-center justify-center font-medium rounded-lg border transition-colors',
+		'inline-flex cursor-pointer items-center justify-center font-medium rounded-xl border transition-colors',
 		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
 		'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
 		'[&_svg]:pointer-events-none [&_svg]:shrink-0',
@@ -21,9 +21,9 @@ export const buttonVariants = tv({
 			link: 'border-transparent bg-transparent text-primary underline-offset-4 hover:underline',
 		},
 		size: {
-			sm: 'h-9 px-3 gap-1.5 text-sm rounded-md [&_svg]:size-3.5',
+			sm: 'h-9 px-3 gap-1.5 text-sm rounded-lg [&_svg]:size-3.5',
 			md: 'h-10 px-4 py-2 gap-2 text-sm [&_svg]:size-4',
-			lg: 'h-11 px-8 gap-2.5 text-base rounded-md [&_svg]:size-4',
+			lg: 'h-11 px-8 gap-2.5 text-base rounded-lg [&_svg]:size-4',
 			icon: 'h-10 w-10 [&_svg]:size-4',
 		},
 	},

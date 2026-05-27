@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHero } from '@/components/page-hero';
 import { PageShell } from '@/components/page-shell';
 import { PAGE_MAIN_CLASS } from '@/lib/page-layout';
+import { cn } from '@/lib/utils';
 import { ALBUMS_HOME_PATH } from '@/lib/routes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +17,6 @@ import {
   X,
   Users,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 function SectionLabel({
   children,

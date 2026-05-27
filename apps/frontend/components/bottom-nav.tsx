@@ -9,6 +9,7 @@ import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { MobileNavMenu } from "@/components/mobile-nav-menu"
 import { ALBUMS_HOME_PATH } from "@/lib/routes"
+import { PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS } from "@/lib/page-layout"
 
 export function BottomNav() {
   const pathname = usePathname()
@@ -30,7 +31,7 @@ export function BottomNav() {
   return (
     <>
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 lg:hidden">
-        <div className="mx-auto grid max-w-7xl grid-cols-5 px-2">
+        <div className={cn("mx-auto grid w-full grid-cols-5", PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
           <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus álbuns" : "Home"}>
             <Home className="h-5 w-5" />
             {isPhotographer ? "Álbuns" : "Home"}

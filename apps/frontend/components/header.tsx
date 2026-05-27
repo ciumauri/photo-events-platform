@@ -25,6 +25,7 @@ import { CartSidebar } from '@/components/cart-sidebar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SiteLogo } from '@/components/site-logo';
 import { ALBUMS_HOME_PATH } from '@/lib/routes';
+import { PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS } from '@/lib/page-layout';
 import {
   LogOut,
   LayoutDashboard,
@@ -41,7 +42,7 @@ const navLinkClass =
   'shrink-0 whitespace-nowrap rounded-full px-1.5 py-1 text-xs font-normal transition-colors xl:text-sm';
 
 /** Mesmo padrão do busca/filtros/chips da home (rounded-full). */
-const headerPillClass = '!rounded-full';
+const headerPillClass = 'rounded-full!';
 
 /** Hover unificado: ghost no header (Carrinho, Entrar, avatar, tema). */
 function headerGhostHoverClass(onHeroOverlay: boolean) {
@@ -227,7 +228,13 @@ export function Header() {
           : 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none'
       )}
     >
-      <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-hidden px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
+      <div
+        className={cn(
+          'mx-auto flex h-17 w-full items-center gap-2 overflow-hidden sm:h-18 lg:h-20 lg:gap-3',
+          PAGE_CONTENT_MAX_CLASS,
+          PAGE_GUTTER_CLASS
+        )}
+      >
         <SiteLogo href={ALBUMS_HOME_PATH} priority size="header" />
 
         <div className="hidden min-w-0 flex-1 items-center justify-between gap-2 lg:flex xl:gap-4">
@@ -399,11 +406,7 @@ export function Header() {
                   <Link href="/cadastro">Criar conta</Link>
                 </Button>
                 <ThemeToggleButton
-                  className={cn(
-                    headerPillClass,
-                    'h-9 w-9',
-                    headerGhostHoverClass(onHeroOverlay)
-                  )}
+                  className={cn(headerPillClass, 'h-9 w-9', headerGhostHoverClass(onHeroOverlay))}
                 />
               </div>
             )}
