@@ -292,8 +292,12 @@ export default function DashboardPage() {
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER"]}>
       <PageShell>
         <PageHero
-          align="left"
-          title="Dashboard"
+          size="standard"
+          title={
+            <>
+              <span className="text-brand">Dashboard</span>
+            </>
+          }
           description="Gerencie seus álbuns e acompanhe suas vendas"
         >
           <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>

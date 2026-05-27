@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { Heart, Mail } from "lucide-react"
 import { SiteLogo } from "@/components/site-logo"
+import { ALBUMS_HOME_PATH } from "@/lib/routes"
 import { useAuth } from "@/lib/contexts/auth-context"
 
 export function Footer() {
@@ -16,7 +17,7 @@ export function Footer() {
         <div className="grid gap-8 md:grid-cols-4">
           {/* Logo e Descrição */}
           <div className="space-y-4">
-            <SiteLogo href={isPhotographer ? "/meus-albuns" : "/albuns"} />
+            <SiteLogo href={isPhotographer ? "/meus-albuns" : ALBUMS_HOME_PATH} />
             <p className="text-sm text-muted-foreground">
               Sua plataforma para encontrar e comprar fotos de álbuns.
               Momentos especiais capturados para você.
@@ -27,7 +28,7 @@ export function Footer() {
           <div className="space-y-4">
             <h3 className="font-semibold text-foreground">Links Rápidos</h3>
             <nav className="flex flex-col space-y-2">
-              <Link href="/albuns" className="text-sm text-muted-foreground hover:text-brand transition-colors">
+              <Link href={ALBUMS_HOME_PATH} className="text-sm text-muted-foreground hover:text-brand transition-colors">
                 Álbuns
               </Link>
               {isPhotographer ? (

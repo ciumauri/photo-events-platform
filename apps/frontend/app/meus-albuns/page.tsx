@@ -94,12 +94,11 @@ export default function MeusAlbunsPage() {
     <ProtectedRoute allowedRoles={['PHOTOGRAPHER']}>
       <PageShell>
         <PageHero
-          align="left"
+          size="standard"
           title={
-            <span className="flex items-center gap-2">
-              <Calendar className="h-8 w-8 text-brand" />
-              Meus álbuns
-            </span>
+            <>
+              Meus <span className="text-brand">álbuns</span>
+            </>
           }
           description="Sua página. Crie e edite álbuns; envie fotos ao abrir cada álbum."
         >

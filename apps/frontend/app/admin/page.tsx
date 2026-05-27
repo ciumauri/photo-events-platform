@@ -642,12 +642,11 @@ export default function AdminPage() {
     <ProtectedRoute allowedRoles={['ADMIN']}>
       <PageShell>
         <PageHero
-          align="left"
+          size="standard"
           title={
-            <span className="flex items-center gap-2">
-              <Shield className="h-8 w-8 text-brand" />
-              Painel Admin
-            </span>
+            <>
+              Painel <span className="text-brand">Admin</span>
+            </>
           }
           description="Usuários, armazenamento, álbuns, financeiro (caixa e comissão) e gateways (Stripe, Mercado Pago)."
         />

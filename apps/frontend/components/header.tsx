@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { CartSidebar } from '@/components/cart-sidebar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SiteLogo } from '@/components/site-logo';
+import { ALBUMS_HOME_PATH } from '@/lib/routes';
 import {
   LogOut,
   LayoutDashboard,
@@ -200,7 +201,7 @@ export function Header() {
 
   const desktopNavItems = useMemo(() => {
     const items: { href: string; label: string; highlight?: boolean }[] = [
-      { href: '/albuns', label: 'Álbuns' },
+      { href: ALBUMS_HOME_PATH, label: 'Álbuns' },
       { href: '/photo-ai-tutorial', label: 'Melhorar com IA', highlight: true },
       { href: '/planos', label: 'Planos' },
     ];
@@ -208,7 +209,7 @@ export function Header() {
       items.push({ href: '/dashboard', label: 'Dashboard' });
       items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
     } else {
-      items.push({ href: '/minhas-fotos', label: 'Minhas fotos' });
+      items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
     }
     items.push({ href: '/suporte', label: 'Suporte' });
     if (isAdmin) {
@@ -227,7 +228,7 @@ export function Header() {
       )}
     >
       <div className="mx-auto flex h-17 max-w-7xl items-center gap-2 overflow-hidden px-3 sm:px-4 sm:h-18 lg:h-20 lg:gap-3 lg:px-6 xl:px-8">
-        <SiteLogo href="/albuns" priority size="header" />
+        <SiteLogo href={ALBUMS_HOME_PATH} priority size="header" />
 
         <div className="hidden min-w-0 flex-1 items-center justify-between gap-2 lg:flex xl:gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden xl:gap-3">

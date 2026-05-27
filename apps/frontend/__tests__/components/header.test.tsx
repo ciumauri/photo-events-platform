@@ -125,7 +125,7 @@ describe('Header Component', () => {
     render(<Header />);
 
     expect(screen.getByText('Álbuns')).toBeInTheDocument();
-    expect(screen.getByText('Minhas fotos')).toBeInTheDocument();
+    expect(screen.getByText('Minhas Fotos')).toBeInTheDocument();
   });
 
   it('shows login button when not logged in', () => {

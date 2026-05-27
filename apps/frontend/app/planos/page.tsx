@@ -76,6 +76,7 @@ export default function PlanosPage() {
   return (
     <PageShell>
       <PageHero
+        size="standard"
         title={
           <>
             Planos para <span className="text-brand">Fotógrafos</span>

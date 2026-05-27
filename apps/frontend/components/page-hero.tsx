@@ -1,38 +1,52 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { PAGE_HERO_UNDER_HEADER_CLASS } from '@/lib/page-layout';
+import {
+  PAGE_HERO_STANDARD_INNER_CLASS,
+  PAGE_HERO_UNDER_HEADER_CLASS,
+} from '@/lib/page-layout';
 import { HeroBlackMask } from '@/components/hero-black-mask';
 
 type PageHeroProps = {
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
-  /** default: hero alto; compact: páginas legais / auth */
-  size?: 'default' | 'compact';
+  /**
+   * home: tela principal (busca + chips);
+   * standard: páginas públicas (planos, suporte, minhas fotos…);
+   * compact: auth, checkout, legal.
+   */
+  size?: 'home' | 'standard' | 'compact';
   align?: 'center' | 'left';
-  /** Conteúdo acima do título (ex.: botão voltar) */
   top?: ReactNode;
-  /** Hero começa no topo da página, por baixo do header transparente. */
   underHeader?: boolean;
 };
+
+const TITLE_BASE = 'text-balance font-bold tracking-tight text-white';
+const TITLE_HOME = 'text-4xl sm:text-5xl lg:text-6xl';
+const TITLE_STANDARD = 'text-4xl sm:text-5xl lg:text-6xl';
+const TITLE_COMPACT = 'text-3xl sm:text-4xl';
 
 export function PageHero({
   title,
   description,
   children,
-  size = 'default',
+  size = 'standard',
   align = 'center',
   top,
   underHeader = true,
 }: PageHeroProps) {
+  const isHome = size === 'home';
   const isCompact = size === 'compact';
-  const isCenter = align === 'center';
+  const isStandard = size === 'standard';
+  const isCenter = isStandard || isHome || align === 'center';
 
   return (
     <section
       className={cn(
-        'relative flex items-center overflow-hidden border-b border-border',
-        isCompact ? 'min-h-[220px] sm:min-h-[260px]' : 'min-h-[380px]'
+        'relative flex overflow-hidden border-b border-border',
+        isHome && 'min-h-[min(520px,88vh)] sm:min-h-[min(560px,90vh)]',
+        isStandard && 'min-h-[360px] items-center sm:min-h-[400px]',
+        isCompact && 'min-h-[220px] items-center sm:min-h-[260px]'
       )}
     >
       <div
@@ -51,17 +65,21 @@ export function PageHero({
               ? 'pt-28 pb-10 sm:pt-32 sm:pb-12'
               : 'py-10 sm:py-12'
             : underHeader
-              ? PAGE_HERO_UNDER_HEADER_CLASS
+              ? isHome
+                ? PAGE_HERO_UNDER_HEADER_CLASS
+                : PAGE_HERO_STANDARD_INNER_CLASS
               : 'py-16 sm:py-20'
         )}
       >
-        {top ? <div className="mb-4 text-white/90">{top}</div> : null}
+        {top ? <div className="mb-4 flex justify-start text-white/90">{top}</div> : null}
 
         <div className={cn(isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-3xl text-left')}>
           <h1
             className={cn(
-              'text-balance font-bold tracking-tight text-white',
-              isCompact ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl lg:text-6xl'
+              TITLE_BASE,
+              isHome && TITLE_HOME,
+              isStandard && TITLE_STANDARD,
+              isCompact && TITLE_COMPACT
             )}
           >
             {title}

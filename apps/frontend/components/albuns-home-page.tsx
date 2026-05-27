@@ -37,7 +37,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 
-export default function AlbunsPage() {
+export function AlbunsHomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedCity, setSelectedCity] = useState(ALL_CITIES_VALUE);
@@ -181,6 +181,7 @@ export default function AlbunsPage() {
   return (
     <PageShell>
       <PageHero
+        size="home"
         title={
           <>
             Seus melhores momentos, salvos <span className="text-brand">para sempre</span>.

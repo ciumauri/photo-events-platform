@@ -68,7 +68,7 @@ describe('BottomNav Component', () => {
   });
 
   it('highlights active navigation item', () => {
-    (usePathname as jest.Mock).mockReturnValue('/albuns');
+    (usePathname as jest.Mock).mockReturnValue('/');
 
     render(<BottomNav />);
 

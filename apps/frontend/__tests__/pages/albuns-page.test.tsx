@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import AlbunsPage from '@/app/(albuns)/page';
+import { AlbunsHomePage } from '@/components/albuns-home-page';
 import { useSearchParams } from 'next/navigation';
 import { fetchAlbums } from '@/lib/api';
 import { MAIN_HOME_CATEGORIES, fetchAlbumCategoryOptions } from '@/lib/album-categories';
@@ -81,7 +81,7 @@ const mockAlbums = [
   },
 ];
 
-describe('AlbunsPage', () => {
+describe('AlbunsHomePage', () => {
   const mockSearchParams = { get: jest.fn() };
 
   beforeEach(() => {
@@ -92,7 +92,7 @@ describe('AlbunsPage', () => {
   });
 
   it('renders page title and description', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     expect(
       screen.getByRole('heading', {
@@ -103,7 +103,7 @@ describe('AlbunsPage', () => {
   });
 
   it('renders category chips without Todos', () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     expect(screen.queryByText('Todos')).not.toBeInTheDocument();
     MAIN_HOME_CATEGORIES.forEach((category) => {
@@ -112,7 +112,7 @@ describe('AlbunsPage', () => {
   });
 
   it('hides city and date filters when showing all albums', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('AlbunsPage', () => {
   });
 
   it('shows city and date filters when a category chip is active', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     await waitFor(() => {
       expect(screen.getByText('Festa Junina')).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('AlbunsPage', () => {
   });
 
   it('loads albums without count on initial view', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
@@ -148,7 +148,7 @@ describe('AlbunsPage', () => {
   });
 
   it('filters albums by category chip and clears on second click', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     await waitFor(() => {
       expect(screen.getByText('Festa Junina')).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('AlbunsPage', () => {
   });
 
   it('shows results heading when searching', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe('AlbunsPage', () => {
   });
 
   it('opens filter dialog for categories', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     fireEvent.click(screen.getByLabelText('Filtros'));
 
@@ -199,7 +199,7 @@ describe('AlbunsPage', () => {
   });
 
   it('clears filters when clear button is clicked', async () => {
-    render(<AlbunsPage />);
+    render(<AlbunsHomePage />);
 
     await waitFor(() => {
       expect(screen.getByText('Casamento João e Maria')).toBeInTheDocument();

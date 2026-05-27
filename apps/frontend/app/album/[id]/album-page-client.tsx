@@ -50,6 +50,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { toast } from "@/lib/utils/toast"
 import { cn } from "@/lib/utils"
 import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
+import { ALBUMS_HOME_PATH } from "@/lib/routes"
 import { HeroBlackMask } from "@/components/hero-black-mask"
 import { Loader2 } from "lucide-react"
 
@@ -677,7 +678,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         >
           <h1 className="text-2xl font-bold">Álbum não encontrado</h1>
           <p className="mt-2 text-muted-foreground">{error || "O álbum solicitado não existe."}</p>
-          <Link href="/albuns">
+          <Link href={ALBUMS_HOME_PATH}>
             <Button className="mt-4">Voltar para Home</Button>
           </Link>
         </div>
@@ -708,7 +709,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
             <Link
-              href="/albuns"
+              href={ALBUMS_HOME_PATH}
               className="inline-flex items-center text-xs sm:text-sm text-white/85 hover:text-white"
             >
               <ChevronLeft className="mr-1 h-3 w-3 sm:h-4 sm:w-4" />

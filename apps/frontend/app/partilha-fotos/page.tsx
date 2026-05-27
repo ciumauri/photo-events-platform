@@ -77,7 +77,7 @@ function PartilhaFotosContent() {
           </>
         ) : null}
         <Link
-          href="/albuns"
+          href="/"
           className="mt-10 text-sm font-medium text-brand hover:underline"
         >
           Ver álbuns
