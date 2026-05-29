@@ -31,6 +31,7 @@ export function FacialSearch({
   const [isCameraReady, setIsCameraReady] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -208,8 +209,24 @@ export function FacialSearch({
     }
   }
 
+  const isTouchDevice = () => {
+    if (typeof navigator === "undefined") return false
+    const ua = navigator.userAgent || ""
+    if (/iP(?:hone|ad|od)/.test(ua)) return true
+    if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return true
+    return /Android/i.test(ua)
+  }
+
   const handleFileButtonClick = () => {
     fileInputRef.current?.click()
+  }
+
+  const handleTakePhotoClick = () => {
+    if (isTouchDevice()) {
+      cameraInputRef.current?.click()
+      return
+    }
+    startCamera()
   }
 
   const handleSearch = () => {
@@ -237,6 +254,9 @@ export function FacialSearch({
     setPreview(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
+    }
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = ""
     }
     stopCamera()
   }
@@ -295,6 +315,13 @@ export function FacialSearch({
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  className="hidden"
+                  onChange={handleInputChange}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
                   capture="user"
                   className="hidden"
                   onChange={handleInputChange}
@@ -311,8 +338,8 @@ export function FacialSearch({
                   <Button
                     variant="default"
                     size="lg"
-                        className="w-full sm:flex-1 bg-brand hover:bg-brand/90 text-white text-sm sm:text-base h-11 sm:h-12"
-                    onClick={startCamera}
+                    className="w-full sm:flex-1 bg-brand hover:bg-brand/90 text-white text-sm sm:text-base h-11 sm:h-12"
+                    onClick={handleTakePhotoClick}
                   >
                     Tirar foto
                   </Button>
