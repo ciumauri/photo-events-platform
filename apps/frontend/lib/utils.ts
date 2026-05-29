@@ -6,6 +6,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMergeFn(clsx(inputs));
 }
 
+/** URLs presigned S3/R2 (query X-Amz-*) mudam a cada request — não passar pelo otimizador Next/Image. */
+export function isPresignedStorageUrl(url: string): boolean {
+  return /[?&]X-Amz-/i.test(url)
+}
+
+export function shouldUseUnoptimizedImage(url: string): boolean {
+  if (!url.startsWith("http") || url.includes("localhost")) return false
+  return isPresignedStorageUrl(url)
+}
+
 /** Path interno seguro para redirecionamento pós-login (evita open redirect). */
 export function getSafeRedirectPath(path: string | null | undefined, fallback = "/"): string {
   if (!path || typeof path !== "string") return fallback

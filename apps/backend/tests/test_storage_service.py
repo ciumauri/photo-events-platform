@@ -85,6 +85,70 @@ class TestStorageService:
             )
 
     @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_upload_photo_thumbnail_sets_cache_control(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
+
+        service = StorageService()
+        service.upload_photo(
+            album_id=uuid4(),
+            album_name="Test Album",
+            photo_id=uuid4(),
+            file_content=BytesIO(b"thumb"),
+            filename="test.jpg",
+            is_thumbnail=True,
+        )
+
+        call_kw = mock_client.put_object.call_args[1]
+        assert call_kw["CacheControl"] == "public, max-age=31536000, immutable"
+
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_upload_photo_original_no_cache_control(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
+
+        service = StorageService()
+        service.upload_photo(
+            album_id=uuid4(),
+            album_name="Test Album",
+            photo_id=uuid4(),
+            file_content=BytesIO(b"original"),
+            filename="test.jpg",
+            is_watermark=False,
+        )
+
+        call_kw = mock_client.put_object.call_args[1]
+        assert "CacheControl" not in call_kw
+
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_derivative_url_uses_public_when_configured(self, mock_build):
+        mock_client = Mock()
+        mock_build.return_value = (
+            mock_client,
+            "b",
+            PublicUrlConfig(
+                bucket_name="b",
+                region="auto",
+                storage_public_base_url="https://cdn.example.com",
+            ),
+        )
+        service = StorageService()
+        url = service.get_derivative_url("s3://b/photos/x/thumbnail.jpg")
+        assert url == "https://cdn.example.com/photos/x/thumbnail.jpg"
+        mock_client.generate_presigned_url.assert_not_called()
+
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
+    def test_get_derivative_url_presigned_fallback(self, mock_build):
+        mock_client = Mock()
+        mock_client.generate_presigned_url.return_value = "https://presigned.com/t.jpg"
+        mock_build.return_value = (mock_client, "test-bucket", _cfg())
+
+        service = StorageService()
+        url = service.get_derivative_url("s3://test-bucket/photos/t.jpg", expiration=7200)
+        assert url == "https://presigned.com/t.jpg"
+        assert mock_client.generate_presigned_url.call_args[1]["ExpiresIn"] == 7200
+
+    @patch("app.services.storage_service.build_s3_client_and_public_config")
     def test_get_presigned_url_success(self, mock_build):
         mock_client = Mock()
         mock_client.generate_presigned_url.return_value = "https://presigned-url.com/photo.jpg"

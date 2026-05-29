@@ -56,19 +56,19 @@ class AlbumService:
 
     def get_resolved_cover_image(self, album: Album, storage) -> str | None:
         """
-        URL da capa: sempre a primeira foto com thumbnail/watermark (presigned).
+        URL da capa: primeira foto com thumbnail/watermark (pública se CDN configurado, senão presigned).
         Subálbuns: se o álbum não tiver fotos, tenta a primeira foto dos filhos (por data).
         Sem fotos: None (o frontend usa imagem estática genérica).
         """
         path = self.repository.get_first_photo_thumbnail_path(album.id)
         if path:
-            url = storage.get_presigned_url(path, expiration=3600)
+            url = storage.get_derivative_url(path, expiration=3600)
             if url:
                 return url
         for child in self.repository.get_children(album.id, published_only=False):
             cpath = self.repository.get_first_photo_thumbnail_path(child.id)
             if cpath:
-                url = storage.get_presigned_url(cpath, expiration=3600)
+                url = storage.get_derivative_url(cpath, expiration=3600)
                 if url:
                     return url
         return None

@@ -64,7 +64,7 @@ class TestFacialSearchAPI:
 
         # Mock do StorageService
         mock_storage_instance = Mock()
-        mock_storage_instance.get_presigned_url.return_value = "https://presigned-url.com/watermark.jpg"
+        mock_storage_instance.get_derivative_url.return_value = "https://presigned-url.com/watermark.jpg"
         mock_storage.return_value = mock_storage_instance
 
         # Criar arquivo de imagem fake
@@ -260,7 +260,7 @@ class TestFacialSearchAPI:
 
         # Mock do StorageService
         mock_storage_instance = Mock()
-        mock_storage_instance.get_presigned_url.return_value = "https://presigned-url.com/watermark.jpg"
+        mock_storage_instance.get_derivative_url.return_value = "https://presigned-url.com/watermark.jpg"
         mock_storage.return_value = mock_storage_instance
 
         image_file = BytesIO(b"fake_image_content")

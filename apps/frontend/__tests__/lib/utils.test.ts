@@ -1,4 +1,4 @@
-import { cn, getSafeRedirectPath } from '@/lib/utils';
+import { cn, getSafeRedirectPath, isPresignedStorageUrl, shouldUseUnoptimizedImage } from '@/lib/utils';
 
 describe('Utils', () => {
   describe('getSafeRedirectPath', () => {
@@ -12,6 +12,19 @@ describe('Utils', () => {
       expect(getSafeRedirectPath('/minhas-fotos')).toBe('/minhas-fotos');
     });
   });
+
+  describe('image URL helpers', () => {
+    it('detects presigned S3/R2 URLs', () => {
+      expect(isPresignedStorageUrl('https://cdn.example.com/x.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256')).toBe(true)
+      expect(isPresignedStorageUrl('https://cdn.example.com/x.jpg')).toBe(false)
+    })
+
+    it('uses unoptimized only for presigned remote URLs', () => {
+      expect(shouldUseUnoptimizedImage('https://cdn.example.com/thumb.jpg')).toBe(false)
+      expect(shouldUseUnoptimizedImage('https://cdn.example.com/t.jpg?X-Amz-Signature=abc')).toBe(true)
+      expect(shouldUseUnoptimizedImage('/placeholder.svg')).toBe(false)
+    })
+  })
 
   describe('cn (className utility)', () => {
     it('merges class names correctly', () => {

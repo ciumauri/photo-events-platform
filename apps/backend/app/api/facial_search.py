@@ -103,7 +103,7 @@ async def search_faces_in_album(
         storage = StorageService()
         result = []
         for photo in matching_photos:
-            watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=604800)  # 7 dias
+            watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=604800)
             
             result.append(
                 PhotoResponse(

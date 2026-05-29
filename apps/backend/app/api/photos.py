@@ -38,14 +38,14 @@ router = APIRouter(prefix="/api/photos", tags=["photos"])
 
 
 def _photo_to_response(photo: Photo, storage: StorageService) -> PhotoResponse:
-    """Monta PhotoResponse com URLs pré-assinadas (mesma lógica que listagem por álbum)."""
+    """Monta PhotoResponse com URLs de preview (públicas se CDN configurado, senão presigned)."""
     watermark_url = None
     thumbnail_url = None
     if photo.watermark_path:
-        watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)
+        watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=3600)
     thumbnail_path = photo.thumbnail_path or photo.watermark_path
     if thumbnail_path:
-        thumbnail_url = storage.get_presigned_url(thumbnail_path, expiration=3600)
+        thumbnail_url = storage.get_derivative_url(thumbnail_path, expiration=3600)
 
     if not watermark_url:
         print(
@@ -167,7 +167,7 @@ async def upload_photo(
 
         watermark_url = None
         if photo.watermark_path:
-            watermark_url = storage.get_presigned_url(photo.watermark_path, expiration=3600)
+            watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=3600)
 
         response.status_code = 201
         return PhotoUploadResponse(
