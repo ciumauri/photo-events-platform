@@ -164,29 +164,42 @@ describe('PhotoCard Component', () => {
 
   it('handleSelect chama onToggleSelection quando definido', () => {
     const onToggleSelection = jest.fn();
-    const { container } = render(
+    render(
       <PhotoCard photo={mockPhoto} onToggleSelection={onToggleSelection} />,
     );
-    const checkbox = container.querySelector('.absolute.bottom-2.left-2');
-    expect(checkbox).toBeTruthy();
-    fireEvent.click(checkbox!);
+    fireEvent.click(screen.getByTestId('photo-card-select'));
     expect(onToggleSelection).toHaveBeenCalledWith('photo-1');
   });
 
   it('handleSelect chama onDeselect quando já selecionada', () => {
     const onDeselect = jest.fn();
-    const { container } = render(
+    render(
       <PhotoCard photo={mockPhoto} isSelected onDeselect={onDeselect} />,
     );
-    fireEvent.click(container.querySelector('.absolute.bottom-2.left-2')!);
+    fireEvent.click(screen.getByTestId('photo-card-select'));
     expect(onDeselect).toHaveBeenCalledWith('photo-1');
   });
 
   it('handleSelect chama onSelect quando não selecionada', () => {
     const onSelect = jest.fn();
-    const { container } = render(<PhotoCard photo={mockPhoto} onSelect={onSelect} />);
-    fireEvent.click(container.querySelector('.absolute.bottom-2.left-2')!);
+    render(<PhotoCard photo={mockPhoto} onSelect={onSelect} />);
+    fireEvent.click(screen.getByTestId('photo-card-select'));
     expect(onSelect).toHaveBeenCalledWith(mockPhoto);
+  });
+
+  it('clique na área de seleção não abre a prévia', () => {
+    const onView = jest.fn();
+    const onToggleSelection = jest.fn();
+    render(
+      <PhotoCard
+        photo={mockPhoto}
+        onView={onView}
+        onToggleSelection={onToggleSelection}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('photo-card-select'));
+    expect(onToggleSelection).toHaveBeenCalledWith('photo-1');
+    expect(onView).not.toHaveBeenCalled();
   });
 
   it('botão Eye no overlay do dono chama onView', () => {
@@ -212,16 +225,16 @@ describe('PhotoCard Component', () => {
   });
 
   it('checkbox no carrinho: selecionada e não selecionada', () => {
-    const { rerender, container } = render(
+    const { rerender } = render(
       <PhotoCard photo={mockPhoto} isInCart isSelected={false} onToggleSelection={jest.fn()} />,
     );
-    let box = container.querySelector('.absolute.bottom-2.left-2');
+    let box = screen.getByTestId('photo-card-select').querySelector('span');
     expect(box?.className).toMatch(/border-border/);
 
     rerender(
       <PhotoCard photo={mockPhoto} isInCart isSelected onToggleSelection={jest.fn()} />,
     );
-    box = container.querySelector('.absolute.bottom-2.left-2');
+    box = screen.getByTestId('photo-card-select').querySelector('span');
     expect(box?.className).toMatch(/bg-brand/);
   });
 

@@ -1219,7 +1219,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       {/* Barra fixa inferior para DONO: selecionar todas, desmarcar, excluir fotos (mobile e desktop) */}
       {isOwner && selectedPhotosForDelete.size > 0 && (
-        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+        <div className="fixed bottom-16 left-0 right-0 z-60 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg lg:bottom-0">
           <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
               {/* Esquerda: contador + Selecionar todas + Deselecionar */}
@@ -1272,7 +1272,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
       {!isOwner && selectedPhotosForCart.size > 0 && (
-        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+        <div className="fixed bottom-16 left-0 right-0 z-60 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg lg:bottom-0">
           <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
               {/* Contador e deselecionar - à esquerda */}
@@ -1305,7 +1305,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para remover do carrinho, não mostrar para o dono */}
       {!isOwner && selectedPhotosForRemoveFromCart.size > 0 && (
-        <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg sm:bottom-0">
+        <div className="fixed bottom-16 left-0 right-0 z-60 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg lg:bottom-0">
           <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
               {/* Contador e deselecionar - à esquerda */}
@@ -1337,17 +1337,24 @@ export default function AlbumPageClient({ id }: { id: string }) {
         </div>
       )}
 
-      {/* Botão flutuante do carrinho (desktop) - não mostrar para o dono */}
-      {!isOwner && cartCount > 0 && (
-        <div className="fixed bottom-6 right-6 z-40 hidden sm:block">
-          <Button
-            size="lg"
-            className="shadow-lg bg-brand hover:bg-brand/90 hover:text-white text-white px-5"
-            onClick={() => setCartOpen(true)}
-          >
-            <ShoppingCart className="mr-2 h-4 w-4" />
-            Ver carrinho ({cartCount})
-          </Button>
+      {/* Barra fixa inferior — Ver carrinho quando não há fotos selecionadas */}
+      {!isOwner &&
+        cartCount > 0 &&
+        selectedPhotosForCart.size === 0 &&
+        selectedPhotosForRemoveFromCart.size === 0 && (
+        <div className="fixed bottom-16 left-0 right-0 z-60 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg lg:bottom-0">
+          <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
+            <div className="flex items-center justify-end gap-2 sm:gap-3 py-3 sm:py-4 w-full">
+              <Button
+                size="sm"
+                className="bg-brand hover:bg-brand/90 text-white px-3 sm:px-8 shrink-0 text-xs sm:text-base h-9 sm:h-10"
+                onClick={() => setCartOpen(true)}
+              >
+                <ShoppingCart className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
+                Ver carrinho ({cartCount})
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -51,7 +51,7 @@ class TestPhotosAPI:
             "s3://bucket/watermark.jpg",
             "s3://bucket/thumbnail.jpg",
         ]
-        mock_storage_instance.get_presigned_url.return_value = (
+        mock_storage_instance.get_derivative_url.return_value = (
             "https://presigned-url.com/watermark.jpg"
         )
         mock_storage_service.return_value = mock_storage_instance
@@ -135,7 +135,7 @@ class TestPhotosAPI:
         mock_storage_instance.upload_photo.side_effect = [
             "s3://b/o.jpg", "s3://b/w.jpg", "s3://b/t.jpg"
         ]
-        mock_storage_instance.get_presigned_url.return_value = "https://presigned.com/w.jpg"
+        mock_storage_instance.get_derivative_url.return_value = "https://presigned.com/w.jpg"
         mock_storage_svc.return_value = mock_storage_instance
         mock_storage_api.return_value = mock_storage_instance
         mock_watermark.return_value = Mock(apply_watermark=Mock(return_value=b"wm"))
@@ -176,7 +176,7 @@ class TestPhotosAPI:
 
         # Mock do storage
         mock_storage_instance = Mock()
-        mock_storage_instance.get_presigned_url.return_value = (
+        mock_storage_instance.get_derivative_url.return_value = (
             "https://presigned-url.com/watermark.jpg"
         )
         mock_storage.return_value = mock_storage_instance
@@ -206,7 +206,7 @@ class TestPhotosAPI:
         db_session.commit()
 
         mock_storage_instance = Mock()
-        mock_storage_instance.get_presigned_url.return_value = "https://presigned-url.com/w.jpg"
+        mock_storage_instance.get_derivative_url.return_value = "https://presigned-url.com/w.jpg"
         mock_storage.return_value = mock_storage_instance
 
         r1 = client.get(f"/api/photos/album/{sample_album.id}?page=1&page_size=2")
@@ -224,7 +224,7 @@ class TestPhotosAPI:
         """Testa obtenção de foto por ID"""
         # Mock do storage
         mock_storage_instance = Mock()
-        mock_storage_instance.get_presigned_url.return_value = (
+        mock_storage_instance.get_derivative_url.return_value = (
             "https://presigned-url.com/watermark.jpg"
         )
         mock_storage.return_value = mock_storage_instance
@@ -547,7 +547,7 @@ class TestPhotosAPI:
         db_session.commit()
 
         mock_storage_instance = Mock()
-        mock_storage_instance.get_presigned_url.return_value = (
+        mock_storage_instance.get_derivative_url.return_value = (
             "https://presigned-url.com/watermark.jpg"
         )
         mock_storage.return_value = mock_storage_instance

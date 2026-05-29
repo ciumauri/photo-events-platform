@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { X, ShoppingCart, Download, Share2, ChevronLeft, ChevronRight, Trash2, Check, Sparkles } from "lucide-react"
-import { cn, coerceBooleanish } from "@/lib/utils"
+import { cn, coerceBooleanish, shouldUseUnoptimizedImage } from "@/lib/utils"
 import type { Photo, Album } from "@/lib/types"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { createShareDownloadLink, downloadPhoto } from "@/lib/api/photos"
@@ -366,7 +366,7 @@ export function PhotoModal({
                   setImageError(true)
                 }
               }}
-              unoptimized={imageSrc.startsWith("http") && !imageSrc.includes("localhost")}
+              unoptimized={shouldUseUnoptimizedImage(imageSrc)}
             />
 
             {/* Checkbox de seleção múltipla (apenas para dono) */}

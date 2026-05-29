@@ -13,6 +13,9 @@ from botocore.exceptions import ClientError
 
 from app.services.storage_factory import build_s3_client_and_public_config
 
+# Derivados (thumbnail/watermark) são imutáveis por photo_id — cache longo no browser/CDN.
+DERIVATIVE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
 
 class StorageService:
     """Upload, URLs assinadas e delete em bucket S3-compatible (R2, Tebi, AWS)."""
@@ -20,6 +23,23 @@ class StorageService:
     def __init__(self):
         self.s3_client, self.bucket_name, self._public = build_s3_client_and_public_config()
         self.s3_resource = None
+
+    @property
+    def uses_public_derivative_urls(self) -> bool:
+        return bool((self._public.storage_public_base_url or "").strip())
+
+    def get_derivative_url(self, s3_path: Optional[str], *, expiration: int = 3600) -> Optional[str]:
+        """
+        URL para thumbnail/watermark: pública e estável se STORAGE_PUBLIC_BASE_URL estiver definido;
+        caso contrário, presigned (expira em `expiration` segundos).
+        """
+        if not s3_path:
+            return None
+        if self.uses_public_derivative_urls:
+            url = self.get_public_url(s3_path)
+            if url and url.startswith("http"):
+                return url
+        return self.get_presigned_url(s3_path, expiration=expiration)
 
     @staticmethod
     def _image_content_type(file_ext: str) -> str:
@@ -47,14 +67,24 @@ class StorageService:
             ) from err
         raise Exception(f"Erro ao gravar no storage: {err}") from err
 
-    def _put_object_bytes(self, s3_key: str, body: bytes, content_type: str) -> None:
+    def _put_object_bytes(
+        self,
+        s3_key: str,
+        body: bytes,
+        content_type: str,
+        *,
+        cache_control: Optional[str] = None,
+    ) -> None:
         try:
-            self.s3_client.put_object(
-                Bucket=self.bucket_name,
-                Key=s3_key,
-                Body=body,
-                ContentType=content_type,
-            )
+            params: dict = {
+                "Bucket": self.bucket_name,
+                "Key": s3_key,
+                "Body": body,
+                "ContentType": content_type,
+            }
+            if cache_control:
+                params["CacheControl"] = cache_control
+            self.s3_client.put_object(**params)
         except ClientError as e:
             self._raise_s3_write_error(e)
 
@@ -92,7 +122,12 @@ class StorageService:
             else:
                 content_bytes = file_content.read()
 
-            self._put_object_bytes(s3_key, content_bytes, content_type)
+            self._put_object_bytes(
+                s3_key,
+                content_bytes,
+                content_type,
+                cache_control=DERIVATIVE_CACHE_CONTROL if (is_thumbnail or is_watermark) else None,
+            )
             return f"s3://{self.bucket_name}/{s3_key}"
 
         except PermissionError:

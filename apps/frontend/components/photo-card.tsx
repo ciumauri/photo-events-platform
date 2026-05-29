@@ -5,7 +5,7 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Check, ShoppingCart, Download, Share2, Eye, Trash2 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, shouldUseUnoptimizedImage } from "@/lib/utils"
 import type { Photo } from "@/lib/types"
 
 interface PhotoCardProps {
@@ -120,7 +120,7 @@ export function PhotoCard({
           onClick={handleClick}
           onDragStart={(e) => e.preventDefault()}
           onError={handleImageError}
-          unoptimized={imageSrc.startsWith("http") && !imageSrc.includes("localhost")}
+          unoptimized={shouldUseUnoptimizedImage(imageSrc)}
         />
         
         {/* Overlay quando está no carrinho */}
@@ -128,30 +128,35 @@ export function PhotoCard({
           <div className="absolute inset-0 bg-brand/20 pointer-events-none" />
         )}
 
-        {/* Checkbox para seleção - sempre visível e clicável */}
+        {/* Área de seleção ampliada (canto inferior esquerdo) — clique aqui não abre a prévia */}
         {!photo.isPurchased && !isPurchasedView && (
-          <div
-            className={cn(
-              "absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded border-2 transition-all z-10 shadow-sm cursor-pointer",
-              isInCart
-                ? isSelected
-                  ? "bg-brand border-brand"
-                  : "bg-background/95 border-border hover:border-brand/50"
-                : isSelected
-                ? "bg-brand border-brand"
-                : "bg-background/95 border-border hover:border-brand/50"
-            )}
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isSelected}
+            aria-label={isSelected ? "Desmarcar foto" : "Selecionar foto"}
+            data-testid="photo-card-select"
+            className="absolute bottom-0 left-0 z-20 flex h-14 w-14 items-end justify-start p-1.5 sm:h-16 sm:w-16 sm:p-2 touch-manipulation"
             onClick={handleSelect}
             onContextMenu={(e) => e.stopPropagation()}
           >
-            {/* Mostrar check se estiver selecionada */}
-            {isSelected && (
-              <Check className={cn(
-                "h-4 w-4 font-bold",
-                isInCart ? "text-white" : "text-white"
-              )} />
-            )}
-          </div>
+            <span
+              className={cn(
+                "flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-md border-2 transition-all shadow-md",
+                isInCart
+                  ? isSelected
+                    ? "bg-brand border-brand"
+                    : "bg-background/95 border-border"
+                  : isSelected
+                    ? "bg-brand border-brand"
+                    : "bg-background/95 border-border"
+              )}
+            >
+              {isSelected && (
+                <Check className="h-4 w-4 sm:h-5 sm:w-5 text-white" strokeWidth={3} />
+              )}
+            </span>
+          </button>
         )}
 
         {/* Purchased badge */}

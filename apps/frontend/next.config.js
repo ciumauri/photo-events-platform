@@ -16,10 +16,13 @@ const securityHeaders = [
   },
 ];
 
+const storageCdnHost = process.env.NEXT_PUBLIC_STORAGE_CDN_HOST?.trim()
+
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   images: {
+    minimumCacheTTL: 86400,
     remotePatterns: [
       {
         protocol: 'https',
@@ -55,6 +58,15 @@ const nextConfig = {
         hostname: 'api.qrserver.com',
         pathname: '/**',
       },
+      ...(storageCdnHost
+        ? [
+            {
+              protocol: 'https',
+              hostname: storageCdnHost,
+              pathname: '/**',
+            },
+          ]
+        : []),
     ],
   },
   experimental: {
