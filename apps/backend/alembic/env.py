@@ -12,6 +12,10 @@ from app.core.database import Base
 from app.models import (
     User,
     Album,
+    Event,
+    EventMember,
+    EventEnrollment,
+    EventInvitation,
     Photo,
     Order,
     OrderItem,
