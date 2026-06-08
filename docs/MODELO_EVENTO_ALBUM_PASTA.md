@@ -6,8 +6,9 @@
 
 ```
 Evento (ex.: São João 2026)
-├── metadados: datas, local, preço, inscrições, dono financeiro
+├── metadados: datas, local, descrição/regras, inscrições, capa
 ├── Álbum (ex.: São Gonçalo)
+│   ├── preço, categoria, vitrine, desconto progressivo
 │   ├── Pasta (ex.: dia 1)
 │   │   └── Fotos ← upload aqui
 │   └── Pasta (ex.: dia 2)

@@ -104,6 +104,12 @@ export default function MeusAlbunsPage() {
         />
         <main className={PAGE_MAIN_CLASS}>
         <div className="mb-6 flex flex-wrap justify-center gap-2 sm:justify-start">
+          <Button size="sm" asChild>
+            <Link href="/meus-eventos">
+              <Calendar className="mr-2 h-4 w-4" />
+              Meus eventos
+            </Link>
+          </Button>
           <Button variant="outline" size="sm" asChild>
             <Link href="/dashboard">
               <LayoutDashboard className="mr-2 h-4 w-4" />
@@ -112,11 +118,15 @@ export default function MeusAlbunsPage() {
           </Button>
           <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
             <Plus className="h-4 w-4" />
-            Novo álbum
+            Novo álbum avulso
           </Button>
         </div>
         <p className="mb-8 max-w-xl text-sm text-muted-foreground">
-          Sessões e datas (pastas) aparecem só dentro do álbum com pasta — abra o álbum principal para criar pastas ou carregar fotos dentro de cada pasta.
+          <strong className="font-medium text-foreground">Evento</strong> (ex.: São João 2026) agrupa álbuns e pastas — use{' '}
+          <Link href="/meus-eventos" className="text-brand underline-offset-2 hover:underline">
+            Meus eventos
+          </Link>
+          . <strong className="font-medium text-foreground">Álbum avulso</strong> é para casamento ou sessão própria, fora de um evento grande.
         </p>
 
           {isLoading ? (

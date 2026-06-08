@@ -16,7 +16,8 @@ export function BottomNav() {
   const { cartCount, setCartOpen } = useCart()
   const { user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
-  const isPhotographer = user?.role === "PHOTOGRAPHER"
+  const userRole = user?.role?.toUpperCase()
+  const isPhotographer = userRole === 'PHOTOGRAPHER'
 
   const itemBase =
     "flex flex-col items-center justify-center gap-1 py-2 text-[10px] leading-none transition-colors"

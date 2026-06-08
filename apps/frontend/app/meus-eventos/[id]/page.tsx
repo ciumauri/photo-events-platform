@@ -16,7 +16,6 @@ import { Label } from "@/components/ui/label"
 import {
   fetchEvent,
   fetchEventAlbums,
-  createEventAlbum,
   createAlbumFolder,
   updateEvent,
   eventStatusLabel,
@@ -34,6 +33,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
+import { EventAlbumFormDialog } from "@/components/event-album-form-dialog"
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
@@ -45,8 +45,6 @@ export default function MeuEventoDetailPage() {
   const [albumDialogOpen, setAlbumDialogOpen] = useState(false)
   const [enrollmentsOpen, setEnrollmentsOpen] = useState(false)
   const [folderDialog, setFolderDialog] = useState<{ albumId: string; albumName: string } | null>(null)
-  const [albumName, setAlbumName] = useState("")
-  const [albumDate, setAlbumDate] = useState("")
   const [folderName, setFolderName] = useState("")
   const [folderDate, setFolderDate] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -73,27 +71,6 @@ export default function MeuEventoDetailPage() {
   useEffect(() => {
     load()
   }, [load])
-
-  const handleCreateAlbum = async () => {
-    if (!albumName.trim() || !albumDate) return
-    setSubmitting(true)
-    try {
-      await createEventAlbum(eventId, {
-        name: albumName.trim(),
-        date: new Date(`${albumDate}T12:00:00`).toISOString(),
-        allows_subalbums: true,
-      })
-      toast.success("Álbum criado")
-      setAlbumDialogOpen(false)
-      setAlbumName("")
-      setAlbumDate("")
-      await load()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao criar álbum")
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   const handleCreateFolder = async () => {
     if (!folderDialog || !folderName.trim() || !folderDate) return
@@ -262,6 +239,11 @@ export default function MeuEventoDetailPage() {
                             <h3 className="font-semibold">{album.name}</h3>
                             <p className="text-xs text-muted-foreground">
                               Álbum · {album.date.toLocaleDateString("pt-BR")}
+                              {album.allowFreeDownload
+                                ? " · Grátis"
+                                : album.pricePerPhoto != null
+                                  ? ` · R$ ${album.pricePerPhoto.toFixed(2)}/foto`
+                                  : null}
                             </p>
                           </div>
                           <div className="flex gap-2">
@@ -318,37 +300,13 @@ export default function MeuEventoDetailPage() {
           onChanged={load}
         />
 
-        <Dialog open={albumDialogOpen} onOpenChange={setAlbumDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Novo álbum no evento</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div>
-                <Label htmlFor="album-name">Nome (ex.: São Gonçalo)</Label>
-                <Input
-                  id="album-name"
-                  value={albumName}
-                  onChange={(e) => setAlbumName(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label htmlFor="album-date">Data</Label>
-                <Input
-                  id="album-date"
-                  type="date"
-                  value={albumDate}
-                  onChange={(e) => setAlbumDate(e.target.value)}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button onClick={handleCreateAlbum} disabled={submitting}>
-                Criar álbum
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <EventAlbumFormDialog
+          eventId={eventId}
+          eventName={event?.name ?? "Evento"}
+          open={albumDialogOpen}
+          onOpenChange={setAlbumDialogOpen}
+          onSuccess={load}
+        />
 
         <Dialog open={!!folderDialog} onOpenChange={(o) => !o && setFolderDialog(null)}>
           <DialogContent>

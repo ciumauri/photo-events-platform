@@ -29,24 +29,6 @@ class EventService:
         return self.events.list_available(skip=skip, limit=limit)
 
     def create_event(self, data: EventCreate, organizer_id: UUID) -> Event:
-        slug_raw = data.category_slug
-        slug = (slug_raw or "").strip() if slug_raw else None
-        if slug:
-            cat_enum, canonical_slug = resolve_slug_to_category_enum(slug)
-        else:
-            if data.category is None:
-                raise ValueError("Envie category_slug ou category.")
-            if data.category == AlbumCategory.OUTRO:
-                raise ValueError("Use category_slug do catálogo.")
-            cat_enum = data.category
-            canonical_slug = None
-
-        allow_free = bool(data.allow_free_download)
-        price_norm = AlbumService.normalize_album_pricing(
-            allow_free_download=allow_free,
-            price_per_photo=data.price_per_photo,
-        )
-
         event = Event(
             organizer_id=organizer_id,
             name=data.name.strip(),
@@ -56,11 +38,11 @@ class EventService:
             status=data.status,
             location=data.location,
             cover_image=None,
-            category=cat_enum,
-            category_slug=canonical_slug,
-            price_per_photo=price_norm,
-            allow_free_download=allow_free,
-            allow_progressive_discount=data.allow_progressive_discount,
+            category=None,
+            category_slug=None,
+            price_per_photo=None,
+            allow_free_download=False,
+            allow_progressive_discount=False,
             accepts_enrollments=data.accepts_enrollments,
             visible_in_public_list=data.visible_in_public_list,
         )
@@ -75,27 +57,6 @@ class EventService:
 
         update_data = data.model_dump(exclude_unset=True)
         update_data.pop("cover_image", None)
-
-        if "category_slug" in update_data:
-            slug_raw = update_data.pop("category_slug")
-            slug = (slug_raw or "").strip() if slug_raw else None
-            if slug:
-                cat_enum, canonical = resolve_slug_to_category_enum(slug)
-                update_data["category"] = cat_enum
-                update_data["category_slug"] = canonical
-            else:
-                update_data["category_slug"] = None
-
-        if "allow_free_download" in update_data or "price_per_photo" in update_data:
-            allow_free = bool(
-                update_data.get("allow_free_download", event.allow_free_download)
-            )
-            merged_price = update_data.get("price_per_photo", event.price_per_photo)
-            update_data["price_per_photo"] = AlbumService.normalize_album_pricing(
-                allow_free_download=allow_free,
-                price_per_photo=merged_price,
-            )
-            update_data["allow_free_download"] = allow_free
 
         for field, value in update_data.items():
             setattr(event, field, value)
@@ -122,30 +83,48 @@ class EventService:
     def create_album_in_event(
         self, event_id: UUID, data: EventAlbumCreate, organizer_id: UUID
     ) -> Album:
-        """Cria álbum no evento (ex.: São Gonçalo)."""
+        """Cria álbum no evento (ex.: São Gonçalo) com preço e categoria próprios."""
         event = self.events.get_by_id(event_id)
         if not event:
             raise ValueError("Evento não encontrado.")
         if event.organizer_id != organizer_id:
             raise ValueError("Evento não pertence ao organizador.")
 
+        slug_raw = data.category_slug
+        slug = (slug_raw or "").strip() if slug_raw else None
+        if slug:
+            cat_enum, canonical_slug = resolve_slug_to_category_enum(slug)
+        elif data.category is not None:
+            if data.category == AlbumCategory.OUTRO:
+                raise ValueError("Use category_slug do catálogo.")
+            cat_enum = data.category
+            canonical_slug = None
+        else:
+            raise ValueError("Informe a categoria do álbum (category_slug).")
+
+        allow_free = bool(data.allow_free_download)
+        price_norm = AlbumService.normalize_album_pricing(
+            allow_free_download=allow_free,
+            price_per_photo=data.price_per_photo,
+        )
+
         album = Album(
             event_id=event_id,
             photographer_id=organizer_id,
             name=data.name.strip(),
             date=data.date,
-            status=AlbumStatus.DRAFT,
+            status=data.status,
             location=data.location or event.location,
             cover_image=None,
-            category=event.category,
-            category_slug=event.category_slug,
-            price_per_photo=event.price_per_photo,
-            allow_free_download=event.allow_free_download,
-            allow_progressive_discount=event.allow_progressive_discount,
+            category=cat_enum,
+            category_slug=canonical_slug,
+            price_per_photo=price_norm,
+            allow_free_download=allow_free,
+            allow_progressive_discount=data.allow_progressive_discount,
             allows_subalbums=bool(data.allows_subalbums),
             parent_album_id=None,
             accepts_enrollments=False,
-            visible_in_public_list=False,
+            visible_in_public_list=data.visible_in_public_list,
         )
         return self.albums.create(album)
 
@@ -195,6 +174,8 @@ class EventService:
             )
             name = org.email.split("@")[0] if org.email else None
         count = album_count if album_count is not None else self.events.count_albums(event.id)
+        status = event.status.value if hasattr(event.status, "value") else event.status
+        category = event.category.value if hasattr(event.category, "value") else event.category
         return {
             "id": event.id,
             "organizer_id": event.organizer_id,
@@ -204,10 +185,10 @@ class EventService:
             "description": event.description,
             "start_date": event.start_date,
             "end_date": event.end_date,
-            "status": event.status,
+            "status": status,
             "location": event.location,
             "cover_image": event.cover_image,
-            "category": event.category,
+            "category": category,
             "category_slug": event.category_slug,
             "price_per_photo": event.price_per_photo,
             "allow_free_download": event.allow_free_download,
