@@ -22,6 +22,12 @@ import {
   type AlbumInvitation,
   type AlbumMember,
 } from "@/lib/api/album-members"
+import {
+  approveEnrollment,
+  fetchPendingEnrollments,
+  rejectEnrollment,
+  type AlbumEnrollment,
+} from "@/lib/api/album-enrollments"
 
 interface AlbumMembersDialogProps {
   albumId: string
@@ -38,6 +44,7 @@ export function AlbumMembersDialog({
 }: AlbumMembersDialogProps) {
   const [members, setMembers] = useState<AlbumMember[]>([])
   const [invitations, setInvitations] = useState<AlbumInvitation[]>([])
+  const [pendingEnrollments, setPendingEnrollments] = useState<AlbumEnrollment[]>([])
   const [email, setEmail] = useState("")
   const [inviteEmail, setInviteEmail] = useState("")
   const [loading, setLoading] = useState(false)
@@ -47,12 +54,14 @@ export function AlbumMembersDialog({
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [m, i] = await Promise.all([
+      const [m, i, p] = await Promise.all([
         fetchAlbumMembers(albumId),
         fetchAlbumInvitations(albumId),
+        fetchPendingEnrollments(albumId).catch(() => []),
       ])
       setMembers(m)
       setInvitations(i)
+      setPendingEnrollments(p)
     } catch (e) {
       toast.error("Erro ao carregar", {
         description: e instanceof Error ? e.message : "Tente novamente.",
@@ -99,6 +108,30 @@ export function AlbumMembersDialog({
     const url = `${window.location.origin}${path}`
     void navigator.clipboard.writeText(url)
     toast.success("Link copiado")
+  }
+
+  const handleApprove = async (enrollmentId: string) => {
+    try {
+      await approveEnrollment(albumId, enrollmentId)
+      toast.success("Inscrição aprovada")
+      await load()
+    } catch (e) {
+      toast.error("Erro ao aprovar", {
+        description: e instanceof Error ? e.message : "Tente novamente.",
+      })
+    }
+  }
+
+  const handleReject = async (enrollmentId: string) => {
+    try {
+      await rejectEnrollment(albumId, enrollmentId)
+      toast.success("Inscrição recusada")
+      await load()
+    } catch (e) {
+      toast.error("Erro ao recusar", {
+        description: e instanceof Error ? e.message : "Tente novamente.",
+      })
+    }
   }
 
   const handleCreateLink = async () => {
@@ -181,6 +214,32 @@ export function AlbumMembersDialog({
             </div>
           ) : (
             <>
+              {pendingEnrollments.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Inscrições pendentes</p>
+                  <ul className="divide-y rounded-md border">
+                    {pendingEnrollments.map((p) => (
+                      <li key={p.id} className="flex flex-col gap-2 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                        <span>{p.user_email}</span>
+                        <div className="flex gap-2">
+                          <Button type="button" size="sm" onClick={() => handleApprove(p.id)}>
+                            Aprovar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleReject(p.id)}
+                          >
+                            Recusar
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {members.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-sm font-medium">Associados</p>
