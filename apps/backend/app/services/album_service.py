@@ -100,12 +100,15 @@ class AlbumService:
             if parent.photographer_id != photographer_id:
                 raise ValueError("Álbum pai não pertence ao fotógrafo")
             if parent.parent_album_id is not None:
-                raise ValueError("Só é permitido um nível de subálbuns")
+                raise ValueError("Só é permitido um nível de pastas (Evento → Álbum → Pasta)")
             if not getattr(parent, "allows_subalbums", False):
                 raise ValueError(
-                    "Este álbum não permite subálbuns. Edite o álbum pai e ative a opção correspondente."
+                    "Este álbum não permite pastas. Ative a opção correspondente."
                 )
             allows_sub = False
+            event_id = getattr(parent, "event_id", None)
+        else:
+            event_id = None
 
         slug_raw = album_data.category_slug
         slug = (slug_raw or "").strip() if slug_raw else None
@@ -126,6 +129,7 @@ class AlbumService:
         )
         album = Album(
             photographer_id=photographer_id,
+            event_id=event_id,
             name=album_data.name,
             date=album_data.date,
             status=album_data.status,
@@ -284,6 +288,7 @@ class AlbumService:
             "parent_album_id": getattr(album, "parent_album_id", None),
             "visible_in_public_list": getattr(album, "visible_in_public_list", False) or False,
             "accepts_enrollments": getattr(album, "accepts_enrollments", False) or False,
+            "event_id": getattr(album, "event_id", None),
             "created_at": album.created_at,
             "total_photos": self.get_effective_photo_count(album.id),
             "subalbum_count": self.repository.count_direct_children(album.id),

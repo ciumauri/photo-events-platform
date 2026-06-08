@@ -12,19 +12,15 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { AlbumCoverMedia } from "@/components/album-cover-media"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
-import {
-  enrollInAlbum,
-  fetchAvailableEvents,
-  fetchMyEnrollments,
-} from "@/lib/api/album-enrollments"
+import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
+import { fetchAvailableEventsFromApi, type Event } from "@/lib/api/events"
 import { toast } from "@/lib/utils/toast"
-import type { Album } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 
 export default function EventosDisponiveisPage() {
   const { user } = useAuth()
-  const [events, setEvents] = useState<Album[]>([])
-  const [enrollmentAlbumIds, setEnrollmentAlbumIds] = useState<Set<string>>(new Set())
+  const [events, setEvents] = useState<Event[]>([])
+  const [enrollmentEventIds, setEnrollmentEventIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
 
@@ -32,12 +28,16 @@ export default function EventosDisponiveisPage() {
     setLoading(true)
     try {
       const [ev, mine] = await Promise.all([
-        fetchAvailableEvents(),
-        user ? fetchMyEnrollments().catch(() => []) : Promise.resolve([]),
+        fetchAvailableEventsFromApi(),
+        user ? fetchMyEventEnrollments().catch(() => []) : Promise.resolve([]),
       ])
       setEvents(ev)
-      setEnrollmentAlbumIds(
-        new Set(mine.filter((e) => e.status === "PENDING" || e.status === "APPROVED").map((e) => e.album_id)),
+      setEnrollmentEventIds(
+        new Set(
+          mine
+            .filter((e) => e.status === "PENDING" || e.status === "APPROVED")
+            .map((e) => e.event_id),
+        ),
       )
     } catch {
       setEvents([])
@@ -50,10 +50,10 @@ export default function EventosDisponiveisPage() {
     load()
   }, [load])
 
-  const handleEnroll = async (albumId: string) => {
-    setSubmittingId(albumId)
+  const handleEnroll = async (eventId: string) => {
+    setSubmittingId(eventId)
     try {
-      await enrollInAlbum(albumId)
+      await enrollInEvent(eventId)
       toast.success("Inscrição enviada", {
         description: "Aguarde a aprovação do organizador do evento.",
       })
@@ -98,7 +98,7 @@ export default function EventosDisponiveisPage() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((event) => {
-                const enrolled = enrollmentAlbumIds.has(event.id)
+                const enrolled = enrollmentEventIds.has(event.id)
                 return (
                   <Card key={event.id} className="overflow-hidden">
                     <div className="relative aspect-video overflow-hidden bg-secondary">
@@ -113,7 +113,7 @@ export default function EventosDisponiveisPage() {
                       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="h-3.5 w-3.5" />
-                          {event.date.toLocaleDateString("pt-BR")}
+                          {event.startDate.toLocaleDateString("pt-BR")}
                         </span>
                         {event.location ? (
                           <span className="inline-flex items-center gap-1">
@@ -123,7 +123,7 @@ export default function EventosDisponiveisPage() {
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Organizador: {event.photographerName}
+                        Organizador: {event.organizerName || event.organizerSlug}
                       </p>
                       {enrolled ? (
                         <Badge variant="secondary" className="w-full justify-center py-1.5">

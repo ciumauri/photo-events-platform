@@ -73,6 +73,12 @@ class Album(Base):
     # Listagem pública (home / álbuns do fotógrafo): só aparece se True; novos álbuns começam ocultos.
     visible_in_public_list = Column(Boolean, nullable=False, default=False)
     accepts_enrollments = Column(Boolean, nullable=False, default=False)
+    event_id = Column(
+        PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
+        ForeignKey("events.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     parent_album_id = Column(
         PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
         ForeignKey("albums.id", ondelete="RESTRICT"),
@@ -82,6 +88,7 @@ class Album(Base):
     deleted_at = Column(DateTime(timezone=True), nullable=True)  # Exclusão lógica (soft delete)
 
     # Relationships
+    event = relationship("Event", back_populates="albums", foreign_keys=[event_id])
     photographer = relationship("User", backref="albums")
     photos = relationship("Photo", back_populates="album", cascade="all, delete-orphan")
     parent_album = relationship(
