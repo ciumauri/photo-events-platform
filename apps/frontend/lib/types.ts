@@ -45,6 +45,8 @@ export interface Album {
   subalbumCount?: number
   /** Aparece na home (/) e na listagem pública do perfil do fotógrafo */
   visibleInPublicList?: boolean
+  /** owner | upload — papel do usuário autenticado neste álbum */
+  accessRole?: "owner" | "upload" | null
 }
 
 export interface Photo {

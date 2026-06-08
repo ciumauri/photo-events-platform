@@ -105,6 +105,7 @@ export interface ApiAlbum {
     subalbum_count?: number | null
     visible_in_public_list?: boolean | null
     created_at: string
+    access_role?: "owner" | "upload" | null
 }
 
 /**
@@ -173,6 +174,7 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         allowsSubalbums: apiAlbum.allows_subalbums ?? false,
         subalbumCount: apiAlbum.subalbum_count ?? 0,
         visibleInPublicList: apiAlbum.visible_in_public_list ?? false,
+        accessRole: apiAlbum.access_role ?? null,
     }
 }
 
@@ -252,11 +254,13 @@ export async function fetchAlbums(): Promise<Album[]> {
  */
 export async function fetchAlbumById(id: string): Promise<Album | null> {
     try {
+        const token = getAccessToken()
+        const headers: Record<string, string> = { "Content-Type": "application/json" }
+        if (token) headers.Authorization = `Bearer ${token}`
+
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.album(id)}`, {
             method: "GET",
-            headers: {
-                "Content-Type": "application/json",
-            },
+            headers,
             cache: "no-store",
         })
 

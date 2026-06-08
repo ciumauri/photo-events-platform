@@ -14,14 +14,35 @@ from app.schemas.album import (
 from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User, UserRole
 from app.repositories.album_repository import _photographer_slug
+from app.services.album_permission_service import AlbumPermissionService
+from app.services.album_member_service import AlbumMemberService
 
 router = APIRouter(prefix="/api/albums", tags=["albums"])
 _storage = StorageService()
 
 
-def _album_response(service: AlbumService, album, storage: StorageService) -> AlbumResponse:
+def _album_response(
+    service: AlbumService,
+    album,
+    storage: StorageService,
+    current_user: User | None = None,
+) -> AlbumResponse:
     slug = _photographer_slug(album.photographer)
-    return AlbumResponse(**service.build_album_response_dict(album, storage, slug))
+    permissions = AlbumPermissionService(service.db)
+    access_role = None
+    hide_financials = False
+    if current_user is not None:
+        access_role = permissions.get_access_role(
+            current_user.id, album.id, user_role=current_user.role
+        )
+        hide_financials = permissions.should_hide_financials(
+            current_user.id, album.id, user_role=current_user.role
+        )
+    return AlbumResponse(
+        **service.build_album_response_dict(
+            album, storage, slug, hide_financials=hide_financials, access_role=access_role
+        )
+    )
 
 
 @router.get("/mine", response_model=list[AlbumResponse])
@@ -49,6 +70,18 @@ def list_album_categories():
     from app.data.album_categories_data import build_album_category_options
 
     return build_album_category_options()
+
+
+@router.get("/collaborating", response_model=list[AlbumResponse])
+def list_collaborating_albums(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """Álbuns em que o fotógrafo foi convidado para enviar fotos (não é dono)."""
+    member_service = AlbumMemberService(db)
+    album_service = AlbumService(db)
+    albums = member_service.list_collaborating_albums(current_user.id)
+    return [_album_response(album_service, album, _storage, current_user) for album in albums]
 
 
 @router.post("/", response_model=AlbumResponse, status_code=201)
@@ -83,19 +116,25 @@ def list_subalbums(
     parent = service.get_album(album_uuid)
     if not parent:
         raise HTTPException(status_code=404, detail="Álbum não encontrado")
-    owner = current_user is not None and (
-        current_user.role == UserRole.ADMIN
-        or (
-            current_user.role == UserRole.PHOTOGRAPHER
-            and parent.photographer_id == current_user.id
-        )
-    )
-    children = service.list_subalbums(album_uuid, published_only=not owner)
-    return [_album_response(service, a, _storage) for a in children]
+    permissions = AlbumPermissionService(db)
+    can_see_all = False
+    if current_user is not None:
+        if current_user.role == UserRole.ADMIN:
+            can_see_all = True
+        elif permissions.is_owner(current_user.id, album_uuid):
+            can_see_all = True
+        elif permissions.is_direct_member(current_user.id, album_uuid):
+            can_see_all = True
+    children = service.list_subalbums(album_uuid, published_only=not can_see_all)
+    return [_album_response(service, a, _storage, current_user) for a in children]
 
 
 @router.get("/{album_id}", response_model=AlbumResponse)
-def get_album(album_id: str, db: Session = Depends(get_db)):
+def get_album(
+    album_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(OptionalUser),
+):
     """Obtém um álbum por ID"""
     try:
         album_uuid = UUID(album_id)
@@ -108,7 +147,7 @@ def get_album(album_id: str, db: Session = Depends(get_db)):
     album = service.get_album(album_uuid)
     if not album:
         raise HTTPException(status_code=404, detail="Álbum não encontrado")
-    return _album_response(service, album, _storage)
+    return _album_response(service, album, _storage, current_user)
 
 
 @router.put("/{album_id}", response_model=AlbumResponse)

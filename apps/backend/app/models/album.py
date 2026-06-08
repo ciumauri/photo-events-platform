@@ -94,3 +94,5 @@ class Album(Base):
         foreign_keys=[parent_album_id],
         back_populates="parent_album",
     )
+    members = relationship("AlbumMember", back_populates="album", cascade="all, delete-orphan")
+    invitations = relationship("AlbumInvitation", back_populates="album", cascade="all, delete-orphan")

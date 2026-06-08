@@ -36,6 +36,7 @@ import {
   UserX,
   CreditCard,
   ImageIcon,
+  Upload,
 } from 'lucide-react';
 
 const navLinkClass =
@@ -209,6 +210,7 @@ export function Header() {
     if (isPhotographer) {
       items.push({ href: '/dashboard', label: 'Dashboard' });
       items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
+      items.push({ href: '/albuns-para-enviar', label: 'Enviar fotos' });
     } else {
       items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
     }
@@ -343,6 +345,12 @@ export function Header() {
                         <Link href="/meus-albuns" className="flex items-center">
                           <FolderOpen className="mr-2 h-4 w-4" />
                           Meus álbuns
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/albuns-para-enviar" className="flex items-center">
+                          <Upload className="mr-2 h-4 w-4" />
+                          Enviar fotos
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>

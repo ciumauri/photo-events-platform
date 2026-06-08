@@ -32,6 +32,7 @@ import {
   Settings2,
   FolderPlus,
   Pencil,
+  Users,
 } from "lucide-react"
 import {
   fetchAlbumById,
@@ -43,6 +44,7 @@ import {
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { AlbumCoverMedia } from "@/components/album-cover-media"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
+import { AlbumMembersDialog } from "@/components/album-members-dialog"
 import { searchFacesInAlbum } from "@/lib/api/facial-search"
 import type { Photo, Album } from "@/lib/types"
 import { useCart } from "@/lib/contexts/cart-context"
@@ -95,13 +97,20 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [subalbums, setSubalbums] = useState<Album[]>([])
   const [parentForSubalbumDialog, setParentForSubalbumDialog] = useState<{ id: string; name: string } | null>(null)
   const [editingSubalbum, setEditingSubalbum] = useState<Album | null>(null)
+  const [membersDialogOpen, setMembersDialogOpen] = useState(false)
 
-  // Verificar se o usuário é o fotógrafo dono do álbum
-  const isOwner = user && album && (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") && user.id === album.photographerId
+  const isOwner =
+    user &&
+    album &&
+    (user.role === "PHOTOGRAPHER" || user.role === "ADMIN") &&
+    user.id === album.photographerId
+  const isCollaborator = Boolean(user && album && album.accessRole === "upload")
+  const canUpload = Boolean(isOwner || isCollaborator)
+  /** Visitante/cliente — exibe compra, preço e busca facial (não dono nem colaborador) */
+  const showClientFeatures = !isOwner && !isCollaborator
   /** Álbum raiz que só agrupa subpastas — não recebe fotos diretas */
   const isShellParentAlbum = Boolean(album?.allowsSubalbums && !album?.parentAlbumId)
-  // Reconhecimento facial: apenas para cliente, não para fotógrafo/admin
-  const isClient = !user || (user.role !== "PHOTOGRAPHER" && user.role !== "ADMIN")
+  const isClient = showClientFeatures
 
   const loadPhotosPage = async (albumData: Album, page: number, pageSize: number) => {
     const batch = await fetchPhotosByAlbumPage(id, {
@@ -831,11 +840,24 @@ export default function AlbumPageClient({ id }: { id: string }) {
               <FolderPlus className="mr-2 h-4 w-4" />
               Nova pasta (data / sessão)
             </Button>
+            <Button variant="outline" size="sm" onClick={() => setMembersDialogOpen(true)}>
+              <Users className="mr-2 h-4 w-4" />
+              Fotógrafos
+            </Button>
           </div>
         )}
 
-        {/* Gerenciar fotos: oculto no álbum-pasta (fotos só nas pastas internas) */}
-        {isOwner && !isShellParentAlbum && (
+        {isOwner && !album.allowsSubalbums && !album.parentAlbumId && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setMembersDialogOpen(true)}>
+              <Users className="mr-2 h-4 w-4" />
+              Fotógrafos
+            </Button>
+          </div>
+        )}
+
+        {/* Upload: dono (completo) ou colaborador (só envio) */}
+        {canUpload && !isShellParentAlbum && (
           <Card className="mb-4 sm:mb-6 border-border bg-card w-full min-w-0 overflow-hidden">
             <CardContent className="p-4 sm:p-6 min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-4 min-w-0">
@@ -850,7 +872,11 @@ export default function AlbumPageClient({ id }: { id: string }) {
               <div className="space-y-4">
                 <PhotoUpload
                   albumId={id}
-                  instructionText="Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes."
+                  instructionText={
+                    isOwner
+                      ? "Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes."
+                      : "Envie suas fotos para este evento."
+                  }
                   onUploadSuccess={async () => {
                     setIsRefreshingPhotosAfterUpload(true)
                     try {
@@ -864,7 +890,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                     }
                   }}
                 />
-                {albumPhotos.length > 0 && (
+                {isOwner && albumPhotos.length > 0 && (
                   <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 border-t border-border pt-4">
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <Button
@@ -1014,7 +1040,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                       ? `${albumPhotos.length} de ${photoCountLabel} fotos`
                       : `${photoCountLabel} fotos`}
                 </Badge>
-                {!isOwner && (
+                {showClientFeatures && (
                   <Badge variant="secondary" className="text-[10px] sm:text-xs md:text-sm px-1.5 sm:px-2">
                     {typeof album.pricePerPhoto === "number" && Number.isFinite(album.pricePerPhoto)
                       ? `R$ ${album.pricePerPhoto.toFixed(2)}/foto`
@@ -1115,7 +1141,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                     isOwner={!!isOwner}
                     onToggleSelection={isOwner
                       ? handleTogglePhotoSelection
-                      : (!isOwner ? handleTogglePhotoSelectionForCart : undefined)}
+                      : (showClientFeatures ? handleTogglePhotoSelectionForCart : undefined)}
                   />
                 )
               })}
@@ -1163,8 +1189,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
         isOpen={!!viewingPhoto}
         sharePageUrl={albumShareUrl}
         onClose={() => setViewingPhoto(null)}
-        onAddToCart={!isOwner && viewingPhoto && album ? () => handleAddToCart(viewingPhoto) : undefined}
-        onRemoveFromCart={!isOwner && viewingPhoto ? handleRemoveFromCart : undefined}
+        onAddToCart={showClientFeatures && viewingPhoto && album ? () => handleAddToCart(viewingPhoto) : undefined}
+        onRemoveFromCart={showClientFeatures && viewingPhoto ? handleRemoveFromCart : undefined}
         onDelete={isOwner ? handleDeletePhoto : undefined}
         onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
         onPrevious={handlePreviousPhoto}
@@ -1172,7 +1198,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         hasPrevious={currentPhotoIndex > 0}
         hasNext={currentPhotoIndex < albumPhotos.length - 1}
         isOwner={!!isOwner}
-        isInCart={!isOwner && viewingPhoto ? isInCart(viewingPhoto.id) : false}
+        isInCart={showClientFeatures && viewingPhoto ? isInCart(viewingPhoto.id) : false}
         allPhotos={albumPhotos}
         album={album}
         hasAiAccess={user?.plan != null && user.plan !== "FREE"}
@@ -1271,7 +1297,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       )}
 
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para adicionar, não mostrar para o dono */}
-      {!isOwner && selectedPhotosForCart.size > 0 && (
+      {showClientFeatures && selectedPhotosForCart.size > 0 && (
         <div className="fixed bottom-16 left-0 right-0 z-60 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg lg:bottom-0">
           <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
@@ -1304,7 +1330,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       )}
 
       {/* Barra fixa inferior com contador - aparece quando há fotos selecionadas para remover do carrinho, não mostrar para o dono */}
-      {!isOwner && selectedPhotosForRemoveFromCart.size > 0 && (
+      {showClientFeatures && selectedPhotosForRemoveFromCart.size > 0 && (
         <div className="fixed bottom-16 left-0 right-0 z-60 border-t border-border bg-background/95 backdrop-blur-sm shadow-lg lg:bottom-0">
           <div className={cn('mx-auto w-full', PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
             <div className="flex items-center justify-between gap-2 sm:gap-3 py-3 sm:py-4 w-full">
@@ -1338,7 +1364,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       )}
 
       {/* Barra fixa inferior — Ver carrinho quando não há fotos selecionadas */}
-      {!isOwner &&
+      {showClientFeatures &&
         cartCount > 0 &&
         selectedPhotosForCart.size === 0 &&
         selectedPhotosForRemoveFromCart.size === 0 && (
@@ -1389,6 +1415,15 @@ export default function AlbumPageClient({ id }: { id: string }) {
           await loadAlbumData()
         }}
       />
+
+      {isOwner && album && (
+        <AlbumMembersDialog
+          albumId={album.id}
+          albumName={album.name}
+          open={membersDialogOpen}
+          onOpenChange={setMembersDialogOpen}
+        />
+      )}
 
       {/* Modal Melhorar com IA — não aplicável ao álbum-pasta */}
       {isOwner && album && !isShellParentAlbum && (
