@@ -165,6 +165,7 @@ def _migrate_legacy_albums_to_events() -> None:
             {"id": root_id},
         ).one()
         event_id = uuid.uuid4()
+        mapping = dict(row._mapping)
         conn.execute(
             sa.text("""
                 INSERT INTO events (
@@ -177,7 +178,22 @@ def _migrate_legacy_albums_to_events() -> None:
                     :allow_progressive_discount, :accepts_enrollments, :visible_in_public_list
                 )
             """),
-            {"id": event_id, **dict(row._mapping), "start_date": row.date},
+            {
+                "id": event_id,
+                "organizer_id": mapping["photographer_id"],
+                "name": mapping["name"],
+                "start_date": mapping["date"],
+                "status": mapping["status"],
+                "location": mapping["location"],
+                "cover_image": mapping["cover_image"],
+                "category": mapping["category"],
+                "category_slug": mapping["category_slug"],
+                "price_per_photo": mapping["price_per_photo"],
+                "allow_free_download": mapping["allow_free_download"],
+                "allow_progressive_discount": mapping["allow_progressive_discount"],
+                "accepts_enrollments": mapping["accepts_enrollments"],
+                "visible_in_public_list": mapping["visible_in_public_list"],
+            },
         )
 
         conn.execute(
