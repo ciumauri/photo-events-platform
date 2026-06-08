@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Calendar, Loader2, MapPin, Plus } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
@@ -12,18 +13,25 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { fetchMyEvents, eventStatusLabel, type Event } from "@/lib/api/events"
 import { EventFormDialog } from "@/components/event-form-dialog"
+import { toast } from "@/lib/utils/toast"
 
 export default function MeusEventosPage() {
+  const router = useRouter()
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
       setEvents(await fetchMyEvents())
-    } catch {
+    } catch (e) {
       setEvents([])
+      const msg = e instanceof Error ? e.message : "Erro ao carregar eventos"
+      setLoadError(msg)
+      toast.error("Não foi possível carregar seus eventos", { description: msg })
     } finally {
       setLoading(false)
     }
@@ -55,6 +63,15 @@ export default function MeusEventosPage() {
             <div className="flex justify-center py-16">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
+          ) : loadError ? (
+            <Card>
+              <CardContent className="py-12 text-center text-muted-foreground">
+                <p className="text-destructive">{loadError}</p>
+                <Button variant="outline" size="sm" className="mt-4" onClick={() => load()}>
+                  Tentar novamente
+                </Button>
+              </CardContent>
+            </Card>
           ) : events.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center text-muted-foreground">
@@ -103,9 +120,9 @@ export default function MeusEventosPage() {
         <EventFormDialog
           open={createOpen}
           onOpenChange={setCreateOpen}
-          onSuccess={() => {
+          onSuccess={(created) => {
             setCreateOpen(false)
-            load()
+            router.push(`/meus-eventos/${created.id}`)
           }}
         />
       </PageShell>

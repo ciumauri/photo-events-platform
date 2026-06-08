@@ -7,6 +7,7 @@ import { API_BASE_URL } from "./config"
 import { getAccessToken } from "./auth"
 import { coerceBooleanish } from "@/lib/utils"
 import { mapApiAlbumToAlbum, type ApiAlbum } from "./albums"
+import { parseApiError } from "./parse-api-error"
 
 export type EventStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED"
 
@@ -94,16 +95,6 @@ function authHeaders(): Record<string, string> {
   }
 }
 
-async function parseError(response: Response, fallback: string): Promise<string> {
-  try {
-    const data = await response.json()
-    if (typeof data.detail === "string") return data.detail
-  } catch {
-    // ignore
-  }
-  return fallback
-}
-
 export function mapApiEventToEvent(api: ApiEvent): Event {
   return {
     id: api.id,
@@ -136,7 +127,7 @@ export async function fetchMyEvents(): Promise<Event[]> {
     cache: "no-store",
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao carregar eventos"))
+    throw new Error(await parseApiError(response, "Falha ao carregar eventos"))
   }
   const data: ApiEvent[] = await response.json()
   return data.map(mapApiEventToEvent)
@@ -147,7 +138,7 @@ export async function fetchAvailableEventsFromApi(): Promise<Event[]> {
     cache: "no-store",
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao carregar eventos"))
+    throw new Error(await parseApiError(response, "Falha ao carregar eventos"))
   }
   const data: ApiEvent[] = await response.json()
   return data.map(mapApiEventToEvent)
@@ -158,7 +149,7 @@ export async function fetchEvent(eventId: string): Promise<Event> {
     cache: "no-store",
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Evento não encontrado"))
+    throw new Error(await parseApiError(response, "Evento não encontrado"))
   }
   const data: ApiEvent = await response.json()
   return mapApiEventToEvent(data)
@@ -171,7 +162,7 @@ export async function createEvent(payload: EventCreatePayload): Promise<Event> {
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao criar evento"))
+    throw new Error(await parseApiError(response, "Falha ao criar evento"))
   }
   const data: ApiEvent = await response.json()
   return mapApiEventToEvent(data)
@@ -184,7 +175,7 @@ export async function updateEvent(eventId: string, payload: EventUpdatePayload):
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao atualizar evento"))
+    throw new Error(await parseApiError(response, "Falha ao atualizar evento"))
   }
   const data: ApiEvent = await response.json()
   return mapApiEventToEvent(data)
@@ -213,7 +204,7 @@ export async function createEventAlbum(
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao criar álbum"))
+    throw new Error(await parseApiError(response, "Falha ao criar álbum"))
   }
 }
 
@@ -227,7 +218,7 @@ export async function createAlbumFolder(
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao criar pasta"))
+    throw new Error(await parseApiError(response, "Falha ao criar pasta"))
   }
 }
 
@@ -238,7 +229,7 @@ export async function fetchEventAlbums(eventId: string, includeFolders = false) 
     cache: "no-store",
   })
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao carregar álbuns do evento"))
+    throw new Error(await parseApiError(response, "Falha ao carregar álbuns do evento"))
   }
   const data: ApiAlbum[] = await response.json()
   return data.map((a) => mapApiAlbumToAlbum(a))

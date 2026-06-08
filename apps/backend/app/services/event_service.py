@@ -33,12 +33,13 @@ class EventService:
         slug = (slug_raw or "").strip() if slug_raw else None
         if slug:
             cat_enum, canonical_slug = resolve_slug_to_category_enum(slug)
-        else:
-            if data.category is None:
-                raise ValueError("Envie category_slug ou category.")
+        elif data.category is not None:
             if data.category == AlbumCategory.OUTRO:
                 raise ValueError("Use category_slug do catálogo.")
             cat_enum = data.category
+            canonical_slug = None
+        else:
+            cat_enum = AlbumCategory.FESTIVAL
             canonical_slug = None
 
         allow_free = bool(data.allow_free_download)
@@ -195,6 +196,8 @@ class EventService:
             )
             name = org.email.split("@")[0] if org.email else None
         count = album_count if album_count is not None else self.events.count_albums(event.id)
+        status = event.status.value if hasattr(event.status, "value") else event.status
+        category = event.category.value if hasattr(event.category, "value") else event.category
         return {
             "id": event.id,
             "organizer_id": event.organizer_id,
@@ -204,10 +207,10 @@ class EventService:
             "description": event.description,
             "start_date": event.start_date,
             "end_date": event.end_date,
-            "status": event.status,
+            "status": status,
             "location": event.location,
             "cover_image": event.cover_image,
-            "category": event.category,
+            "category": category,
             "category_slug": event.category_slug,
             "price_per_photo": event.price_per_photo,
             "allow_free_download": event.allow_free_download,
