@@ -71,6 +71,7 @@ import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
 import { PhotographerAlbumCardFooter } from "@/components/photographer-album-card-footer"
+import { cn } from "@/lib/utils"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -94,6 +95,7 @@ export default function DashboardPage() {
 
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [withdrawAlbum, setWithdrawAlbum] = useState<AlbumBalance | null>(null)
+  const [selectedWithdrawAlbumId, setSelectedWithdrawAlbumId] = useState<string | null>(null)
   const [wAmount, setWAmount] = useState("")
   const [wPix, setWPix] = useState("")
   const [wPixType, setWPixType] = useState("")
@@ -201,6 +203,16 @@ export default function DashboardPage() {
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [photographerAlbums])
 
+  const selectedAlbumBalance = useMemo(
+    () => (wallet?.albums ?? []).find((a) => a.albumId === selectedWithdrawAlbumId) ?? null,
+    [wallet?.albums, selectedWithdrawAlbumId],
+  )
+
+  const albumsWithAvailableBalance = useMemo(
+    () => (wallet?.albums ?? []).filter((a) => a.availableAmount > 0),
+    [wallet?.albums],
+  )
+
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
       style: "currency",
@@ -227,11 +239,16 @@ export default function DashboardPage() {
     setWithdrawOpen(true)
   }
 
-  /** Mesmo fluxo da aba Carteira: primeiro álbum com saldo disponível (saque é por álbum na API). */
-  const openWithdrawForFirstAvailableAlbum = () => {
-    const first = wallet?.albums?.find((a) => a.availableAmount > 0)
-    if (first) openWithdrawDialog(first)
-    else toast.error("Não há saldo disponível por álbum")
+  const openWithdrawForSelectedAlbum = () => {
+    if (!selectedAlbumBalance) {
+      toast.error("Selecione um álbum na tabela")
+      return
+    }
+    if (selectedAlbumBalance.availableAmount <= 0) {
+      toast.error("Este álbum não tem saldo disponível para saque")
+      return
+    }
+    openWithdrawDialog(selectedAlbumBalance)
   }
 
   const handleSavePayout = async (e: React.FormEvent) => {
@@ -438,14 +455,44 @@ export default function DashboardPage() {
                         className="h-2"
                       />
                     </div>
-                    <Button
-                      type="button"
-                      className="w-full"
-                      disabled={(wallet?.availableBalance ?? 0) <= 0}
-                      onClick={openWithdrawForFirstAvailableAlbum}
-                    >
-                      Solicitar Saque
-                    </Button>
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="overview-withdraw-album">Álbum para saque</Label>
+                        <Select
+                          value={selectedWithdrawAlbumId ?? "none"}
+                          onValueChange={(v) =>
+                            setSelectedWithdrawAlbumId(v === "none" ? null : String(v))
+                          }
+                        >
+                          <SelectTrigger id="overview-withdraw-album" className="bg-secondary">
+                            <SelectValue placeholder="Selecione um álbum" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Selecione um álbum</SelectItem>
+                            {albumsWithAvailableBalance.map((a) => (
+                              <SelectItem key={a.albumId} value={a.albumId}>
+                                {a.albumName} — {formatCurrency(a.availableAmount)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        disabled={
+                          !selectedAlbumBalance || selectedAlbumBalance.availableAmount <= 0
+                        }
+                        onClick={openWithdrawForSelectedAlbum}
+                      >
+                        Solicitar Saque
+                      </Button>
+                      {albumsWithAvailableBalance.length === 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Nenhum álbum com saldo disponível no momento.
+                        </p>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               </div>
@@ -703,7 +750,8 @@ export default function DashboardPage() {
                 <CardHeader>
                   <CardTitle>Saldo por álbum</CardTitle>
                   <CardDescription>
-                    Totais por álbum são líquidos para você (após comissão da plataforma).
+                    Totais por álbum são líquidos para você (após comissão da plataforma). Selecione
+                    um álbum na tabela e solicite o saque.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -715,20 +763,42 @@ export default function DashboardPage() {
                         <TableHead className="text-right">Disponível</TableHead>
                         <TableHead className="text-right">Pendente</TableHead>
                         <TableHead className="text-right">Sacado</TableHead>
-                        <TableHead className="text-right">Ação</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {(wallet?.albums ?? []).length === 0 && !statsLoading && (
                         <TableRow className="border-border">
-                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                             Nenhum álbum com vendas ainda
                           </TableCell>
                         </TableRow>
                       )}
-                      {(wallet?.albums ?? []).map((albumBalance) => (
-                        <TableRow key={albumBalance.albumId} className="border-border">
-                          <TableCell className="font-medium">{albumBalance.albumName}</TableCell>
+                      {(wallet?.albums ?? []).map((albumBalance) => {
+                        const isSelected = selectedWithdrawAlbumId === albumBalance.albumId
+                        return (
+                        <TableRow
+                          key={albumBalance.albumId}
+                          className={cn(
+                            "border-border cursor-pointer transition-colors",
+                            isSelected && "bg-brand/10 hover:bg-brand/15",
+                          )}
+                          onClick={() => setSelectedWithdrawAlbumId(albumBalance.albumId)}
+                          aria-selected={isSelected}
+                        >
+                          <TableCell className="font-medium">
+                            <span className="flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  "inline-flex h-4 w-4 shrink-0 rounded-full border-2",
+                                  isSelected
+                                    ? "border-brand bg-brand"
+                                    : "border-muted-foreground/40 bg-transparent",
+                                )}
+                                aria-hidden
+                              />
+                              {albumBalance.albumName}
+                            </span>
+                          </TableCell>
                           <TableCell className="text-right">
                             {formatCurrency(albumBalance.totalSales)}
                           </TableCell>
@@ -741,38 +811,50 @@ export default function DashboardPage() {
                           <TableCell className="text-right">
                             {formatCurrency(albumBalance.withdrawnAmount)}
                           </TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={albumBalance.availableAmount === 0}
-                              onClick={() => openWithdrawDialog(albumBalance)}
-                            >
-                              Sacar
-                            </Button>
-                          </TableCell>
                         </TableRow>
-                      ))}
+                        )
+                      })}
                     </TableBody>
                   </Table>
                 </CardContent>
               </Card>
 
               <Card className="border-border bg-card">
-                <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
+                <CardContent className="flex flex-col items-stretch justify-between gap-4 p-6 sm:flex-row sm:items-center">
                   <div>
-                    <p className="text-sm text-muted-foreground">Saldo total disponível</p>
-                    <p className="text-3xl font-bold text-brand">
-                      {formatCurrency(wallet?.availableBalance ?? 0)}
-                    </p>
+                    {selectedAlbumBalance ? (
+                      <>
+                        <p className="text-sm text-muted-foreground">Álbum selecionado</p>
+                        <p className="text-lg font-semibold">{selectedAlbumBalance.albumName}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Disponível neste álbum:{" "}
+                          <span className="font-medium text-brand">
+                            {formatCurrency(selectedAlbumBalance.availableAmount)}
+                          </span>
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm text-muted-foreground">Saldo total disponível</p>
+                        <p className="text-3xl font-bold text-brand">
+                          {formatCurrency(wallet?.availableBalance ?? 0)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Selecione um álbum na tabela acima para solicitar saque.
+                        </p>
+                      </>
+                    )}
                   </div>
                   <Button
                     size="lg"
-                    disabled={(wallet?.availableBalance ?? 0) <= 0}
-                    onClick={openWithdrawForFirstAvailableAlbum}
+                    className="shrink-0"
+                    disabled={
+                      !selectedAlbumBalance || selectedAlbumBalance.availableAmount <= 0
+                    }
+                    onClick={openWithdrawForSelectedAlbum}
                   >
                     <WalletIcon className="h-4 w-4" />
-                    Sacar (primeiro álbum com saldo)
+                    Solicitar Saque
                   </Button>
                 </CardContent>
               </Card>

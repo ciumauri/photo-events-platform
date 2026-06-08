@@ -104,6 +104,7 @@ export interface ApiAlbum {
     parent_album_id?: string | null
     subalbum_count?: number | null
     visible_in_public_list?: boolean | null
+    accepts_enrollments?: boolean | null
     created_at: string
     access_role?: "owner" | "upload" | null
 }
@@ -174,6 +175,7 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         allowsSubalbums: apiAlbum.allows_subalbums ?? false,
         subalbumCount: apiAlbum.subalbum_count ?? 0,
         visibleInPublicList: apiAlbum.visible_in_public_list ?? false,
+        acceptsEnrollments: apiAlbum.accepts_enrollments ?? false,
         accessRole: apiAlbum.access_role ?? null,
     }
 }
@@ -315,6 +317,7 @@ export interface CreateAlbumData {
     /** UUID do álbum pai (pasta interna) */
     parent_album_id?: string
     visible_in_public_list?: boolean
+    accepts_enrollments?: boolean
 }
 
 export interface UpdateAlbumData {
@@ -329,6 +332,7 @@ export interface UpdateAlbumData {
     status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
     allows_subalbums?: boolean
     visible_in_public_list?: boolean
+    accepts_enrollments?: boolean
 }
 
 /**

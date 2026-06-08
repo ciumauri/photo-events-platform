@@ -50,6 +50,7 @@ export function AlbumFormDialog({
   const [albumAllowsSubalbums, setAlbumAllowsSubalbums] = useState(false);
   /** Apenas álbum raiz: aparece na home (/) e no perfil público. Novos álbuns começam desligado. */
   const [albumVisibleInPublicList, setAlbumVisibleInPublicList] = useState(false);
+  const [albumAcceptsEnrollments, setAlbumAcceptsEnrollments] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([]);
@@ -108,6 +109,7 @@ export function AlbumFormDialog({
         setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false);
         setAlbumAllowsSubalbums(editingAlbum.allowsSubalbums ?? false);
         setAlbumVisibleInPublicList(editingAlbum.visibleInPublicList ?? false);
+        setAlbumAcceptsEnrollments(editingAlbum.acceptsEnrollments ?? false);
       } else {
         // Reset form for new album
         setAlbumName('');
@@ -120,6 +122,7 @@ export function AlbumFormDialog({
         setAlbumAllowProgressiveDiscount(false);
         setAlbumAllowsSubalbums(false);
         setAlbumVisibleInPublicList(false);
+        setAlbumAcceptsEnrollments(false);
       }
       setError(null);
     }
@@ -203,7 +206,10 @@ export function AlbumFormDialog({
 
       const isRootAlbum = !parentForSubalbum && !editingAlbum?.parentAlbumId;
       const visibilityPayload = isRootAlbum
-        ? { visible_in_public_list: albumVisibleInPublicList }
+        ? {
+            visible_in_public_list: albumVisibleInPublicList,
+            accepts_enrollments: albumAcceptsEnrollments,
+          }
         : {};
 
       let album: Album;
@@ -424,6 +430,28 @@ export function AlbumFormDialog({
                     id="album-switch-visible-public"
                     checked={albumVisibleInPublicList}
                     onCheckedChange={setAlbumVisibleInPublicList}
+                    className="shrink-0"
+                  />
+                </div>
+              ) : null}
+              {!parentForSubalbum && !editingAlbum?.parentAlbumId ? (
+                <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
+                  <div className="min-w-0 flex-1 space-y-1 pr-1">
+                    <Label
+                      htmlFor="album-switch-enrollments"
+                      className="cursor-pointer text-sm font-medium leading-snug"
+                    >
+                      Aceitar inscrições de fotógrafos
+                    </Label>
+                    <p className="text-xs leading-snug text-muted-foreground">
+                      Evento aparece em &quot;Eventos disponíveis&quot;. Fotógrafos pedem participação e você
+                      autoriza antes do envio de fotos.
+                    </p>
+                  </div>
+                  <Switch
+                    id="album-switch-enrollments"
+                    checked={albumAcceptsEnrollments}
+                    onCheckedChange={setAlbumAcceptsEnrollments}
                     className="shrink-0"
                   />
                 </div>

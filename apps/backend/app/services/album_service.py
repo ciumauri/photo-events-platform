@@ -138,6 +138,7 @@ class AlbumService:
             allow_progressive_discount=album_data.allow_progressive_discount or False,
             allows_subalbums=allows_sub,
             parent_album_id=parent_id,
+            accepts_enrollments=bool(album_data.accepts_enrollments) if parent_id is None else False,
         )
         return self.repository.create(album)
 
@@ -156,6 +157,7 @@ class AlbumService:
         if album.parent_album_id is not None:
             update_data.pop("allows_subalbums", None)
             update_data.pop("visible_in_public_list", None)
+            update_data.pop("accepts_enrollments", None)
         if "allows_subalbums" in update_data and update_data["allows_subalbums"] is False:
             if self.repository.count_direct_children(album_id) > 0:
                 raise ValueError(
@@ -281,6 +283,7 @@ class AlbumService:
             "allows_subalbums": getattr(album, "allows_subalbums", False) or False,
             "parent_album_id": getattr(album, "parent_album_id", None),
             "visible_in_public_list": getattr(album, "visible_in_public_list", False) or False,
+            "accepts_enrollments": getattr(album, "accepts_enrollments", False) or False,
             "created_at": album.created_at,
             "total_photos": self.get_effective_photo_count(album.id),
             "subalbum_count": self.repository.count_direct_children(album.id),

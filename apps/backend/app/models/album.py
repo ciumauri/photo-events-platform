@@ -72,6 +72,7 @@ class Album(Base):
     allows_subalbums = Column(Boolean, nullable=False, default=False)  # Álbum-pasta: pode ter subálbuns (ex.: por data)
     # Listagem pública (home / álbuns do fotógrafo): só aparece se True; novos álbuns começam ocultos.
     visible_in_public_list = Column(Boolean, nullable=False, default=False)
+    accepts_enrollments = Column(Boolean, nullable=False, default=False)
     parent_album_id = Column(
         PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
         ForeignKey("albums.id", ondelete="RESTRICT"),
@@ -96,3 +97,4 @@ class Album(Base):
     )
     members = relationship("AlbumMember", back_populates="album", cascade="all, delete-orphan")
     invitations = relationship("AlbumInvitation", back_populates="album", cascade="all, delete-orphan")
+    enrollments = relationship("AlbumEnrollment", back_populates="album", cascade="all, delete-orphan")

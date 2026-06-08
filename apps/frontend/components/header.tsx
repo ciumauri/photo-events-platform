@@ -37,6 +37,8 @@ import {
   CreditCard,
   ImageIcon,
   Upload,
+  Calendar,
+  ClipboardList,
 } from 'lucide-react';
 
 const navLinkClass =
@@ -211,6 +213,8 @@ export function Header() {
       items.push({ href: '/dashboard', label: 'Dashboard' });
       items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
       items.push({ href: '/albuns-para-enviar', label: 'Enviar fotos' });
+      items.push({ href: '/eventos-disponiveis', label: 'Eventos' });
+      items.push({ href: '/minhas-inscricoes', label: 'Inscrições' });
     } else {
       items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
     }
@@ -345,6 +349,18 @@ export function Header() {
                         <Link href="/meus-albuns" className="flex items-center">
                           <FolderOpen className="mr-2 h-4 w-4" />
                           Meus álbuns
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/eventos-disponiveis" className="flex items-center">
+                          <Calendar className="mr-2 h-4 w-4" />
+                          Eventos disponíveis
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/minhas-inscricoes" className="flex items-center">
+                          <ClipboardList className="mr-2 h-4 w-4" />
+                          Minhas inscrições
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
