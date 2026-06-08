@@ -14,9 +14,17 @@ R2_ACCESS_KEY_ID=...
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET_NAME=registraae-r2
 
-# Opcional: domínio público (r2.dev / custom domain) para watermark em preview
-STORAGE_PUBLIC_BASE_URL=https://pub-xxxxx.r2.dev
+# Opcional: domínio público (r2.dev / custom domain) para thumbnail/watermark em preview.
+# Deixe vazio até o DNS apontar para o R2 — se apontar para Vercel/outro host, as imagens quebram (404).
+STORAGE_PUBLIC_BASE_URL=
 ```
+
+### Domínio customizado (ex.: `cdn.registraae.com`)
+
+1. Cloudflare → **R2** → bucket → **Settings** → **Public access** → **Custom Domains** → adicionar `cdn.registraae.com`.
+2. Confirmar que o DNS do subdomínio é gerenciado pela Cloudflare (CNAME para o R2, **não** registro na Vercel).
+3. Testar no browser: `https://cdn.registraae.com/photos/.../thumbnail.jpg` deve devolver a imagem, não `DEPLOYMENT_NOT_FOUND`.
+4. Só então definir `STORAGE_PUBLIC_BASE_URL=https://cdn.registraae.com` no backend e `NEXT_PUBLIC_STORAGE_CDN_HOST=cdn.registraae.com` no frontend (Vercel).
 
 `GENERATED_IMAGES_STORAGE_PATH` / `GENERATED_VIDEOS_STORAGE_PATH` existem no settings por alinhar ao tubequant; o upload de fotos da plataforma não usa disco local para isso.
 

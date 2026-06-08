@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.models.photo import Photo, PhotoProcessingStatus
 from app.repositories.photo_repository import PhotoRepository
 from app.repositories.album_repository import AlbumRepository
+from app.services.album_permission_service import AlbumPermissionService
 from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
 from app.services.image_orientation import normalize_image_bytes_exif
@@ -35,12 +36,13 @@ class PhotoService:
         self.thumbnail_service = ThumbnailService()
         self.face_recognition_service = FaceRecognitionService() if FaceRecognitionService is not None else None
 
-    def _validate_album(self, album_id: UUID, photographer_id: UUID):
+    def _validate_album(self, album_id: UUID, user_id: UUID, *, is_admin: bool = False):
         album = self.album_repository.get_by_id(album_id)
         if not album:
             raise ValueError("Álbum não encontrado")
-        if album.photographer_id != photographer_id:
-            raise ValueError("Álbum não pertence ao fotógrafo")
+        permissions = AlbumPermissionService(self.db)
+        if not permissions.can_upload(user_id, album_id, is_admin=is_admin):
+            raise ValueError("Sem permissão para enviar fotos neste álbum")
         return album
 
     def _ensure_album_accepts_direct_photos(self, album) -> None:
@@ -203,8 +205,10 @@ class PhotoService:
         photographer_id: UUID,
         treat_with_ai: bool = False,
         ai_style: str = "enhance",
+        *,
+        is_admin: bool = False,
     ) -> Photo:
-        album = self._validate_album(album_id, photographer_id)
+        album = self._validate_album(album_id, photographer_id, is_admin=is_admin)
         self._ensure_album_accepts_direct_photos(album)
         photo_id = uuid.uuid4()
         return self._persist_photo_record(
@@ -219,6 +223,8 @@ class PhotoService:
         photographer_id: UUID,
         treat_with_ai: bool = False,
         ai_style: str = "enhance",
+        *,
+        is_admin: bool = False,
     ) -> tuple[Photo, str]:
         """
         Grava staging no S3, cria foto pending e enfileira processamento.
@@ -226,7 +232,7 @@ class PhotoService:
         """
         if not settings.celery_configured:
             raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
-        album = self._validate_album(album_id, photographer_id)
+        album = self._validate_album(album_id, photographer_id, is_admin=is_admin)
         self._ensure_album_accepts_direct_photos(album)
         photo_id = uuid.uuid4()
         staging_path = self.storage.upload_staging(photo_id, file_content, filename)

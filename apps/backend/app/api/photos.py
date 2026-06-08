@@ -135,6 +135,7 @@ async def upload_photo(
 
         service = PhotoService(db)
         storage = StorageService()
+        is_admin = current_user.role.value == "ADMIN"
 
         if settings.celery_configured:
             photo, task_id = service.enqueue_upload_photo(
@@ -144,6 +145,7 @@ async def upload_photo(
                 photographer_id=current_user.id,
                 treat_with_ai=treat_with_ai_bool,
                 ai_style=ai_style or "enhance",
+                is_admin=is_admin,
             )
             response.status_code = 202
             return PhotoUploadResponse(
@@ -163,6 +165,7 @@ async def upload_photo(
             photographer_id=current_user.id,
             treat_with_ai=treat_with_ai_bool,
             ai_style=ai_style or "enhance",
+            is_admin=is_admin,
         )
 
         watermark_url = None
@@ -181,7 +184,9 @@ async def upload_photo(
         )
 
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        msg = str(e)
+        code = 403 if "permissão" in msg.lower() else 400
+        raise HTTPException(status_code=code, detail=msg)
     except PermissionError as e:
         raise HTTPException(status_code=403, detail=str(e))
     except Exception as e:

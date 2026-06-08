@@ -11,6 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import (
     albums,
+    album_members,
     auth,
     photos,
     orders,
@@ -91,6 +92,8 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts_l
 # Rotas
 app.include_router(auth.router)
 app.include_router(albums.router)
+app.include_router(album_members.router)
+app.include_router(album_members.invitations_router)
 app.include_router(photos.router)
 app.include_router(orders.router)
 app.include_router(checkout.router)

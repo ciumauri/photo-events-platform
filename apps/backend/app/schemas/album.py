@@ -59,6 +59,8 @@ class AlbumResponse(AlbumBase):
     created_at: datetime
     total_photos: int = 0  # Fotos neste álbum + subálbuns diretos
     subalbum_count: int = 0  # Número de subálbuns diretos
+    # owner | upload | null — papel do usuário autenticado neste álbum
+    access_role: Optional[str] = None
 
     class Config:
         from_attributes = True

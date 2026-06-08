@@ -249,13 +249,21 @@ class AlbumService:
         album.visible_in_public_list = visible
         return self.repository.update(album)
 
-    def build_album_response_dict(self, album: Album, storage, photographer_slug: str | None) -> dict:
+    def build_album_response_dict(
+        self,
+        album: Album,
+        storage,
+        photographer_slug: str | None,
+        *,
+        hide_financials: bool = False,
+        access_role: str | None = None,
+    ) -> dict:
         """Campos comuns para AlbumResponse (inclui contagens e capa)."""
         badge_url = None
         ph = getattr(album, "photographer", None)
         if ph is not None and getattr(ph, "badge_image_path", None):
             badge_url = storage.get_presigned_url(ph.badge_image_path, 604800)
-        return {
+        data = {
             "id": album.id,
             "photographer_id": album.photographer_id,
             "photographer_slug": photographer_slug,
@@ -276,4 +284,10 @@ class AlbumService:
             "created_at": album.created_at,
             "total_photos": self.get_effective_photo_count(album.id),
             "subalbum_count": self.repository.count_direct_children(album.id),
+            "access_role": access_role,
         }
+        if hide_financials:
+            data["price_per_photo"] = None
+            data["allow_free_download"] = None
+            data["allow_progressive_discount"] = None
+        return data
