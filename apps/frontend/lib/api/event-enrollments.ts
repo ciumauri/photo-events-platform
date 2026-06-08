@@ -1,0 +1,108 @@
+import { API_BASE_URL } from "./config"
+import { getAccessToken } from "./auth"
+
+export type EnrollmentStatus = "PENDING" | "APPROVED" | "REJECTED"
+
+export interface EventEnrollment {
+  id: string
+  event_id: string
+  user_id: string
+  user_email: string
+  status: EnrollmentStatus
+  event_name?: string | null
+  created_at: string
+  reviewed_at?: string | null
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  }
+}
+
+async function parseError(response: Response, fallback: string): Promise<string> {
+  try {
+    const data = await response.json()
+    if (typeof data.detail === "string") return data.detail
+  } catch {
+    // ignore
+  }
+  return fallback
+}
+
+export async function fetchMyEventEnrollments(): Promise<EventEnrollment[]> {
+  const response = await fetch(`${API_BASE_URL}/api/events/my-enrollments`, {
+    headers: authHeaders(),
+    cache: "no-store",
+  })
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Falha ao carregar inscrições"))
+  }
+  return response.json()
+}
+
+export async function enrollInEvent(eventId: string): Promise<EventEnrollment> {
+  const response = await fetch(`${API_BASE_URL}/api/events/${eventId}/enroll`, {
+    method: "POST",
+    headers: authHeaders(),
+  })
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Falha ao inscrever-se"))
+  }
+  return response.json()
+}
+
+export async function fetchPendingEventEnrollments(eventId: string): Promise<EventEnrollment[]> {
+  const response = await fetch(`${API_BASE_URL}/api/events/${eventId}/enrollments`, {
+    headers: authHeaders(),
+    cache: "no-store",
+  })
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Falha ao carregar inscrições pendentes"))
+  }
+  return response.json()
+}
+
+export async function approveEventEnrollment(
+  eventId: string,
+  enrollmentId: string,
+): Promise<EventEnrollment> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/events/${eventId}/enrollments/${enrollmentId}/approve`,
+    { method: "POST", headers: authHeaders() },
+  )
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Falha ao aprovar inscrição"))
+  }
+  return response.json()
+}
+
+export async function rejectEventEnrollment(
+  eventId: string,
+  enrollmentId: string,
+): Promise<EventEnrollment> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/events/${eventId}/enrollments/${enrollmentId}/reject`,
+    { method: "POST", headers: authHeaders() },
+  )
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Falha ao recusar inscrição"))
+  }
+  return response.json()
+}
+
+export function enrollmentStatusLabel(status: EnrollmentStatus): string {
+  switch (status) {
+    case "PENDING":
+      return "Aguardando aprovação"
+    case "APPROVED":
+      return "Aprovada"
+    case "REJECTED":
+      return "Recusada"
+    default:
+      return status
+  }
+}

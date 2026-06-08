@@ -1,6 +1,8 @@
 # Tasks: Eventos disponíveis e inscrições com aprovação
 
-> **Contexto (Lipe Garcia / referência Banlek):** Fotógrafos descobrem eventos na plataforma, **se inscrevem**, o **dono autoriza**, e só então enviam fotos. Receita vai ao dono; repasse aos fotógrafos é manual (sem split % na plataforma).
+> **⚠️ Modelo temporário:** Inscrições estão no **álbum** por limitação do schema atual. O modelo correto está em [`MODELO_EVENTO_ALBUM_PASTA.md`](MODELO_EVENTO_ALBUM_PASTA.md) — **evento ≠ álbum**. Refatoração planejada na Fase 1.
+
+> **Contexto (Lipe Garcia / Banlek):** Fotógrafos descobrem **eventos**, inscrevem-se, organizador autoriza, depois enviam fotos em **pastas** dentro de **álbuns** do evento.
 
 ## Decisões alinhadas
 

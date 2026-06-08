@@ -23,6 +23,7 @@ class AlbumBase(BaseModel):
     parent_album_id: Optional[UUID] = None
     visible_in_public_list: bool = False
     accepts_enrollments: bool = False
+    event_id: Optional[UUID] = None
 
 
 class AlbumCreate(AlbumBase):
@@ -43,6 +44,7 @@ class AlbumUpdate(BaseModel):
     allows_subalbums: Optional[bool] = None
     visible_in_public_list: Optional[bool] = None
     accepts_enrollments: Optional[bool] = None
+    event_id: Optional[UUID] = None
 
 
 class AlbumCategoryOptionSchema(BaseModel):

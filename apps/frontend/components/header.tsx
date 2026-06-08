@@ -212,9 +212,9 @@ export function Header() {
     if (isPhotographer) {
       items.push({ href: '/dashboard', label: 'Dashboard' });
       items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
+      items.push({ href: '/meus-eventos', label: 'Meus eventos' });
       items.push({ href: '/albuns-para-enviar', label: 'Enviar fotos' });
       items.push({ href: '/eventos-disponiveis', label: 'Eventos' });
-      items.push({ href: '/minhas-inscricoes', label: 'Inscrições' });
     } else {
       items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
     }

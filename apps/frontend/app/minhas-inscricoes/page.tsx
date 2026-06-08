@@ -12,11 +12,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   enrollmentStatusLabel,
-  fetchMyEnrollments,
-  type AlbumEnrollment,
-} from "@/lib/api/album-enrollments"
+  fetchMyEventEnrollments,
+  type EventEnrollment,
+} from "@/lib/api/event-enrollments"
 
-function statusVariant(status: AlbumEnrollment["status"]) {
+function statusVariant(status: EventEnrollment["status"]) {
   switch (status) {
     case "APPROVED":
       return "default" as const
@@ -28,13 +28,13 @@ function statusVariant(status: AlbumEnrollment["status"]) {
 }
 
 export default function MinhasInscricoesPage() {
-  const [rows, setRows] = useState<AlbumEnrollment[]>([])
+  const [rows, setRows] = useState<EventEnrollment[]>([])
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      setRows(await fetchMyEnrollments())
+      setRows(await fetchMyEventEnrollments())
     } catch {
       setRows([])
     } finally {
@@ -76,7 +76,7 @@ export default function MinhasInscricoesPage() {
               {rows.map((row) => (
                 <li key={row.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-medium">{row.album_name ?? "Evento"}</p>
+                    <p className="font-medium">{row.event_name ?? "Evento"}</p>
                     <p className="text-xs text-muted-foreground">
                       Solicitado em {new Date(row.created_at).toLocaleDateString("pt-BR")}
                     </p>
@@ -87,7 +87,7 @@ export default function MinhasInscricoesPage() {
                     </Badge>
                     {row.status === "APPROVED" ? (
                       <Button size="sm" variant="outline" asChild>
-                        <Link href={`/album/${row.album_id}`}>Enviar fotos</Link>
+                        <Link href="/albuns-para-enviar">Enviar fotos</Link>
                       </Button>
                     ) : null}
                   </div>

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.user import UserRole
 from app.repositories.album_member_repository import AlbumMemberRepository
 from app.repositories.album_repository import AlbumRepository
+from app.services.event_permission_service import EventPermissionService, EventAccessRole
 
 
 class AlbumAccessRole:
@@ -17,6 +18,7 @@ class AlbumPermissionService:
         self.db = db
         self.albums = AlbumRepository(db)
         self.members = AlbumMemberRepository(db)
+        self.event_permissions = EventPermissionService(db)
 
     def is_owner(self, user_id: UUID, album_id: UUID) -> bool:
         album = self.albums.get_by_id(album_id)
@@ -31,6 +33,12 @@ class AlbumPermissionService:
             return False
         return self.members.is_member(album.parent_album_id, user_id)
 
+    def _is_event_upload_member(self, user_id: UUID, album_id: UUID, *, is_admin: bool = False) -> bool:
+        event_id = self.event_permissions.resolve_event_id_for_album(album_id)
+        if not event_id:
+            return False
+        return self.event_permissions.can_upload_in_event(user_id, event_id, is_admin=is_admin)
+
     def can_upload(self, user_id: UUID, album_id: UUID, *, is_admin: bool = False) -> bool:
         if is_admin:
             return True
@@ -39,6 +47,8 @@ class AlbumPermissionService:
         if self.is_direct_member(user_id, album_id):
             return True
         if self.is_parent_member(user_id, album_id):
+            return True
+        if self._is_event_upload_member(user_id, album_id, is_admin=is_admin):
             return True
         return False
 
@@ -55,6 +65,11 @@ class AlbumPermissionService:
         if user_role == UserRole.ADMIN or self.is_owner(user_id, album_id):
             return AlbumAccessRole.OWNER
         if self.is_direct_member(user_id, album_id) or self.is_parent_member(user_id, album_id):
+            return AlbumAccessRole.UPLOAD
+        event_role = self.event_permissions.get_access_role_for_album(
+            user_id, album_id, user_role=user_role
+        )
+        if event_role == EventAccessRole.UPLOAD:
             return AlbumAccessRole.UPLOAD
         return None
 

@@ -1,0 +1,111 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.api.dependencies import get_current_user, require_role
+from app.models.user import User
+from app.services.event_enrollment_service import EventEnrollmentService
+from app.services.event_service import EventService
+from app.schemas.event_enrollment import EventEnrollmentResponse
+from app.schemas.event import EventResponse
+
+router = APIRouter(prefix="/api/events", tags=["event-enrollments"])
+
+
+def _enrollment_response(enrollment, *, event_name: str | None = None) -> EventEnrollmentResponse:
+    status = enrollment.status
+    if hasattr(status, "value"):
+        status = status.value
+    user = getattr(enrollment, "user", None)
+    event = getattr(enrollment, "event", None)
+    return EventEnrollmentResponse(
+        id=enrollment.id,
+        event_id=enrollment.event_id,
+        user_id=enrollment.user_id,
+        user_email=user.email if user else "",
+        status=str(status),
+        event_name=event_name or (event.name if event else None),
+        created_at=enrollment.created_at,
+        reviewed_at=enrollment.reviewed_at,
+    )
+
+
+@router.get("/my-enrollments", response_model=list[EventEnrollmentResponse])
+def list_my_enrollments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    service = EventEnrollmentService(db)
+    rows = service.list_my_enrollments(current_user.id)
+    return [_enrollment_response(r) for r in rows]
+
+
+@router.post("/{event_id}/enroll", response_model=EventEnrollmentResponse, status_code=201)
+def enroll_in_event(
+    event_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    service = EventEnrollmentService(db)
+    try:
+        row = service.enroll(event_id, current_user)
+        row = service.enrollments.get_by_id(row.id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return _enrollment_response(row)
+
+
+@router.get("/{event_id}/enrollments", response_model=list[EventEnrollmentResponse])
+def list_pending_enrollments(
+    event_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    service = EventEnrollmentService(db)
+    try:
+        rows = service.list_pending_for_event(event_id, current_user)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    return [_enrollment_response(r) for r in rows]
+
+
+@router.post("/{event_id}/enrollments/{enrollment_id}/approve", response_model=EventEnrollmentResponse)
+def approve_enrollment(
+    event_id: UUID,
+    enrollment_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    service = EventEnrollmentService(db)
+    try:
+        row = service.approve(event_id, enrollment_id, current_user)
+        row = service.enrollments.get_by_id(row.id)
+    except ValueError as e:
+        msg = str(e)
+        code = 404 if "não encontrada" in msg.lower() else 400
+        if "não pertence" in msg.lower():
+            code = 403
+        raise HTTPException(status_code=code, detail=msg)
+    return _enrollment_response(row)
+
+
+@router.post("/{event_id}/enrollments/{enrollment_id}/reject", response_model=EventEnrollmentResponse)
+def reject_enrollment(
+    event_id: UUID,
+    enrollment_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    service = EventEnrollmentService(db)
+    try:
+        row = service.reject(event_id, enrollment_id, current_user)
+        row = service.enrollments.get_by_id(row.id)
+    except ValueError as e:
+        msg = str(e)
+        code = 404 if "não encontrada" in msg.lower() else 400
+        if "não pertence" in msg.lower():
+            code = 403
+        raise HTTPException(status_code=code, detail=msg)
+    return _enrollment_response(row)
