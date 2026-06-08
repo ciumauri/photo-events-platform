@@ -22,6 +22,7 @@ import {
   LogOut,
   Sun,
   Moon,
+  PartyPopper,
 } from "lucide-react"
 
 function MobileNavLink({
@@ -103,9 +104,10 @@ type MobileNavMenuProps = {
 
 export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
   const { user, logout } = useAuth()
+  const userRole = user?.role?.toUpperCase()
   const isLoggedIn = !!user
-  const isAdmin = user?.role === "ADMIN"
-  const showPhotographerStyleProfile = user?.role === "PHOTOGRAPHER" || isAdmin
+  const isAdmin = userRole === 'ADMIN'
+  const showPhotographerStyleProfile = userRole === 'PHOTOGRAPHER' || isAdmin
 
   const close = () => onOpenChange(false)
 
@@ -132,8 +134,15 @@ export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
           {showPhotographerStyleProfile && (
             <>
               <MobileNavLink
+                href="/meus-eventos"
+                label="Meus eventos"
+                className="font-semibold text-foreground hover:text-brand"
+                icon={<PartyPopper className="h-4 w-4 shrink-0 text-brand" aria-hidden />}
+                onClick={close}
+              />
+              <MobileNavLink
                 href="/meus-albuns"
-                label="Meus álbuns"
+                label="Meus álbuns avulsos"
                 icon={<FolderOpen className="h-4 w-4 shrink-0" />}
                 onClick={close}
               />

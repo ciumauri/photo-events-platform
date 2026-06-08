@@ -151,9 +151,10 @@ export function Header() {
   const { user, logout, isLoading } = useAuth();
   const { cart, cartOpen, setCartOpen, cartCount, removeFromCart, cartTotal } = useCart();
 
+  const userRole = user?.role?.toUpperCase()
   const isLoggedIn = !!user;
-  const isPhotographer = user?.role === 'PHOTOGRAPHER';
-  const isAdmin = user?.role === 'ADMIN';
+  const isPhotographer = userRole === 'PHOTOGRAPHER';
+  const isAdmin = userRole === 'ADMIN';
   /** Menu de perfil com tema e álbuns (fotógrafo e admin). */
   const showPhotographerStyleProfile = isPhotographer || isAdmin;
   const hasAiAccess = user?.plan != null && user.plan !== 'FREE';
@@ -349,6 +350,12 @@ export function Header() {
                         <Link href="/meus-albuns" className="flex items-center">
                           <FolderOpen className="mr-2 h-4 w-4" />
                           Meus álbuns
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/meus-eventos" className="flex items-center">
+                          <Calendar className="mr-2 h-4 w-4" />
+                          Meus eventos
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>

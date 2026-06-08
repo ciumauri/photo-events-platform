@@ -14,6 +14,7 @@ import { AlbumCoverMedia } from "@/components/album-cover-media"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
 import { fetchAvailableEventsFromApi, type Event } from "@/lib/api/events"
+import { EventEnrollmentDetailSheet } from "@/components/event-enrollment-detail-sheet"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 
@@ -23,6 +24,8 @@ export default function EventosDisponiveisPage() {
   const [enrollmentEventIds, setEnrollmentEventIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -58,6 +61,7 @@ export default function EventosDisponiveisPage() {
         description: "Aguarde a aprovação do organizador do evento.",
       })
       await load()
+      setDetailOpen(false)
     } catch (e) {
       toast.error("Não foi possível inscrever-se", {
         description: e instanceof Error ? e.message : "Tente novamente.",
@@ -65,6 +69,11 @@ export default function EventosDisponiveisPage() {
     } finally {
       setSubmittingId(null)
     }
+  }
+
+  const openDetail = (event: Event) => {
+    setSelectedEvent(event)
+    setDetailOpen(true)
   }
 
   return (
@@ -100,7 +109,11 @@ export default function EventosDisponiveisPage() {
               {events.map((event) => {
                 const enrolled = enrollmentEventIds.has(event.id)
                 return (
-                  <Card key={event.id} className="overflow-hidden">
+                  <Card
+                    key={event.id}
+                    className="cursor-pointer overflow-hidden transition-shadow hover:shadow-md"
+                    onClick={() => openDetail(event)}
+                  >
                     <div className="relative aspect-video overflow-hidden bg-secondary">
                       <AlbumCoverMedia
                         src={event.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
@@ -134,13 +147,12 @@ export default function EventosDisponiveisPage() {
                           className="w-full"
                           size="sm"
                           disabled={submittingId === event.id}
-                          onClick={() => handleEnroll(event.id)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openDetail(event)
+                          }}
                         >
-                          {submittingId === event.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            "Inscrever-se"
-                          )}
+                          Ver detalhes e inscrever-se
                         </Button>
                       )}
                     </CardContent>
@@ -150,6 +162,15 @@ export default function EventosDisponiveisPage() {
             </div>
           )}
         </main>
+
+        <EventEnrollmentDetailSheet
+          event={selectedEvent}
+          open={detailOpen}
+          onOpenChange={setDetailOpen}
+          enrolled={selectedEvent ? enrollmentEventIds.has(selectedEvent.id) : false}
+          enrolling={selectedEvent != null && submittingId === selectedEvent.id}
+          onEnroll={() => selectedEvent && handleEnroll(selectedEvent.id)}
+        />
       </PageShell>
     </ProtectedRoute>
   )

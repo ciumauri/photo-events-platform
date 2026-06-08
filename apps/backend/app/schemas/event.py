@@ -24,8 +24,17 @@ class EventBase(BaseModel):
     visible_in_public_list: bool = False
 
 
-class EventCreate(EventBase):
-    pass
+class EventCreate(BaseModel):
+    """Só metadados do evento — preço/categoria ficam no álbum."""
+
+    name: str
+    description: Optional[str] = None
+    start_date: datetime
+    end_date: Optional[datetime] = None
+    status: AlbumStatus = AlbumStatus.DRAFT
+    location: Optional[str] = None
+    accepts_enrollments: bool = False
+    visible_in_public_list: bool = False
 
 
 class EventUpdate(BaseModel):
@@ -35,23 +44,24 @@ class EventUpdate(BaseModel):
     end_date: Optional[datetime] = None
     status: Optional[AlbumStatus] = None
     location: Optional[str] = None
-    cover_image: Optional[str] = None
-    category: Optional[AlbumCategory] = None
-    category_slug: Optional[str] = None
-    price_per_photo: Optional[Decimal] = None
-    allow_free_download: Optional[bool] = None
-    allow_progressive_discount: Optional[bool] = None
     accepts_enrollments: Optional[bool] = None
     visible_in_public_list: Optional[bool] = None
 
 
 class EventAlbumCreate(BaseModel):
-    """Álbum dentro do evento (ex.: São Gonçalo)."""
+    """Álbum dentro do evento (ex.: São Gonçalo) — com preço e categoria."""
 
     name: str
     date: datetime
     location: Optional[str] = None
+    category: Optional[AlbumCategory] = None
+    category_slug: Optional[str] = None
+    price_per_photo: Optional[Decimal] = None
+    allow_free_download: bool = False
+    allow_progressive_discount: bool = False
     allows_subalbums: bool = True
+    visible_in_public_list: bool = False
+    status: AlbumStatus = AlbumStatus.DRAFT
 
 
 class EventFolderCreate(BaseModel):

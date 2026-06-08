@@ -74,11 +74,16 @@ export default function MeusEventosPage() {
             </Card>
           ) : events.length === 0 ? (
             <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                <p>Nenhum evento criado ainda.</p>
-                <p className="mt-2 text-sm">
-                  Crie um evento (ex.: São João 2026), depois adicione álbuns por cidade e pastas por dia.
+              <CardContent className="flex flex-col items-center py-12 text-center text-muted-foreground">
+                <Calendar className="mb-3 h-12 w-12 opacity-50" />
+                <p className="font-medium text-foreground">Nenhum evento criado ainda</p>
+                <p className="mt-2 max-w-sm text-sm">
+                  Evento agrupa vários álbuns e pastas. Ex.: São João 2026 → São Gonçalo → dia 1.
                 </p>
+                <Button className="mt-6" size="sm" onClick={() => setCreateOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Criar primeiro evento
+                </Button>
               </CardContent>
             </Card>
           ) : (

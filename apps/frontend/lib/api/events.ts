@@ -64,10 +64,6 @@ export interface EventCreatePayload {
   end_date?: string
   status?: EventStatus
   location?: string
-  category_slug?: string
-  price_per_photo?: number
-  allow_free_download?: boolean
-  allow_progressive_discount?: boolean
   accepts_enrollments?: boolean
   visible_in_public_list?: boolean
 }
@@ -78,7 +74,13 @@ export interface EventAlbumCreatePayload {
   name: string
   date: string
   location?: string
+  category_slug?: string
+  price_per_photo?: number
+  allow_free_download?: boolean
+  allow_progressive_discount?: boolean
   allows_subalbums?: boolean
+  visible_in_public_list?: boolean
+  status?: EventStatus
 }
 
 export interface EventFolderCreatePayload {

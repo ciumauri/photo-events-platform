@@ -15,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { createEvent, type Event, type EventCreatePayload } from "@/lib/api/events"
-import { fetchAlbumCategoryOptions, type AlbumCategoryOption } from "@/lib/album-categories"
 import { toast } from "@/lib/utils/toast"
 
 interface EventFormDialogProps {
@@ -27,52 +26,20 @@ interface EventFormDialogProps {
 export function EventFormDialog({ open, onOpenChange, onSuccess }: EventFormDialogProps) {
   const [name, setName] = useState("")
   const [startDate, setStartDate] = useState("")
+  const [endDate, setEndDate] = useState("")
   const [location, setLocation] = useState("")
-  const [category, setCategory] = useState("")
-  const [price, setPrice] = useState("")
-  const [allowFree, setAllowFree] = useState(false)
+  const [description, setDescription] = useState("")
   const [acceptsEnrollments, setAcceptsEnrollments] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [categoryOptions, setCategoryOptions] = useState<AlbumCategoryOption[]>([])
-  const [categoriesLoading, setCategoriesLoading] = useState(false)
-
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    setCategoriesLoading(true)
-    setError(null)
-    fetchAlbumCategoryOptions()
-      .then((opts) => {
-        if (!cancelled) setCategoryOptions(opts)
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Não foi possível carregar as categorias. Tente fechar e abrir de novo.")
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setCategoriesLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    if (!categoryOptions.length) return
-    setCategory((prev) => (prev.trim() ? prev : categoryOptions[0].value))
-  }, [open, categoryOptions])
 
   useEffect(() => {
     if (!open) {
       setName("")
       setStartDate("")
+      setEndDate("")
       setLocation("")
-      setCategory("")
-      setPrice("")
-      setAllowFree(false)
+      setDescription("")
       setAcceptsEnrollments(false)
       setError(null)
     }
@@ -87,39 +54,22 @@ export function EventFormDialog({ open, onOpenChange, onSuccess }: EventFormDial
       return
     }
 
-    if (!category.trim() || categoryOptions.length === 0) {
-      setError("Selecione uma categoria. Aguarde o carregamento ou recarregue o formulário.")
-      return
-    }
-
-    let pricePerPhoto: number | undefined
-    if (allowFree) {
-      pricePerPhoto = 0
-    } else {
-      const raw = price.trim().replace(",", ".")
-      const parsed = raw ? parseFloat(raw) : NaN
-      if (!Number.isFinite(parsed) || parsed < 1) {
-        setError("Informe o preço por foto (mínimo R$ 1,00) ou ative download gratuito.")
-        return
-      }
-      pricePerPhoto = parsed
-    }
-
     setSubmitting(true)
     try {
       const payload: EventCreatePayload = {
         name: name.trim(),
         start_date: new Date(`${startDate}T12:00:00`).toISOString(),
+        end_date: endDate
+          ? new Date(`${endDate}T12:00:00`).toISOString()
+          : undefined,
         location: location.trim() || undefined,
-        category_slug: category,
-        price_per_photo: pricePerPhoto,
-        allow_free_download: allowFree,
+        description: description.trim() || undefined,
         accepts_enrollments: acceptsEnrollments,
         status: "DRAFT",
       }
       const created = await createEvent(payload)
       toast.success("Evento criado", {
-        description: `${created.name} — adicione álbuns e pastas em seguida.`,
+        description: `${created.name} — agora adicione álbuns com preço e categoria.`,
       })
       onOpenChange(false)
       onSuccess?.(created)
@@ -138,7 +88,8 @@ export function EventFormDialog({ open, onOpenChange, onSuccess }: EventFormDial
         <DialogHeader>
           <DialogTitle>Novo evento</DialogTitle>
           <DialogDescription>
-            Ex.: São João 2026. Depois adicione álbuns (São Gonçalo, Niterói…) e pastas (dia 1, dia 2…).
+            Só dados do evento (ex.: São João 2026). Preço, categoria e vitrine ficam em cada álbum
+            (ex.: São Gonçalo).
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -155,15 +106,26 @@ export function EventFormDialog({ open, onOpenChange, onSuccess }: EventFormDial
               required
             />
           </div>
-          <div>
-            <Label htmlFor="event-start">Data de início *</Label>
-            <Input
-              id="event-start"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              required
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="event-start">Data de início *</Label>
+              <Input
+                id="event-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="event-end">Data de fim (opcional)</Label>
+              <Input
+                id="event-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
           </div>
           <div>
             <Label htmlFor="event-location">Local (opcional)</Label>
@@ -171,57 +133,27 @@ export function EventFormDialog({ open, onOpenChange, onSuccess }: EventFormDial
               id="event-location"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Ex.: São Gonçalo, RJ"
+              placeholder="Ex.: Região metropolitana do Rio"
             />
           </div>
           <div>
-            <Label htmlFor="event-category">Categoria *</Label>
-            <select
-              id="event-category"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              disabled={categoriesLoading || categoryOptions.length === 0}
-              required
-            >
-              {categoriesLoading && categoryOptions.length === 0 ? (
-                <option value="">Carregando categorias…</option>
-              ) : (
-                categoryOptions.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))
-              )}
-            </select>
+            <Label htmlFor="event-description">Descrição (opcional)</Label>
+            <Input
+              id="event-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Informações gerais sobre o evento"
+            />
           </div>
           <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-            <Label htmlFor="event-free" className="cursor-pointer text-sm">
-              Download gratuito
-            </Label>
-            <Switch id="event-free" checked={allowFree} onCheckedChange={setAllowFree} />
-          </div>
-          {!allowFree ? (
             <div>
-              <Label htmlFor="event-price">Preço por foto (R$) *</Label>
-              <Input
-                id="event-price"
-                type="number"
-                step="0.01"
-                min={1}
-                inputMode="decimal"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="10.00"
-                required
-              />
-              <p className="mt-1 text-xs text-muted-foreground">Mínimo R$ 1,00 por foto.</p>
+              <Label htmlFor="event-enroll" className="cursor-pointer text-sm">
+                Aceitar inscrições de fotógrafos
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Fotógrafos pedem para participar; você aprova antes do envio de fotos.
+              </p>
             </div>
-          ) : null}
-          <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-            <Label htmlFor="event-enroll" className="cursor-pointer text-sm">
-              Aceitar inscrições de fotógrafos
-            </Label>
             <Switch
               id="event-enroll"
               checked={acceptsEnrollments}
@@ -232,10 +164,7 @@ export function EventFormDialog({ open, onOpenChange, onSuccess }: EventFormDial
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button
-              type="submit"
-              disabled={submitting || categoriesLoading || categoryOptions.length === 0}
-            >
+            <Button type="submit" disabled={submitting}>
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Criar evento"}
             </Button>
           </DialogFooter>
