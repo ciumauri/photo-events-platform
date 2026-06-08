@@ -219,7 +219,6 @@ export function Header() {
     } else {
       items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
     }
-    items.push({ href: '/suporte', label: 'Suporte' });
     if (isAdmin) {
       items.push({ href: '/admin', label: 'Admin' });
     }
