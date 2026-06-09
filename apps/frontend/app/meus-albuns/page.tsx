@@ -80,7 +80,11 @@ export default function MeusAlbunsPage() {
     }
   };
 
-  const handleAlbumSuccess = (album: Album) => {
+  const handleAlbumSuccess = (album?: Album) => {
+    if (!album) {
+      loadAlbums();
+      return;
+    }
     if (editingAlbum) {
       setAlbums((prev) => prev.map((a) => (a.id === album.id ? album : a)));
       setEditingAlbum(null);

@@ -183,6 +183,16 @@ export async function updateEvent(eventId: string, payload: EventUpdatePayload):
   return mapApiEventToEvent(data)
 }
 
+export async function deleteEvent(eventId: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/events/${eventId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  })
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, "Falha ao excluir evento"))
+  }
+}
+
 export function eventStatusLabel(status: EventStatus): string {
   switch (status) {
     case "DRAFT":

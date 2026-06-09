@@ -364,7 +364,7 @@ export function Header() {
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/minhas-inscricoes" className="flex items-center">
+                        <Link href="/meus-eventos?tab=inscritos" className="flex items-center">
                           <ClipboardList className="mr-2 h-4 w-4" />
                           Minhas inscrições
                         </Link>
