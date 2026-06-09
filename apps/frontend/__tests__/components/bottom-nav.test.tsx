@@ -139,7 +139,6 @@ describe('BottomNav — menu Opções', () => {
     expect(screen.getByRole('heading', { name: 'Menu' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Melhorar com IA/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Planos/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Suporte/i })).toBeInTheDocument();
   });
 
   it('menu mostra links de fotógrafo quando logado como fotógrafo', () => {

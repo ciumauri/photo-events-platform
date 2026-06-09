@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils"
 import {
   Sparkles,
   CreditCard,
-  Mail,
   Shield,
   LayoutDashboard,
   FolderOpen,
@@ -154,12 +153,6 @@ export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
               />
             </>
           )}
-          <MobileNavLink
-            href="/suporte"
-            label="Suporte"
-            icon={<Mail className="h-4 w-4 shrink-0" />}
-            onClick={close}
-          />
           {isAdmin && (
             <MobileNavLink
               href="/admin"

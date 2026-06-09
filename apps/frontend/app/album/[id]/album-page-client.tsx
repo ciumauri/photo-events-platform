@@ -97,6 +97,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [subalbums, setSubalbums] = useState<Album[]>([])
   const [parentForSubalbumDialog, setParentForSubalbumDialog] = useState<{ id: string; name: string } | null>(null)
   const [editingSubalbum, setEditingSubalbum] = useState<Album | null>(null)
+  const [editingRootAlbumOpen, setEditingRootAlbumOpen] = useState(false)
   const [membersDialogOpen, setMembersDialogOpen] = useState(false)
 
   const isOwner =
@@ -836,6 +837,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
         {isOwner && album.allowsSubalbums && !album.parentAlbumId && (
           <div className="mb-4 flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditingRootAlbumOpen(true)}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Editar álbum
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => setParentForSubalbumDialog({ id: album.id, name: album.name })}>
               <FolderPlus className="mr-2 h-4 w-4" />
               Nova pasta (data / sessão)
@@ -1402,6 +1407,16 @@ export default function AlbumPageClient({ id }: { id: string }) {
         parentForSubalbum={parentForSubalbumDialog}
         onSuccess={async () => {
           setParentForSubalbumDialog(null)
+          await loadAlbumData()
+        }}
+      />
+
+      <AlbumFormDialog
+        open={editingRootAlbumOpen}
+        onOpenChange={setEditingRootAlbumOpen}
+        editingAlbum={album}
+        onSuccess={async () => {
+          setEditingRootAlbumOpen(false)
           await loadAlbumData()
         }}
       />

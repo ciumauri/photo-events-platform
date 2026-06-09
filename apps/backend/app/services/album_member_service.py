@@ -8,6 +8,8 @@ from app.models.user import User, UserRole
 from app.repositories.album_member_repository import AlbumMemberRepository
 from app.repositories.album_invitation_repository import AlbumInvitationRepository
 from app.repositories.album_repository import AlbumRepository
+from app.repositories.event_member_repository import EventMemberRepository
+from app.repositories.event_repository import EventRepository
 from app.services.album_permission_service import AlbumPermissionService
 
 DEFAULT_INVITE_EXPIRY_DAYS = 14
@@ -58,19 +60,31 @@ class AlbumMemberService:
             raise ValueError("Membro não encontrado neste álbum.")
         return True
 
+    def _add_collaborating_album_tree(self, albums: dict, album, user_id: UUID) -> None:
+        if not album or album.photographer_id == user_id:
+            return
+        albums[album.id] = album
+        if getattr(album, "allows_subalbums", False):
+            for child in self.albums.get_children(album.id, published_only=False):
+                if child.photographer_id != user_id:
+                    albums[child.id] = child
+
     def list_collaborating_albums(self, user_id: UUID):
-        direct_ids = set(self.members.list_album_ids_for_user(user_id))
         albums: dict = {}
 
-        for album_id in direct_ids:
+        for album_id in self.members.list_album_ids_for_user(user_id):
             album = self.albums.get_by_id(album_id)
-            if not album or album.photographer_id == user_id:
+            if album:
+                self._add_collaborating_album_tree(albums, album, user_id)
+
+        event_repo = EventRepository(self.db)
+        event_members = EventMemberRepository(self.db)
+        for event_id in event_members.list_event_ids_for_user(user_id):
+            event = event_repo.get_by_id(event_id)
+            if not event or event.organizer_id == user_id:
                 continue
-            albums[album.id] = album
-            if getattr(album, "allows_subalbums", False):
-                for child in self.albums.get_children(album.id, published_only=False):
-                    if child.photographer_id != user_id:
-                        albums[child.id] = child
+            for album in event_repo.list_albums(event_id):
+                self._add_collaborating_album_tree(albums, album, user_id)
 
         return sorted(albums.values(), key=lambda a: a.date, reverse=True)
 

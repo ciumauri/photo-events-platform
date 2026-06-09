@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { Calendar, FolderPlus, Loader2, Plus, UserCheck, Globe } from "lucide-react"
+import { Calendar, FolderPlus, Loader2, Pencil, Plus, UserCheck, Globe } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
@@ -16,7 +16,6 @@ import { Label } from "@/components/ui/label"
 import {
   fetchEvent,
   fetchEventAlbums,
-  createAlbumFolder,
   updateEvent,
   eventStatusLabel,
   type Event,
@@ -24,16 +23,8 @@ import {
 import { fetchPendingEventEnrollments } from "@/lib/api/event-enrollments"
 import type { Album } from "@/lib/types"
 import { toast } from "@/lib/utils/toast"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
-import { EventAlbumFormDialog } from "@/components/event-album-form-dialog"
+import { AlbumFormDialog } from "@/components/album-form-dialog"
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
@@ -43,11 +34,9 @@ export default function MeuEventoDetailPage() {
   const [pendingCount, setPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [albumDialogOpen, setAlbumDialogOpen] = useState(false)
+  const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
+  const [folderParent, setFolderParent] = useState<{ id: string; name: string } | null>(null)
   const [enrollmentsOpen, setEnrollmentsOpen] = useState(false)
-  const [folderDialog, setFolderDialog] = useState<{ albumId: string; albumName: string } | null>(null)
-  const [folderName, setFolderName] = useState("")
-  const [folderDate, setFolderDate] = useState("")
-  const [submitting, setSubmitting] = useState(false)
   const [publishing, setPublishing] = useState(false)
 
   const load = useCallback(async () => {
@@ -71,26 +60,6 @@ export default function MeuEventoDetailPage() {
   useEffect(() => {
     load()
   }, [load])
-
-  const handleCreateFolder = async () => {
-    if (!folderDialog || !folderName.trim() || !folderDate) return
-    setSubmitting(true)
-    try {
-      await createAlbumFolder(folderDialog.albumId, {
-        name: folderName.trim(),
-        date: new Date(`${folderDate}T12:00:00`).toISOString(),
-      })
-      toast.success("Pasta criada")
-      setFolderDialog(null)
-      setFolderName("")
-      setFolderDate("")
-      await load()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao criar pasta")
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   const handlePublish = async () => {
     setPublishing(true)
@@ -250,8 +219,16 @@ export default function MeuEventoDetailPage() {
                             <Button
                               variant="outline"
                               size="sm"
+                              onClick={() => setEditingAlbum(album)}
+                            >
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Editar
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
                               onClick={() =>
-                                setFolderDialog({ albumId: album.id, albumName: album.name })
+                                setFolderParent({ id: album.id, name: album.name })
                               }
                             >
                               <FolderPlus className="mr-2 h-4 w-4" />
@@ -300,45 +277,32 @@ export default function MeuEventoDetailPage() {
           onChanged={load}
         />
 
-        <EventAlbumFormDialog
-          eventId={eventId}
-          eventName={event?.name ?? "Evento"}
+        <AlbumFormDialog
           open={albumDialogOpen}
           onOpenChange={setAlbumDialogOpen}
+          eventContext={event ? { eventId, eventName: event.name } : null}
           onSuccess={load}
         />
 
-        <Dialog open={!!folderDialog} onOpenChange={(o) => !o && setFolderDialog(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Nova pasta em {folderDialog?.albumName}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div>
-                <Label htmlFor="folder-name">Nome (ex.: dia 1)</Label>
-                <Input
-                  id="folder-name"
-                  value={folderName}
-                  onChange={(e) => setFolderName(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label htmlFor="folder-date">Data</Label>
-                <Input
-                  id="folder-date"
-                  type="date"
-                  value={folderDate}
-                  onChange={(e) => setFolderDate(e.target.value)}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button onClick={handleCreateFolder} disabled={submitting}>
-                Criar pasta
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <AlbumFormDialog
+          open={!!editingAlbum}
+          onOpenChange={(open) => !open && setEditingAlbum(null)}
+          editingAlbum={editingAlbum}
+          onSuccess={() => {
+            setEditingAlbum(null)
+            void load()
+          }}
+        />
+
+        <AlbumFormDialog
+          open={!!folderParent}
+          onOpenChange={(open) => !open && setFolderParent(null)}
+          parentForSubalbum={folderParent}
+          onSuccess={() => {
+            setFolderParent(null)
+            void load()
+          }}
+        />
       </PageShell>
     </ProtectedRoute>
   )

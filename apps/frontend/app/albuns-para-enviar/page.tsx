@@ -38,7 +38,7 @@ export default function AlbunsParaEnviarPage() {
       <PageShell>
         <PageHero
           title="Álbuns para enviar"
-          description="Eventos em que você foi convidado — envie fotos sem acesso a preços ou financeiro."
+          description="Eventos em que você foi aprovado ou convidado — envie fotos nas pastas do álbum."
         />
 
         <main className={PAGE_MAIN_CLASS}>
@@ -52,7 +52,7 @@ export default function AlbunsParaEnviarPage() {
               <Upload className="mx-auto mb-3 h-10 w-10 opacity-50" />
               <p>Nenhum álbum disponível para envio.</p>
               <p className="mt-1 text-sm">
-                Peça ao organizador para associar seu e-mail ou enviar um link de convite.
+                Inscreva-se em eventos disponíveis ou peça um convite por e-mail ao organizador.
               </p>
             </CardContent>
           </Card>

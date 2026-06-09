@@ -105,6 +105,7 @@ export interface ApiAlbum {
     subalbum_count?: number | null
     visible_in_public_list?: boolean | null
     accepts_enrollments?: boolean | null
+    event_id?: string | null
     created_at: string
     access_role?: "owner" | "upload" | null
 }
@@ -176,6 +177,7 @@ export function mapApiAlbumToAlbum(apiAlbum: ApiAlbum, photographerName?: string
         subalbumCount: apiAlbum.subalbum_count ?? 0,
         visibleInPublicList: apiAlbum.visible_in_public_list ?? false,
         acceptsEnrollments: apiAlbum.accepts_enrollments ?? false,
+        eventId: apiAlbum.event_id ?? null,
         accessRole: apiAlbum.access_role ?? null,
     }
 }
