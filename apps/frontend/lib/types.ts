@@ -47,6 +47,8 @@ export interface Album {
   visibleInPublicList?: boolean
   /** Evento aceita inscrição aberta de fotógrafos */
   acceptsEnrollments?: boolean
+  /** Álbum pertence a um evento (inscrições ficam no evento, não no álbum). */
+  eventId?: string | null
   /** owner | upload — papel do usuário autenticado neste álbum */
   accessRole?: "owner" | "upload" | null
 }
