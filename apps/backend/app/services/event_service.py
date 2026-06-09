@@ -68,6 +68,10 @@ class EventService:
             raise ValueError("Evento não encontrado.")
         if event.organizer_id != organizer_id:
             raise ValueError("Evento não pertence ao organizador.")
+
+        for album in self.events.list_albums(event_id):
+            self.albums.soft_delete_branch(album)
+
         self.events.soft_delete(event)
 
     def list_albums(self, event_id: UUID) -> list[Album]:

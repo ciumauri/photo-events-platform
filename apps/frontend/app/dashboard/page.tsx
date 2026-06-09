@@ -185,7 +185,12 @@ export default function DashboardPage() {
     }
   }
 
-  const handleAlbumSuccess = (album: Album) => {
+  const handleAlbumSuccess = (album?: Album) => {
+    if (!album) {
+      loadAlbums()
+      loadDashboardData()
+      return
+    }
     if (editingAlbum) {
       setPhotographerAlbums(photographerAlbums.map(a => a.id === album.id ? album : a))
       setEditingAlbum(null)

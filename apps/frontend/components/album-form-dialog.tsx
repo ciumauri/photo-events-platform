@@ -520,7 +520,7 @@ export function AlbumFormDialog({
               ) : null}
             </div>
           </div>
-          ) : null}
+          )}
 
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
             <Button

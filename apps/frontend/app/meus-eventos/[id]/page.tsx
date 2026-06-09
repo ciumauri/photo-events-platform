@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
-import { Calendar, FolderPlus, Loader2, Pencil, Plus, UserCheck, Globe } from "lucide-react"
+import { useParams, useRouter } from "next/navigation"
+import { Calendar, FolderPlus, Loader2, Pencil, Plus, Trash2, UserCheck, Globe } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
@@ -13,10 +13,12 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import {
   fetchEvent,
   fetchEventAlbums,
   updateEvent,
+  deleteEvent,
   eventStatusLabel,
   type Event,
 } from "@/lib/api/events"
@@ -28,6 +30,7 @@ import { AlbumFormDialog } from "@/components/album-form-dialog"
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
+  const router = useRouter()
   const eventId = String(params.id)
   const [event, setEvent] = useState<Event | null>(null)
   const [albums, setAlbums] = useState<Album[]>([])
@@ -37,7 +40,9 @@ export default function MeuEventoDetailPage() {
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
   const [folderParent, setFolderParent] = useState<{ id: string; name: string } | null>(null)
   const [enrollmentsOpen, setEnrollmentsOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -101,6 +106,24 @@ export default function MeuEventoDetailPage() {
     }
   }
 
+  const handleDeleteEvent = async () => {
+    setDeleting(true)
+    try {
+      await deleteEvent(eventId)
+      toast.success("Evento excluído", {
+        description: "O evento e os álbuns/pastas vinculados foram removidos.",
+      })
+      router.push("/meus-eventos")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao excluir evento")
+    } finally {
+      setDeleting(false)
+      setDeleteDialogOpen(false)
+    }
+  }
+
+  const rootAlbums = albums.filter((a) => !a.parentAlbumId)
+
   const foldersByAlbum = albums.reduce<Record<string, Album[]>>((acc, a) => {
     if (a.parentAlbumId) {
       const pid = a.parentAlbumId
@@ -109,8 +132,6 @@ export default function MeuEventoDetailPage() {
     }
     return acc
   }, {})
-
-  const rootAlbums = albums.filter((a) => !a.parentAlbumId)
 
   return (
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER", "ADMIN"]}>
@@ -174,6 +195,16 @@ export default function MeuEventoDetailPage() {
                       <UserCheck className="mr-2 h-4 w-4" />
                       Inscrições
                       {pendingCount > 0 ? ` (${pendingCount})` : ""}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setDeleteDialogOpen(true)}
+                      disabled={deleting}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Excluir
                     </Button>
                   </div>
                 </CardContent>
@@ -302,6 +333,21 @@ export default function MeuEventoDetailPage() {
             setFolderParent(null)
             void load()
           }}
+        />
+
+        <ConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          title="Excluir evento"
+          description={
+            event
+              ? `Tem certeza que deseja excluir "${event.name}"? Os ${event.albumCount} álbum(ns) e pastas deste evento também serão removidos. Esta ação não pode ser desfeita.`
+              : "Tem certeza que deseja excluir este evento?"
+          }
+          confirmText={deleting ? "Excluindo…" : "Excluir"}
+          cancelText="Cancelar"
+          variant="destructive"
+          onConfirm={handleDeleteEvent}
         />
       </PageShell>
     </ProtectedRoute>

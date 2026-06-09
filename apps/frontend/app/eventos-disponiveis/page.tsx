@@ -86,7 +86,7 @@ export default function EventosDisponiveisPage() {
         <main className={PAGE_MAIN_CLASS}>
           <div className="mb-6 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/minhas-inscricoes">Minhas inscrições</Link>
+              <Link href="/meus-eventos?tab=inscritos">Minhas inscrições</Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/albuns-para-enviar">Álbuns para enviar</Link>
