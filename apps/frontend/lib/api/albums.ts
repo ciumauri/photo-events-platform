@@ -243,10 +243,9 @@ export async function fetchAlbums(): Promise<Album[]> {
 
         const data: ApiAlbum[] = await response.json()
 
-        // Filtrar apenas álbuns publicados
-        const publishedAlbums = data.filter((album) => album.status === "PUBLISHED")
-
-        return publishedAlbums.map((album) => mapApiAlbumToAlbum(album))
+        return data
+            .filter((album) => album.status === "PUBLISHED" && Boolean(album.visible_in_public_list))
+            .map((album) => mapApiAlbumToAlbum(album))
     } catch (error) {
         console.error("Error fetching albums:", error)
         throw error

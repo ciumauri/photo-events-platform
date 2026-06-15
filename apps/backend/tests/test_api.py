@@ -106,6 +106,7 @@ class TestAlbumsEndpoint:
         data = response.json()
         assert isinstance(data, list)
         assert len(data) >= 1
+        assert all(item.get("visible_in_public_list") for item in data)
 
         # Verificar estrutura do álbum (inclui photographer_slug para link registraae.com/nick)
         album = data[0]
@@ -116,6 +117,60 @@ class TestAlbumsEndpoint:
         assert "photographer_id" in album
         assert "photographer_slug" in album
         assert "created_at" in album
+
+    def test_list_albums_excludes_hidden_from_public_list(
+        self, client, db_session, sample_photographer
+    ):
+        public_id = uuid4()
+        hidden_id = uuid4()
+        db_session.add_all(
+            [
+                Album(
+                    id=public_id,
+                    photographer_id=sample_photographer.id,
+                    name="Público",
+                    date=datetime.now(timezone.utc),
+                    status=AlbumStatus.PUBLISHED,
+                    visible_in_public_list=True,
+                ),
+                Album(
+                    id=hidden_id,
+                    photographer_id=sample_photographer.id,
+                    name="Só link",
+                    date=datetime.now(timezone.utc),
+                    status=AlbumStatus.PUBLISHED,
+                    visible_in_public_list=False,
+                ),
+            ]
+        )
+        db_session.commit()
+
+        response = client.get("/api/albums")
+        assert response.status_code == 200
+        ids = {item["id"] for item in response.json()}
+        assert str(public_id) in ids
+        assert str(hidden_id) not in ids
+
+        by_link = client.get(f"/api/albums/{hidden_id}")
+        assert by_link.status_code == 200
+        assert by_link.json()["name"] == "Só link"
+
+    def test_get_draft_album_hidden_from_anonymous(self, client, db_session, sample_photographer):
+        draft_id = uuid4()
+        db_session.add(
+            Album(
+                id=draft_id,
+                photographer_id=sample_photographer.id,
+                name="Rascunho",
+                date=datetime.now(timezone.utc),
+                status=AlbumStatus.DRAFT,
+                visible_in_public_list=False,
+            )
+        )
+        db_session.commit()
+
+        response = client.get(f"/api/albums/{draft_id}")
+        assert response.status_code == 404
 
     def test_list_albums_with_pagination(self, client, db_session, sample_photographer):
         """Testa listagem com paginação"""

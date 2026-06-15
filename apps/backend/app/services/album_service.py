@@ -100,11 +100,10 @@ class AlbumService:
             if parent.photographer_id != photographer_id:
                 raise ValueError("Álbum pai não pertence ao fotógrafo")
             if parent.parent_album_id is not None:
-                raise ValueError("Só é permitido um nível de pastas (Evento → Álbum → Pasta)")
+                raise ValueError("Só é permitido um nível de pastas (Álbum → Pasta)")
             if not getattr(parent, "allows_subalbums", False):
-                raise ValueError(
-                    "Este álbum não permite pastas. Ative a opção correspondente."
-                )
+                parent.allows_subalbums = True
+                self.repository.update(parent)
             allows_sub = False
             event_id = getattr(parent, "event_id", None)
             cat_enum = parent.category

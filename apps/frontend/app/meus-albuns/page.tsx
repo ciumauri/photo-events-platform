@@ -130,7 +130,7 @@ export default function MeusAlbunsPage() {
           <Link href="/meus-eventos" className="text-brand underline-offset-2 hover:underline">
             Meus eventos
           </Link>
-          . <strong className="font-medium text-foreground">Álbum avulso</strong> é para casamento ou sessão própria, fora de um evento grande.
+          . <strong className="font-medium text-foreground">Álbum avulso</strong> é para casamento ou sessão própria — envie fotos direto ou organize em pastas internas.
         </p>
 
           {isLoading ? (
@@ -154,7 +154,6 @@ export default function MeusAlbunsPage() {
           ) : (
             <div className="grid min-w-0 auto-rows-[1fr] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {rootAlbumsForList.map((album) => {
-                const isFolderRoot = Boolean(album.allowsSubalbums);
                 const subCount = album.subalbumCount ?? 0;
                 const categoryLabel = getCategoryLabel(album.category);
                 return (
@@ -171,7 +170,7 @@ export default function MeusAlbunsPage() {
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
                     <Badge className="absolute right-2 top-2 z-10 bg-brand text-white border-0 shadow-sm">
-                      {isFolderRoot
+                      {subCount > 0
                         ? `${subCount} ${subCount === 1 ? 'pasta' : 'pastas'}`
                         : `${album.totalPhotos} fotos`}
                     </Badge>
@@ -186,9 +185,9 @@ export default function MeusAlbunsPage() {
                       <h3 className="min-w-0 flex-1 font-semibold leading-snug line-clamp-2">
                         {album.name}
                       </h3>
-                      {album.allowsSubalbums ? (
+                      {subCount > 0 ? (
                         <Badge variant="outline" className="shrink-0 text-xs">
-                          Pasta
+                          Com pastas
                         </Badge>
                       ) : null}
                     </div>
@@ -202,19 +201,15 @@ export default function MeusAlbunsPage() {
                         onEdit={() => setEditingAlbum(album)}
                         onDelete={() => setAlbumToDelete(album)}
                       />
-                      {isFolderRoot ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="w-full shrink-0"
-                          onClick={() => setParentForSubalbum({ id: album.id, name: album.name })}
-                        >
-                          <FolderPlus className="mr-2 h-4 w-4" />
-                          Nova pasta
-                        </Button>
-                      ) : (
-                        <div className="h-9 shrink-0 sm:h-10" aria-hidden />
-                      )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="w-full shrink-0"
+                        onClick={() => setParentForSubalbum({ id: album.id, name: album.name })}
+                      >
+                        <FolderPlus className="mr-2 h-4 w-4" />
+                        Adicionar pasta
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>

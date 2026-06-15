@@ -124,7 +124,7 @@ class AlbumMemberService:
         invitation = self.invitations.get_by_token(token)
         if not invitation:
             raise ValueError("Convite não encontrado.")
-        if invitation.accepted_at is not None:
+        if invitation.email and invitation.accepted_at is not None:
             raise ValueError("Este convite já foi utilizado.")
         expires_at = invitation.expires_at
         if expires_at.tzinfo is None:
@@ -151,5 +151,7 @@ class AlbumMemberService:
         if not self.members.is_member(album.id, user.id):
             self.members.add(album.id, user.id, invitation.invited_by)
 
-        self.invitations.mark_accepted(invitation, user.id)
+        # Link genérico (sem e-mail) permanece válido para outros fotógrafos até expirar.
+        if invitation.email:
+            self.invitations.mark_accepted(invitation, user.id)
         return album

@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.user import UserRole
+from app.models.album import AlbumStatus
 from app.repositories.album_member_repository import AlbumMemberRepository
 from app.repositories.album_repository import AlbumRepository
 from app.services.event_permission_service import EventPermissionService, EventAccessRole
@@ -76,3 +77,26 @@ class AlbumPermissionService:
     def should_hide_financials(self, user_id: UUID | None, album_id: UUID, *, user_role: UserRole | None = None) -> bool:
         access = self.get_access_role(user_id, album_id, user_role=user_role)
         return access == AlbumAccessRole.UPLOAD
+
+    def can_view_album(
+        self,
+        user_id: UUID | None,
+        album_id: UUID,
+        *,
+        user_role: UserRole | None = None,
+    ) -> bool:
+        """Visitante: só álbum publicado (link direto). Privado some da listagem, mas abre com URL."""
+        album = self.albums.get_by_id(album_id)
+        if not album:
+            return False
+        if user_role == UserRole.ADMIN:
+            return True
+        if user_id is not None:
+            if self.is_owner(user_id, album_id):
+                return True
+            if self.get_access_role(user_id, album_id, user_role=user_role):
+                return True
+            if self.is_parent_member(user_id, album_id):
+                return True
+        status = album.status.value if hasattr(album.status, "value") else album.status
+        return status == AlbumStatus.PUBLISHED.value

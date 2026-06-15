@@ -206,6 +206,10 @@ export function AlbumMembersDialog({
                 )}
               </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Sem e-mail, o mesmo link pode ser usado por vários fotógrafos até a data de expiração.
+              Com e-mail, o link vale só para essa conta.
+            </p>
           </div>
 
           {loading ? (

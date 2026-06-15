@@ -46,11 +46,8 @@ class PhotoService:
         return album
 
     def _ensure_album_accepts_direct_photos(self, album) -> None:
-        """Álbuns-pasta (permitem pastas internas e são raiz) não recebem fotos — só as pastas."""
-        if getattr(album, "allows_subalbums", False) and album.parent_album_id is None:
-            raise ValueError(
-                "Este álbum só organiza pastas. Adicione fotos dentro de uma pasta (sessão/data)."
-            )
+        """Qualquer álbum raiz aceita fotos na pasta raiz; pastas internas são opcionais."""
+        return
 
     def _apply_ai_if_requested(
         self, file_content: bytes, treat_with_ai: bool, ai_style: str

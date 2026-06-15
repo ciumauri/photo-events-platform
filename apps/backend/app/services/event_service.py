@@ -142,11 +142,10 @@ class EventService:
         if album.photographer_id != organizer_id:
             raise ValueError("Álbum não pertence ao organizador.")
         if album.parent_album_id is not None:
-            raise ValueError("Pastas só podem ser criadas dentro de um álbum do evento.")
-        if not album.event_id:
-            raise ValueError("Este álbum não pertence a um evento.")
+            raise ValueError("Pastas só podem ser criadas dentro de um álbum raiz.")
         if not getattr(album, "allows_subalbums", False):
-            raise ValueError("Este álbum não permite pastas. Ative a opção no álbum.")
+            album.allows_subalbums = True
+            self.albums.update(album)
 
         folder = Album(
             event_id=album.event_id,

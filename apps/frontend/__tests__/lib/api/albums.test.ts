@@ -143,11 +143,12 @@ describe("lib/api/albums", () => {
   })
 
   describe("fetchAlbums", () => {
-    it("retorna apenas álbuns publicados", async () => {
+    it("retorna apenas álbuns publicados e visíveis na lista pública", async () => {
       const apiAlbums: ApiAlbum[] = [
-        { ...minimalApiAlbum(), id: "1", name: "A", status: "PUBLISHED" },
-        { ...minimalApiAlbum(), id: "2", name: "B", status: "DRAFT" },
-        { ...minimalApiAlbum(), id: "3", name: "C", status: "PUBLISHED" },
+        { ...minimalApiAlbum(), id: "1", name: "A", status: "PUBLISHED", visible_in_public_list: true },
+        { ...minimalApiAlbum(), id: "2", name: "B", status: "DRAFT", visible_in_public_list: true },
+        { ...minimalApiAlbum(), id: "3", name: "C", status: "PUBLISHED", visible_in_public_list: true },
+        { ...minimalApiAlbum(), id: "4", name: "D", status: "PUBLISHED", visible_in_public_list: false },
       ]
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,

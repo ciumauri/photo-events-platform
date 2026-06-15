@@ -32,6 +32,7 @@ from app.models.photo import Photo, PhotoProcessingStatus
 from app.models.order import OrderItem, Order, OrderStatus
 from app.models.album import Album
 from app.services.album_service import AlbumService
+from app.services.album_permission_service import AlbumPermissionService
 from app.repositories.album_repository import _photographer_slug, album_effective_public_original_download
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
@@ -204,6 +205,7 @@ def list_photos_by_album(
     page_size: int = 100,
     ids: str | None = None,
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(OptionalUser),
 ):
     """
     Lista fotos de um álbum (paginado).
@@ -211,6 +213,14 @@ def list_photos_by_album(
     - **page** / **page_size**: paginação (page_size máx. 100, padrão 100).
     - **ids**: UUIDs separados por vírgula — devolve só essas fotos do álbum (sem paginar).
     """
+    permissions = AlbumPermissionService(db)
+    if not permissions.can_view_album(
+        current_user.id if current_user else None,
+        album_id,
+        user_role=current_user.role if current_user else None,
+    ):
+        raise HTTPException(status_code=404, detail="Álbum não encontrado")
+
     service = PhotoService(db)
     storage = StorageService()
 
