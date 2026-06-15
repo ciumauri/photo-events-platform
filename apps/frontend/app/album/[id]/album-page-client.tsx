@@ -109,8 +109,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const canUpload = Boolean(isOwner || isCollaborator)
   /** Visitante/cliente — exibe compra, preço e busca facial (não dono nem colaborador) */
   const showClientFeatures = !isOwner && !isCollaborator
-  /** Álbum raiz que só agrupa subpastas — não recebe fotos diretas */
-  const isShellParentAlbum = Boolean(album?.allowsSubalbums && !album?.parentAlbumId)
+  const isRootAlbum = Boolean(album && !album.parentAlbumId)
   const isClient = showClientFeatures
 
   const loadPhotosPage = async (albumData: Album, page: number, pageSize: number) => {
@@ -149,7 +148,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
       setAlbum(albumData)
 
       let subs: Album[] = []
-      if (albumData.allowsSubalbums || (albumData.subalbumCount ?? 0) > 0) {
+      const folderRoot = Boolean(!albumData.parentAlbumId)
+      if (folderRoot) {
         try {
           subs = await fetchSubalbumsByAlbumId(id)
         } catch (e) {
@@ -158,18 +158,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
       }
       setSubalbums(subs)
 
-      const folderRoot = Boolean(albumData.allowsSubalbums && !albumData.parentAlbumId)
-      if (folderRoot) {
+      try {
+        await loadPhotosPage(albumData, 1, photosPageSize)
+      } catch (photoError) {
+        console.warn("Error loading photos:", photoError)
         setAlbumPhotos([])
         setTotalPhotoCount(0)
-      } else {
-        try {
-          await loadPhotosPage(albumData, 1, photosPageSize)
-        } catch (photoError) {
-          console.warn("Error loading photos:", photoError)
-          setAlbumPhotos([])
-          setTotalPhotoCount(0)
-        }
       }
     } catch (err) {
       console.error("Error loading album:", err)
@@ -213,7 +207,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   // Atualiza grelha enquanto Celery gera miniatura/marca d'água (evita placeholders eternos)
   useEffect(() => {
-    if (!album || isShellParentAlbum || !photosStillProcessing) return
+    if (!album || !photosStillProcessing) return
     let ticks = 0
     const maxTicks = 50
     const iv = setInterval(async () => {
@@ -233,7 +227,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       if (ticks >= maxTicks) clearInterval(iv)
     }, 3000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, isShellParentAlbum, album?.pricePerPhoto, photosPage, photosPageSize])
+  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize])
 
   useEffect(() => {
     if (album) {
@@ -774,9 +768,25 @@ export default function AlbumPageClient({ id }: { id: string }) {
           PAGE_MAIN_PY_CLASS
         )}
       >
-        {(isShellParentAlbum || subalbums.length > 0) && (
-          <section className="mb-6 sm:mb-8" aria-label="Subálbuns">
-            <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Sessões e datas</h2>
+        {isRootAlbum && (subalbums.length > 0 || isOwner) && (
+          <section className="mb-6 sm:mb-8" aria-label="Pastas do álbum">
+            <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-semibold">
+                {subalbums.length > 0 ? "Pastas" : "Você está na pasta raiz"}
+              </h2>
+              {isOwner ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setParentForSubalbumDialog({ id: album!.id, name: album!.name })
+                  }
+                >
+                  <FolderPlus className="mr-2 h-4 w-4" />
+                  Adicionar pasta
+                </Button>
+              ) : null}
+            </div>
             {subalbums.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {subalbums.map((sub) => (
@@ -825,25 +835,19 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   </Card>
                 ))}
               </div>
-            ) : isShellParentAlbum ? (
+            ) : isOwner ? (
               <p className="text-sm text-muted-foreground rounded-lg border border-dashed border-border bg-card/40 px-4 py-6 text-center">
-                {isOwner
-                  ? "Ainda não há sessões. Use o botão abaixo para criar uma pasta (data ou sessão) e enviar as fotos lá."
-                  : "Este álbum agrupa sessões por data. Ainda não há sessões publicadas."}
+                Nenhuma pasta ainda. Envie fotos na raiz ou use &quot;Adicionar pasta&quot; para organizar por data ou sessão.
               </p>
             ) : null}
           </section>
         )}
 
-        {isOwner && album.allowsSubalbums && !album.parentAlbumId && (
+        {isOwner && isRootAlbum && (
           <div className="mb-4 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => setEditingRootAlbumOpen(true)}>
               <Pencil className="mr-2 h-4 w-4" />
               Editar álbum
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setParentForSubalbumDialog({ id: album.id, name: album.name })}>
-              <FolderPlus className="mr-2 h-4 w-4" />
-              Nova pasta (data / sessão)
             </Button>
             <Button variant="outline" size="sm" onClick={() => setMembersDialogOpen(true)}>
               <Users className="mr-2 h-4 w-4" />
@@ -852,7 +856,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </div>
         )}
 
-        {isOwner && !album.allowsSubalbums && !album.parentAlbumId && (
+        {isOwner && !isRootAlbum && (
           <div className="mb-4 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => setMembersDialogOpen(true)}>
               <Users className="mr-2 h-4 w-4" />
@@ -862,7 +866,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         )}
 
         {/* Upload: dono (completo) ou colaborador (só envio) */}
-        {canUpload && !isShellParentAlbum && (
+        {canUpload && (
           <Card className="mb-4 sm:mb-6 border-border bg-card w-full min-w-0 overflow-hidden">
             <CardContent className="p-4 sm:p-6 min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-4 min-w-0">
@@ -871,7 +875,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   Fotos ({totalPhotoCount || albumPhotos.length})
                 </h2>
                 <Badge variant="secondary" className="text-xs">
-                  no álbum
+                  {isRootAlbum && subalbums.length > 0 ? "na pasta raiz" : "no álbum"}
                 </Badge>
               </div>
               <div className="space-y-4">
@@ -951,7 +955,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         )}
 
         {/* Card de reconhecimento facial — sem fotos no álbum-pasta */}
-        {isClient && !isShellParentAlbum && (
+        {isClient && (
           <>
             <div className="mb-4 sm:mb-6 flex justify-center">
               <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
@@ -1028,7 +1032,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </>
         )}
 
-        {!isShellParentAlbum && (
+        {(
           <div className="min-h-[320px] md:min-h-[400px] flex flex-col">
             {isOwner && (
               <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">
@@ -1441,7 +1445,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
       )}
 
       {/* Modal Melhorar com IA — não aplicável ao álbum-pasta */}
-      {isOwner && album && !isShellParentAlbum && (
+      {isOwner && album && (
         <PhotoAIModal
           isOpen={photoAIModalOpen}
           onClose={() => setPhotoAIModalOpen(false)}

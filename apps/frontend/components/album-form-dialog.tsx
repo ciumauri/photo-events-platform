@@ -50,8 +50,6 @@ export function AlbumFormDialog({
   const [albumPricePerPhoto, setAlbumPricePerPhoto] = useState('');
   const [albumAllowFreeDownload, setAlbumAllowFreeDownload] = useState(false);
   const [albumAllowProgressiveDiscount, setAlbumAllowProgressiveDiscount] = useState(false);
-  /** Apenas álbum raiz: permite criar pastas por data ou sessão. */
-  const [albumAllowsSubalbums, setAlbumAllowsSubalbums] = useState(false);
   /** Apenas álbum raiz: aparece na home (/) e no perfil público. Novos álbuns começam desligado. */
   const [albumVisibleInPublicList, setAlbumVisibleInPublicList] = useState(false);
   const [albumAcceptsEnrollments, setAlbumAcceptsEnrollments] = useState(false);
@@ -111,7 +109,6 @@ export function AlbumFormDialog({
         )
         setAlbumAllowFreeDownload(editingAlbum.allowFreeDownload ?? false);
         setAlbumAllowProgressiveDiscount(editingAlbum.allowProgressiveDiscount ?? false);
-        setAlbumAllowsSubalbums(editingAlbum.allowsSubalbums ?? false);
         setAlbumVisibleInPublicList(editingAlbum.visibleInPublicList ?? false);
         setAlbumAcceptsEnrollments(editingAlbum.acceptsEnrollments ?? false);
       } else {
@@ -124,7 +121,6 @@ export function AlbumFormDialog({
         setAlbumPricePerPhoto('');
         setAlbumAllowFreeDownload(false);
         setAlbumAllowProgressiveDiscount(false);
-        setAlbumAllowsSubalbums(false);
         setAlbumVisibleInPublicList(false);
         setAlbumAcceptsEnrollments(false);
       }
@@ -150,7 +146,6 @@ export function AlbumFormDialog({
   const isEventScope = Boolean(eventContext || editingAlbum?.eventId);
   const showPublicList = isRootAlbum;
   const showEnrollments = isRootAlbum && !isEventScope;
-  const showSubalbumsToggle = isRootAlbum && !isEventScope;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,7 +232,6 @@ export function AlbumFormDialog({
           : {
               ...basePayload,
               ...visibilityPayload,
-              ...(showSubalbumsToggle ? { allows_subalbums: albumAllowsSubalbums } : {}),
             };
         album = await updateAlbum(editingAlbum.id, updatePayload);
       } else if (parentForSubalbum) {
@@ -251,14 +245,14 @@ export function AlbumFormDialog({
         await createEventAlbum(eventContext.eventId, {
           ...basePayload,
           visible_in_public_list: albumVisibleInPublicList,
-          allows_subalbums: true,
+          allows_subalbums: false,
           status: 'DRAFT',
         });
       } else {
         album = await createAlbum({
           ...basePayload,
           ...visibilityPayload,
-          allows_subalbums: albumAllowsSubalbums,
+          allows_subalbums: false,
           status: 'PUBLISHED',
         });
       }
@@ -492,28 +486,6 @@ export function AlbumFormDialog({
                     id="album-switch-enrollments"
                     checked={albumAcceptsEnrollments}
                     onCheckedChange={setAlbumAcceptsEnrollments}
-                    className="shrink-0"
-                  />
-                </div>
-              ) : null}
-              {showSubalbumsToggle ? (
-                <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-3 sm:min-h-14 sm:px-4 sm:py-3.5">
-                  <div className="min-w-0 flex-1 space-y-1 pr-1">
-                    <Label
-                      htmlFor="album-switch-subalbums"
-                      className="cursor-pointer text-sm font-medium leading-snug"
-                    >
-                      Pastas por data ou sessão
-                    </Label>
-                    <p className="text-xs leading-snug text-muted-foreground">
-                      Marque se este álbum terá pastas internas (ex.: &quot;Treino Semanal&quot; com datas
-                      16/04/2026, 28/04/2026). Depois use &quot;Nova pasta&quot; na lista.
-                    </p>
-                  </div>
-                  <Switch
-                    id="album-switch-subalbums"
-                    checked={albumAllowsSubalbums}
-                    onCheckedChange={setAlbumAllowsSubalbums}
                     className="shrink-0"
                   />
                 </div>

@@ -75,9 +75,9 @@ export default function AlbunsParaEnviarPage() {
                       {album.date.toLocaleDateString("pt-BR")}
                       {album.location ? ` · ${album.location}` : ""}
                     </p>
-                    {album.allowsSubalbums && (
+                    {(album.subalbumCount ?? 0) > 0 && (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Abra o álbum e escolha a pasta (cidade/sessão) para enviar.
+                        Abra o álbum e escolha a pasta (data/sessão) ou envie na pasta raiz.
                       </p>
                     )}
                   </CardContent>
