@@ -107,42 +107,55 @@ class AlbumService:
                 )
             allows_sub = False
             event_id = getattr(parent, "event_id", None)
+            cat_enum = parent.category
+            canonical_slug = parent.category_slug
+            allow_free = bool(parent.allow_free_download)
+            price_norm = parent.price_per_photo
+            folder_status = parent.status
         else:
-            event_id = None
+            event_id = album_data.event_id
+            slug_raw = album_data.category_slug
+            slug = (slug_raw or "").strip() if slug_raw else None
+            if slug:
+                cat_enum, canonical_slug = resolve_slug_to_category_enum(slug)
+            else:
+                if album_data.category is None:
+                    raise ValueError("Envie category_slug (lista em GET /api/albums/categories) ou category.")
+                if album_data.category == AlbumCategory.OUTRO:
+                    raise ValueError("Use category_slug do catálogo; OUTRO não é permitido.")
+                cat_enum = album_data.category
+                canonical_slug = None
 
-        slug_raw = album_data.category_slug
-        slug = (slug_raw or "").strip() if slug_raw else None
-        if slug:
-            cat_enum, canonical_slug = resolve_slug_to_category_enum(slug)
-        else:
-            if album_data.category is None:
-                raise ValueError("Envie category_slug (lista em GET /api/albums/categories) ou category.")
-            if album_data.category == AlbumCategory.OUTRO:
-                raise ValueError("Use category_slug do catálogo; OUTRO não é permitido.")
-            cat_enum = album_data.category
-            canonical_slug = None
+            allow_free = bool(album_data.allow_free_download or False)
+            price_norm = self.normalize_album_pricing(
+                allow_free_download=allow_free,
+                price_per_photo=album_data.price_per_photo,
+            )
+            folder_status = album_data.status
 
-        allow_free = bool(album_data.allow_free_download or False)
-        price_norm = self.normalize_album_pricing(
-            allow_free_download=allow_free,
-            price_per_photo=album_data.price_per_photo,
-        )
         album = Album(
             photographer_id=photographer_id,
             event_id=event_id,
             name=album_data.name,
             date=album_data.date,
-            status=album_data.status,
-            location=album_data.location,
+            status=folder_status,
+            location=album_data.location or (parent.location if parent_id is not None else None),
             cover_image=None,
             category=cat_enum,
             category_slug=canonical_slug,
             price_per_photo=price_norm,
             allow_free_download=allow_free,
-            allow_progressive_discount=album_data.allow_progressive_discount or False,
+            allow_progressive_discount=(
+                parent.allow_progressive_discount
+                if parent_id is not None
+                else (album_data.allow_progressive_discount or False)
+            ),
             allows_subalbums=allows_sub,
             parent_album_id=parent_id,
             accepts_enrollments=bool(album_data.accepts_enrollments) if parent_id is None else False,
+            visible_in_public_list=(
+                False if parent_id is not None else bool(album_data.visible_in_public_list)
+            ),
         )
         return self.repository.create(album)
 

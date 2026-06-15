@@ -350,10 +350,13 @@ export async function createAlbum(albumData: CreateAlbumData): Promise<Album> {
         const { category, category_slug, ...rest } = albumData
         const slug = category_slug?.trim() || ""
         const mappedAlbumData: Record<string, unknown> = { ...rest }
-        if (slug) {
-            mappedAlbumData.category_slug = slug
-        } else {
-            mappedAlbumData.category = await categoryForApiRequest(category)
+        const isFolder = Boolean(rest.parent_album_id)
+        if (!isFolder) {
+            if (slug) {
+                mappedAlbumData.category_slug = slug
+            } else {
+                mappedAlbumData.category = await categoryForApiRequest(category)
+            }
         }
 
         const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albums}`, {
