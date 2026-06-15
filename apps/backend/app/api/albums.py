@@ -117,6 +117,13 @@ def list_subalbums(
     if not parent:
         raise HTTPException(status_code=404, detail="Álbum não encontrado")
     permissions = AlbumPermissionService(db)
+    if not permissions.can_view_album(
+        current_user.id if current_user else None,
+        album_uuid,
+        user_role=current_user.role if current_user else None,
+    ):
+        raise HTTPException(status_code=404, detail="Álbum não encontrado")
+
     can_see_all = False
     if current_user is not None:
         if current_user.role == UserRole.ADMIN:
@@ -147,6 +154,15 @@ def get_album(
     album = service.get_album(album_uuid)
     if not album:
         raise HTTPException(status_code=404, detail="Álbum não encontrado")
+
+    permissions = AlbumPermissionService(db)
+    if not permissions.can_view_album(
+        current_user.id if current_user else None,
+        album_uuid,
+        user_role=current_user.role if current_user else None,
+    ):
+        raise HTTPException(status_code=404, detail="Álbum não encontrado")
+
     return _album_response(service, album, _storage, current_user)
 
 
