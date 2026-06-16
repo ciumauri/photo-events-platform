@@ -10,8 +10,56 @@ export interface EventEnrollment {
   user_email: string
   status: EnrollmentStatus
   event_name?: string | null
+  event_start_date?: string | null
+  event_end_date?: string | null
+  event_location?: string | null
+  event_cover_image?: string | null
+  organizer_name?: string | null
+  organizer_slug?: string | null
+  event_category_slug?: string | null
+  album_count?: number
   created_at: string
   reviewed_at?: string | null
+}
+
+export interface EventEnrollmentView {
+  id: string
+  eventId: string
+  userId: string
+  userEmail: string
+  status: EnrollmentStatus
+  eventName: string
+  eventStartDate: Date | null
+  eventEndDate: Date | null
+  eventLocation: string
+  eventCoverImage: string
+  organizerName: string
+  organizerSlug: string
+  eventCategorySlug: string
+  albumCount: number
+  createdAt: Date
+  reviewedAt: Date | null
+}
+
+function mapEnrollment(api: EventEnrollment): EventEnrollmentView {
+  return {
+    id: api.id,
+    eventId: api.event_id,
+    userId: api.user_id,
+    userEmail: api.user_email,
+    status: api.status,
+    eventName: api.event_name ?? "Evento",
+    eventStartDate: api.event_start_date ? new Date(api.event_start_date) : null,
+    eventEndDate: api.event_end_date ? new Date(api.event_end_date) : null,
+    eventLocation: api.event_location ?? "",
+    eventCoverImage: api.event_cover_image ?? "",
+    organizerName: api.organizer_name ?? "",
+    organizerSlug: api.organizer_slug ?? "",
+    eventCategorySlug: api.event_category_slug ?? "",
+    albumCount: api.album_count ?? 0,
+    createdAt: new Date(api.created_at),
+    reviewedAt: api.reviewed_at ? new Date(api.reviewed_at) : null,
+  }
 }
 
 function authHeaders(): Record<string, string> {
@@ -33,7 +81,7 @@ async function parseError(response: Response, fallback: string): Promise<string>
   return fallback
 }
 
-export async function fetchMyEventEnrollments(): Promise<EventEnrollment[]> {
+export async function fetchMyEventEnrollments(): Promise<EventEnrollmentView[]> {
   const response = await fetch(`${API_BASE_URL}/api/events/my-enrollments`, {
     headers: authHeaders(),
     cache: "no-store",
@@ -41,7 +89,8 @@ export async function fetchMyEventEnrollments(): Promise<EventEnrollment[]> {
   if (!response.ok) {
     throw new Error(await parseError(response, "Falha ao carregar inscrições"))
   }
-  return response.json()
+  const data: EventEnrollment[] = await response.json()
+  return data.map(mapEnrollment)
 }
 
 export async function enrollInEvent(eventId: string): Promise<EventEnrollment> {

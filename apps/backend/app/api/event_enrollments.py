@@ -14,12 +14,25 @@ from app.schemas.event import EventResponse
 router = APIRouter(prefix="/api/events", tags=["event-enrollments"])
 
 
-def _enrollment_response(enrollment, *, event_name: str | None = None) -> EventEnrollmentResponse:
+def _enrollment_response(
+    enrollment,
+    *,
+    event_name: str | None = None,
+    album_count: int = 0,
+) -> EventEnrollmentResponse:
     status = enrollment.status
     if hasattr(status, "value"):
         status = status.value
     user = getattr(enrollment, "user", None)
     event = getattr(enrollment, "event", None)
+    org = getattr(event, "organizer", None) if event else None
+    org_slug = None
+    org_name = None
+    if org:
+        org_slug = org.slug if getattr(org, "slug", None) else (
+            org.email.split("@")[0] if org.email else None
+        )
+        org_name = org.email.split("@")[0] if org.email else None
     return EventEnrollmentResponse(
         id=enrollment.id,
         event_id=enrollment.event_id,
@@ -27,6 +40,14 @@ def _enrollment_response(enrollment, *, event_name: str | None = None) -> EventE
         user_email=user.email if user else "",
         status=str(status),
         event_name=event_name or (event.name if event else None),
+        event_start_date=event.start_date if event else None,
+        event_end_date=event.end_date if event else None,
+        event_location=event.location if event else None,
+        event_cover_image=event.cover_image if event else None,
+        organizer_name=org_name,
+        organizer_slug=org_slug,
+        event_category_slug=event.category_slug if event else None,
+        album_count=album_count,
         created_at=enrollment.created_at,
         reviewed_at=enrollment.reviewed_at,
     )
@@ -38,8 +59,15 @@ def list_my_enrollments(
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     service = EventEnrollmentService(db)
+    event_service = EventService(db)
     rows = service.list_my_enrollments(current_user.id)
-    return [_enrollment_response(r) for r in rows]
+    return [
+        _enrollment_response(
+            r,
+            album_count=event_service.events.count_albums(r.event_id),
+        )
+        for r in rows
+    ]
 
 
 @router.post("/{event_id}/enroll", response_model=EventEnrollmentResponse, status_code=201)

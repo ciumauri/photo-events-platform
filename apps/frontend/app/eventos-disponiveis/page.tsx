@@ -83,7 +83,7 @@ export default function EventosDisponiveisPage() {
         new Set(
           mine
             .filter((e) => e.status === "PENDING" || e.status === "APPROVED")
-            .map((e) => e.event_id),
+            .map((e) => e.eventId),
         ),
       )
     } catch {
