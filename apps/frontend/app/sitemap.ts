@@ -92,6 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       "dashboard",
       "meus-albuns",
       "meus-eventos",
+      "eventos",
       "minhas-fotos",
       "carrinho-planos",
       "pagamento-planos",

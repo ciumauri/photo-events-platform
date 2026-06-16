@@ -133,7 +133,7 @@ export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
           {showPhotographerStyleProfile && (
             <>
               <MobileNavLink
-                href="/meus-eventos"
+                href="/eventos?tab=meus"
                 label="Meus eventos"
                 className="font-semibold text-foreground hover:text-brand"
                 icon={<PartyPopper className="h-4 w-4 shrink-0 text-brand" aria-hidden />}

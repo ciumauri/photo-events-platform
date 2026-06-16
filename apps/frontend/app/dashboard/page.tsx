@@ -470,7 +470,16 @@ export default function DashboardPage() {
                           }
                         >
                           <SelectTrigger id="overview-withdraw-album" className="bg-secondary">
-                            <SelectValue placeholder="Selecione um álbum" />
+                            <span
+                              className={cn(
+                                "truncate text-left",
+                                !selectedAlbumBalance && "text-muted-foreground",
+                              )}
+                            >
+                              {selectedAlbumBalance
+                                ? `${selectedAlbumBalance.albumName} — ${formatCurrency(selectedAlbumBalance.availableAmount)}`
+                                : "Selecione um álbum"}
+                            </span>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none">Selecione um álbum</SelectItem>

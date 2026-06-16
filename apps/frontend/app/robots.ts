@@ -18,6 +18,7 @@ export default function robots(): MetadataRoute.Robots {
         "/dashboard",
         "/meus-albuns",
         "/meus-eventos",
+        "/eventos",
         "/minhas-fotos",
         "/partilha-fotos",
         "/login",

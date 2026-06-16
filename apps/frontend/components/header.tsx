@@ -213,8 +213,8 @@ export function Header() {
     if (isPhotographer) {
       items.push({ href: '/dashboard', label: 'Dashboard' });
       items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
-      items.push({ href: '/albuns-para-enviar', label: 'Enviar fotos' });
-      items.push({ href: '/eventos-disponiveis', label: 'Eventos' });
+      items.push({ href: '/eventos?tab=enviar', label: 'Enviar fotos' });
+      items.push({ href: '/eventos', label: 'Eventos' });
     } else {
       items.push({ href: '/minhas-fotos', label: 'Minhas Fotos' });
     }
@@ -351,19 +351,25 @@ export function Header() {
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/eventos-disponiveis" className="flex items-center">
+                        <Link href="/eventos" className="flex items-center">
                           <Calendar className="mr-2 h-4 w-4" />
                           Eventos disponíveis
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/meus-eventos?tab=inscritos" className="flex items-center">
+                        <Link href="/eventos?tab=inscritos" className="flex items-center">
                           <ClipboardList className="mr-2 h-4 w-4" />
-                          Minhas inscrições
+                          Eventos inscritos
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/albuns-para-enviar" className="flex items-center">
+                        <Link href="/eventos?tab=meus" className="flex items-center">
+                          <Calendar className="mr-2 h-4 w-4" />
+                          Meus eventos
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/eventos?tab=enviar" className="flex items-center">
                           <Upload className="mr-2 h-4 w-4" />
                           Enviar fotos
                         </Link>

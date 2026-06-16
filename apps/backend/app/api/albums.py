@@ -160,11 +160,15 @@ def list_subalbums(
 
     can_see_all = False
     if current_user is not None:
-        if current_user.role == UserRole.ADMIN:
+        is_admin = current_user.role == UserRole.ADMIN
+        if is_admin:
             can_see_all = True
         elif permissions.is_owner(current_user.id, album_uuid):
             can_see_all = True
         elif permissions.is_direct_member(current_user.id, album_uuid):
+            can_see_all = True
+        elif permissions.can_upload(current_user.id, album_uuid, is_admin=is_admin):
+            # Fotógrafos aprovados no evento (sem album_members direto) precisam ver pastas em rascunho.
             can_see_all = True
     children = service.list_subalbums(album_uuid, published_only=not can_see_all)
     return [_album_response(service, a, _storage, current_user) for a in children]
