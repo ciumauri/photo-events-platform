@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { fetchMyEvents, eventStatusLabel, type Event } from "@/lib/api/events"
+import { EventShareButton } from "@/components/event-share-button"
 import { toast } from "@/lib/utils/toast"
 
 interface OwnedEventsPanelProps {
@@ -113,6 +114,12 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
                 <Button className="w-full" size="sm" asChild>
                   <Link href={`/meus-eventos/${event.id}`}>Gerenciar</Link>
                 </Button>
+                <EventShareButton
+                  eventId={event.id}
+                  eventName={event.name}
+                  variant="outline"
+                  className="w-full"
+                />
               </CardContent>
             </Card>
           ))}

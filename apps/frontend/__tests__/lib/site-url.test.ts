@@ -33,7 +33,7 @@ describe("lib/site-url", () => {
       delete process.env.VERCEL_PROJECT_PRODUCTION_URL
       process.env.VERCEL_URL = "frontend-six-teal-86.vercel.app"
       process.env.VERCEL = "1"
-      process.env.NODE_ENV = "production"
+      Object.assign(process.env, { NODE_ENV: "production" })
       jest.resetModules()
       const { getSiteUrl } = require("@/lib/site-url")
       expect(getSiteUrl()).toBe("https://registraae.com")
@@ -45,7 +45,7 @@ describe("lib/site-url", () => {
       delete process.env.SITE_URL
       delete process.env.VERCEL_PROJECT_PRODUCTION_URL
       delete process.env.VERCEL_URL
-      process.env.NODE_ENV = "development"
+      Object.assign(process.env, { NODE_ENV: "development" })
       jest.resetModules()
       const { getSiteUrl } = require("@/lib/site-url")
       expect(getSiteUrl()).toBe("http://localhost:3000")

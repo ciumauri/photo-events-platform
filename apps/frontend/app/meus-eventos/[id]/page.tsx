@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { Calendar, FolderPlus, Loader2, Pencil, Plus, Trash2, UserCheck, Globe } from "lucide-react"
+import { Calendar, FolderPlus, Loader2, Pencil, Plus, Trash2, UserCheck, Globe, Copy } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import {
   fetchEvent,
@@ -28,6 +29,8 @@ import { toast } from "@/lib/utils/toast"
 import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { EventFormDialog } from "@/components/event-form-dialog"
+import { EventShareButton } from "@/components/event-share-button"
+import { getEventShareUrl, shareEventLink } from "@/lib/event-share"
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
@@ -173,6 +176,40 @@ export default function MeuEventoDetailPage() {
                       <Label htmlFor="accepts-enrollments" className="text-sm">
                         Permitir inscrição de fotógrafos
                       </Label>
+                    </div>
+                    <div className="space-y-2 border-t border-border/60 pt-3">
+                      <Label htmlFor="event-share-link">Link para compartilhar</Label>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Input
+                          id="event-share-link"
+                          readOnly
+                          value={getEventShareUrl(event.id)}
+                          className="bg-secondary font-mono text-xs"
+                        />
+                        <div className="flex shrink-0 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void shareEventLink(event.id, event.name)}
+                          >
+                            <Copy className="mr-2 h-4 w-4" />
+                            Copiar
+                          </Button>
+                          <EventShareButton
+                            eventId={event.id}
+                            eventName={event.name}
+                            showLabel={false}
+                            size="icon"
+                            className="h-9 w-9"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {event.status === "PUBLISHED"
+                          ? "Envie este link para fotógrafos se inscreverem no evento."
+                          : "Publique o evento para o link aceitar inscrições de fotógrafos."}
+                      </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">

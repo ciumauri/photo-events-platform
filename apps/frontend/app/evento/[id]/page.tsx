@@ -1,0 +1,166 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import { useParams, useRouter } from "next/navigation"
+import { Loader2 } from "lucide-react"
+import { PageHero } from "@/components/page-hero"
+import { PageShell } from "@/components/page-shell"
+import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { EventEnrollmentDetailSheet } from "@/components/event-enrollment-detail-sheet"
+import { EventShareButton } from "@/components/event-share-button"
+import { fetchEvent, eventStatusLabel, type Event } from "@/lib/api/events"
+import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
+import { useAuth } from "@/lib/contexts/auth-context"
+import { toast } from "@/lib/utils/toast"
+
+export default function EventoPublicoPage() {
+  const params = useParams()
+  const router = useRouter()
+  const eventId = String(params.id)
+  const { user } = useAuth()
+  const [event, setEvent] = useState<Event | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [enrolled, setEnrolled] = useState(false)
+  const [enrolling, setEnrolling] = useState(false)
+  const [detailOpen, setDetailOpen] = useState(true)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const ev = await fetchEvent(eventId)
+      setEvent(ev)
+    } catch (e) {
+      setEvent(null)
+      setLoadError(e instanceof Error ? e.message : "Evento não encontrado")
+    } finally {
+      setLoading(false)
+    }
+  }, [eventId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    if (!user) {
+      setEnrolled(false)
+      return
+    }
+    void fetchMyEventEnrollments()
+      .then((rows) => {
+        setEnrolled(
+          rows.some(
+            (row) =>
+              row.eventId === eventId &&
+              (row.status === "PENDING" || row.status === "APPROVED"),
+          ),
+        )
+      })
+      .catch(() => setEnrolled(false))
+  }, [user, eventId])
+
+  const handleEnroll = async () => {
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent(`/evento/${eventId}`)}`)
+      return
+    }
+    setEnrolling(true)
+    try {
+      await enrollInEvent(eventId)
+      setEnrolled(true)
+      toast.success("Inscrição enviada", {
+        description: "Aguarde a aprovação do organizador do evento.",
+      })
+    } catch (e) {
+      toast.error("Não foi possível inscrever-se", {
+        description: e instanceof Error ? e.message : "Tente novamente.",
+      })
+    } finally {
+      setEnrolling(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <PageShell>
+        <div className="flex justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      </PageShell>
+    )
+  }
+
+  if (loadError || !event) {
+    return (
+      <PageShell>
+        <main className={PAGE_MAIN_CLASS}>
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <p>{loadError ?? "Evento não encontrado."}</p>
+              <Button className="mt-4" variant="outline" size="sm" asChild>
+                <Link href="/eventos">Ver eventos disponíveis</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+      </PageShell>
+    )
+  }
+
+  const canEnroll =
+    event.status === "PUBLISHED" && event.acceptsEnrollments && !enrolled
+
+  return (
+    <PageShell>
+      <PageHero
+        title={event.name}
+        description={
+          event.status === "PUBLISHED"
+            ? "Página pública do evento — compartilhe com fotógrafos para inscrição."
+            : `Status: ${eventStatusLabel(event.status)}`
+        }
+      />
+      <main className={PAGE_MAIN_CLASS}>
+        {event.status !== "PUBLISHED" ? (
+          <Card>
+            <CardContent className="space-y-4 py-10 text-center text-muted-foreground">
+              <p>
+                Este evento ainda não está publicado ou já foi arquivado. O link de
+                compartilhamento ficará ativo quando o organizador publicar o evento.
+              </p>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/eventos">Ver eventos disponíveis</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setDetailOpen(true)}>
+              Ver detalhes e inscrever-se
+            </Button>
+            <EventShareButton eventId={event.id} eventName={event.name} />
+            {canEnroll ? (
+              <Button size="sm" variant="secondary" disabled={enrolling} onClick={() => void handleEnroll()}>
+                {enrolling ? <Loader2 className="h-4 w-4 animate-spin" /> : "Inscrever-se agora"}
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </main>
+
+      <EventEnrollmentDetailSheet
+        event={event}
+        open={detailOpen && event.status === "PUBLISHED"}
+        onOpenChange={setDetailOpen}
+        enrolled={enrolled}
+        enrolling={enrolling}
+        onEnroll={() => void handleEnroll()}
+      />
+    </PageShell>
+  )
+}

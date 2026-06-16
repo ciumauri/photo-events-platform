@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
@@ -20,6 +20,13 @@ export default function EventosPage() {
   const tab = useMemo(() => parseEventHubTab(searchParams.get("tab")), [searchParams])
   const meta = eventHubMeta(tab)
   const [createOpen, setCreateOpen] = useState(false)
+
+  useEffect(() => {
+    const legacyEventId = searchParams.get("evento")?.trim()
+    if (legacyEventId) {
+      router.replace(`/evento/${legacyEventId}`)
+    }
+  }, [router, searchParams])
 
   return (
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER", "ADMIN"]}>
