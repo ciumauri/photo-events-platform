@@ -37,6 +37,7 @@ import {
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { isEventOrganizer } from "@/lib/event-organizer"
+import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
 
 export function AvailableEventsPanel() {
   const { user } = useAuth()
@@ -135,6 +136,8 @@ export function AvailableEventsPanel() {
   useEffect(() => {
     void loadEnrollments()
   }, [loadEnrollments])
+
+  useRefreshOnVisible(loadEnrollments, Boolean(user))
 
   const filterState = useMemo(
     () => ({
