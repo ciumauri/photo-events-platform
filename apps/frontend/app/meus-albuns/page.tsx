@@ -113,12 +113,6 @@ export default function MeusAlbunsPage() {
               Eventos
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/eventos?tab=meus">
-              <Calendar className="mr-2 h-4 w-4" />
-              Meus eventos
-            </Link>
-          </Button>
           <Button size="sm" onClick={() => setIsCreateAlbumOpen(true)}>
             <Plus className="h-4 w-4" />
             Novo álbum
@@ -126,8 +120,8 @@ export default function MeusAlbunsPage() {
         </div>
         <p className="mb-8 max-w-xl text-sm text-muted-foreground">
           <strong className="font-medium text-foreground">Evento</strong> (ex.: São João 2026) agrupa álbuns e pastas — use{' '}
-          <Link href="/eventos?tab=meus" className="text-brand underline-offset-2 hover:underline">
-            Meus eventos
+          <Link href="/eventos" className="text-brand underline-offset-2 hover:underline">
+            Eventos
           </Link>
           . <strong className="font-medium text-foreground">Álbum</strong> é para casamento ou sessão própria — envie fotos direto ou organize em pastas internas.
         </p>
