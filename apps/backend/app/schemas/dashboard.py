@@ -15,6 +15,21 @@ class RecentSaleResponse(BaseModel):
     customer_name: Optional[str] = None
 
 
+class AlbumPerformanceResponse(BaseModel):
+    album_id: str
+    album_name: str
+    cover_image_url: Optional[str] = None
+    location: Optional[str] = None
+    date: datetime
+    revenue: Decimal
+    conversion_rate: float
+    photos_sold: int
+    total_photos: int
+    visibility: str  # public | private
+    category: Optional[str] = None
+    status: str  # draft | published | archived
+
+
 class DashboardStatsResponse(BaseModel):
     total_albums: int
     total_photos: int
@@ -22,6 +37,7 @@ class DashboardStatsResponse(BaseModel):
     total_revenue: Decimal
     pending_withdrawal: Decimal
     recent_sales: list[RecentSaleResponse]
+    album_performance: list[AlbumPerformanceResponse] = []
 
 
 class AlbumBalanceResponse(BaseModel):

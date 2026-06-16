@@ -15,17 +15,20 @@ from app.api.dependencies import require_role
 from app.models.user import User
 from app.models.album import Album
 from app.models.photo import Photo
-from app.models.order import Order, OrderStatus
+from app.models.order import Order, OrderStatus, OrderItem
 from app.models.withdrawal_request import WithdrawalRequest, WithdrawalRequestStatus
 from app.services.platform_fee import photographer_net_from_gross
 from app.services.photographer_wallet_balance import net_orders_by_album, withdrawal_sums_by_album
 from app.services.withdrawal_service import create_withdrawal_request
+from app.services.album_service import AlbumService
+from app.services.storage_service import StorageService
 from app.schemas.withdrawal import WithdrawalCreate, WithdrawalRequestResponse
 from app.schemas.dashboard import (
     DashboardStatsResponse,
     DashboardWalletResponse,
     RecentSaleResponse,
     AlbumBalanceResponse,
+    AlbumPerformanceResponse,
 )
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -37,6 +40,80 @@ def _platform_fee_decimal() -> Decimal:
 
 def _order_net_for_photographer(order: Order) -> Decimal:
     return photographer_net_from_gross(Decimal(str(order.total_amount)), _platform_fee_decimal())
+
+
+def _album_status_slug(status) -> str:
+    raw = status.value if hasattr(status, "value") else str(status or "")
+    return raw.lower()
+
+
+def _build_album_performance(
+    db: Session,
+    photographer_id: UUID,
+    album_ids: list[UUID],
+    fee: Decimal,
+) -> list[AlbumPerformanceResponse]:
+    if not album_ids:
+        return []
+
+    albums_stmt = (
+        select(Album)
+        .where(Album.photographer_id == photographer_id)
+        .where(Album.deleted_at.is_(None))
+    )
+    all_albums = list(db.scalars(albums_stmt).all())
+    root_albums = [a for a in all_albums if a.parent_album_id is None]
+
+    children_by_root: dict[UUID, list[UUID]] = {}
+    for album in all_albums:
+        if album.parent_album_id:
+            children_by_root.setdefault(album.parent_album_id, []).append(album.id)
+
+    sold_rows = db.execute(
+        select(Order.album_id, func.count(OrderItem.id))
+        .join(OrderItem, OrderItem.order_id == Order.id)
+        .where(Order.album_id.in_(album_ids))
+        .where(Order.status == OrderStatus.PAID)
+        .group_by(Order.album_id)
+    ).all()
+    sold_by_album = {row[0]: int(row[1]) for row in sold_rows}
+
+    net_by_album = net_orders_by_album(db, album_ids, fee)
+    album_service = AlbumService(db)
+    storage = StorageService()
+
+    performance: list[AlbumPerformanceResponse] = []
+    for album in root_albums:
+        family_ids = [album.id] + children_by_root.get(album.id, [])
+        photos_sold = sum(sold_by_album.get(aid, 0) for aid in family_ids)
+        revenue = sum(net_by_album.get(aid, Decimal("0")) for aid in family_ids)
+        total_photos = album_service.get_effective_photo_count(album.id)
+        conversion_rate = (
+            round(float(photos_sold) / float(total_photos) * 100, 2) if total_photos > 0 else 0.0
+        )
+        category = album.category_slug
+        if not category and album.category is not None:
+            category = album.category.value.lower() if hasattr(album.category, "value") else str(album.category).lower()
+
+        performance.append(
+            AlbumPerformanceResponse(
+                album_id=str(album.id),
+                album_name=album.name,
+                cover_image_url=album_service.get_resolved_cover_image(album, storage),
+                location=album.location,
+                date=album.date,
+                revenue=revenue.quantize(Decimal("0.01")),
+                conversion_rate=conversion_rate,
+                photos_sold=photos_sold,
+                total_photos=total_photos,
+                visibility="public" if album.visible_in_public_list else "private",
+                category=category,
+                status=_album_status_slug(album.status),
+            )
+        )
+
+    performance.sort(key=lambda row: (-float(row.revenue), -row.date.timestamp()))
+    return performance
 
 
 @router.get("/stats", response_model=DashboardStatsResponse)
@@ -63,6 +140,7 @@ def get_dashboard_stats(
             total_revenue=Decimal("0"),
             pending_withdrawal=Decimal("0"),
             recent_sales=[],
+            album_performance=[],
         )
 
     # Total de fotos (em qualquer um dos meus álbuns)
@@ -118,6 +196,7 @@ def get_dashboard_stats(
         .where(WithdrawalRequest.status == WithdrawalRequestStatus.PENDING.value)
     )
     pending_wd_global = Decimal(str(db.scalar(pend_stmt) or 0)).quantize(Decimal("0.01"))
+    album_performance = _build_album_performance(db, photographer_id, album_ids, fee)
 
     return DashboardStatsResponse(
         total_albums=total_albums,
@@ -126,6 +205,7 @@ def get_dashboard_stats(
         total_revenue=total_revenue,
         pending_withdrawal=pending_wd_global,
         recent_sales=recent_sales,
+        album_performance=album_performance,
     )
 
 

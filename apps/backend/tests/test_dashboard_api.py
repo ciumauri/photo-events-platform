@@ -75,6 +75,10 @@ class TestDashboardStats:
         assert data["total_sales"] == 0
         assert data["total_revenue"] == "0"
         assert data["recent_sales"] == []
+        assert len(data["album_performance"]) >= 1
+        perf_row = next(p for p in data["album_performance"] if p["album_id"] == str(sample_album.id))
+        assert perf_row["total_photos"] >= 1
+        assert perf_row["photos_sold"] == 0
 
     def test_stats_with_paid_orders_and_recent_sales(
         self, client, db_session, sample_photographer, sample_photographer_token,
@@ -115,6 +119,52 @@ class TestDashboardStats:
         names = {s["customer_name"] for s in data["recent_sales"]}
         assert "client@example.com" in names or sample_user.email in names
         assert "guest@example.com" in names
+        assert len(data["album_performance"]) >= 1
+        perf_row = next(p for p in data["album_performance"] if p["album_id"] == str(sample_album.id))
+        assert Decimal(perf_row["revenue"]) == Decimal("72.00")
+
+    def test_stats_album_performance_counts_sold_photos(
+        self, client, db_session, sample_photographer_token, sample_album
+    ):
+        """album_performance agrega fotos vendidas e faturamento por álbum raiz."""
+        from app.models.order import OrderItem
+
+        photo = Photo(
+            id=uuid4(),
+            album_id=sample_album.id,
+            original_path="s3://b/p2.jpg",
+            watermark_path="s3://b/w2.jpg",
+        )
+        order = Order(
+            id=uuid4(),
+            album_id=sample_album.id,
+            total_amount=Decimal("20.00"),
+            status=OrderStatus.PAID,
+        )
+        db_session.add_all([photo, order])
+        db_session.flush()
+        db_session.add(
+            OrderItem(
+                id=uuid4(),
+                order_id=order.id,
+                photo_id=photo.id,
+                price=Decimal("20.00"),
+            )
+        )
+        db_session.flush()
+
+        response = client.get(
+            "/api/dashboard/stats",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        perf_row = next(
+            p for p in response.json()["album_performance"] if p["album_id"] == str(sample_album.id)
+        )
+        assert perf_row["photos_sold"] == 1
+        assert perf_row["total_photos"] >= 1
+        assert perf_row["conversion_rate"] > 0
+        assert Decimal(perf_row["revenue"]) == Decimal("18.00")
 
     def test_stats_pending_orders_not_counted(
         self, client, db_session, sample_photographer_token, sample_album

@@ -113,6 +113,22 @@ export interface DashboardStats {
   totalRevenue: number
   pendingWithdrawal: number
   recentSales: RecentSale[]
+  albumPerformance: AlbumPerformance[]
+}
+
+export interface AlbumPerformance {
+  albumId: string
+  albumName: string
+  coverImageUrl?: string | null
+  location?: string | null
+  date: Date
+  revenue: number
+  conversionRate: number
+  photosSold: number
+  totalPhotos: number
+  visibility: "public" | "private"
+  category?: string | null
+  status: "draft" | "published" | "archived"
 }
 
 export interface RecentSale {
