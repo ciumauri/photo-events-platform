@@ -4,7 +4,7 @@
 import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { getAccessToken } from "./auth"
 import type { PayoutPixKeyType } from "./auth"
-import type { DashboardStats, Wallet, RecentSale, AlbumBalance } from "../types"
+import type { DashboardStats, Wallet, RecentSale, AlbumBalance, AlbumPerformance } from "../types"
 
 interface DashboardStatsDto {
   total_albums: number
@@ -19,6 +19,20 @@ interface DashboardStatsDto {
     amount: string
     date: string
     customer_name?: string
+  }[]
+  album_performance?: {
+    album_id: string
+    album_name: string
+    cover_image_url?: string | null
+    location?: string | null
+    date: string
+    revenue: string
+    conversion_rate: number
+    photos_sold: number
+    total_photos: number
+    visibility: string
+    category?: string | null
+    status: string
   }[]
 }
 
@@ -52,6 +66,23 @@ function mapStats(dto: DashboardStatsDto): DashboardStats {
         amount: parseFloat(s.amount) || 0,
         date: new Date(s.date),
         customerName: s.customer_name,
+      })
+    ),
+    albumPerformance: (dto.album_performance || []).map(
+      (a): AlbumPerformance => ({
+        albumId: a.album_id,
+        albumName: a.album_name,
+        coverImageUrl: a.cover_image_url,
+        location: a.location,
+        date: new Date(a.date),
+        revenue: parseFloat(a.revenue) || 0,
+        conversionRate: a.conversion_rate ?? 0,
+        photosSold: a.photos_sold ?? 0,
+        totalPhotos: a.total_photos ?? 0,
+        visibility: a.visibility === "public" ? "public" : "private",
+        category: a.category,
+        status:
+          a.status === "published" || a.status === "archived" ? a.status : "draft",
       })
     ),
   }

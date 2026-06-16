@@ -49,6 +49,7 @@ import {
   Clock,
   CheckCircle2,
   Settings,
+  MapPin,
   Globe,
   FolderPlus,
 } from "lucide-react"
@@ -64,7 +65,8 @@ import {
 import type { PayoutPixKeyType } from "@/lib/api/auth"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { AlbumCoverMedia } from "@/components/album-cover-media"
-import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance } from "@/lib/types"
+import { fetchAlbumCategoryOptions, getCategoryLabel } from "@/lib/album-categories"
+import type { Album, DashboardStats, RecentSale, Wallet, AlbumBalance, AlbumPerformance } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { Loader2 } from "lucide-react"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
@@ -146,6 +148,7 @@ export default function DashboardPage() {
   useEffect(() => {
     loadAlbums()
     loadDashboardData()
+    fetchAlbumCategoryOptions().catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -232,6 +235,32 @@ export default function DashboardPage() {
       hour: "2-digit",
       minute: "2-digit",
     }).format(date)
+  }
+
+  const formatAlbumDate = (date: Date) => {
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    }).format(date)
+  }
+
+  const formatPercent = (value: number) =>
+    new Intl.NumberFormat("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value)
+
+  const albumStatusLabel = (status: AlbumPerformance["status"]) => {
+    if (status === "published") return "Ativo"
+    if (status === "archived") return "Arquivado"
+    return "Rascunho"
+  }
+
+  const albumStatusClass = (status: AlbumPerformance["status"]) => {
+    if (status === "published") return "text-success"
+    if (status === "archived") return "text-muted-foreground"
+    return "text-amber-600 dark:text-amber-400"
   }
 
   const openWithdrawDialog = (alb: AlbumBalance) => {
@@ -388,112 +417,198 @@ export default function DashboardPage() {
             </TabsList>
 
             <TabsContent value="overview" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-              <div className="grid w-full max-w-full min-w-0 gap-6 lg:grid-cols-2">
-                {/* Recent Sales */}
-                <Card className="border-border bg-card">
+              <div className="grid w-full max-w-full min-w-0 gap-6 lg:grid-cols-3">
+                {/* Desempenho dos álbuns */}
+                <Card className="border-border bg-card lg:col-span-2">
                   <CardHeader>
-                    <CardTitle>Vendas Recentes</CardTitle>
+                    <CardTitle>Desempenho dos álbuns</CardTitle>
                     <CardDescription>
-                      Valores são o seu ganho líquido após a comissão da plataforma sobre o que o cliente pagou.
+                      Faturamento líquido, taxa de conversão (fotos vendidas ÷ fotos no álbum) e status de cada álbum.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {(stats?.recentSales ?? []).length === 0 && !statsLoading && (
-                        <p className="text-sm text-muted-foreground">Nenhuma venda recente</p>
-                      )}
-                      {(stats?.recentSales ?? []).map((sale) => (
-                        <div key={sale.id} className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10">
-                              <ImageIcon className="h-5 w-5 text-brand" />
+                  <CardContent className="min-w-0">
+                    {(stats?.albumPerformance ?? []).length === 0 && !statsLoading && (
+                      <p className="text-sm text-muted-foreground">Nenhum álbum cadastrado ainda.</p>
+                    )}
+                    {(stats?.albumPerformance ?? []).length > 0 && (
+                      <div className="overflow-x-auto -mx-1 px-1">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="min-w-[220px]">Álbum</TableHead>
+                              <TableHead className="whitespace-nowrap">Data</TableHead>
+                              <TableHead className="whitespace-nowrap text-right">Faturamento</TableHead>
+                              <TableHead className="whitespace-nowrap text-right">Conversão</TableHead>
+                              <TableHead className="whitespace-nowrap text-right">Vendidas</TableHead>
+                              <TableHead className="whitespace-nowrap">Tipo</TableHead>
+                              <TableHead className="whitespace-nowrap">Categoria</TableHead>
+                              <TableHead className="whitespace-nowrap">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {(stats?.albumPerformance ?? []).map((row) => (
+                              <TableRow key={row.albumId}>
+                                <TableCell className="min-w-[220px]">
+                                  <Link
+                                    href={`/album/${row.albumId}`}
+                                    className="flex items-center gap-3 hover:opacity-90"
+                                  >
+                                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-secondary">
+                                      <AlbumCoverMedia
+                                        src={row.coverImageUrl || ALBUM_DEFAULT_COVER_IMAGE}
+                                        alt={row.albumName}
+                                        imageClassName="object-cover"
+                                        sizes="40px"
+                                      />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-sm font-medium line-clamp-1">{row.albumName}</p>
+                                      {row.location ? (
+                                        <p className="flex items-center gap-1 text-xs text-muted-foreground line-clamp-1">
+                                          <MapPin className="h-3 w-3 shrink-0" />
+                                          {row.location}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </Link>
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                                  {formatAlbumDate(row.date)}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-right font-medium text-brand">
+                                  {formatCurrency(row.revenue)}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-right text-sm">
+                                  {formatPercent(row.conversionRate)}%
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-right text-sm">
+                                  {row.photosSold}
+                                  <span className="text-muted-foreground"> / {row.totalPhotos}</span>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant={row.visibility === "public" ? "default" : "secondary"} className="text-xs">
+                                    {row.visibility === "public" ? "Público" : "Privado"}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {row.category ? (
+                                    <Badge variant="outline" className="text-xs">
+                                      {getCategoryLabel(row.category)}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">—</span>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", albumStatusClass(row.status))}>
+                                    <span className={cn("h-2 w-2 rounded-full", row.status === "published" ? "bg-success" : row.status === "archived" ? "bg-muted-foreground" : "bg-amber-500")} />
+                                    {albumStatusLabel(row.status)}
+                                  </span>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+
+                    {(stats?.recentSales ?? []).length > 0 && (
+                      <div className="mt-6 border-t border-border pt-4">
+                        <p className="mb-3 text-sm font-medium">Últimas vendas</p>
+                        <div className="space-y-3">
+                          {(stats?.recentSales ?? []).slice(0, 5).map((sale) => (
+                            <div key={sale.id} className="flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {formatDate(sale.date)}
+                                  {sale.customerName ? ` · ${sale.customerName}` : ""}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-sm font-medium text-brand">
+                                +{formatCurrency(sale.amount)}
+                              </span>
                             </div>
-                            <div>
-                              <p className="text-sm font-medium line-clamp-1">{sale.albumName}</p>
-                              <p className="text-xs text-muted-foreground">{formatDate(sale.date)}</p>
-                            </div>
-                          </div>
-                          <span className="font-medium text-brand">
-                            +{formatCurrency(sale.amount)}
-                          </span>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 
-                {/* Wallet Summary */}
-                <Card className="border-border bg-card">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <WalletIcon className="h-5 w-5" />
+                {/* Wallet Summary — compacto */}
+                <Card className="border-border bg-card lg:col-span-1">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <WalletIcon className="h-4 w-4" />
                       Carteira
                     </CardTitle>
-                    <CardDescription>
-                      Saldo líquido (já descontada a comissão da plataforma). O cliente paga o valor cheio no checkout.
+                    <CardDescription className="text-xs">
+                      Saldo líquido após comissão da plataforma.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="rounded-lg bg-brand/10 p-4">
-                        <p className="text-sm text-muted-foreground">Disponível para saque</p>
-                        <p className="mt-1 text-2xl font-bold text-brand">
+                  <CardContent className="space-y-4">
+                    <div className="space-y-3">
+                      <div className="rounded-lg bg-brand/10 p-3">
+                        <p className="text-xs text-muted-foreground">Disponível</p>
+                        <p className="text-xl font-bold text-brand">
                           {formatCurrency(wallet?.availableBalance ?? 0)}
                         </p>
                       </div>
-                      <div className="rounded-lg bg-secondary p-4">
-                        <p className="text-sm text-muted-foreground">Pendente</p>
-                        <p className="mt-1 text-2xl font-bold">
+                      <div className="rounded-lg bg-secondary p-3">
+                        <p className="text-xs text-muted-foreground">Pendente</p>
+                        <p className="text-xl font-bold">
                           {formatCurrency(wallet?.pendingBalance ?? 0)}
                         </p>
                       </div>
                     </div>
                     <div>
-                      <div className="mb-2 flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Saldo Total</span>
+                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Saldo total</span>
                         <span className="font-medium">{formatCurrency(wallet?.totalBalance ?? 0)}</span>
                       </div>
                       <Progress
                         value={wallet?.totalBalance && wallet.totalBalance > 0
                           ? ((wallet.availableBalance ?? 0) / wallet.totalBalance) * 100
                           : 0}
-                        className="h-2"
+                        className="h-1.5"
                       />
                     </div>
-                    <div className="space-y-3">
-                      <div className="space-y-2">
-                        <Label htmlFor="overview-withdraw-album">Álbum para saque</Label>
-                        <Select
-                          value={selectedWithdrawAlbumId ?? "none"}
-                          onValueChange={(v) =>
-                            setSelectedWithdrawAlbumId(v === "none" ? null : String(v))
-                          }
-                        >
-                          <SelectTrigger id="overview-withdraw-album" className="bg-secondary">
-                            <span
-                              className={cn(
-                                "truncate text-left",
-                                !selectedAlbumBalance && "text-muted-foreground",
-                              )}
-                            >
-                              {selectedAlbumBalance
-                                ? `${selectedAlbumBalance.albumName} — ${formatCurrency(selectedAlbumBalance.availableAmount)}`
-                                : "Selecione um álbum"}
-                            </span>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">Selecione um álbum</SelectItem>
-                            {albumsWithAvailableBalance.map((a) => (
-                              <SelectItem key={a.albumId} value={a.albumId}>
-                                {a.albumName} — {formatCurrency(a.availableAmount)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="overview-withdraw-album" className="text-xs">
+                        Álbum para saque
+                      </Label>
+                      <Select
+                        value={selectedWithdrawAlbumId ?? "none"}
+                        onValueChange={(v) =>
+                          setSelectedWithdrawAlbumId(v === "none" ? null : String(v))
+                        }
+                      >
+                        <SelectTrigger id="overview-withdraw-album" className="h-9 bg-secondary text-sm">
+                          <span
+                            className={cn(
+                              "truncate text-left",
+                              !selectedAlbumBalance && "text-muted-foreground",
+                            )}
+                          >
+                            {selectedAlbumBalance
+                              ? `${selectedAlbumBalance.albumName} — ${formatCurrency(selectedAlbumBalance.availableAmount)}`
+                              : "Selecione um álbum"}
+                          </span>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Selecione um álbum</SelectItem>
+                          {albumsWithAvailableBalance.map((a) => (
+                            <SelectItem key={a.albumId} value={a.albumId}>
+                              {a.albumName} — {formatCurrency(a.availableAmount)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <Button
                         type="button"
                         className="w-full"
+                        size="sm"
                         disabled={
                           !selectedAlbumBalance || selectedAlbumBalance.availableAmount <= 0
                         }
@@ -503,7 +618,7 @@ export default function DashboardPage() {
                       </Button>
                       {albumsWithAvailableBalance.length === 0 && (
                         <p className="text-xs text-muted-foreground">
-                          Nenhum álbum com saldo disponível no momento.
+                          Nenhum álbum com saldo disponível.
                         </p>
                       )}
                     </div>
