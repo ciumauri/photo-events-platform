@@ -8,6 +8,8 @@ import { getAccessToken } from "./auth"
 import { coerceBooleanish } from "@/lib/utils"
 import { mapApiAlbumToAlbum, type ApiAlbum } from "./albums"
 import { parseApiError } from "./parse-api-error"
+import type { PaginatedResult } from "@/lib/pagination"
+import { DEFAULT_LIST_PAGE_SIZE } from "@/lib/pagination"
 
 export type EventStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED"
 
@@ -88,6 +90,45 @@ export interface EventFolderCreatePayload {
   date: string
 }
 
+export type EventListQuery = {
+  skip?: number
+  limit?: number
+  search?: string
+  location?: string
+  dateMonth?: string
+  category?: string
+}
+
+export interface ListFacets {
+  locations: string[]
+  dateMonths: string[]
+  categorySlugs: string[]
+}
+
+function mapFacetsResponse(data: {
+  locations?: string[]
+  date_months?: string[]
+  category_slugs?: string[]
+}): ListFacets {
+  return {
+    locations: data.locations ?? [],
+    dateMonths: data.date_months ?? [],
+    categorySlugs: data.category_slugs ?? [],
+  }
+}
+
+function buildEventListQuery(query: EventListQuery): string {
+  const params = new URLSearchParams()
+  if (query.skip != null) params.set("skip", String(query.skip))
+  if (query.limit != null) params.set("limit", String(query.limit))
+  if (query.search?.trim()) params.set("search", query.search.trim())
+  if (query.location?.trim()) params.set("location", query.location.trim())
+  if (query.dateMonth?.trim()) params.set("date_month", query.dateMonth.trim())
+  if (query.category?.trim()) params.set("category", query.category.trim())
+  const qs = params.toString()
+  return qs ? `?${qs}` : ""
+}
+
 function authHeaders(): Record<string, string> {
   const token = getAccessToken()
   if (!token) throw new Error("Usuário não autenticado")
@@ -135,15 +176,43 @@ export async function fetchMyEvents(): Promise<Event[]> {
   return data.map(mapApiEventToEvent)
 }
 
-export async function fetchAvailableEventsFromApi(): Promise<Event[]> {
-  const response = await fetch(`${API_BASE_URL}/api/events/available`, {
+export async function fetchAvailableEventFacets(): Promise<ListFacets> {
+  const response = await fetch(`${API_BASE_URL}/api/events/available/facets`, {
+    cache: "no-store",
+  })
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, "Falha ao carregar filtros de eventos"))
+  }
+  const data = await response.json()
+  return mapFacetsResponse(data)
+}
+
+export async function fetchAvailableEventsPage(
+  query: EventListQuery = {},
+): Promise<PaginatedResult<Event>> {
+  const qs = buildEventListQuery({
+    limit: DEFAULT_LIST_PAGE_SIZE,
+    ...query,
+  })
+  const response = await fetch(`${API_BASE_URL}/api/events/available${qs}`, {
     cache: "no-store",
   })
   if (!response.ok) {
     throw new Error(await parseApiError(response, "Falha ao carregar eventos"))
   }
-  const data: ApiEvent[] = await response.json()
-  return data.map(mapApiEventToEvent)
+  const data = await response.json()
+  const items: ApiEvent[] = Array.isArray(data) ? data : (data.items ?? [])
+  return {
+    items: items.map(mapApiEventToEvent),
+    total: Array.isArray(data) ? items.length : (data.total ?? items.length),
+    skip: Array.isArray(data) ? 0 : (data.skip ?? 0),
+    limit: Array.isArray(data) ? items.length : (data.limit ?? DEFAULT_LIST_PAGE_SIZE),
+  }
+}
+
+export async function fetchAvailableEventsFromApi(): Promise<Event[]> {
+  const page = await fetchAvailableEventsPage({ limit: 100 })
+  return page.items
 }
 
 export async function fetchEvent(eventId: string): Promise<Event> {

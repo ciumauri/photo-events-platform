@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -9,7 +9,8 @@ from app.models.user import User
 from app.services.event_service import EventService
 from app.services.album_service import AlbumService
 from app.services.storage_service import StorageService
-from app.schemas.event import EventCreate, EventUpdate, EventResponse, EventAlbumCreate, EventFolderCreate
+from app.schemas.event import EventCreate, EventUpdate, EventResponse, EventListResponse, EventAlbumCreate, EventFolderCreate
+from app.schemas.list_facets import ListFacetsResponse
 from app.schemas.album import AlbumResponse
 from app.api.albums import _album_response
 
@@ -32,16 +33,44 @@ def list_my_events(
     return [_event_response(service, e) for e in events]
 
 
-@router.get("/available", response_model=list[EventResponse])
+@router.get("/available/facets", response_model=ListFacetsResponse)
+def list_available_event_facets(db: Session = Depends(get_db)):
+    """Valores distintos para filtros de eventos disponíveis."""
+    service = EventService(db)
+    data = service.available_event_facets()
+    return ListFacetsResponse(
+        locations=data.get("locations", []),
+        date_months=data.get("date_months", []),
+        category_slugs=data.get("category_slugs", []),
+    )
+
+
+@router.get("/available", response_model=EventListResponse)
 def list_available_events(
-    skip: int = 0,
-    limit: int = 50,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(24, ge=1, le=100),
+    search: str | None = Query(None),
+    location: str | None = Query(None),
+    date_month: str | None = Query(None, description="Filtro YYYY-MM"),
+    category: str | None = Query(None, description="Slug de categoria"),
     db: Session = Depends(get_db),
 ):
     """Eventos publicados que aceitam inscrição de fotógrafos."""
     service = EventService(db)
-    events = service.list_available(skip=skip, limit=min(limit, 100))
-    return [_event_response(service, e) for e in events]
+    events, total = service.list_available_page(
+        skip=skip,
+        limit=limit,
+        search=search,
+        category_slug=category,
+        location=location,
+        date_month=date_month,
+    )
+    return EventListResponse(
+        items=[_event_response(service, e) for e in events],
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
 
 
 @router.post("/", response_model=EventResponse, status_code=201)

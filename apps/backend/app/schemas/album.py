@@ -68,3 +68,10 @@ class AlbumResponse(AlbumBase):
 
     class Config:
         from_attributes = True
+
+
+class AlbumListResponse(BaseModel):
+    items: list[AlbumResponse]
+    total: int
+    skip: int
+    limit: int

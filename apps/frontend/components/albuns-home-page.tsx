@@ -16,8 +16,14 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import { Search, SlidersHorizontal, Loader2 } from 'lucide-react';
-import { fetchAlbums } from '@/lib/api';
+import { fetchAlbumsPage, fetchAlbumFacets } from '@/lib/api';
 import type { Album } from '@/lib/types';
+import { ListPagination } from '@/components/list-pagination';
+import {
+  DEFAULT_LIST_PAGE_SIZE,
+  pageToSkip,
+  type ListPageSize,
+} from '@/lib/pagination';
 import {
   MAIN_HOME_CATEGORIES,
   fetchAlbumCategoryOptions,
@@ -26,12 +32,9 @@ import {
 import {
   ALL_CITIES_VALUE,
   ALL_DATES_VALUE,
-  filterAlbums,
   formatAlbumDateMonthLabel,
   formatAlbumResultsHeading,
   hasActiveAlbumFilters,
-  uniqueAlbumCities,
-  uniqueAlbumDateMonths,
 } from '@/lib/album-list-filters';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -43,6 +46,12 @@ export function AlbunsHomePage() {
   const [selectedCity, setSelectedCity] = useState(ALL_CITIES_VALUE);
   const [selectedDateMonth, setSelectedDateMonth] = useState(ALL_DATES_VALUE);
   const [albums, setAlbums] = useState<Album[]>([]);
+  const [totalAlbums, setTotalAlbums] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<ListPageSize>(DEFAULT_LIST_PAGE_SIZE);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
+  const [dateMonthOptions, setDateMonthOptions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const searchParams = useSearchParams();
@@ -59,22 +68,49 @@ export function AlbunsHomePage() {
   }, []);
 
   useEffect(() => {
+    void fetchAlbumFacets()
+      .then((facets) => {
+        setCityOptions(facets.locations);
+        setDateMonthOptions(facets.dateMonths);
+      })
+      .catch((err) => console.error('Error loading album facets:', err));
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     async function loadAlbums() {
       try {
         setIsLoading(true);
         setError(null);
-        const data = await fetchAlbums();
-        setAlbums(data);
+        const result = await fetchAlbumsPage({
+          skip: pageToSkip(page, pageSize),
+          limit: pageSize,
+          search: debouncedSearch.trim() || undefined,
+          categories: selectedCategories.length > 0 ? selectedCategories : undefined,
+          location: selectedCity !== ALL_CITIES_VALUE ? selectedCity : undefined,
+          dateMonth: selectedDateMonth !== ALL_DATES_VALUE ? selectedDateMonth : undefined,
+        });
+        setAlbums(result.items);
+        setTotalAlbums(result.total);
       } catch (err) {
         console.error('Error loading albums:', err);
         setError('Erro ao carregar álbuns. Tente novamente mais tarde.');
+        setAlbums([]);
+        setTotalAlbums(0);
       } finally {
         setIsLoading(false);
       }
     }
 
-    loadAlbums();
-  }, []);
+    void loadAlbums();
+  }, [page, pageSize, debouncedSearch, selectedCategories, selectedCity, selectedDateMonth]);
 
   useEffect(() => {
     const shouldFocus = searchParams?.get('focus') === 'search';
@@ -89,9 +125,6 @@ export function AlbunsHomePage() {
     c.label.toLowerCase().includes(categorySearch.toLowerCase())
   );
 
-  const cityOptions = useMemo(() => uniqueAlbumCities(albums), [albums]);
-  const dateMonthOptions = useMemo(() => uniqueAlbumDateMonths(albums), [albums]);
-
   const filterState = useMemo(
     () => ({
       searchQuery,
@@ -103,8 +136,6 @@ export function AlbunsHomePage() {
   );
 
   const showResultsSummary = hasActiveAlbumFilters(filterState);
-
-  const filteredAlbums = useMemo(() => filterAlbums(albums, filterState), [albums, filterState]);
 
   const resultsCategoryLabel = useMemo(() => {
     if (selectedCategories.length === 0) return undefined;
@@ -122,7 +153,7 @@ export function AlbunsHomePage() {
       .join(', ');
   }, [selectedCategories, categoryOptions]);
 
-  const resultsHeading = formatAlbumResultsHeading(filteredAlbums.length, {
+  const resultsHeading = formatAlbumResultsHeading(totalAlbums, {
     searchQuery: searchQuery.trim() ? searchQuery : undefined,
     categoryLabel:
       !searchQuery.trim() && selectedCity === ALL_CITIES_VALUE && selectedDateMonth === ALL_DATES_VALUE
@@ -142,6 +173,7 @@ export function AlbunsHomePage() {
   });
 
   const handleChipClick = (value: string) => {
+    setPage(1);
     setSelectedCategories((prev) => {
       if (prev.length === 1 && prev[0] === value) {
         return [];
@@ -163,6 +195,7 @@ export function AlbunsHomePage() {
   };
 
   const applyCategoryFilters = () => {
+    setPage(1);
     setSelectedCategories(draftCategories);
     setFilterDialogOpen(false);
   };
@@ -173,6 +206,7 @@ export function AlbunsHomePage() {
     setSelectedCity(ALL_CITIES_VALUE);
     setSelectedDateMonth(ALL_DATES_VALUE);
     setDraftCategories([]);
+    setPage(1);
   };
 
   const isChipActive = (value: string) =>
@@ -302,7 +336,10 @@ export function AlbunsHomePage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Select
                 value={selectedCity}
-                onValueChange={(v) => setSelectedCity(v as string)}
+                onValueChange={(v) => {
+                  setPage(1);
+                  setSelectedCity(v as string);
+                }}
               >
                 <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
                   <span className="truncate text-left">
@@ -321,7 +358,10 @@ export function AlbunsHomePage() {
 
               <Select
                 value={selectedDateMonth}
-                onValueChange={(v) => setSelectedDateMonth(v as string)}
+                onValueChange={(v) => {
+                  setPage(1);
+                  setSelectedDateMonth(v as string);
+                }}
               >
                 <SelectTrigger className="w-full sm:min-w-48 sm:w-auto">
                   <span className="truncate text-left">
@@ -366,12 +406,26 @@ export function AlbunsHomePage() {
               Tentar novamente
             </Button>
           </div>
-        ) : filteredAlbums.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {filteredAlbums.map((album) => (
-              <AlbumCard key={album.id} album={album} />
-            ))}
-          </div>
+        ) : albums.length > 0 ? (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {albums.map((album) => (
+                <AlbumCard key={album.id} album={album} />
+              ))}
+            </div>
+            <ListPagination
+              page={page}
+              pageSize={pageSize}
+              total={totalAlbums}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              isLoading={isLoading}
+              itemLabel="álbuns"
+            />
+          </>
         ) : (
           <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-border bg-card p-8 py-20 text-center shadow-xs">
             <div className="rounded-full bg-secondary p-4 text-muted-foreground">

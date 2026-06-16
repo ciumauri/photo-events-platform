@@ -19,21 +19,27 @@ import {
 } from "@/components/ui/select"
 import { EventCard } from "@/components/event-card"
 import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
-import { fetchAvailableEventsFromApi, type Event } from "@/lib/api/events"
+import {
+  fetchAvailableEventsPage,
+  fetchAvailableEventFacets,
+  type Event,
+} from "@/lib/api/events"
 import { EventEnrollmentDetailSheet } from "@/components/event-enrollment-detail-sheet"
+import { ListPagination } from "@/components/list-pagination"
 import { getCategoryLabel, fetchAlbumCategoryOptions } from "@/lib/album-categories"
 import {
   ALL_CATEGORIES_VALUE,
   ALL_CITIES_VALUE,
   ALL_DATES_VALUE,
-  filterEvents,
   formatEventDateMonthLabel,
   formatEventResultsHeading,
   hasActiveEventFilters,
-  uniqueEventCategories,
-  uniqueEventDateMonths,
-  uniqueEventLocations,
 } from "@/lib/event-list-filters"
+import {
+  DEFAULT_LIST_PAGE_SIZE,
+  pageToSkip,
+  type ListPageSize,
+} from "@/lib/pagination"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { cn } from "@/lib/utils"
@@ -48,6 +54,13 @@ export default function EventosDisponiveisPage() {
   const { user } = useAuth()
   const pathname = usePathname()
   const [events, setEvents] = useState<Event[]>([])
+  const [totalEvents, setTotalEvents] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<ListPageSize>(DEFAULT_LIST_PAGE_SIZE)
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [locationOptions, setLocationOptions] = useState<string[]>([])
+  const [dateMonthOptions, setDateMonthOptions] = useState<string[]>([])
+  const [categoryOptions, setCategoryOptions] = useState<{ value: string; label: string }[]>([])
   const [enrollmentEventIds, setEnrollmentEventIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
@@ -59,15 +72,13 @@ export default function EventosDisponiveisPage() {
   const [selectedLocation, setSelectedLocation] = useState(ALL_CITIES_VALUE)
   const [selectedDateMonth, setSelectedDateMonth] = useState(ALL_DATES_VALUE)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const loadEnrollments = useCallback(async () => {
+    if (!user) {
+      setEnrollmentEventIds(new Set())
+      return
+    }
     try {
-      const [ev, mine] = await Promise.all([
-        fetchAvailableEventsFromApi(),
-        user ? fetchMyEventEnrollments().catch(() => []) : Promise.resolve([]),
-        fetchAlbumCategoryOptions().catch(() => []),
-      ])
-      setEvents(ev)
+      const mine = await fetchMyEventEnrollments()
       setEnrollmentEventIds(
         new Set(
           mine
@@ -76,15 +87,67 @@ export default function EventosDisponiveisPage() {
         ),
       )
     } catch {
-      setEvents([])
-    } finally {
-      setLoading(false)
+      setEnrollmentEventIds(new Set())
     }
   }, [user])
 
   useEffect(() => {
-    load()
-  }, [load])
+    void fetchAvailableEventFacets()
+      .then((facets) => {
+        setLocationOptions(facets.locations)
+        setDateMonthOptions(facets.dateMonths)
+        setCategoryOptions(
+          facets.categorySlugs.map((value) => ({ value, label: getCategoryLabel(value) || value })),
+        )
+      })
+      .catch(() => {})
+    void fetchAlbumCategoryOptions().catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+      setPage(1)
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const loadEvents = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await fetchAvailableEventsPage({
+        skip: pageToSkip(page, pageSize),
+        limit: pageSize,
+        search: debouncedSearch.trim() || undefined,
+        category:
+          selectedCategory !== ALL_CATEGORIES_VALUE ? selectedCategory : undefined,
+        location: selectedLocation !== ALL_CITIES_VALUE ? selectedLocation : undefined,
+        dateMonth: selectedDateMonth !== ALL_DATES_VALUE ? selectedDateMonth : undefined,
+      })
+      setEvents(result.items)
+      setTotalEvents(result.total)
+    } catch {
+      setEvents([])
+      setTotalEvents(0)
+    } finally {
+      setLoading(false)
+    }
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    selectedCategory,
+    selectedLocation,
+    selectedDateMonth,
+  ])
+
+  useEffect(() => {
+    void loadEvents()
+  }, [loadEvents])
+
+  useEffect(() => {
+    void loadEnrollments()
+  }, [loadEnrollments])
 
   const filterState = useMemo(
     () => ({
@@ -96,14 +159,9 @@ export default function EventosDisponiveisPage() {
     [searchQuery, selectedCategory, selectedLocation, selectedDateMonth],
   )
 
-  const locationOptions = useMemo(() => uniqueEventLocations(events), [events])
-  const dateMonthOptions = useMemo(() => uniqueEventDateMonths(events), [events])
-  const categoryOptions = useMemo(() => uniqueEventCategories(events), [events])
-
-  const filteredEvents = useMemo(() => filterEvents(events, filterState), [events, filterState])
   const showResultsSummary = hasActiveEventFilters(filterState)
 
-  const resultsHeading = formatEventResultsHeading(filteredEvents.length, {
+  const resultsHeading = formatEventResultsHeading(totalEvents, {
     searchQuery: searchQuery.trim() ? searchQuery : undefined,
     categoryLabel:
       selectedCategory !== ALL_CATEGORIES_VALUE ? getCategoryLabel(selectedCategory) : undefined,
@@ -120,6 +178,7 @@ export default function EventosDisponiveisPage() {
     setSelectedCategory(ALL_CATEGORIES_VALUE)
     setSelectedLocation(ALL_CITIES_VALUE)
     setSelectedDateMonth(ALL_DATES_VALUE)
+    setPage(1)
   }
 
   const handleEnroll = async (eventId: string) => {
@@ -129,7 +188,7 @@ export default function EventosDisponiveisPage() {
       toast.success("Inscrição enviada", {
         description: "Aguarde a aprovação do organizador do evento.",
       })
-      await load()
+      await loadEnrollments()
       setDetailOpen(false)
     } catch (e) {
       toast.error("Não foi possível inscrever-se", {
@@ -183,7 +242,10 @@ export default function EventosDisponiveisPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Select
                   value={selectedDateMonth}
-                  onValueChange={(v) => setSelectedDateMonth(v as string)}
+                  onValueChange={(v) => {
+                    setPage(1)
+                    setSelectedDateMonth(v as string)
+                  }}
                 >
                   <SelectTrigger className="h-10 w-full min-w-40 sm:w-auto">
                     <CalendarDays className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -205,7 +267,10 @@ export default function EventosDisponiveisPage() {
 
                 <Select
                   value={selectedLocation}
-                  onValueChange={(v) => setSelectedLocation(v as string)}
+                  onValueChange={(v) => {
+                    setPage(1)
+                    setSelectedLocation(v as string)
+                  }}
                 >
                   <SelectTrigger className="h-10 w-full min-w-36 sm:w-auto">
                     <MapPin className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -225,7 +290,10 @@ export default function EventosDisponiveisPage() {
 
                 <Select
                   value={selectedCategory}
-                  onValueChange={(v) => setSelectedCategory(v as string)}
+                  onValueChange={(v) => {
+                    setPage(1)
+                    setSelectedCategory(v as string)
+                  }}
                 >
                   <SelectTrigger className="h-10 w-full min-w-36 sm:w-auto">
                     <SlidersHorizontal className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -276,8 +344,8 @@ export default function EventosDisponiveisPage() {
               <p className="text-sm font-medium text-muted-foreground">{resultsHeading}</p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {events.length > 0
-                  ? `${events.length.toLocaleString("pt-BR")} evento${events.length === 1 ? "" : "s"} aberto${events.length === 1 ? "" : "s"} para inscrição`
+                {totalEvents > 0
+                  ? `${totalEvents.toLocaleString("pt-BR")} evento${totalEvents === 1 ? "" : "s"} aberto${totalEvents === 1 ? "" : "s"} para inscrição`
                   : null}
               </p>
             )}
@@ -287,14 +355,14 @@ export default function EventosDisponiveisPage() {
             <div className="flex justify-center py-16">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : events.length === 0 ? (
+          ) : totalEvents === 0 && !showResultsSummary ? (
             <Card>
               <CardContent className="py-12 text-center text-muted-foreground">
                 <UserPlus className="mx-auto mb-3 h-10 w-10 opacity-50" />
                 <p>Nenhum evento aberto para inscrição no momento.</p>
               </CardContent>
             </Card>
-          ) : filteredEvents.length === 0 ? (
+          ) : events.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center py-12 text-center">
                 <Search className="mb-3 h-10 w-10 text-muted-foreground opacity-50" />
@@ -308,17 +376,31 @@ export default function EventosDisponiveisPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredEvents.map((event) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  enrolled={enrollmentEventIds.has(event.id)}
-                  enrolling={submittingId === event.id}
-                  onOpenDetail={() => openDetail(event)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {events.map((event) => (
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    enrolled={enrollmentEventIds.has(event.id)}
+                    enrolling={submittingId === event.id}
+                    onOpenDetail={() => openDetail(event)}
+                  />
+                ))}
+              </div>
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={totalEvents}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size)
+                  setPage(1)
+                }}
+                isLoading={loading}
+                itemLabel="eventos"
+              />
+            </>
           )}
         </main>
 

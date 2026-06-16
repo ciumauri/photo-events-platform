@@ -28,6 +28,35 @@ class EventService:
     def list_available(self, skip: int = 0, limit: int = 50) -> list[Event]:
         return self.events.list_available(skip=skip, limit=limit)
 
+    def list_available_page(
+        self,
+        *,
+        skip: int = 0,
+        limit: int = 24,
+        search: str | None = None,
+        category_slug: str | None = None,
+        location: str | None = None,
+        date_month: str | None = None,
+    ) -> tuple[list[Event], int]:
+        items = self.events.list_available(
+            skip=skip,
+            limit=limit,
+            search=search,
+            category_slug=category_slug,
+            location=location,
+            date_month=date_month,
+        )
+        total = self.events.count_available(
+            search=search,
+            category_slug=category_slug,
+            location=location,
+            date_month=date_month,
+        )
+        return items, total
+
+    def available_event_facets(self) -> dict[str, list[str]]:
+        return self.events.available_event_facets()
+
     def create_event(self, data: EventCreate, organizer_id: UUID) -> Event:
         event = Event(
             organizer_id=organizer_id,

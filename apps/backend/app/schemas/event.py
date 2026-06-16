@@ -81,3 +81,10 @@ class EventResponse(EventBase):
 
     class Config:
         from_attributes = True
+
+
+class EventListResponse(BaseModel):
+    items: list[EventResponse]
+    total: int
+    skip: int
+    limit: int
