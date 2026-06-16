@@ -156,7 +156,7 @@ export function EnrollmentCard({ enrollment }: EnrollmentCardProps) {
         <div className="mt-auto border-t border-border/60 pt-3">
           {enrollment.status === 'APPROVED' ? (
             <Button className="w-full" size="sm" asChild>
-              <Link href="/albuns-para-enviar">
+              <Link href="/eventos?tab=enviar">
                 <Upload className="mr-2 h-4 w-4" />
                 Enviar fotos
               </Link>
@@ -167,7 +167,7 @@ export function EnrollmentCard({ enrollment }: EnrollmentCardProps) {
             </div>
           ) : (
             <Button className="w-full" size="sm" variant="outline" asChild>
-              <Link href="/eventos-disponiveis">Buscar outros eventos</Link>
+              <Link href="/eventos">Buscar outros eventos</Link>
             </Button>
           )}
         </div>

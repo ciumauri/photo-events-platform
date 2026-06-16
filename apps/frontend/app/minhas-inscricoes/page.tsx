@@ -4,13 +4,13 @@ import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { PageShell } from "@/components/page-shell"
+import { eventHubHref } from "@/lib/event-hub"
 
-/** Inscrições passaram para a aba &quot;Inscritos&quot; em Meus eventos. */
 export default function MinhasInscricoesRedirectPage() {
   const router = useRouter()
 
   useEffect(() => {
-    router.replace("/meus-eventos?tab=inscritos")
+    router.replace(eventHubHref("inscritos"))
   }, [router])
 
   return (
