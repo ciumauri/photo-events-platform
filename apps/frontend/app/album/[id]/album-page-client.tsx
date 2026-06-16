@@ -891,11 +891,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   onUploadSuccess={async () => {
                     setIsRefreshingPhotosAfterUpload(true)
                     try {
-                      if (album) {
-                        await loadPhotosPage(album, 1, photosPageSize)
+                      const updatedAlbum = await fetchAlbumById(id)
+                      if (updatedAlbum) {
+                        setAlbum(updatedAlbum)
+                        await loadPhotosPage(updatedAlbum, 1, photosPageSize)
                       }
                     } catch (error) {
                       console.error("Error reloading photos:", error)
+                      toast.error("Fotos enviadas, mas não foi possível atualizar a lista.")
                     } finally {
                       setIsRefreshingPhotosAfterUpload(false)
                     }
