@@ -14,6 +14,7 @@ import { EventShareButton } from "@/components/event-share-button"
 import { fetchEvent, eventStatusLabel, type Event } from "@/lib/api/events"
 import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { isEventOrganizer } from "@/lib/event-organizer"
 import { toast } from "@/lib/utils/toast"
 
 export default function EventoPublicoPage() {
@@ -113,16 +114,22 @@ export default function EventoPublicoPage() {
   }
 
   const canEnroll =
-    event.status === "PUBLISHED" && event.acceptsEnrollments && !enrolled
+    event.status === "PUBLISHED" &&
+    event.acceptsEnrollments &&
+    !enrolled &&
+    !isEventOrganizer(user?.id, event)
+  const isOrganizer = isEventOrganizer(user?.id, event)
 
   return (
     <PageShell>
       <PageHero
         title={event.name}
         description={
-          event.status === "PUBLISHED"
-            ? "Página pública do evento — compartilhe com fotógrafos para inscrição."
-            : `Status: ${eventStatusLabel(event.status)}`
+          isOrganizer
+            ? "Você é o organizador deste evento — compartilhe o link com fotógrafos."
+            : event.status === "PUBLISHED"
+              ? "Página pública do evento — compartilhe com fotógrafos para inscrição."
+              : `Status: ${eventStatusLabel(event.status)}`
         }
       />
       <main className={PAGE_MAIN_CLASS}>
@@ -140,9 +147,15 @@ export default function EventoPublicoPage() {
           </Card>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setDetailOpen(true)}>
-              Ver detalhes e inscrever-se
-            </Button>
+            {isOrganizer ? (
+              <Button size="sm" asChild>
+                <Link href={`/meus-eventos/${event.id}`}>Gerenciar evento</Link>
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => setDetailOpen(true)}>
+                Ver detalhes e inscrever-se
+              </Button>
+            )}
             <EventShareButton eventId={event.id} eventName={event.name} />
             {canEnroll ? (
               <Button size="sm" variant="secondary" disabled={enrolling} onClick={() => void handleEnroll()}>
@@ -155,7 +168,7 @@ export default function EventoPublicoPage() {
 
       <EventEnrollmentDetailSheet
         event={event}
-        open={detailOpen && event.status === "PUBLISHED"}
+        open={detailOpen && event.status === "PUBLISHED" && !isOrganizer}
         onOpenChange={setDetailOpen}
         enrolled={enrolled}
         enrolling={enrolling}

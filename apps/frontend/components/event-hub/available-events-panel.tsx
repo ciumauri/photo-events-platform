@@ -36,6 +36,7 @@ import {
 } from "@/lib/pagination"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { isEventOrganizer } from "@/lib/event-organizer"
 
 export function AvailableEventsPanel() {
   const { user } = useAuth()
@@ -338,6 +339,7 @@ export function AvailableEventsPanel() {
                 key={event.id}
                 event={event}
                 enrolled={enrollmentEventIds.has(event.id)}
+                isOrganizer={isEventOrganizer(user?.id, event)}
                 enrolling={submittingId === event.id}
                 onOpenDetail={() => openDetail(event)}
               />
@@ -364,7 +366,7 @@ export function AvailableEventsPanel() {
         onOpenChange={setDetailOpen}
         enrolled={selectedEvent ? enrollmentEventIds.has(selectedEvent.id) : false}
         enrolling={selectedEvent != null && submittingId === selectedEvent.id}
-        onEnroll={() => selectedEvent && handleEnroll(selectedEvent.id)}
+        onEnroll={() => selectedEvent && !isEventOrganizer(user?.id, selectedEvent) && handleEnroll(selectedEvent.id)}
       />
     </>
   )

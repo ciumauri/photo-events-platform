@@ -37,6 +37,7 @@ class EventService:
         category_slug: str | None = None,
         location: str | None = None,
         date_month: str | None = None,
+        exclude_organizer_id: UUID | None = None,
     ) -> tuple[list[Event], int]:
         items = self.events.list_available(
             skip=skip,
@@ -45,12 +46,14 @@ class EventService:
             category_slug=category_slug,
             location=location,
             date_month=date_month,
+            exclude_organizer_id=exclude_organizer_id,
         )
         total = self.events.count_available(
             search=search,
             category_slug=category_slug,
             location=location,
             date_month=date_month,
+            exclude_organizer_id=exclude_organizer_id,
         )
         return items, total
 

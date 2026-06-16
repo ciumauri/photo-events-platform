@@ -138,6 +138,13 @@ function authHeaders(): Record<string, string> {
   }
 }
 
+function optionalAuthHeaders(): Record<string, string> {
+  const token = getAccessToken()
+  const headers: Record<string, string> = { "Content-Type": "application/json" }
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
+}
+
 export function mapApiEventToEvent(api: ApiEvent): Event {
   return {
     id: api.id,
@@ -195,6 +202,7 @@ export async function fetchAvailableEventsPage(
     ...query,
   })
   const response = await fetch(`${API_BASE_URL}/api/events/available${qs}`, {
+    headers: optionalAuthHeaders(),
     cache: "no-store",
   })
   if (!response.ok) {

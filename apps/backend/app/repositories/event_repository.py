@@ -59,8 +59,9 @@ class EventRepository:
         category_slug: str | None = None,
         location: str | None = None,
         date_month: str | None = None,
+        exclude_organizer_id: UUID | None = None,
     ) -> list[Event]:
-        stmt = self._available_base()
+        stmt = self._available_base(exclude_organizer_id=exclude_organizer_id)
         stmt = self._apply_available_filters(
             stmt,
             search=search,
@@ -78,10 +79,13 @@ class EventRepository:
         category_slug: str | None = None,
         location: str | None = None,
         date_month: str | None = None,
+        exclude_organizer_id: UUID | None = None,
     ) -> int:
         stmt = select(func.count()).select_from(Event).where(Event.deleted_at.is_(None))
         stmt = stmt.where(Event.status == AlbumStatus.PUBLISHED)
         stmt = stmt.where(Event.accepts_enrollments.is_(True))
+        if exclude_organizer_id is not None:
+            stmt = stmt.where(Event.organizer_id != exclude_organizer_id)
         if search and search.strip():
             term = f"%{search.strip()}%"
             stmt = stmt.where(
@@ -126,13 +130,15 @@ class EventRepository:
             "category_slugs": sorted(slugs, key=lambda s: s.lower()),
         }
 
-    def _available_base(self):
+    def _available_base(self, exclude_organizer_id: UUID | None = None):
         stmt = (
             select(Event)
             .options(joinedload(Event.organizer))
             .where(Event.status == AlbumStatus.PUBLISHED)
             .where(Event.accepts_enrollments.is_(True))
         )
+        if exclude_organizer_id is not None:
+            stmt = stmt.where(Event.organizer_id != exclude_organizer_id)
         return self._not_deleted(stmt)
 
     def _apply_available_filters(

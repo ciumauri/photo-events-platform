@@ -53,11 +53,12 @@ function eventPriceLabel(event: Event): string | null {
 interface EventCardProps {
   event: Event;
   enrolled: boolean;
+  isOrganizer?: boolean;
   enrolling?: boolean;
   onOpenDetail: () => void;
 }
 
-export function EventCard({ event, enrolled, enrolling, onOpenDetail }: EventCardProps) {
+export function EventCard({ event, enrolled, isOrganizer = false, enrolling, onOpenDetail }: EventCardProps) {
   const [dateTimeLabel, setDateTimeLabel] = useState('');
   const categoryLabel = getCategoryLabel(event.categorySlug || event.category);
   const organizerDisplay = (event.organizerName || event.organizerSlug || '').trim();
@@ -165,7 +166,11 @@ export function EventCard({ event, enrolled, enrolling, onOpenDetail }: EventCar
             <span />
           )}
 
-          {enrolled ? (
+          {isOrganizer ? (
+            <Badge variant="outline" className="shrink-0 text-[11px]">
+              Seu evento
+            </Badge>
+          ) : enrolled ? (
             <Badge variant="outline" className="shrink-0 text-[11px]">
               Aguardando ou aprovado
             </Badge>

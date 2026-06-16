@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import {
   Calendar,
   Camera,
@@ -25,6 +26,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import { useAuth } from "@/lib/contexts/auth-context"
+import { isEventOrganizer } from "@/lib/event-organizer"
 
 const PLATFORM_FEE_PERCENT = 10
 const JPEG_MAX_MB = 4
@@ -86,6 +89,7 @@ export function EventEnrollmentDetailSheet({
   enrolling,
   onEnroll,
 }: EventEnrollmentDetailSheetProps) {
+  const { user } = useAuth()
   const [albums, setAlbums] = useState<Album[]>([])
   const [loadingAlbums, setLoadingAlbums] = useState(false)
 
@@ -119,6 +123,7 @@ export function EventEnrollmentDetailSheet({
     albums[0]?.category || event.categorySlug || event.category
   const categoryLabel = categorySlug ? getCategoryLabel(categorySlug) : ""
   const photographerShare = 100 - PLATFORM_FEE_PERCENT
+  const isOrganizer = isEventOrganizer(user?.id, event)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -244,7 +249,11 @@ export function EventEnrollmentDetailSheet({
             ) : null}
           </div>
 
-          {enrolled ? (
+          {isOrganizer ? (
+            <Button className="w-full" asChild>
+              <Link href={`/meus-eventos/${event.id}`}>Gerenciar evento</Link>
+            </Button>
+          ) : enrolled ? (
             <Badge variant="secondary" className="w-full justify-center py-2">
               Inscrição enviada ou aprovada
             </Badge>
