@@ -31,8 +31,17 @@ interface UploadItem {
   errorMessage?: string
 }
 
+export interface UploadedPhotoPreview {
+  id: string
+  previewUrl: string
+  watermarkUrl?: string | null
+  thumbnailUrl?: string | null
+  processingStatus?: string
+}
+
 interface PhotoUploadProps {
   albumId: string
+  onPhotoUploaded?: (photo: UploadedPhotoPreview) => void
   onUploadSuccess?: () => void | Promise<void>
   /** No desktop, texto e opção de IA ficam na mesma linha; no mobile, opção de IA fica embaixo */
   instructionText?: string
@@ -53,7 +62,7 @@ const AI_STYLE_OPTIONS: { value: AIUploadStyle; label: string }[] = [
   },
 ]
 
-export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: PhotoUploadProps) {
+export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instructionText }: PhotoUploadProps) {
   const { user, isAuthenticated } = useAuth()
   const router = useRouter()
   const [isUploading, setIsUploading] = useState(false)
@@ -136,12 +145,21 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
 
         const batchPromises = batch.map(async (file, idx) => {
           const fileIndex = batchStart + idx
+          const objectUrl = urls[fileIndex]
           const uploadResponse = await uploadPhoto(albumId, file, treatWithAI, aiStyle)
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
           setItemStatus(fileIndex, "done")
           setUploadProgress(((fileIndex + 1) / files.length) * 100)
+          objectUrlsRef.current = objectUrlsRef.current.filter((u) => u !== objectUrl)
+          onPhotoUploaded?.({
+            id: uploadResponse.id,
+            previewUrl: objectUrl,
+            watermarkUrl: uploadResponse.watermark_url,
+            thumbnailUrl: uploadResponse.thumbnail_url,
+            processingStatus: uploadResponse.processing_status,
+          })
           return {
             processed: Boolean(uploadResponse.ai_processed),
             skipped: treatWithAI && !uploadResponse.ai_processed,
@@ -157,7 +175,6 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
       setUploadProgress(100)
       setAiProcessedCount(processedCount)
       setAiSkippedCount(skippedCount)
-      setIsFinalizing(true)
 
       const styleLabel = AI_STYLE_OPTIONS.find((o) => o.value === aiStyle)?.label ?? aiStyle
       if (treatWithAI && processedCount > 0) {
@@ -172,12 +189,15 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
         toast.success(`${successfulUploads.length} foto(s) enviadas com sucesso!`)
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-      setIsFinalizing(false)
-      setUploadItems(null)
-      objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
-      objectUrlsRef.current = []
-      await onUploadSuccess?.()
+      setIsFinalizing(true)
+      try {
+        await onUploadSuccess?.()
+      } finally {
+        setIsFinalizing(false)
+        setUploadItems(null)
+        objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+        objectUrlsRef.current = []
+      }
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : "Erro ao fazer upload"
       const status = err instanceof Error && "status" in err ? (err as Error & { status?: number }).status : undefined

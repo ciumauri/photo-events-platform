@@ -23,6 +23,7 @@ describe('Utils', () => {
       expect(shouldUseUnoptimizedImage('https://cdn.example.com/thumb.jpg')).toBe(false)
       expect(shouldUseUnoptimizedImage('https://cdn.example.com/t.jpg?X-Amz-Signature=abc')).toBe(true)
       expect(shouldUseUnoptimizedImage('/placeholder.svg')).toBe(false)
+      expect(shouldUseUnoptimizedImage('blob:http://localhost/abc')).toBe(true)
     })
   })
 

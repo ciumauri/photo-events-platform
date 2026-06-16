@@ -9,8 +9,10 @@ export interface PhotoUploadResponse {
     id: string
     album_id: string
     watermark_url: string | null
-    ai_processed?: boolean  // Se foi processada com IA
+    thumbnail_url?: string | null
+    ai_processed?: boolean
     created_at: string
+    processing_status?: string
 }
 
 /** Estilos de tratamento com IA: enhance (melhorar), grayscale (P&B), sepia */

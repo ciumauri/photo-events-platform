@@ -38,6 +38,22 @@ from app.repositories.album_repository import _photographer_slug, album_effectiv
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
 
+def _upload_preview_urls(photo: Photo, storage: StorageService) -> tuple[str | None, str | None]:
+    """URLs de preview para resposta imediata após upload síncrono."""
+    watermark_url = None
+    thumbnail_url = None
+    if photo.watermark_path:
+        watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=3600)
+    thumbnail_path = photo.thumbnail_path or photo.watermark_path
+    if thumbnail_path:
+        thumbnail_url = storage.get_derivative_url(thumbnail_path, expiration=3600)
+    if watermark_url and not watermark_url.startswith("http"):
+        watermark_url = None
+    if thumbnail_url and not thumbnail_url.startswith("http"):
+        thumbnail_url = watermark_url
+    return watermark_url, thumbnail_url
+
+
 def _photo_to_response(photo: Photo, storage: StorageService) -> PhotoResponse:
     """Monta PhotoResponse com URLs de preview (públicas se CDN configurado, senão presigned)."""
     watermark_url = None
@@ -169,15 +185,14 @@ async def upload_photo(
             is_admin=is_admin,
         )
 
-        watermark_url = None
-        if photo.watermark_path:
-            watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=3600)
+        watermark_url, thumbnail_url = _upload_preview_urls(photo, storage)
 
         response.status_code = 201
         return PhotoUploadResponse(
             id=photo.id,
             album_id=photo.album_id,
             watermark_url=watermark_url,
+            thumbnail_url=thumbnail_url,
             ai_processed=photo.ai_processed or False,
             created_at=photo.created_at,
             processing_status=getattr(photo, "processing_status", PhotoProcessingStatus.READY.value),
