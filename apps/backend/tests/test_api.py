@@ -382,6 +382,89 @@ class TestAlbumsEndpoint:
         assert data["name"] == "Updated Album Name"
         assert data["location"] == "Updated Location"
 
+    def test_list_subalbums_includes_draft_folders_for_event_member(
+        self, client, db_session, sample_photographer, sample_photographer_token
+    ):
+        """Fotógrafo aprovado no evento deve ver pastas em rascunho do álbum raiz."""
+        from app.models.event import Event
+        from app.models.event_member import EventMember
+
+        organizer = User(
+            id=uuid4(),
+            email="organizer-subalbums@example.com",
+            password_hash="hashed",
+            role=UserRole.PHOTOGRAPHER,
+            slug="organizer-subalbums",
+        )
+        db_session.add(organizer)
+        db_session.flush()
+
+        event = Event(
+            id=uuid4(),
+            organizer_id=organizer.id,
+            name="Evento pastas",
+            start_date=datetime.now(timezone.utc) + timedelta(days=5),
+            status=AlbumStatus.PUBLISHED,
+            accepts_enrollments=True,
+        )
+        db_session.add(event)
+        db_session.flush()
+
+        root_album = Album(
+            id=uuid4(),
+            event_id=event.id,
+            photographer_id=organizer.id,
+            name="Álbum raiz",
+            date=datetime.now(timezone.utc) + timedelta(days=5),
+            status=AlbumStatus.DRAFT,
+            allows_subalbums=True,
+            price_per_photo=10.0,
+        )
+        db_session.add(root_album)
+        db_session.flush()
+
+        folder_a = Album(
+            id=uuid4(),
+            event_id=event.id,
+            photographer_id=organizer.id,
+            name="Pasta 1",
+            date=datetime.now(timezone.utc) + timedelta(days=5),
+            status=AlbumStatus.DRAFT,
+            parent_album_id=root_album.id,
+            allows_subalbums=False,
+            price_per_photo=10.0,
+        )
+        folder_b = Album(
+            id=uuid4(),
+            event_id=event.id,
+            photographer_id=organizer.id,
+            name="Pasta 2",
+            date=datetime.now(timezone.utc) + timedelta(days=6),
+            status=AlbumStatus.DRAFT,
+            parent_album_id=root_album.id,
+            allows_subalbums=False,
+            price_per_photo=10.0,
+        )
+        db_session.add_all([folder_a, folder_b])
+        db_session.flush()
+
+        db_session.add(
+            EventMember(
+                event_id=event.id,
+                user_id=sample_photographer.id,
+                invited_by=organizer.id,
+            )
+        )
+        db_session.flush()
+
+        response = client.get(
+            f"/api/albums/{root_album.id}/subalbums",
+            headers={"Authorization": f"Bearer {sample_photographer_token}"},
+        )
+        assert response.status_code == 200
+        names = {item["name"] for item in response.json()}
+        assert names == {"Pasta 1", "Pasta 2"}
+
 
 class TestAdminEndpoint:
     """Testes para API de administração (apenas role ADMIN)."""
