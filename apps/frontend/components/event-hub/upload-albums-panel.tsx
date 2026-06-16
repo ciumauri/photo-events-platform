@@ -8,26 +8,35 @@ import { AlbumCoverMedia } from "@/components/album-cover-media"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { fetchCollaboratingAlbums } from "@/lib/api/album-members"
 import type { Album } from "@/lib/types"
+import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
 
 export function UploadAlbumsPanel() {
   const [albums, setAlbums] = useState<Album[]>([])
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setLoading(true)
+    }
     try {
       const data = await fetchCollaboratingAlbums()
       setAlbums(data.filter((a) => !a.parentAlbumId))
     } catch {
-      setAlbums([])
+      if (!options?.silent) {
+        setAlbums([])
+      }
     } finally {
-      setLoading(false)
+      if (!options?.silent) {
+        setLoading(false)
+      }
     }
   }, [])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  useRefreshOnVisible(useCallback(() => load({ silent: true }), [load]))
 
   if (loading) {
     return (

@@ -67,7 +67,7 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
           Novo evento
         </Button>
         <Button variant="outline" size="sm" asChild>
-          <Link href="/meus-albuns">Meus álbuns avulsos</Link>
+          <Link href="/meus-albuns">Meus álbuns</Link>
         </Button>
       </div>
 

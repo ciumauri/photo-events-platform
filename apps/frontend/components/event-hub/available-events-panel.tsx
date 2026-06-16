@@ -36,6 +36,8 @@ import {
 } from "@/lib/pagination"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { isEventOrganizer } from "@/lib/event-organizer"
+import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
 
 export function AvailableEventsPanel() {
   const { user } = useAuth()
@@ -134,6 +136,8 @@ export function AvailableEventsPanel() {
   useEffect(() => {
     void loadEnrollments()
   }, [loadEnrollments])
+
+  useRefreshOnVisible(loadEnrollments, Boolean(user))
 
   const filterState = useMemo(
     () => ({
@@ -338,6 +342,7 @@ export function AvailableEventsPanel() {
                 key={event.id}
                 event={event}
                 enrolled={enrollmentEventIds.has(event.id)}
+                isOrganizer={isEventOrganizer(user?.id, event)}
                 enrolling={submittingId === event.id}
                 onOpenDetail={() => openDetail(event)}
               />
@@ -364,7 +369,7 @@ export function AvailableEventsPanel() {
         onOpenChange={setDetailOpen}
         enrolled={selectedEvent ? enrollmentEventIds.has(selectedEvent.id) : false}
         enrolling={selectedEvent != null && submittingId === selectedEvent.id}
-        onEnroll={() => selectedEvent && handleEnroll(selectedEvent.id)}
+        onEnroll={() => selectedEvent && !isEventOrganizer(user?.id, selectedEvent) && handleEnroll(selectedEvent.id)}
       />
     </>
   )

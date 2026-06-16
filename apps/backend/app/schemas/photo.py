@@ -41,6 +41,7 @@ class PhotoUploadResponse(BaseModel):
     id: UUID
     album_id: UUID
     watermark_url: Optional[str] = None  # URL pública para preview (após ready)
+    thumbnail_url: Optional[str] = None
     ai_processed: Optional[bool] = False  # Se foi processada com IA
     created_at: datetime
     processing_status: str = "ready"

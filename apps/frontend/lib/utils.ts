@@ -12,6 +12,7 @@ export function isPresignedStorageUrl(url: string): boolean {
 }
 
 export function shouldUseUnoptimizedImage(url: string): boolean {
+  if (url.startsWith("blob:")) return true
   if (!url.startsWith("http") || url.includes("localhost")) return false
   return isPresignedStorageUrl(url)
 }

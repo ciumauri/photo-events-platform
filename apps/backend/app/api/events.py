@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.api.dependencies import get_current_user, require_role
+from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User
 from app.services.event_service import EventService
 from app.services.album_service import AlbumService
@@ -54,6 +54,7 @@ def list_available_events(
     date_month: str | None = Query(None, description="Filtro YYYY-MM"),
     category: str | None = Query(None, description="Slug de categoria"),
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(OptionalUser),
 ):
     """Eventos publicados que aceitam inscrição de fotógrafos."""
     service = EventService(db)
@@ -64,6 +65,7 @@ def list_available_events(
         category_slug=category,
         location=location,
         date_month=date_month,
+        exclude_organizer_id=current_user.id if current_user else None,
     )
     return EventListResponse(
         items=[_event_response(service, e) for e in events],

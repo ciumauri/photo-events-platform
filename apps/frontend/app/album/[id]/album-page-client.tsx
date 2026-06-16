@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect, useRef } from "react"
+import { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { PageShell } from "@/components/page-shell"
@@ -9,7 +9,7 @@ import { PhotoModal } from "@/components/photo-modal"
 import { CartSidebar } from "@/components/cart-sidebar"
 import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { PhotoUpload } from "@/components/photo-upload"
+import { PhotoUpload, type UploadedPhotoPreview } from "@/components/photo-upload"
 import { AlbumPhotosPagination } from "@/components/album-photos-pagination"
 import { PhotoAIModal } from "@/components/photo-ai/photo-ai-modal"
 import { ImageEditor } from "@/components/image-editor"
@@ -99,6 +99,28 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [editingSubalbum, setEditingSubalbum] = useState<Album | null>(null)
   const [editingRootAlbumOpen, setEditingRootAlbumOpen] = useState(false)
   const [membersDialogOpen, setMembersDialogOpen] = useState(false)
+  const optimisticBlobUrlsRef = useRef<Map<string, string>>(new Map())
+
+  const releaseServerThumbnails = useCallback((items: Photo[]) => {
+    items.forEach((p) => {
+      const blob = optimisticBlobUrlsRef.current.get(p.id)
+      if (blob && p.thumbnailUrl && !p.thumbnailUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(blob)
+        optimisticBlobUrlsRef.current.delete(p.id)
+      }
+    })
+  }, [])
+
+  const mergeWithOptimisticPhotos = useCallback(
+    (serverItems: Photo[], prev: Photo[]) => {
+      const serverIds = new Set(serverItems.map((p) => p.id))
+      const optimisticOnly = prev.filter(
+        (p) => !serverIds.has(p.id) && optimisticBlobUrlsRef.current.has(p.id)
+      )
+      return [...optimisticOnly, ...serverItems]
+    },
+    []
+  )
 
   const isOwner =
     user &&
@@ -118,11 +140,50 @@ export default function AlbumPageClient({ id }: { id: string }) {
       pageSize,
       pricePerPhoto: albumData.pricePerPhoto,
     })
+    releaseServerThumbnails(batch.items)
     setTotalPhotoCount(batch.total)
     setPhotosPage(batch.page)
-    setAlbumPhotos(batch.items)
+    if (page === 1) {
+      setAlbumPhotos((prev) => mergeWithOptimisticPhotos(batch.items, prev))
+    } else {
+      setAlbumPhotos(batch.items)
+    }
     return batch
   }
+
+  const handlePhotoUploaded = useCallback(
+    (uploaded: UploadedPhotoPreview) => {
+      if (!album) return
+      const thumbnailUrl =
+        uploaded.thumbnailUrl ||
+        uploaded.watermarkUrl ||
+        uploaded.previewUrl ||
+        "/placeholder.svg"
+
+      if (uploaded.previewUrl.startsWith("blob:")) {
+        optimisticBlobUrlsRef.current.set(uploaded.id, uploaded.previewUrl)
+      }
+
+      setAlbumPhotos((prev) => {
+        if (prev.some((p) => p.id === uploaded.id)) return prev
+        const optimistic: Photo = {
+          id: uploaded.id,
+          albumId: id,
+          thumbnailUrl,
+          originalUrl: thumbnailUrl,
+          price: album.pricePerPhoto ?? 0,
+          isPurchased: false,
+          processingStatus: uploaded.processingStatus ?? "processing",
+        }
+        if (photosPage !== 1) return prev
+        return [optimistic, ...prev]
+      })
+      if (photosPage === 1) {
+        setTotalPhotoCount((c) => c + 1)
+      }
+    },
+    [album, id, photosPage]
+  )
 
   const reloadCurrentPhotosPage = async (albumData: Album, page = photosPage) => {
     let batch = await loadPhotosPage(albumData, page, photosPageSize)
@@ -193,6 +254,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   useEffect(() => {
     loadAlbumData()
+    return () => {
+      optimisticBlobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      optimisticBlobUrlsRef.current.clear()
+    }
   }, [id])
 
   const photosStillProcessing = useMemo(
@@ -209,7 +274,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   useEffect(() => {
     if (!album || !photosStillProcessing) return
     let ticks = 0
-    const maxTicks = 50
+    const maxTicks = 60
     const iv = setInterval(async () => {
       ticks += 1
       try {
@@ -218,16 +283,21 @@ export default function AlbumPageClient({ id }: { id: string }) {
           pageSize: photosPageSize,
           pricePerPhoto: album.pricePerPhoto,
         })
+        releaseServerThumbnails(batch.items)
         setTotalPhotoCount(batch.total)
         setPhotosPage(batch.page)
-        setAlbumPhotos(batch.items)
+        if (photosPage === 1) {
+          setAlbumPhotos((prev) => mergeWithOptimisticPhotos(batch.items, prev))
+        } else {
+          setAlbumPhotos(batch.items)
+        }
       } catch {
         /* ignorar rede intermitente */
       }
       if (ticks >= maxTicks) clearInterval(iv)
-    }, 3000)
+    }, 1000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize])
+  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, mergeWithOptimisticPhotos, releaseServerThumbnails])
 
   useEffect(() => {
     if (album) {
@@ -883,6 +953,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
               <div className="space-y-4">
                 <PhotoUpload
                   albumId={id}
+                  onPhotoUploaded={handlePhotoUploaded}
                   instructionText={
                     isOwner
                       ? "Envie novas fotos, escolha o estilo de tratamento com IA e gerencie as existentes."
@@ -891,11 +962,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
                   onUploadSuccess={async () => {
                     setIsRefreshingPhotosAfterUpload(true)
                     try {
-                      if (album) {
-                        await loadPhotosPage(album, 1, photosPageSize)
+                      const updatedAlbum = await fetchAlbumById(id)
+                      if (updatedAlbum) {
+                        setAlbum(updatedAlbum)
+                        await loadPhotosPage(updatedAlbum, 1, photosPageSize)
                       }
                     } catch (error) {
                       console.error("Error reloading photos:", error)
+                      toast.error("Fotos enviadas, mas não foi possível atualizar a lista.")
                     } finally {
                       setIsRefreshingPhotosAfterUpload(false)
                     }

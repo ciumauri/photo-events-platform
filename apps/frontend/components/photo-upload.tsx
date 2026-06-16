@@ -31,9 +31,18 @@ interface UploadItem {
   errorMessage?: string
 }
 
+export interface UploadedPhotoPreview {
+  id: string
+  previewUrl: string
+  watermarkUrl?: string | null
+  thumbnailUrl?: string | null
+  processingStatus?: string
+}
+
 interface PhotoUploadProps {
   albumId: string
-  onUploadSuccess?: () => void
+  onPhotoUploaded?: (photo: UploadedPhotoPreview) => void
+  onUploadSuccess?: () => void | Promise<void>
   /** No desktop, texto e opção de IA ficam na mesma linha; no mobile, opção de IA fica embaixo */
   instructionText?: string
 }
@@ -53,7 +62,7 @@ const AI_STYLE_OPTIONS: { value: AIUploadStyle; label: string }[] = [
   },
 ]
 
-export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: PhotoUploadProps) {
+export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instructionText }: PhotoUploadProps) {
   const { user, isAuthenticated } = useAuth()
   const router = useRouter()
   const [isUploading, setIsUploading] = useState(false)
@@ -136,12 +145,21 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
 
         const batchPromises = batch.map(async (file, idx) => {
           const fileIndex = batchStart + idx
+          const objectUrl = urls[fileIndex]
           const uploadResponse = await uploadPhoto(albumId, file, treatWithAI, aiStyle)
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])
           setItemStatus(fileIndex, "done")
           setUploadProgress(((fileIndex + 1) / files.length) * 100)
+          objectUrlsRef.current = objectUrlsRef.current.filter((u) => u !== objectUrl)
+          onPhotoUploaded?.({
+            id: uploadResponse.id,
+            previewUrl: objectUrl,
+            watermarkUrl: uploadResponse.watermark_url,
+            thumbnailUrl: uploadResponse.thumbnail_url,
+            processingStatus: uploadResponse.processing_status,
+          })
           return {
             processed: Boolean(uploadResponse.ai_processed),
             skipped: treatWithAI && !uploadResponse.ai_processed,
@@ -157,7 +175,6 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
       setUploadProgress(100)
       setAiProcessedCount(processedCount)
       setAiSkippedCount(skippedCount)
-      setIsFinalizing(true)
 
       const styleLabel = AI_STYLE_OPTIONS.find((o) => o.value === aiStyle)?.label ?? aiStyle
       if (treatWithAI && processedCount > 0) {
@@ -172,12 +189,15 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
         toast.success(`${successfulUploads.length} foto(s) enviadas com sucesso!`)
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-      setIsFinalizing(false)
-      setUploadItems(null)
-      objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
-      objectUrlsRef.current = []
-      onUploadSuccess?.()
+      setIsFinalizing(true)
+      try {
+        await onUploadSuccess?.()
+      } finally {
+        setIsFinalizing(false)
+        setUploadItems(null)
+        objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+        objectUrlsRef.current = []
+      }
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : "Erro ao fazer upload"
       const status = err instanceof Error && "status" in err ? (err as Error & { status?: number }).status : undefined
@@ -318,7 +338,7 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
           ) : (
             <>
               <Upload className="h-10 w-10 shrink-0 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground min-w-0 max-w-full px-1 break-words">
+              <p className="text-sm text-muted-foreground min-w-0 max-w-full px-1 wrap-break-word">
                 Arraste aqui ou{" "}
                 <button
                   type="button"
@@ -334,13 +354,13 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
             </>
           )}
         </div>
-        <p className="text-[11px] sm:text-xs text-muted-foreground text-center break-words min-w-0">JPG, PNG, HEIC (até 50MB)</p>
+        <p className="text-[11px] sm:text-xs text-muted-foreground text-center wrap-break-word min-w-0">JPG, PNG, HEIC (até 50MB)</p>
       </div>
 
       {uploadItems && uploadItems.length > 0 && (
         <div className="w-full max-w-full min-w-0 rounded-xl border border-border bg-muted/30 p-3 sm:p-4 space-y-3 overflow-hidden">
           {(isUploading || isFinalizing) && (
-            <div className="rounded-lg bg-primary/10 text-primary px-3 py-2 text-sm font-medium break-words flex items-center gap-2">
+            <div className="rounded-lg bg-primary/10 text-primary px-3 py-2 text-sm font-medium wrap-break-word flex items-center gap-2">
               {isFinalizing ? (
                 <>
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
@@ -373,14 +393,14 @@ export function PhotoUpload({ albumId, onUploadSuccess, instructionText }: Photo
             <>
               <Progress value={uploadProgress} className="h-2 min-w-0" />
               <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                <span className="break-words">
+                <span className="wrap-break-word">
                   Enviando: {Math.round(uploadProgress)}% / {uploadItems.filter((i) => i.status === "done").length} de {uploadItems.length} arquivos enviados
                 </span>
                 <span>{formatFileSize(uploadItems.reduce((acc, i) => acc + i.file.size, 0))} total</span>
               </div>
             </>
           )}
-          <p className="text-xs text-muted-foreground break-words max-w-full min-w-0">
+          <p className="text-xs text-muted-foreground wrap-break-word max-w-full min-w-0">
             No mobile: role para baixo. No desktop: role para o lado. Abaixo: fotos do álbum.
           </p>
           {/* Mobile: grid 2 colunas + scroll vertical. Desktop: faixa horizontal com scroll */}

@@ -243,9 +243,13 @@ export async function fetchPhotosByAlbumPage(
         url.searchParams.set("page_size", String(pageSize))
     }
 
+    const token = getAccessToken()
+    const headers: Record<string, string> = { "Content-Type": "application/json" }
+    if (token) headers.Authorization = `Bearer ${token}`
+
     const response = await fetch(url.toString(), {
         method: "GET",
-        headers: { "Content-Type": "application/json" },
+        headers,
         cache: "no-store",
     })
 

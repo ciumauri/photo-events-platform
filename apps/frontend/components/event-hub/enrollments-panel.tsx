@@ -14,6 +14,7 @@ import {
 import { eventHubHref } from "@/lib/event-hub"
 import { toast } from "@/lib/utils/toast"
 import { cn } from "@/lib/utils"
+import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
 
 type EnrollmentFilter = "all" | EnrollmentStatus
 
@@ -36,24 +37,59 @@ export function EnrollmentsPanel() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setLoading(true)
+    }
     setLoadError(null)
     try {
-      setEnrollments(await fetchMyEventEnrollments())
+      const next = await fetchMyEventEnrollments()
+      if (options?.silent) {
+        setEnrollments((prev) => {
+          for (const row of next) {
+            if (row.status !== "APPROVED") continue
+            const wasPending = prev.some(
+              (p) => p.eventId === row.eventId && p.status === "PENDING",
+            )
+            if (wasPending) {
+              toast.success(`Inscrição aprovada: ${row.eventName}`, {
+                description: 'Você já pode enviar fotos em "Álbuns para enviar".',
+              })
+            }
+          }
+          return next
+        })
+      } else {
+        setEnrollments(next)
+      }
     } catch (e) {
-      setEnrollments([])
+      if (!options?.silent) {
+        setEnrollments([])
+      }
       const msg = e instanceof Error ? e.message : "Erro ao carregar inscrições"
-      setLoadError(msg)
-      toast.error("Não foi possível carregar suas inscrições", { description: msg })
+      if (!options?.silent) {
+        setLoadError(msg)
+        toast.error("Não foi possível carregar suas inscrições", { description: msg })
+      }
     } finally {
-      setLoading(false)
+      if (!options?.silent) {
+        setLoading(false)
+      }
     }
   }, [])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  useRefreshOnVisible(useCallback(() => load({ silent: true }), [load]))
+
+  useEffect(() => {
+    const hasPending = enrollments.some((e) => e.status === "PENDING")
+    if (!hasPending) return
+    const interval = setInterval(() => void load({ silent: true }), 30_000)
+    return () => clearInterval(interval)
+  }, [enrollments, load])
 
   const pendingCount = enrollments.filter((e) => e.status === "PENDING").length
   const approvedCount = enrollments.filter((e) => e.status === "APPROVED").length

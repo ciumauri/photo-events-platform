@@ -141,7 +141,7 @@ export function MobileNavMenu({ open, onOpenChange }: MobileNavMenuProps) {
               />
               <MobileNavLink
                 href="/meus-albuns"
-                label="Meus álbuns avulsos"
+                label="Meus álbuns"
                 icon={<FolderOpen className="h-4 w-4 shrink-0" />}
                 onClick={close}
               />
