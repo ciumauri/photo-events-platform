@@ -77,6 +77,35 @@ class AlbumService:
         """Lista álbuns raiz visíveis na home (publicados + switch de exibição)."""
         return self.repository.get_public_root_albums(skip=skip, limit=limit)
 
+    def list_public_albums_page(
+        self,
+        *,
+        skip: int = 0,
+        limit: int = 24,
+        search: str | None = None,
+        category_slugs: list[str] | None = None,
+        location: str | None = None,
+        date_month: str | None = None,
+    ) -> tuple[list[Album], int]:
+        items = self.repository.list_public_root_albums(
+            skip=skip,
+            limit=limit,
+            search=search,
+            category_slugs=category_slugs,
+            location=location,
+            date_month=date_month,
+        )
+        total = self.repository.count_public_root_albums(
+            search=search,
+            category_slugs=category_slugs,
+            location=location,
+            date_month=date_month,
+        )
+        return items, total
+
+    def public_album_facets(self) -> dict[str, list[str]]:
+        return self.repository.public_root_album_facets()
+
     def list_albums_by_photographer(self, photographer_id: UUID) -> list[Album]:
         """Lista apenas álbuns publicados raiz do fotógrafo (para página pública)."""
         return self.repository.get_published_by_photographer(photographer_id)

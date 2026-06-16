@@ -152,7 +152,15 @@ describe("lib/api/albums", () => {
       ]
       ;(global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve(apiAlbums),
+        json: () =>
+          Promise.resolve({
+            items: apiAlbums.filter(
+              (a) => a.status === "PUBLISHED" && a.visible_in_public_list
+            ),
+            total: 2,
+            skip: 0,
+            limit: 100,
+          }),
       })
       const result = await fetchAlbums()
       expect(result).toHaveLength(2)

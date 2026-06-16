@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2 } from 'lucide-react';
 import { createAlbum, updateAlbum } from '@/lib/api';
-import { createEventAlbum } from '@/lib/api/events';
+import { createEventAlbum, createAlbumFolder } from '@/lib/api/events';
 import type { Album } from '@/lib/types';
 import {
   fetchAlbumCategoryOptions,
@@ -83,6 +83,18 @@ export function AlbumFormDialog({
   useEffect(() => {
     if (!open || editingAlbum || !categoryOptions.length) return;
     setAlbumCategory((prev) => (prev.trim() ? prev : categoryOptions[0].value));
+  }, [open, editingAlbum, categoryOptions]);
+
+  useEffect(() => {
+    if (!open || !editingAlbum || !categoryOptions.length || editingAlbum.parentAlbumId) return;
+    const current = editingAlbum.category || editingAlbum.categoryGroup || '';
+    const match =
+      categoryOptions.find((c) => c.value === current) ??
+      categoryOptions.find((c) => c.category === current.toUpperCase()) ??
+      categoryOptions.find((c) => c.value === editingAlbum.categoryGroup);
+    if (match) {
+      setAlbumCategory(match.value);
+    }
   }, [open, editingAlbum, categoryOptions]);
 
   // Reset form when dialog opens/closes or editingAlbum changes
@@ -235,17 +247,24 @@ export function AlbumFormDialog({
             };
         album = await updateAlbum(editingAlbum.id, updatePayload);
       } else if (parentForSubalbum) {
-        album = await createAlbum({
-          ...basePayload,
-          parent_album_id: parentForSubalbum.id,
-          allows_subalbums: false,
-          status: 'PUBLISHED',
-        });
+        if (eventContext) {
+          await createAlbumFolder(parentForSubalbum.id, {
+            name: albumName,
+            date: dateValue.toISOString(),
+          });
+        } else {
+          album = await createAlbum({
+            ...basePayload,
+            parent_album_id: parentForSubalbum.id,
+            allows_subalbums: false,
+            status: 'PUBLISHED',
+          });
+        }
       } else if (eventContext) {
         await createEventAlbum(eventContext.eventId, {
           ...basePayload,
           visible_in_public_list: albumVisibleInPublicList,
-          allows_subalbums: false,
+          allows_subalbums: true,
           status: 'DRAFT',
         });
       } else {
@@ -320,19 +339,19 @@ export function AlbumFormDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="albumName">Nome do álbum *</Label>
+            <Label htmlFor="albumName">{isFolder ? 'Nome da pasta *' : 'Nome do álbum *'}</Label>
             <Input
               id="albumName"
               value={albumName}
               onChange={(e) => setAlbumName(e.target.value)}
-              placeholder="Ex: Casamento João e Maria"
+              placeholder={isFolder ? 'Ex.: Dia 1' : 'Ex: Casamento João e Maria'}
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="albumDate">Data do álbum *</Label>
+              <Label htmlFor="albumDate">{isFolder ? 'Data da pasta *' : 'Data do álbum *'}</Label>
               <input
                 id="albumDate"
                 type="date"
@@ -344,7 +363,7 @@ export function AlbumFormDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="albumTime">Hora do álbum *</Label>
+              <Label htmlFor="albumTime">{isFolder ? 'Hora da pasta *' : 'Hora do álbum *'}</Label>
               <input
                 id="albumTime"
                 type="time"

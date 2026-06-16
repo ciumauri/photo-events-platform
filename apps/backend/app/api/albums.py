@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from uuid import UUID
 
@@ -9,8 +9,10 @@ from app.schemas.album import (
     AlbumCreate,
     AlbumUpdate,
     AlbumResponse,
+    AlbumListResponse,
     AlbumCategoryOptionSchema,
 )
+from app.schemas.list_facets import ListFacetsResponse
 from app.api.dependencies import get_current_user, require_role, OptionalUser
 from app.models.user import User, UserRole
 from app.repositories.album_repository import _photographer_slug
@@ -56,12 +58,44 @@ def list_my_albums(
     return [_album_response(service, album, _storage) for album in albums]
 
 
-@router.get("/", response_model=list[AlbumResponse])
-def list_albums(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    """Lista álbuns raiz publicáveis na home (sem subálbuns soltos)."""
+@router.get("/facets", response_model=ListFacetsResponse)
+def list_album_facets(db: Session = Depends(get_db)):
+    """Valores distintos para filtros da vitrine pública de álbuns."""
     service = AlbumService(db)
-    albums = service.list_albums(skip=skip, limit=limit)
-    return [_album_response(service, album, _storage) for album in albums]
+    data = service.public_album_facets()
+    return ListFacetsResponse(
+        locations=data.get("locations", []),
+        date_months=data.get("date_months", []),
+        category_slugs=data.get("category_slugs", []),
+    )
+
+
+@router.get("/", response_model=AlbumListResponse)
+def list_albums(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(24, ge=1, le=100),
+    search: str | None = Query(None),
+    location: str | None = Query(None),
+    date_month: str | None = Query(None, description="Filtro YYYY-MM"),
+    categories: list[str] | None = Query(None, description="Slugs de categoria"),
+    db: Session = Depends(get_db),
+):
+    """Lista álbuns raiz publicáveis na home, com paginação e filtros."""
+    service = AlbumService(db)
+    albums, total = service.list_public_albums_page(
+        skip=skip,
+        limit=limit,
+        search=search,
+        category_slugs=categories,
+        location=location,
+        date_month=date_month,
+    )
+    return AlbumListResponse(
+        items=[_album_response(service, album, _storage) for album in albums],
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
 
 
 @router.get("/categories", response_model=list[AlbumCategoryOptionSchema])

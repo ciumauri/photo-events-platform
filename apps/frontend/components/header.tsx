@@ -213,7 +213,6 @@ export function Header() {
     if (isPhotographer) {
       items.push({ href: '/dashboard', label: 'Dashboard' });
       items.push({ href: '/meus-albuns', label: 'Meus álbuns' });
-      items.push({ href: '/meus-eventos', label: 'Meus eventos' });
       items.push({ href: '/albuns-para-enviar', label: 'Enviar fotos' });
       items.push({ href: '/eventos-disponiveis', label: 'Eventos' });
     } else {
@@ -349,12 +348,6 @@ export function Header() {
                         <Link href="/meus-albuns" className="flex items-center">
                           <FolderOpen className="mr-2 h-4 w-4" />
                           Meus álbuns
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link href="/meus-eventos" className="flex items-center">
-                          <Calendar className="mr-2 h-4 w-4" />
-                          Meus eventos
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>

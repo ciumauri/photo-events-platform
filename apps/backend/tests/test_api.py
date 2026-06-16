@@ -36,7 +36,7 @@ class TestAlbumsEndpoint:
         """Testa listagem de álbuns vazia"""
         response = client.get("/api/albums")
         assert response.status_code == 200
-        assert response.json() == []
+        assert response.json() == {"items": [], "total": 0, "skip": 0, "limit": 24}
 
     def test_list_album_categories(self, client):
         """Lista opções de categoria (slug, label, enum) definidas no backend."""
@@ -104,12 +104,14 @@ class TestAlbumsEndpoint:
         response = client.get("/api/albums")
         assert response.status_code == 200
         data = response.json()
-        assert isinstance(data, list)
-        assert len(data) >= 1
-        assert all(item.get("visible_in_public_list") for item in data)
+        assert isinstance(data, dict)
+        assert "items" in data
+        assert "total" in data
+        assert len(data["items"]) >= 1
+        assert all(item.get("visible_in_public_list") for item in data["items"])
 
         # Verificar estrutura do álbum (inclui photographer_slug para link registraae.com/nick)
-        album = data[0]
+        album = data["items"][0]
         assert "id" in album
         assert "name" in album
         assert "date" in album
@@ -147,7 +149,7 @@ class TestAlbumsEndpoint:
 
         response = client.get("/api/albums")
         assert response.status_code == 200
-        ids = {item["id"] for item in response.json()}
+        ids = {item["id"] for item in response.json()["items"]}
         assert str(public_id) in ids
         assert str(hidden_id) not in ids
 
@@ -191,12 +193,13 @@ class TestAlbumsEndpoint:
         response = client.get("/api/albums?skip=0&limit=2")
         assert response.status_code == 200
         data = response.json()
-        assert len(data) == 2
+        assert len(data["items"]) == 2
+        assert data["total"] >= 5
 
         response = client.get("/api/albums?skip=2&limit=2")
         assert response.status_code == 200
         data = response.json()
-        assert len(data) == 2
+        assert len(data["items"]) == 2
 
     def test_get_album_by_id(self, client, sample_album):
         """Testa obtenção de álbum por ID"""
@@ -274,7 +277,7 @@ class TestAlbumsEndpoint:
 
         pub = client.get("/api/albums")
         assert pub.status_code == 200
-        assert not any(a["id"] == album_id for a in pub.json())
+        assert not any(a["id"] == album_id for a in pub.json()["items"])
 
         mine = client.get(
             "/api/albums/mine",

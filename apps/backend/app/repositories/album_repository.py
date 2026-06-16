@@ -1,11 +1,14 @@
 from decimal import Decimal
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import select, func, or_, and_
 from uuid import UUID
 
-from app.models.album import Album, AlbumStatus
+from app.models.album import Album, AlbumStatus, AlbumCategory
 from app.models.photo import Photo
 from app.models.user import User
+from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
 def _photographer_slug(user) -> str | None:
@@ -13,6 +16,54 @@ def _photographer_slug(user) -> str | None:
     if not user:
         return None
     return user.slug if getattr(user, "slug", None) else (user.email.split("@")[0] if user.email else None)
+
+
+_AGGREGATE_SLUG_TO_ENUM: dict[str, AlbumCategory] = {
+    "casamento": AlbumCategory.CASAMENTO,
+    "formatura": AlbumCategory.FORMATURA,
+    "festas": AlbumCategory.FESTA,
+    "festival": AlbumCategory.FESTIVAL,
+    "corporativo": AlbumCategory.CORPORATIVO,
+    "futebol": AlbumCategory.FUTEBOL,
+    "corrida": AlbumCategory.CORRIDA,
+    "crossfit": AlbumCategory.CROSSFIT,
+    "academia": AlbumCategory.ACADEMIA,
+}
+
+
+def _category_slug_clause(slug: str):
+    key = (slug or "").strip()
+    if not key:
+        return None
+    if key in _AGGREGATE_SLUG_TO_ENUM:
+        return Album.category == _AGGREGATE_SLUG_TO_ENUM[key]
+    try:
+        cat_enum, canonical = resolve_slug_to_category_enum(key)
+        return or_(
+            Album.category_slug == key,
+            Album.category_slug == canonical,
+            Album.category == cat_enum,
+        )
+    except ValueError:
+        return Album.category_slug == key
+
+
+def _month_bounds(date_month: str) -> tuple[datetime, datetime] | None:
+    parts = (date_month or "").strip().split("-")
+    if len(parts) != 2:
+        return None
+    try:
+        year, month = int(parts[0]), int(parts[1])
+        if month < 1 or month > 12:
+            return None
+        start = datetime(year, month, 1, tzinfo=timezone.utc)
+        if month == 12:
+            end = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+        else:
+            end = datetime(year, month + 1, 1, tzinfo=timezone.utc)
+        return start, end
+    except ValueError:
+        return None
 
 
 class AlbumRepository:
@@ -40,8 +91,7 @@ class AlbumRepository:
         stmt = stmt.offset(skip).limit(limit)
         return list(self.db.scalars(stmt).all())
 
-    def get_public_root_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
-        """Álbuns raiz na home: publicados e com exibição na lista pública ativa."""
+    def _public_root_base(self):
         stmt = (
             select(Album)
             .options(joinedload(Album.photographer))
@@ -49,9 +99,116 @@ class AlbumRepository:
             .where(Album.status == AlbumStatus.PUBLISHED)
             .where(Album.visible_in_public_list.is_(True))
         )
-        stmt = self._not_deleted(stmt)
-        stmt = stmt.offset(skip).limit(limit)
+        return self._not_deleted(stmt)
+
+    def _apply_public_album_filters(
+        self,
+        stmt,
+        *,
+        search: str | None = None,
+        category_slugs: list[str] | None = None,
+        location: str | None = None,
+        date_month: str | None = None,
+    ):
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            stmt = stmt.where(or_(Album.name.ilike(term), Album.location.ilike(term)))
+        if location and location.strip():
+            stmt = stmt.where(Album.location == location.strip())
+        if date_month and date_month.strip():
+            bounds = _month_bounds(date_month.strip())
+            if bounds:
+                start, end = bounds
+                stmt = stmt.where(Album.date >= start, Album.date < end)
+        if category_slugs:
+            clauses = [_category_slug_clause(s) for s in category_slugs if s and s.strip()]
+            clauses = [c for c in clauses if c is not None]
+            if clauses:
+                stmt = stmt.where(or_(*clauses))
+        return stmt
+
+    def count_public_root_albums(
+        self,
+        *,
+        search: str | None = None,
+        category_slugs: list[str] | None = None,
+        location: str | None = None,
+        date_month: str | None = None,
+    ) -> int:
+        base = select(func.count()).select_from(Album).where(Album.deleted_at.is_(None))
+        base = base.where(Album.parent_album_id.is_(None))
+        base = base.where(Album.status == AlbumStatus.PUBLISHED)
+        base = base.where(Album.visible_in_public_list.is_(True))
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            base = base.where(or_(Album.name.ilike(term), Album.location.ilike(term)))
+        if location and location.strip():
+            base = base.where(Album.location == location.strip())
+        if date_month and date_month.strip():
+            bounds = _month_bounds(date_month.strip())
+            if bounds:
+                start, end = bounds
+                base = base.where(Album.date >= start, Album.date < end)
+        if category_slugs:
+            clauses = [_category_slug_clause(s) for s in category_slugs if s and s.strip()]
+            clauses = [c for c in clauses if c is not None]
+            if clauses:
+                base = base.where(or_(*clauses))
+        return int(self.db.scalar(base) or 0)
+
+    def list_public_root_albums(
+        self,
+        *,
+        skip: int = 0,
+        limit: int = 24,
+        search: str | None = None,
+        category_slugs: list[str] | None = None,
+        location: str | None = None,
+        date_month: str | None = None,
+    ) -> list[Album]:
+        stmt = self._public_root_base()
+        stmt = self._apply_public_album_filters(
+            stmt,
+            search=search,
+            category_slugs=category_slugs,
+            location=location,
+            date_month=date_month,
+        )
+        stmt = stmt.order_by(Album.date.desc()).offset(skip).limit(limit)
         return list(self.db.scalars(stmt).all())
+
+    def public_root_album_facets(self) -> dict[str, list[str]]:
+        base = (
+            select(Album)
+            .where(Album.deleted_at.is_(None))
+            .where(Album.parent_album_id.is_(None))
+            .where(Album.status == AlbumStatus.PUBLISHED)
+            .where(Album.visible_in_public_list.is_(True))
+        )
+        rows = list(self.db.scalars(base).all())
+        locations = sorted(
+            {a.location.strip() for a in rows if a.location and a.location.strip()},
+            key=lambda s: s.lower(),
+        )
+        months: set[str] = set()
+        slugs: set[str] = set()
+        enum_to_agg = {v: k for k, v in _AGGREGATE_SLUG_TO_ENUM.items()}
+        for a in rows:
+            if a.date:
+                months.add(a.date.strftime("%Y-%m"))
+            if a.category_slug:
+                slugs.add(a.category_slug)
+            elif a.category is not None and a.category in enum_to_agg:
+                slugs.add(enum_to_agg[a.category])
+        return {
+            "locations": locations,
+            "date_months": sorted(months, reverse=True),
+            "category_slugs": sorted(slugs, key=lambda s: s.lower()),
+        }
+
+    def get_public_root_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
+        """Álbuns raiz na home: publicados e com exibição na lista pública ativa."""
+        return self.list_public_root_albums(skip=skip, limit=limit)
 
     def get_by_photographer(self, photographer_id: UUID) -> list[Album]:
         stmt = (

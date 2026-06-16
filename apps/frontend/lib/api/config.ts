@@ -47,6 +47,7 @@ export const API_BASE_URL = getApiBaseUrl()
 
 export const API_ENDPOINTS = {
   albums: "/api/albums/",  // Com trailing slash para evitar redirect
+  albumFacets: "/api/albums/facets",
   /** Opções de categoria (slug, label, enum) — fonte de verdade no backend */
   albumCategories: "/api/albums/categories",
   album: (id: string) => `/api/albums/${id}`,

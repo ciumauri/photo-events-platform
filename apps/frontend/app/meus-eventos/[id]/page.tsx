@@ -27,6 +27,7 @@ import type { Album } from "@/lib/types"
 import { toast } from "@/lib/utils/toast"
 import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
+import { EventFormDialog } from "@/components/event-form-dialog"
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
@@ -37,6 +38,7 @@ export default function MeuEventoDetailPage() {
   const [pendingCount, setPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [albumDialogOpen, setAlbumDialogOpen] = useState(false)
+  const [eventEditOpen, setEventEditOpen] = useState(false)
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
   const [folderParent, setFolderParent] = useState<{ id: string; name: string } | null>(null)
   const [enrollmentsOpen, setEnrollmentsOpen] = useState(false)
@@ -174,6 +176,10 @@ export default function MeuEventoDetailPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setEventEditOpen(true)}>
+                      <Pencil className="mr-2 h-4 w-4" />
+                      Editar evento
+                    </Button>
                     {event.status === "DRAFT" ? (
                       <Button size="sm" onClick={handlePublish} disabled={publishing}>
                         {publishing ? (
@@ -274,15 +280,26 @@ export default function MeuEventoDetailPage() {
                           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             {(foldersByAlbum[album.id] ?? []).map((folder) => (
                               <li key={folder.id}>
-                                <Link
-                                  href={`/album/${folder.id}`}
-                                  className="flex items-center gap-2 rounded-md border p-3 text-sm hover:bg-muted/50"
-                                >
-                                  <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                  <span>
-                                    {folder.name} · {folder.date.toLocaleDateString("pt-BR")}
-                                  </span>
-                                </Link>
+                                <div className="flex items-center gap-1 rounded-md border p-1 hover:bg-muted/50">
+                                  <Link
+                                    href={`/album/${folder.id}`}
+                                    className="flex min-w-0 flex-1 items-center gap-2 p-2 text-sm"
+                                  >
+                                    <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    <span className="truncate">
+                                      {folder.name} · {folder.date.toLocaleDateString("pt-BR")}
+                                    </span>
+                                  </Link>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 shrink-0"
+                                    aria-label={`Editar pasta ${folder.name}`}
+                                    onClick={() => setEditingAlbum(folder)}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </li>
                             ))}
                           </ul>
@@ -299,6 +316,16 @@ export default function MeuEventoDetailPage() {
             </main>
           </>
         )}
+
+        <EventFormDialog
+          open={eventEditOpen}
+          onOpenChange={setEventEditOpen}
+          editingEvent={event}
+          onSuccess={(updated) => {
+            setEvent(updated)
+            setEventEditOpen(false)
+          }}
+        />
 
         <EventEnrollmentsDialog
           eventId={eventId}
@@ -329,6 +356,7 @@ export default function MeuEventoDetailPage() {
           open={!!folderParent}
           onOpenChange={(open) => !open && setFolderParent(null)}
           parentForSubalbum={folderParent}
+          eventContext={event ? { eventId, eventName: event.name } : null}
           onSuccess={() => {
             setFolderParent(null)
             void load()

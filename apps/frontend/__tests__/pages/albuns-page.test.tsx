@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { AlbunsHomePage } from '@/components/albuns-home-page';
 import { useSearchParams } from 'next/navigation';
-import { fetchAlbums } from '@/lib/api';
+import { fetchAlbumsPage, fetchAlbumFacets } from '@/lib/api';
 import { MAIN_HOME_CATEGORIES, fetchAlbumCategoryOptions } from '@/lib/album-categories';
 
 const MOCK_CATEGORY_OPTIONS = [
@@ -29,7 +29,8 @@ jest.mock('next/navigation', () => ({
 }));
 
 jest.mock('@/lib/api', () => ({
-  fetchAlbums: jest.fn(),
+  fetchAlbumsPage: jest.fn(),
+  fetchAlbumFacets: jest.fn(),
 }));
 
 jest.mock('@/components/header', () => ({
@@ -87,7 +88,27 @@ describe('AlbunsHomePage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams);
-    (fetchAlbums as jest.Mock).mockResolvedValue(mockAlbums);
+    (fetchAlbumFacets as jest.Mock).mockResolvedValue({
+      locations: ['São Paulo, SP', 'Rio de Janeiro, RJ', 'Minas Gerais, MG'],
+      dateMonths: ['2024-06', '2024-02', '2024-01'],
+      categorySlugs: ['casamento', 'festas', 'viagem'],
+    });
+    (fetchAlbumsPage as jest.Mock).mockImplementation(async (query?: {
+      search?: string;
+      categories?: string[];
+    }) => {
+      let items = [...mockAlbums];
+      if (query?.categories?.includes('festas')) {
+        items = items.filter((a) => a.categoryGroup === 'festas');
+      }
+      if (query?.search?.toLowerCase().includes('casamento')) {
+        items = items.filter((a) => a.name.toLowerCase().includes('casamento'));
+      }
+      if (query?.search === 'Não existe') {
+        items = [];
+      }
+      return { items, total: items.length, skip: 0, limit: 24 };
+    });
     (fetchAlbumCategoryOptions as jest.Mock).mockResolvedValue(MOCK_CATEGORY_OPTIONS);
   });
 

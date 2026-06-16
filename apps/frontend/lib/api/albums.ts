@@ -6,6 +6,8 @@ import { API_BASE_URL, API_ENDPOINTS } from "./config"
 import { coerceBooleanish } from "@/lib/utils"
 import { getAccessToken } from "./auth"
 import type { Album } from "../types"
+import type { PaginatedResult } from "@/lib/pagination"
+import { DEFAULT_LIST_PAGE_SIZE } from "@/lib/pagination"
 import {
     type AlbumCategoryOption,
     getAlbumCategoryOptionsSync,
@@ -225,31 +227,93 @@ export async function fetchMyAlbums(): Promise<Album[]> {
 }
 
 /**
- * Busca todos os álbuns
+ * Busca álbuns públicos com paginação e filtros no servidor.
+ */
+export type AlbumListQuery = {
+    skip?: number
+    limit?: number
+    search?: string
+    location?: string
+    dateMonth?: string
+    categories?: string[]
+}
+
+export interface AlbumListFacets {
+    locations: string[]
+    dateMonths: string[]
+    categorySlugs: string[]
+}
+
+function buildAlbumListQuery(query: AlbumListQuery): string {
+    const params = new URLSearchParams()
+    if (query.skip != null) params.set("skip", String(query.skip))
+    if (query.limit != null) params.set("limit", String(query.limit))
+    if (query.search?.trim()) params.set("search", query.search.trim())
+    if (query.location?.trim()) params.set("location", query.location.trim())
+    if (query.dateMonth?.trim()) params.set("date_month", query.dateMonth.trim())
+    if (query.categories?.length) {
+        for (const category of query.categories) {
+            if (category.trim()) params.append("categories", category.trim())
+        }
+    }
+    const qs = params.toString()
+    return qs ? `?${qs}` : ""
+}
+
+export async function fetchAlbumFacets(): Promise<AlbumListFacets> {
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albumFacets}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+    })
+    if (!response.ok) {
+        throw new Error(`Failed to fetch album facets: ${response.statusText}`)
+    }
+    const data = await response.json()
+    return {
+        locations: data.locations ?? [],
+        dateMonths: data.date_months ?? [],
+        categorySlugs: data.category_slugs ?? [],
+    }
+}
+
+export async function fetchAlbumsPage(
+    query: AlbumListQuery = {},
+): Promise<PaginatedResult<Album>> {
+    const qs = buildAlbumListQuery({
+        limit: DEFAULT_LIST_PAGE_SIZE,
+        ...query,
+    })
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albums}${qs}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+    })
+
+    if (!response.ok) {
+        throw new Error(`Failed to fetch albums: ${response.statusText}`)
+    }
+
+    const data = await response.json()
+    const apiAlbums: ApiAlbum[] = Array.isArray(data) ? data : (data.items ?? [])
+    const albums = apiAlbums
+        .filter((album) => album.status === "PUBLISHED" && Boolean(album.visible_in_public_list))
+        .map((album) => mapApiAlbumToAlbum(album))
+
+    return {
+        items: albums,
+        total: Array.isArray(data) ? albums.length : (data.total ?? albums.length),
+        skip: Array.isArray(data) ? 0 : (data.skip ?? 0),
+        limit: Array.isArray(data) ? albums.length : (data.limit ?? DEFAULT_LIST_PAGE_SIZE),
+    }
+}
+
+/**
+ * Busca todos os álbuns (primeira página ampliada — prefira fetchAlbumsPage).
  */
 export async function fetchAlbums(): Promise<Album[]> {
-    try {
-        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.albums}`, {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            cache: "no-store",
-        })
-
-        if (!response.ok) {
-            throw new Error(`Failed to fetch albums: ${response.statusText}`)
-        }
-
-        const data: ApiAlbum[] = await response.json()
-
-        return data
-            .filter((album) => album.status === "PUBLISHED" && Boolean(album.visible_in_public_list))
-            .map((album) => mapApiAlbumToAlbum(album))
-    } catch (error) {
-        console.error("Error fetching albums:", error)
-        throw error
-    }
+    const page = await fetchAlbumsPage({ limit: 100 })
+    return page.items
 }
 
 /**
