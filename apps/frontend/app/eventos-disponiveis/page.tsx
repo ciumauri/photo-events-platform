@@ -1,25 +1,52 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { Calendar, Loader2, MapPin, UserPlus } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { CalendarDays, Loader2, MapPin, Search, SlidersHorizontal, UserPlus, X } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
 import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { AlbumCoverMedia } from "@/components/album-cover-media"
-import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select"
+import { EventCard } from "@/components/event-card"
 import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
 import { fetchAvailableEventsFromApi, type Event } from "@/lib/api/events"
 import { EventEnrollmentDetailSheet } from "@/components/event-enrollment-detail-sheet"
+import { getCategoryLabel, fetchAlbumCategoryOptions } from "@/lib/album-categories"
+import {
+  ALL_CATEGORIES_VALUE,
+  ALL_CITIES_VALUE,
+  ALL_DATES_VALUE,
+  filterEvents,
+  formatEventDateMonthLabel,
+  formatEventResultsHeading,
+  hasActiveEventFilters,
+  uniqueEventCategories,
+  uniqueEventDateMonths,
+  uniqueEventLocations,
+} from "@/lib/event-list-filters"
 import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { cn } from "@/lib/utils"
+
+const EVENT_TABS = [
+  { href: "/eventos-disponiveis", label: "Eventos disponíveis" },
+  { href: "/meus-eventos?tab=inscritos", label: "Minhas inscrições" },
+  { href: "/albuns-para-enviar", label: "Álbuns para enviar" },
+] as const
 
 export default function EventosDisponiveisPage() {
   const { user } = useAuth()
+  const pathname = usePathname()
   const [events, setEvents] = useState<Event[]>([])
   const [enrollmentEventIds, setEnrollmentEventIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
@@ -27,12 +54,18 @@ export default function EventosDisponiveisPage() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
 
+  const [searchQuery, setSearchQuery] = useState("")
+  const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES_VALUE)
+  const [selectedLocation, setSelectedLocation] = useState(ALL_CITIES_VALUE)
+  const [selectedDateMonth, setSelectedDateMonth] = useState(ALL_DATES_VALUE)
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const [ev, mine] = await Promise.all([
         fetchAvailableEventsFromApi(),
         user ? fetchMyEventEnrollments().catch(() => []) : Promise.resolve([]),
+        fetchAlbumCategoryOptions().catch(() => []),
       ])
       setEvents(ev)
       setEnrollmentEventIds(
@@ -52,6 +85,42 @@ export default function EventosDisponiveisPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  const filterState = useMemo(
+    () => ({
+      searchQuery,
+      selectedCategory,
+      selectedLocation,
+      selectedDateMonth,
+    }),
+    [searchQuery, selectedCategory, selectedLocation, selectedDateMonth],
+  )
+
+  const locationOptions = useMemo(() => uniqueEventLocations(events), [events])
+  const dateMonthOptions = useMemo(() => uniqueEventDateMonths(events), [events])
+  const categoryOptions = useMemo(() => uniqueEventCategories(events), [events])
+
+  const filteredEvents = useMemo(() => filterEvents(events, filterState), [events, filterState])
+  const showResultsSummary = hasActiveEventFilters(filterState)
+
+  const resultsHeading = formatEventResultsHeading(filteredEvents.length, {
+    searchQuery: searchQuery.trim() ? searchQuery : undefined,
+    categoryLabel:
+      selectedCategory !== ALL_CATEGORIES_VALUE ? getCategoryLabel(selectedCategory) : undefined,
+    locationLabel:
+      selectedLocation !== ALL_CITIES_VALUE ? selectedLocation : undefined,
+    dateLabel:
+      selectedDateMonth !== ALL_DATES_VALUE
+        ? formatEventDateMonthLabel(selectedDateMonth)
+        : undefined,
+  })
+
+  const clearAllFilters = () => {
+    setSearchQuery("")
+    setSelectedCategory(ALL_CATEGORIES_VALUE)
+    setSelectedLocation(ALL_CITIES_VALUE)
+    setSelectedDateMonth(ALL_DATES_VALUE)
+  }
 
   const handleEnroll = async (eventId: string) => {
     setSubmittingId(eventId)
@@ -84,13 +153,134 @@ export default function EventosDisponiveisPage() {
           description="Inscreva-se em eventos abertos. O organizador precisa autorizar antes de você enviar fotos."
         />
         <main className={PAGE_MAIN_CLASS}>
-          <div className="mb-6 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/meus-eventos?tab=inscritos">Minhas inscrições</Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/albuns-para-enviar">Álbuns para enviar</Link>
-            </Button>
+          <nav
+            className="mb-6 flex flex-wrap gap-2"
+            aria-label="Navegação de eventos"
+          >
+            {EVENT_TABS.map((tab) => {
+              const isActive = pathname === tab.href.split("?")[0] && tab.href === "/eventos-disponiveis"
+              return (
+                <Button
+                  key={tab.href}
+                  variant={isActive ? "default" : "outline"}
+                  size="sm"
+                  className={cn(
+                    "rounded-full",
+                    isActive
+                      ? "bg-brand text-brand-foreground hover:bg-brand-hover"
+                      : "border-border hover:border-brand/30 hover:text-brand",
+                  )}
+                  asChild
+                >
+                  <Link href={tab.href}>{tab.label}</Link>
+                </Button>
+              )
+            })}
+          </nav>
+
+          <div className="mb-6 space-y-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={selectedDateMonth}
+                  onValueChange={(v) => setSelectedDateMonth(v as string)}
+                >
+                  <SelectTrigger className="h-10 w-full min-w-40 sm:w-auto">
+                    <CalendarDays className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate text-left">
+                      {selectedDateMonth === ALL_DATES_VALUE
+                        ? "Todo o período"
+                        : formatEventDateMonthLabel(selectedDateMonth)}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_DATES_VALUE}>Todo o período</SelectItem>
+                    {dateMonthOptions.map((monthKey) => (
+                      <SelectItem key={monthKey} value={monthKey}>
+                        {formatEventDateMonthLabel(monthKey)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={selectedLocation}
+                  onValueChange={(v) => setSelectedLocation(v as string)}
+                >
+                  <SelectTrigger className="h-10 w-full min-w-36 sm:w-auto">
+                    <MapPin className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate text-left">
+                      {selectedLocation === ALL_CITIES_VALUE ? "Local" : selectedLocation}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_CITIES_VALUE}>Todos os locais</SelectItem>
+                    {locationOptions.map((location) => (
+                      <SelectItem key={location} value={location}>
+                        {location}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={selectedCategory}
+                  onValueChange={(v) => setSelectedCategory(v as string)}
+                >
+                  <SelectTrigger className="h-10 w-full min-w-36 sm:w-auto">
+                    <SlidersHorizontal className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate text-left">
+                      {selectedCategory === ALL_CATEGORIES_VALUE
+                        ? "Categoria"
+                        : getCategoryLabel(selectedCategory)}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_CATEGORIES_VALUE}>Todas as categorias</SelectItem>
+                    {categoryOptions.map((cat) => (
+                      <SelectItem key={cat.value} value={cat.value}>
+                        {getCategoryLabel(cat.value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {showResultsSummary ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-10 text-muted-foreground hover:text-foreground"
+                    onClick={clearAllFilters}
+                  >
+                    <X className="mr-1.5 h-4 w-4" />
+                    Limpar
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className="relative w-full lg:max-w-sm">
+                <Search
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  placeholder="Buscar por nome, local ou organizador..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-10 pl-9"
+                />
+              </div>
+            </div>
+
+            {showResultsSummary ? (
+              <p className="text-sm font-medium text-muted-foreground">{resultsHeading}</p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {events.length > 0
+                  ? `${events.length.toLocaleString("pt-BR")} evento${events.length === 1 ? "" : "s"} aberto${events.length === 1 ? "" : "s"} para inscrição`
+                  : null}
+              </p>
+            )}
           </div>
 
           {loading ? (
@@ -104,61 +294,30 @@ export default function EventosDisponiveisPage() {
                 <p>Nenhum evento aberto para inscrição no momento.</p>
               </CardContent>
             </Card>
+          ) : filteredEvents.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center py-12 text-center">
+                <Search className="mb-3 h-10 w-10 text-muted-foreground opacity-50" />
+                <p className="font-medium text-foreground">Nenhum evento encontrado</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Tente ajustar os filtros ou o termo de busca.
+                </p>
+                <Button variant="outline" size="sm" className="mt-4" onClick={clearAllFilters}>
+                  Limpar filtros
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {events.map((event) => {
-                const enrolled = enrollmentEventIds.has(event.id)
-                return (
-                  <Card
-                    key={event.id}
-                    className="cursor-pointer overflow-hidden transition-shadow hover:shadow-md"
-                    onClick={() => openDetail(event)}
-                  >
-                    <div className="relative aspect-video overflow-hidden bg-secondary">
-                      <AlbumCoverMedia
-                        src={event.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
-                        alt={event.name}
-                        imageClassName="object-cover"
-                      />
-                    </div>
-                    <CardContent className="space-y-3 p-4">
-                      <h2 className="font-semibold line-clamp-2">{event.name}</h2>
-                      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5" />
-                          {event.startDate.toLocaleDateString("pt-BR")}
-                        </span>
-                        {event.location ? (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5" />
-                            {event.location}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Organizador: {event.organizerName || event.organizerSlug}
-                      </p>
-                      {enrolled ? (
-                        <Badge variant="secondary" className="w-full justify-center py-1.5">
-                          Inscrição enviada ou aprovada
-                        </Badge>
-                      ) : (
-                        <Button
-                          className="w-full"
-                          size="sm"
-                          disabled={submittingId === event.id}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            openDetail(event)
-                          }}
-                        >
-                          Ver detalhes e inscrever-se
-                        </Button>
-                      )}
-                    </CardContent>
-                  </Card>
-                )
-              })}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredEvents.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  enrolled={enrollmentEventIds.has(event.id)}
+                  enrolling={submittingId === event.id}
+                  onOpenDetail={() => openDetail(event)}
+                />
+              ))}
             </div>
           )}
         </main>
