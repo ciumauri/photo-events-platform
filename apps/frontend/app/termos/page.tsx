@@ -81,16 +81,26 @@ export default function TermosPage() {
             </section>
 
             <section>
-              <h2 className="text-xl font-semibold mb-3">6. Pagamentos e Reembolsos</h2>
+              <h2 className="text-xl font-semibold mb-3">6. Pagamentos, cancelamentos e reembolsos</h2>
               <div className="space-y-2 text-muted-foreground">
                 <p>
                   <strong className="text-foreground">6.1.</strong> Os preços das fotos são definidos pelos fotógrafos e podem variar.
                 </p>
                 <p>
-                  <strong className="text-foreground">6.2.</strong> Todos os pagamentos são processados de forma segura através de nossos parceiros de pagamento.
+                  <strong className="text-foreground">6.2.</strong> Todos os pagamentos são processados de forma segura através de nossos parceiros de pagamento (PIX e cartão).
                 </p>
                 <p>
-                  <strong className="text-foreground">6.3.</strong> Reembolsos serão avaliados caso a caso, conforme nossa política de reembolso.
+                  <strong className="text-foreground">6.3.</strong> Compras em rascunho (não pagas) podem ser canceladas pelo cliente em Minhas Fotos enquanto o pagamento não tiver sido iniciado no gateway.
+                </p>
+                <p>
+                  <strong className="text-foreground">6.4.</strong> Após a confirmação do pagamento, o conteúdo digital fica disponível para download. Reembolsos não são automáticos e serão analisados caso a caso pela equipe de suporte, conforme o Código de Defesa do Consumidor e a natureza do produto digital.
+                </p>
+                <p>
+                  <strong className="text-foreground">6.5.</strong> Para cancelamentos, reembolsos ou problemas com pedidos, consulte a{" "}
+                  <Link href="/suporte" className="text-primary hover:underline">
+                    Central de Ajuda
+                  </Link>
+                  .
                 </p>
               </div>
             </section>

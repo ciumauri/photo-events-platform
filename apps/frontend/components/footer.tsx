@@ -60,7 +60,7 @@ export function Footer() {
           <div className="space-y-4">
             <h3 className="font-semibold text-foreground">Suporte</h3>
             <nav className="flex flex-col space-y-2">
-              <Link href="/suporte" className="text-sm text-muted-foreground hover:text-brand transition-colors">
+              <Link href="/central-de-ajuda" className="text-sm text-muted-foreground hover:text-brand transition-colors">
                 Central de Ajuda
               </Link>
               <Link href="/suporte" className="text-sm text-muted-foreground hover:text-brand transition-colors">
