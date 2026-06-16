@@ -44,7 +44,9 @@ class EventEnrollmentRepository:
     def list_by_user(self, user_id: UUID) -> list[EventEnrollment]:
         stmt = (
             select(EventEnrollment)
-            .options(joinedload(EventEnrollment.event))
+            .options(
+                joinedload(EventEnrollment.event).joinedload(Event.organizer),
+            )
             .where(EventEnrollment.user_id == user_id)
             .order_by(EventEnrollment.created_at.desc())
         )

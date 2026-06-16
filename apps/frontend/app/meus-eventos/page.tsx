@@ -1,9 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Calendar, ClipboardList, Loader2, MapPin, Plus, Upload } from "lucide-react"
+import { Calendar, ClipboardList, Loader2, MapPin, Plus } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
@@ -12,26 +12,31 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { EnrollmentCard } from "@/components/enrollment-card"
 import { fetchMyEvents, eventStatusLabel, type Event } from "@/lib/api/events"
 import {
-  enrollmentStatusLabel,
   fetchMyEventEnrollments,
-  type EventEnrollment,
+  type EventEnrollmentView,
+  type EnrollmentStatus,
 } from "@/lib/api/event-enrollments"
 import { EventFormDialog } from "@/components/event-form-dialog"
 import { toast } from "@/lib/utils/toast"
+import { cn } from "@/lib/utils"
 
 type TabValue = "meus" | "inscritos"
+type EnrollmentFilter = "all" | EnrollmentStatus
 
-function enrollmentBadgeVariant(status: EventEnrollment["status"]) {
-  switch (status) {
-    case "APPROVED":
-      return "default" as const
-    case "REJECTED":
-      return "destructive" as const
-    default:
-      return "secondary" as const
-  }
+const ENROLLMENT_FILTERS: { value: EnrollmentFilter; label: string }[] = [
+  { value: "all", label: "Todas" },
+  { value: "PENDING", label: "Aguardando" },
+  { value: "APPROVED", label: "Aprovadas" },
+  { value: "REJECTED", label: "Recusadas" },
+]
+
+const STATUS_ORDER: Record<EnrollmentStatus, number> = {
+  PENDING: 0,
+  APPROVED: 1,
+  REJECTED: 2,
 }
 
 export default function MeusEventosPage() {
@@ -41,7 +46,8 @@ export default function MeusEventosPage() {
   const activeTab: TabValue = tabParam === "inscritos" ? "inscritos" : "meus"
 
   const [ownedEvents, setOwnedEvents] = useState<Event[]>([])
-  const [enrollments, setEnrollments] = useState<EventEnrollment[]>([])
+  const [enrollments, setEnrollments] = useState<EventEnrollmentView[]>([])
+  const [enrollmentFilter, setEnrollmentFilter] = useState<EnrollmentFilter>("all")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
@@ -76,8 +82,21 @@ export default function MeusEventosPage() {
     load()
   }, [load])
 
-  const approvedCount = enrollments.filter((e) => e.status === "APPROVED").length
   const pendingCount = enrollments.filter((e) => e.status === "PENDING").length
+  const approvedCount = enrollments.filter((e) => e.status === "APPROVED").length
+  const rejectedCount = enrollments.filter((e) => e.status === "REJECTED").length
+
+  const filteredEnrollments = useMemo(() => {
+    const list =
+      enrollmentFilter === "all"
+        ? enrollments
+        : enrollments.filter((e) => e.status === enrollmentFilter)
+    return [...list].sort((a, b) => {
+      const byStatus = STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+      if (byStatus !== 0) return byStatus
+      return b.createdAt.getTime() - a.createdAt.getTime()
+    })
+  }, [enrollments, enrollmentFilter])
 
   return (
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER", "ADMIN"]}>
@@ -203,55 +222,63 @@ export default function MeusEventosPage() {
                       </CardContent>
                     </Card>
                   ) : (
-                    <div className="space-y-4">
-                      {pendingCount > 0 ? (
+                    <div className="space-y-5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ENROLLMENT_FILTERS.map((filter) => {
+                          const count =
+                            filter.value === "all"
+                              ? enrollments.length
+                              : filter.value === "PENDING"
+                                ? pendingCount
+                                : filter.value === "APPROVED"
+                                  ? approvedCount
+                                  : rejectedCount
+                          const active = enrollmentFilter === filter.value
+                          return (
+                            <Button
+                              key={filter.value}
+                              type="button"
+                              size="sm"
+                              variant={active ? "default" : "outline"}
+                              className={cn(
+                                "rounded-full",
+                                active && "bg-brand text-brand-foreground hover:bg-brand-hover",
+                              )}
+                              onClick={() => setEnrollmentFilter(filter.value)}
+                            >
+                              {filter.label}
+                              {count > 0 ? (
+                                <span className="ml-1.5 text-xs opacity-80">({count})</span>
+                              ) : null}
+                            </Button>
+                          )
+                        })}
+                      </div>
+
+                      {pendingCount > 0 && enrollmentFilter !== "APPROVED" && enrollmentFilter !== "REJECTED" ? (
                         <p className="text-sm text-muted-foreground">
                           {pendingCount} inscrição(ões) aguardando aprovação do organizador.
                         </p>
                       ) : null}
-                      {approvedCount > 0 ? (
+                      {approvedCount > 0 && enrollmentFilter !== "PENDING" && enrollmentFilter !== "REJECTED" ? (
                         <p className="text-sm text-muted-foreground">
                           {approvedCount} aprovada(s) — use &quot;Enviar fotos&quot; para publicar nas pastas.
                         </p>
                       ) : null}
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {enrollments.map((row) => (
-                          <Card key={row.id} className="overflow-hidden">
-                            <CardContent className="space-y-3 p-4">
-                              <div className="flex items-start justify-between gap-2">
-                                <h2 className="font-semibold line-clamp-2">
-                                  {row.event_name ?? "Evento"}
-                                </h2>
-                                <Badge variant={enrollmentBadgeVariant(row.status)}>
-                                  {enrollmentStatusLabel(row.status)}
-                                </Badge>
-                              </div>
-                              <p className="text-xs text-muted-foreground">
-                                Inscrito em {new Date(row.created_at).toLocaleDateString("pt-BR")}
-                                {row.reviewed_at
-                                  ? ` · analisado em ${new Date(row.reviewed_at).toLocaleDateString("pt-BR")}`
-                                  : ""}
-                              </p>
-                              {row.status === "APPROVED" ? (
-                                <Button className="w-full" size="sm" asChild>
-                                  <Link href="/albuns-para-enviar">
-                                    <Upload className="mr-2 h-4 w-4" />
-                                    Enviar fotos
-                                  </Link>
-                                </Button>
-                              ) : row.status === "PENDING" ? (
-                                <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-                                  Aguarde o organizador autorizar seu envio de fotos.
-                                </p>
-                              ) : (
-                                <Button className="w-full" size="sm" variant="outline" asChild>
-                                  <Link href="/eventos-disponiveis">Ver outros eventos</Link>
-                                </Button>
-                              )}
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
+
+                      {filteredEnrollments.length === 0 ? (
+                        <Card>
+                          <CardContent className="py-10 text-center text-muted-foreground">
+                            <p>Nenhuma inscrição neste filtro.</p>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                          {filteredEnrollments.map((enrollment) => (
+                            <EnrollmentCard key={enrollment.id} enrollment={enrollment} />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </TabsContent>
