@@ -48,6 +48,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Shield,
+  Copy,
   Camera,
   User,
   CreditCard,
@@ -572,6 +573,31 @@ export default function AdminPage() {
       }).format(new Date(iso));
     } catch {
       return iso;
+    }
+  };
+
+  const handleCopyPixKey = async (pixKey: string) => {
+    const value = pixKey.trim()
+    if (!value) {
+      toast.error("Chave PIX vazia")
+      return
+    }
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value)
+      } else {
+        const textarea = document.createElement("textarea")
+        textarea.value = value
+        textarea.style.position = "fixed"
+        textarea.style.opacity = "0"
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand("copy")
+        document.body.removeChild(textarea)
+      }
+      toast.success("Chave PIX copiada")
+    } catch {
+      toast.error("Não foi possível copiar a chave PIX")
     }
   };
 
@@ -1487,7 +1513,7 @@ export default function AdminPage() {
                               <TableHead>Fotógrafo</TableHead>
                               <TableHead>Álbum</TableHead>
                               <TableHead className="text-right">Valor</TableHead>
-                              <TableHead className="max-w-[140px]">Chave PIX</TableHead>
+                              <TableHead className="max-w-[180px]">Chave PIX</TableHead>
                               <TableHead>Estado</TableHead>
                               <TableHead className="text-right">Ações</TableHead>
                             </TableRow>
@@ -1517,11 +1543,26 @@ export default function AdminPage() {
                                   <TableCell className="text-right font-medium">
                                     {formatBrl(wr.amount_brl)}
                                   </TableCell>
-                                  <TableCell
-                                    className="max-w-[140px] truncate font-mono text-[11px]"
-                                    title={wr.pix_key_snapshot}
-                                  >
-                                    {wr.pix_key_snapshot}
+                                  <TableCell className="max-w-[180px]">
+                                    <div className="flex items-center gap-1">
+                                      <span
+                                        className="min-w-0 truncate font-mono text-[11px]"
+                                        title={wr.pix_key_snapshot}
+                                      >
+                                        {wr.pix_key_snapshot}
+                                      </span>
+                                      <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-7 w-7 shrink-0"
+                                        aria-label="Copiar chave PIX"
+                                        title="Copiar chave PIX"
+                                        onClick={() => void handleCopyPixKey(wr.pix_key_snapshot)}
+                                      >
+                                        <Copy className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
                                   </TableCell>
                                   <TableCell>
                                     <Badge

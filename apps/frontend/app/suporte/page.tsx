@@ -54,8 +54,18 @@ export default function SuportePage() {
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash.replace("#", "") : ""
     if (!hash) return
-    setOpenFaqId(hash)
-    const el = document.getElementById(hash)
+
+    if (hash === "cancelamento-compras" || hash === "cancelar-compra") {
+      const section = document.getElementById("cancelamento-compras")
+      if (section) {
+        requestAnimationFrame(() => section.scrollIntoView({ behavior: "smooth", block: "start" }))
+      }
+      return
+    }
+
+    const faqId = hash.startsWith("faq-") ? hash.slice(4) : hash
+    setOpenFaqId(faqId)
+    const el = document.getElementById(`faq-${faqId}`)
     if (el) {
       requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" }))
     }
@@ -63,13 +73,30 @@ export default function SuportePage() {
 
   const orderedFaqs = useMemo(() => HELP_FAQ_ITEMS, [])
 
+  const toggleFaq = (id: string) => {
+    setOpenFaqId((prev) => (prev === id ? null : id))
+  }
+
   const scrollToTopic = (id: HelpTopicId) => {
+    if (id === "cancelar-compra") {
+      const section = document.getElementById("cancelamento-compras")
+      if (section) {
+        section.scrollIntoView({ behavior: "smooth", block: "start" })
+        if (typeof window !== "undefined") {
+          window.history.replaceState(null, "", "#cancelamento-compras")
+        }
+      }
+      return
+    }
+
     setOpenFaqId(id)
-    const el = document.getElementById(id)
+    const el = document.getElementById(`faq-${id}`)
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" })
+      requestAnimationFrame(() => {
+        el.scrollIntoView({ behavior: "smooth", block: "start" })
+      })
       if (typeof window !== "undefined") {
-        window.history.replaceState(null, "", `#${id}`)
+        window.history.replaceState(null, "", `#faq-${id}`)
       }
     }
   }
@@ -140,7 +167,7 @@ export default function SuportePage() {
 
         {/* Destaque cancelamento */}
         <section
-          id="cancelar-compra"
+          id="cancelamento-compras"
           className="mb-10 scroll-mt-24 rounded-xl border border-brand/30 bg-brand/5 p-6 sm:p-8"
         >
           <h2 className="text-xl font-semibold">{HELP_CANCELLATION_HIGHLIGHT.title}</h2>
@@ -182,21 +209,16 @@ export default function SuportePage() {
             {orderedFaqs.map((faq) => {
               const isOpen = openFaqId === faq.id
               return (
-                <details
+                <div
                   key={faq.id}
-                  id={faq.id}
-                  open={isOpen}
-                  className="group scroll-mt-24 rounded-lg border border-border bg-card"
-                  onToggle={(e) => {
-                    const open = (e.target as HTMLDetailsElement).open
-                    setOpenFaqId(open ? faq.id : null)
-                  }}
+                  id={`faq-${faq.id}`}
+                  className="scroll-mt-24 rounded-lg border border-border bg-card"
                 >
-                  <summary
-                    className={cn(
-                      "flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium",
-                      "marker:content-none [&::-webkit-details-marker]:hidden",
-                    )}
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleFaq(faq.id)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left font-medium"
                   >
                     <span>{faq.question}</span>
                     <ChevronRight
@@ -205,11 +227,13 @@ export default function SuportePage() {
                         isOpen && "rotate-90",
                       )}
                     />
-                  </summary>
-                  <div className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
-                    {faq.answer}
-                  </div>
-                </details>
+                  </button>
+                  {isOpen ? (
+                    <div className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+                      {faq.answer}
+                    </div>
+                  ) : null}
+                </div>
               )
             })}
           </div>
