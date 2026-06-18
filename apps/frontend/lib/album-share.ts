@@ -17,23 +17,6 @@ export function openWhatsappAlbumShare(url: string, albumName?: string): void {
   window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer")
 }
 
-export function openFacebookAlbumShare(url: string): void {
-  window.open(
-    `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
-    "_blank",
-    "noopener,noreferrer",
-  )
-}
-
-export function openXAlbumShare(url: string, albumName?: string): void {
-  const text = encodeURIComponent(albumName?.trim() ? `Álbum: ${albumName.trim()}` : "Registraaê")
-  window.open(
-    `https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(url)}`,
-    "_blank",
-    "noopener,noreferrer",
-  )
-}
-
 export async function nativeShareAlbum(url: string, albumName?: string): Promise<boolean> {
   const title = albumName?.trim() || "Álbum"
   const text = getAlbumShareMessage(albumName, url)
