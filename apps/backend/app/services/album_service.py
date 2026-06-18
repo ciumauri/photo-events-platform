@@ -61,6 +61,28 @@ class AlbumService:
             total += self._get_photo_count(cid)
         return total
 
+    def activate_on_photo_upload(self, album: Album) -> None:
+        """Publica álbum/pasta automaticamente quando recebe fotos (não reativa arquivados)."""
+        status = album.status.value if hasattr(album.status, "value") else str(album.status or "")
+        if status == AlbumStatus.ARCHIVED.value:
+            return
+
+        changed = False
+        if status != AlbumStatus.PUBLISHED.value:
+            album.status = AlbumStatus.PUBLISHED
+            changed = True
+        if album.parent_album_id is None and not getattr(album, "visible_in_public_list", False):
+            album.visible_in_public_list = True
+            changed = True
+        if changed:
+            self.repository.update(album)
+
+        parent_id = getattr(album, "parent_album_id", None)
+        if parent_id is not None:
+            parent = self.repository.get_by_id(parent_id)
+            if parent:
+                self.activate_on_photo_upload(parent)
+
     def get_resolved_cover_image(self, album: Album, storage) -> str | None:
         """
         URL da capa: primeira foto com thumbnail/watermark (pública se CDN configurado, senão presigned).
