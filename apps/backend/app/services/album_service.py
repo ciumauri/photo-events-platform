@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import NamedTuple
 
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
@@ -13,6 +14,12 @@ from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
 MIN_PRICE_PER_PHOTO_BRL = Decimal("1.00")
+
+
+class AlbumListExtras(NamedTuple):
+    total_photos: int
+    subalbum_count: int
+    cover_path: str | None
 
 
 class AlbumService:
@@ -105,6 +112,36 @@ class AlbumService:
 
     def public_album_facets(self) -> dict[str, list[str]]:
         return self.repository.public_root_album_facets()
+
+    def prefetch_list_extras(self, albums: list[Album]) -> dict[UUID, AlbumListExtras]:
+        if not albums:
+            return {}
+        album_ids = [a.id for a in albums]
+        child_counts = self.repository.count_direct_children_grouped(album_ids)
+        children_by_parent = self.repository.get_child_ids_grouped(album_ids)
+        all_photo_album_ids = set(album_ids)
+        for child_ids in children_by_parent.values():
+            all_photo_album_ids.update(child_ids)
+        photo_counts = self.repository.count_photos_by_album_ids(list(all_photo_album_ids))
+        cover_paths = self.repository.get_first_thumbnail_paths_batch(list(all_photo_album_ids))
+
+        extras: dict[UUID, AlbumListExtras] = {}
+        for album in albums:
+            total = photo_counts.get(album.id, 0)
+            for child_id in children_by_parent.get(album.id, []):
+                total += photo_counts.get(child_id, 0)
+            cover_path = cover_paths.get(album.id)
+            if not cover_path:
+                for child_id in children_by_parent.get(album.id, []):
+                    cover_path = cover_paths.get(child_id)
+                    if cover_path:
+                        break
+            extras[album.id] = AlbumListExtras(
+                total_photos=total,
+                subalbum_count=child_counts.get(album.id, 0),
+                cover_path=cover_path,
+            )
+        return extras
 
     def list_albums_by_photographer(self, photographer_id: UUID) -> list[Album]:
         """Lista apenas álbuns publicados raiz do fotógrafo (para página pública)."""
@@ -302,12 +339,25 @@ class AlbumService:
         *,
         hide_financials: bool = False,
         access_role: str | None = None,
+        list_extras: AlbumListExtras | None = None,
     ) -> dict:
         """Campos comuns para AlbumResponse (inclui contagens e capa)."""
         badge_url = None
         ph = getattr(album, "photographer", None)
         if ph is not None and getattr(ph, "badge_image_path", None):
             badge_url = storage.get_presigned_url(ph.badge_image_path, 604800)
+        if list_extras is not None:
+            cover_image = (
+                storage.get_derivative_url(list_extras.cover_path, expiration=3600)
+                if list_extras.cover_path
+                else None
+            )
+            total_photos = list_extras.total_photos
+            subalbum_count = list_extras.subalbum_count
+        else:
+            cover_image = self.get_resolved_cover_image(album, storage)
+            total_photos = self.get_effective_photo_count(album.id)
+            subalbum_count = self.repository.count_direct_children(album.id)
         data = {
             "id": album.id,
             "photographer_id": album.photographer_id,
@@ -317,7 +367,7 @@ class AlbumService:
             "date": album.date,
             "status": album.status,
             "location": album.location,
-            "cover_image": self.get_resolved_cover_image(album, storage),
+            "cover_image": cover_image,
             "category": album.category,
             "category_slug": getattr(album, "category_slug", None),
             "price_per_photo": album.price_per_photo,
@@ -329,8 +379,8 @@ class AlbumService:
             "accepts_enrollments": getattr(album, "accepts_enrollments", False) or False,
             "event_id": getattr(album, "event_id", None),
             "created_at": album.created_at,
-            "total_photos": self.get_effective_photo_count(album.id),
-            "subalbum_count": self.repository.count_direct_children(album.id),
+            "total_photos": total_photos,
+            "subalbum_count": subalbum_count,
             "access_role": access_role,
         }
         if hide_financials:

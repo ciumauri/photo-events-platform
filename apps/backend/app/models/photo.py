@@ -36,6 +36,7 @@ class Photo(Base):
         PG_UUID(as_uuid=True) if not _use_sqlite() else CompatUUID(),
         ForeignKey("albums.id"),
         nullable=False,
+        index=True,
     )
     original_path = Column(String, nullable=True)  # PRIVATE — null enquanto pending na fila
     watermark_path = Column(String, nullable=True)  # PUBLIC — null enquanto pending

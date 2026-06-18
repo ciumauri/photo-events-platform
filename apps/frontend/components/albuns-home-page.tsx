@@ -63,18 +63,13 @@ export function AlbunsHomePage() {
   const [draftCategories, setDraftCategories] = useState<string[]>([]);
 
   useEffect(() => {
-    void fetchAlbumCategoryOptions()
-      .then(setCategoryOptions)
-      .catch((err) => console.error('Error loading album categories:', err));
-  }, []);
-
-  useEffect(() => {
-    void fetchAlbumFacets()
-      .then((facets) => {
-        setCityOptions(facets.locations);
-        setDateMonthOptions(facets.dateMonths);
+    void Promise.all([fetchAlbumCategoryOptions(), fetchAlbumFacets()])
+      .then(([categories, facets]) => {
+        setCategoryOptions(categories)
+        setCityOptions(facets.locations)
+        setDateMonthOptions(facets.dateMonths)
       })
-      .catch((err) => console.error('Error loading album facets:', err));
+      .catch((err) => console.error('Error loading album filters:', err))
   }, []);
 
   useEffect(() => {

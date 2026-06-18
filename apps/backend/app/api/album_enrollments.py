@@ -11,7 +11,7 @@ from app.services.album_service import AlbumService
 from app.services.storage_service import StorageService
 from app.schemas.album_enrollment import AlbumEnrollmentResponse
 from app.schemas.album import AlbumResponse
-from app.api.albums import _album_response
+from app.api.albums import _album_responses
 
 router = APIRouter(prefix="/api/albums", tags=["album-enrollments"])
 _storage = StorageService()
@@ -45,7 +45,7 @@ def list_available_events(
     service = AlbumEnrollmentService(db)
     album_service = AlbumService(db)
     albums = service.list_available_albums(skip=skip, limit=min(limit, 100))
-    return [_album_response(album_service, a, _storage) for a in albums]
+    return _album_responses(album_service, albums, _storage)
 
 
 @router.get("/my-enrollments", response_model=list[AlbumEnrollmentResponse])

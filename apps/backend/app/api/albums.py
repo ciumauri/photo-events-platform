@@ -47,6 +47,43 @@ def _album_response(
     )
 
 
+def _album_responses(
+    service: AlbumService,
+    albums: list,
+    storage: StorageService,
+    current_user: User | None = None,
+) -> list[AlbumResponse]:
+    if not albums:
+        return []
+    extras = service.prefetch_list_extras(albums)
+    permissions = AlbumPermissionService(service.db) if current_user is not None else None
+    responses: list[AlbumResponse] = []
+    for album in albums:
+        slug = _photographer_slug(album.photographer)
+        access_role = None
+        hide_financials = False
+        if permissions is not None and current_user is not None:
+            access_role = permissions.get_access_role(
+                current_user.id, album.id, user_role=current_user.role
+            )
+            hide_financials = permissions.should_hide_financials(
+                current_user.id, album.id, user_role=current_user.role
+            )
+        responses.append(
+            AlbumResponse(
+                **service.build_album_response_dict(
+                    album,
+                    storage,
+                    slug,
+                    hide_financials=hide_financials,
+                    access_role=access_role,
+                    list_extras=extras.get(album.id),
+                )
+            )
+        )
+    return responses
+
+
 @router.get("/mine", response_model=list[AlbumResponse])
 def list_my_albums(
     db: Session = Depends(get_db),
@@ -55,7 +92,7 @@ def list_my_albums(
     """Lista álbuns do fotógrafo logado (qualquer status). Para dashboard."""
     service = AlbumService(db)
     albums = service.list_all_by_photographer(current_user.id)
-    return [_album_response(service, album, _storage) for album in albums]
+    return _album_responses(service, albums, _storage, current_user)
 
 
 @router.get("/facets", response_model=ListFacetsResponse)
@@ -91,7 +128,7 @@ def list_albums(
         date_month=date_month,
     )
     return AlbumListResponse(
-        items=[_album_response(service, album, _storage) for album in albums],
+        items=_album_responses(service, albums, _storage),
         total=total,
         skip=skip,
         limit=limit,
@@ -115,7 +152,7 @@ def list_collaborating_albums(
     member_service = AlbumMemberService(db)
     album_service = AlbumService(db)
     albums = member_service.list_collaborating_albums(current_user.id)
-    return [_album_response(album_service, album, _storage, current_user) for album in albums]
+    return _album_responses(album_service, albums, _storage, current_user)
 
 
 @router.post("/", response_model=AlbumResponse, status_code=201)
@@ -171,7 +208,7 @@ def list_subalbums(
             # Fotógrafos aprovados no evento (sem album_members direto) precisam ver pastas em rascunho.
             can_see_all = True
     children = service.list_subalbums(album_uuid, published_only=not can_see_all)
-    return [_album_response(service, a, _storage, current_user) for a in children]
+    return _album_responses(service, children, _storage, current_user)
 
 
 @router.get("/{album_id}", response_model=AlbumResponse)

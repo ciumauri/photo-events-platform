@@ -9,6 +9,7 @@ from app.services.storage_service import StorageService
 from app.repositories.user_repository import UserRepository
 from app.repositories.album_repository import _photographer_slug
 from app.schemas.album import AlbumResponse
+from app.api.albums import _album_responses
 
 _storage = StorageService()
 from app.schemas.photographer import PhotographerPublicProfile
@@ -37,14 +38,7 @@ def list_photographer_albums_by_slug(slug: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Fotógrafo não encontrado")
     album_service = AlbumService(db)
     albums = album_service.list_albums_by_photographer(user.id)
-    return [
-        AlbumResponse(
-            **album_service.build_album_response_dict(
-                album, _storage, _photographer_slug(album.photographer)
-            )
-        )
-        for album in albums
-    ]
+    return _album_responses(album_service, albums, _storage)
 
 
 @router.get("/{photographer_id}", response_model=PhotographerPublicProfile)
@@ -90,11 +84,4 @@ def list_photographer_albums(
 
     album_service = AlbumService(db)
     albums = album_service.list_albums_by_photographer(photographer_uuid)
-    return [
-        AlbumResponse(
-            **album_service.build_album_response_dict(
-                album, _storage, _photographer_slug(album.photographer)
-            )
-        )
-        for album in albums
-    ]
+    return _album_responses(album_service, albums, _storage)
