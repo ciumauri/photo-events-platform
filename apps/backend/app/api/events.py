@@ -13,7 +13,7 @@ from app.services.event_cover_image_service import normalize_event_cover_jpeg
 from app.schemas.event import EventCreate, EventUpdate, EventResponse, EventListResponse, EventAlbumCreate, EventFolderCreate
 from app.schemas.list_facets import ListFacetsResponse
 from app.schemas.album import AlbumResponse
-from app.api.albums import _album_response
+from app.api.albums import _album_response, _album_responses
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 _storage = StorageService()
@@ -208,10 +208,7 @@ def list_event_albums(
         )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    return [
-        _album_response(album_service, a, _storage, current_user)
-        for a in albums
-    ]
+    return _album_responses(album_service, albums, _storage, current_user)
 
 
 @router.post("/{event_id}/albums", response_model=AlbumResponse, status_code=201)

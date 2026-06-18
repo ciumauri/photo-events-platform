@@ -20,8 +20,8 @@ from app.models.withdrawal_request import WithdrawalRequest, WithdrawalRequestSt
 from app.services.platform_fee import photographer_net_from_gross
 from app.services.photographer_wallet_balance import net_orders_by_album, withdrawal_sums_by_album
 from app.services.withdrawal_service import create_withdrawal_request
-from app.services.album_service import AlbumService
 from app.services.storage_service import StorageService
+from app.repositories.album_repository import AlbumRepository
 from app.schemas.withdrawal import WithdrawalCreate, WithdrawalRequestResponse
 from app.schemas.dashboard import (
     DashboardStatsResponse,
@@ -79,15 +79,37 @@ def _build_album_performance(
     sold_by_album = {row[0]: int(row[1]) for row in sold_rows}
 
     net_by_album = net_orders_by_album(db, album_ids, fee)
-    album_service = AlbumService(db)
     storage = StorageService()
+    repository = AlbumRepository(db)
+
+    all_family_ids: set[UUID] = set()
+    for album in root_albums:
+        all_family_ids.add(album.id)
+        all_family_ids.update(children_by_root.get(album.id, []))
+    photo_counts = repository.count_photos_by_album_ids(list(all_family_ids))
+    cover_paths = repository.get_first_thumbnail_paths_batch(list(all_family_ids))
+
+    def _effective_photo_count(root_id: UUID) -> int:
+        total = photo_counts.get(root_id, 0)
+        for child_id in children_by_root.get(root_id, []):
+            total += photo_counts.get(child_id, 0)
+        return total
+
+    def _cover_image_url(album: Album) -> str | None:
+        path = cover_paths.get(album.id)
+        if not path:
+            for child_id in children_by_root.get(album.id, []):
+                path = cover_paths.get(child_id)
+                if path:
+                    break
+        return storage.get_derivative_url(path, expiration=3600) if path else None
 
     performance: list[AlbumPerformanceResponse] = []
     for album in root_albums:
         family_ids = [album.id] + children_by_root.get(album.id, [])
         photos_sold = sum(sold_by_album.get(aid, 0) for aid in family_ids)
         revenue = sum(net_by_album.get(aid, Decimal("0")) for aid in family_ids)
-        total_photos = album_service.get_effective_photo_count(album.id)
+        total_photos = _effective_photo_count(album.id)
         conversion_rate = (
             round(float(photos_sold) / float(total_photos) * 100, 2) if total_photos > 0 else 0.0
         )
@@ -99,7 +121,7 @@ def _build_album_performance(
             AlbumPerformanceResponse(
                 album_id=str(album.id),
                 album_name=album.name,
-                cover_image_url=album_service.get_resolved_cover_image(album, storage),
+                cover_image_url=_cover_image_url(album),
                 location=album.location,
                 date=album.date,
                 revenue=revenue.quantize(Decimal("0.01")),
@@ -169,13 +191,24 @@ def get_dashboard_stats(
     )
     recent_orders = list(db.scalars(recent_orders_stmt).all())
 
+    order_album_ids = {o.album_id for o in recent_orders}
+    order_user_ids = {o.user_id for o in recent_orders if o.user_id}
+    albums_by_id = {
+        row.id: row
+        for row in db.scalars(select(Album).where(Album.id.in_(order_album_ids))).all()
+    } if order_album_ids else {}
+    users_by_id = {
+        row.id: row
+        for row in db.scalars(select(User).where(User.id.in_(order_user_ids))).all()
+    } if order_user_ids else {}
+
     recent_sales = []
     for order in recent_orders:
-        album = db.get(Album, order.album_id)
+        album = albums_by_id.get(order.album_id)
         album_name = album.name if album else "Álbum"
         customer_name = None
         if order.user_id:
-            user = db.get(User, order.user_id)
+            user = users_by_id.get(order.user_id)
             if user:
                 customer_name = getattr(user, "name", None) or user.email
         else:

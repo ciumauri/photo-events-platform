@@ -1,18 +1,15 @@
 "use client"
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import Image from "next/image"
 import { PageShell } from "@/components/page-shell"
 import { PhotoCard } from "@/components/photo-card"
-import { PhotoModal } from "@/components/photo-modal"
 import { CartSidebar } from "@/components/cart-sidebar"
-import { FacialSearch } from "@/components/facial-search"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { PhotoUpload, type UploadedPhotoPreview } from "@/components/photo-upload"
+import type { UploadedPhotoPreview } from "@/components/photo-upload"
 import { AlbumPhotosPagination } from "@/components/album-photos-pagination"
-import { PhotoAIModal } from "@/components/photo-ai/photo-ai-modal"
-import { ImageEditor } from "@/components/image-editor"
 import { AlbumShareButtons } from "@/components/album-share-buttons"
 import { getAlbumShareUrl } from "@/lib/album-share"
 import { Button } from "@/components/ui/button"
@@ -61,6 +58,24 @@ import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
 import { ALBUMS_HOME_PATH } from "@/lib/routes"
 import { HeroBlackMask } from "@/components/hero-black-mask"
 import { Loader2 } from "lucide-react"
+
+const PhotoModal = dynamic(() => import("@/components/photo-modal").then((m) => m.PhotoModal), {
+  ssr: false,
+})
+const FacialSearch = dynamic(() => import("@/components/facial-search").then((m) => m.FacialSearch), {
+  ssr: false,
+})
+const PhotoUpload = dynamic(
+  () => import("@/components/photo-upload").then((m) => m.PhotoUpload),
+  { ssr: false },
+)
+const PhotoAIModal = dynamic(
+  () => import("@/components/photo-ai/photo-ai-modal").then((m) => m.PhotoAIModal),
+  { ssr: false },
+)
+const ImageEditor = dynamic(() => import("@/components/image-editor").then((m) => m.ImageEditor), {
+  ssr: false,
+})
 
 export default function AlbumPageClient({ id }: { id: string }) {
   const [album, setAlbum] = useState<Album | null>(null)
@@ -209,21 +224,22 @@ export default function AlbumPageClient({ id }: { id: string }) {
       }
       setAlbum(albumData)
 
-      let subs: Album[] = []
       const folderRoot = Boolean(!albumData.parentAlbumId)
-      if (folderRoot) {
-        try {
-          subs = await fetchSubalbumsByAlbumId(id)
-        } catch (e) {
-          console.warn("Error loading subalbums:", e)
-        }
-      }
-      setSubalbums(subs)
+      const [subsResult, photosResult] = await Promise.all([
+        folderRoot
+          ? fetchSubalbumsByAlbumId(id).catch((e) => {
+              console.warn("Error loading subalbums:", e)
+              return [] as Album[]
+            })
+          : Promise.resolve([] as Album[]),
+        loadPhotosPage(albumData, 1, photosPageSize).catch((photoError) => {
+          console.warn("Error loading photos:", photoError)
+          return null
+        }),
+      ])
 
-      try {
-        await loadPhotosPage(albumData, 1, photosPageSize)
-      } catch (photoError) {
-        console.warn("Error loading photos:", photoError)
+      setSubalbums(subsResult)
+      if (photosResult === null) {
         setAlbumPhotos([])
         setTotalPhotoCount(0)
       }
@@ -275,8 +291,9 @@ export default function AlbumPageClient({ id }: { id: string }) {
   useEffect(() => {
     if (!album || !photosStillProcessing) return
     let ticks = 0
-    const maxTicks = 60
-    const iv = setInterval(async () => {
+    const maxTicks = 40
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return
       ticks += 1
       try {
         const batch = await fetchPhotosByAlbumPage(id, {
@@ -296,7 +313,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
         /* ignorar rede intermitente */
       }
       if (ticks >= maxTicks) clearInterval(iv)
-    }, 1000)
+    }
+    const iv = setInterval(() => void poll(), 3000)
     return () => clearInterval(iv)
   }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, mergeWithOptimisticPhotos, releaseServerThumbnails])
 

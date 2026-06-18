@@ -16,7 +16,7 @@ describe('HomePage', () => {
     jest.clearAllMocks();
   });
 
-  it('shows loading spinner when auth is loading', () => {
+  it('renders albums home while auth is loading', () => {
     (useAuth as jest.Mock).mockReturnValue({
       user: null,
       isLoading: true,
@@ -24,8 +24,7 @@ describe('HomePage', () => {
 
     render(<HomePage />);
 
-    const spinner = document.querySelector('.animate-spin');
-    expect(spinner).toBeInTheDocument();
+    expect(screen.getByTestId('albuns-home')).toBeInTheDocument();
   });
 
   it('renders albums home for photographer', () => {

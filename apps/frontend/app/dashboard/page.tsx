@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { toast } from "@/lib/utils/toast"
 import { PageHero } from "@/components/page-hero"
+import { CardGridSkeleton } from "@/components/page-route-loading"
 import { PageShell } from "@/components/page-shell"
 import { PAGE_MAIN_CLASS, CARD_GRID_CLASS, CARD_COVER_SIZES } from "@/lib/page-layout"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -628,6 +629,9 @@ export default function DashboardPage() {
             </TabsContent>
 
             <TabsContent value="albums" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
+              {isLoading ? (
+                <CardGridSkeleton count={4} />
+              ) : (
               <div className={CARD_GRID_CLASS}>
                 {rootAlbumsForList.map((album) => {
                   const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
@@ -716,6 +720,7 @@ export default function DashboardPage() {
                   )
                 })}
               </div>
+              )}
             </TabsContent>
 
             {/* Confirmação de exclusão de álbum */}

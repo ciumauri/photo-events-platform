@@ -11,6 +11,12 @@ from app.models.user import User
 from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
+def _use_sqlite() -> bool:
+    import os
+
+    return "sqlite" in (os.environ.get("DATABASE_URL") or "").lower()
+
+
 def _photographer_slug(user) -> str | None:
     """Retorna o slug do fotógrafo (nick na URL); fallback para parte do email antes do @."""
     if not user:
@@ -178,33 +184,115 @@ class AlbumRepository:
         return list(self.db.scalars(stmt).all())
 
     def public_root_album_facets(self) -> dict[str, list[str]]:
-        base = (
-            select(Album)
-            .where(Album.deleted_at.is_(None))
-            .where(Album.parent_album_id.is_(None))
-            .where(Album.status == AlbumStatus.PUBLISHED)
-            .where(Album.visible_in_public_list.is_(True))
+        filters = [
+            Album.deleted_at.is_(None),
+            Album.parent_album_id.is_(None),
+            Album.status == AlbumStatus.PUBLISHED,
+            Album.visible_in_public_list.is_(True),
+        ]
+
+        location_rows = self.db.scalars(
+            select(Album.location)
+            .where(*filters)
+            .where(Album.location.isnot(None))
+            .where(func.trim(Album.location) != "")
+            .distinct()
+        ).all()
+        locations = sorted({loc.strip() for loc in location_rows if loc and loc.strip()}, key=str.lower)
+
+        month_expr = (
+            func.strftime("%Y-%m", Album.date)
+            if _use_sqlite()
+            else func.to_char(Album.date, "YYYY-MM")
         )
-        rows = list(self.db.scalars(base).all())
-        locations = sorted(
-            {a.location.strip() for a in rows if a.location and a.location.strip()},
-            key=lambda s: s.lower(),
-        )
-        months: set[str] = set()
-        slugs: set[str] = set()
+        month_rows = self.db.scalars(
+            select(month_expr).where(*filters).where(Album.date.isnot(None)).distinct()
+        ).all()
+        months = sorted({m for m in month_rows if m}, reverse=True)
+
+        slug_rows = self.db.scalars(
+            select(Album.category_slug, Album.category).where(*filters).distinct()
+        ).all()
         enum_to_agg = {v: k for k, v in _AGGREGATE_SLUG_TO_ENUM.items()}
-        for a in rows:
-            if a.date:
-                months.add(a.date.strftime("%Y-%m"))
-            if a.category_slug:
-                slugs.add(a.category_slug)
-            elif a.category is not None and a.category in enum_to_agg:
-                slugs.add(enum_to_agg[a.category])
+        slugs: set[str] = set()
+        for category_slug, category in slug_rows:
+            if category_slug:
+                slugs.add(category_slug)
+            elif category is not None and category in enum_to_agg:
+                slugs.add(enum_to_agg[category])
+
         return {
             "locations": locations,
-            "date_months": sorted(months, reverse=True),
-            "category_slugs": sorted(slugs, key=lambda s: s.lower()),
+            "date_months": months,
+            "category_slugs": sorted(slugs, key=str.lower),
         }
+
+    def count_photos_by_album_ids(self, album_ids: list[UUID]) -> dict[UUID, int]:
+        if not album_ids:
+            return {}
+        rows = self.db.execute(
+            select(Photo.album_id, func.count(Photo.id))
+            .where(Photo.album_id.in_(album_ids))
+            .group_by(Photo.album_id)
+        ).all()
+        return {row[0]: int(row[1]) for row in rows}
+
+    def count_direct_children_grouped(self, parent_ids: list[UUID]) -> dict[UUID, int]:
+        if not parent_ids:
+            return {}
+        rows = self.db.execute(
+            select(Album.parent_album_id, func.count(Album.id))
+            .where(Album.parent_album_id.in_(parent_ids))
+            .where(Album.deleted_at.is_(None))
+            .group_by(Album.parent_album_id)
+        ).all()
+        return {row[0]: int(row[1]) for row in rows}
+
+    def get_child_ids_grouped(self, parent_ids: list[UUID]) -> dict[UUID, list[UUID]]:
+        if not parent_ids:
+            return {}
+        rows = self.db.execute(
+            select(Album.parent_album_id, Album.id)
+            .where(Album.parent_album_id.in_(parent_ids))
+            .where(Album.deleted_at.is_(None))
+            .order_by(func.lower(Album.name).asc())
+        ).all()
+        grouped: dict[UUID, list[UUID]] = {}
+        for parent_id, child_id in rows:
+            grouped.setdefault(parent_id, []).append(child_id)
+        return grouped
+
+    def get_first_thumbnail_paths_batch(self, album_ids: list[UUID]) -> dict[UUID, str]:
+        if not album_ids:
+            return {}
+        has_public_asset = or_(
+            and_(Photo.thumbnail_path.isnot(None), Photo.thumbnail_path != ""),
+            and_(Photo.watermark_path.isnot(None), Photo.watermark_path != ""),
+        )
+        first_created = (
+            select(Photo.album_id.label("album_id"), func.min(Photo.created_at).label("min_created"))
+            .where(Photo.album_id.in_(album_ids))
+            .where(has_public_asset)
+            .group_by(Photo.album_id)
+            .subquery()
+        )
+        rows = self.db.execute(
+            select(Photo.album_id, Photo.thumbnail_path, Photo.watermark_path)
+            .join(
+                first_created,
+                and_(
+                    Photo.album_id == first_created.c.album_id,
+                    Photo.created_at == first_created.c.min_created,
+                ),
+            )
+            .where(has_public_asset)
+        ).all()
+        result: dict[UUID, str] = {}
+        for album_id, thumbnail_path, watermark_path in rows:
+            path = thumbnail_path or watermark_path
+            if path:
+                result[album_id] = path
+        return result
 
     def get_public_root_albums(self, skip: int = 0, limit: int = 100) -> list[Album]:
         """Álbuns raiz na home: publicados e com exibição na lista pública ativa."""
