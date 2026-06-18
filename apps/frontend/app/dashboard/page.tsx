@@ -73,7 +73,7 @@ import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
 import { PhotographerAlbumCardFooter } from "@/components/photographer-album-card-footer"
-import { cn } from "@/lib/utils"
+import { compareByNameAsc, cn } from "@/lib/utils"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -208,7 +208,7 @@ export default function DashboardPage() {
   const rootAlbumsForList = useMemo(() => {
     return photographerAlbums
       .filter((a) => !a.parentAlbumId)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .sort((a, b) => compareByNameAsc(a.name, b.name))
   }, [photographerAlbums])
 
   const selectedAlbumBalance = useMemo(

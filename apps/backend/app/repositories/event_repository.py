@@ -47,7 +47,7 @@ class EventRepository:
             .options(joinedload(Event.organizer))
             .where(Event.organizer_id == organizer_id)
         )
-        stmt = self._not_deleted(stmt).order_by(Event.start_date.desc())
+        stmt = self._not_deleted(stmt).order_by(func.lower(Event.name).asc())
         return list(self.db.scalars(stmt).all())
 
     def list_available(
@@ -69,7 +69,7 @@ class EventRepository:
             location=location,
             date_month=date_month,
         )
-        stmt = stmt.order_by(Event.start_date.desc()).offset(skip).limit(limit)
+        stmt = stmt.order_by(func.lower(Event.name).asc()).offset(skip).limit(limit)
         return list(self.db.scalars(stmt).all())
 
     def count_available(
@@ -190,7 +190,7 @@ class EventRepository:
             .where(Album.event_id == event_id)
             .where(Album.parent_album_id.is_(None))
             .where(Album.deleted_at.is_(None))
-            .order_by(Album.date.desc())
+            .order_by(func.lower(Album.name).asc())
         )
         return list(self.db.scalars(stmt).all())
 
@@ -201,7 +201,7 @@ class EventRepository:
             .options(joinedload(Album.photographer))
             .where(Album.event_id == event_id)
             .where(Album.deleted_at.is_(None))
-            .order_by(Album.parent_album_id.nullsfirst(), Album.date.desc())
+            .order_by(func.lower(Album.name).asc())
         )
         return list(self.db.scalars(stmt).all())
 

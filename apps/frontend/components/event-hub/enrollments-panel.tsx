@@ -13,7 +13,7 @@ import {
 } from "@/lib/api/event-enrollments"
 import { eventHubHref } from "@/lib/event-hub"
 import { toast } from "@/lib/utils/toast"
-import { cn } from "@/lib/utils"
+import { cn, compareByNameAsc } from "@/lib/utils"
 import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
 import { CARD_GRID_CLASS } from "@/lib/page-layout"
 
@@ -104,7 +104,7 @@ export function EnrollmentsPanel() {
     return [...list].sort((a, b) => {
       const byStatus = STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
       if (byStatus !== 0) return byStatus
-      return b.createdAt.getTime() - a.createdAt.getTime()
+      return compareByNameAsc(a.eventName, b.eventName)
     })
   }, [enrollments, enrollmentFilter])
 

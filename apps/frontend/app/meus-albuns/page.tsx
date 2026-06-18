@@ -19,6 +19,7 @@ import {
 import { fetchMyAlbums, deleteAlbum } from '@/lib/api';
 import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
 import { AlbumCoverMedia } from '@/components/album-cover-media';
+import { compareByNameAsc } from '@/lib/utils';
 import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { AlbumFormDialog } from '@/components/album-form-dialog';
@@ -65,7 +66,7 @@ export default function MeusAlbunsPage() {
   /** Só álbuns raiz: pastas internas em "Sessões e datas" ao abrir o álbum principal */
   const rootAlbumsForList = myAlbums
     .filter((a) => !a.parentAlbumId)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .sort((a, b) => compareByNameAsc(a.name, b.name));
 
   const handleConfirmDeleteAlbum = async () => {
     if (!albumToDelete) return;
