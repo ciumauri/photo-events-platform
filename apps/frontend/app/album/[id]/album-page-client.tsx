@@ -13,6 +13,8 @@ import { PhotoUpload, type UploadedPhotoPreview } from "@/components/photo-uploa
 import { AlbumPhotosPagination } from "@/components/album-photos-pagination"
 import { PhotoAIModal } from "@/components/photo-ai/photo-ai-modal"
 import { ImageEditor } from "@/components/image-editor"
+import { AlbumShareButtons } from "@/components/album-share-buttons"
+import { getAlbumShareUrl } from "@/lib/album-share"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -24,9 +26,6 @@ import {
   ShoppingCart,
   ChevronDown,
   User,
-  Share2,
-  QrCode,
-  Copy,
   ScanFace,
   Trash2,
   Settings2,
@@ -689,48 +688,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
     : totalPhotoCount || albumPhotos.length
 
   // URL pública do álbum para compartilhamento
-  const albumShareUrl = useMemo(() => {
-    if (typeof window !== "undefined") {
-      return `${window.location.origin}/album/${id}`
-    }
-    // Fallback para SSR / ambientes sem window
-    return `https://registraae.com/album/${id}`
-  }, [id])
-
-  const handleShareWhatsapp = () => {
-    const text = `Veja suas fotos do álbum ${album?.name || ""}: ${albumShareUrl}`
-    const url = `https://wa.me/?text=${encodeURIComponent(text)}`
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener,noreferrer")
-    }
-  }
-
-  const handleCopyLink = async () => {
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(albumShareUrl)
-        toast.success("Link copiado!", {
-          description: "Você já pode colar e compartilhar onde quiser.",
-        })
-      } else {
-        // Fallback simples
-        const dummy = document.createElement("input")
-        dummy.value = albumShareUrl
-        document.body.appendChild(dummy)
-        dummy.select()
-        document.execCommand("copy")
-        document.body.removeChild(dummy)
-        toast.success("Link copiado!", {
-          description: "Você já pode colar e compartilhar onde quiser.",
-        })
-      }
-    } catch (error) {
-      console.error("Error copying link:", error)
-      toast.error("Não foi possível copiar o link.", {
-        description: "Tente novamente ou copie manualmente da barra do navegador.",
-      })
-    }
-  }
+  const albumShareUrl = useMemo(() => getAlbumShareUrl(id), [id])
 
   if (isLoading) {
     return (
@@ -1136,35 +1094,12 @@ export default function AlbumPageClient({ id }: { id: string }) {
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 sm:flex sm:items-center">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-                  onClick={handleShareWhatsapp}
-                >
-                  <Share2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                  <span className="truncate">WhatsApp</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-transparent text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9"
-                  onClick={handleCopyLink}
-                >
-                  <Copy className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                  <span className="truncate">Copiar</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={`text-[10px] sm:text-xs md:text-sm px-2 sm:px-3 h-8 sm:h-9 ${showShareQr ? "bg-brand text-white hover:bg-brand/90" : "bg-transparent"}`}
-                  onClick={() => setShowShareQr((prev) => !prev)}
-                >
-                  <QrCode className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                  <span className="truncate">QR Code</span>
-                </Button>
-              </div>
+              <AlbumShareButtons
+                url={albumShareUrl}
+                albumName={album?.name}
+                showQr={showShareQr}
+                onToggleQr={() => setShowShareQr((prev) => !prev)}
+              />
             </div>
 
             {showShareQr && (

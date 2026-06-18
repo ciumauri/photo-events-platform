@@ -258,8 +258,8 @@ def admin_patch_album_visibility(
     db: Session = Depends(get_db),
 ):
     """
-    Altera `visible_in_public_list` no álbum raiz (home e perfil público do fotógrafo).
-    Subálbuns não são alterados por aqui.
+    Álbum raiz: altera `visible_in_public_list` (home e perfil do fotógrafo).
+    Pasta: publica ou oculta via status (PUBLISHED / DRAFT) dentro do álbum pai.
     """
     service = AlbumService(db)
     try:

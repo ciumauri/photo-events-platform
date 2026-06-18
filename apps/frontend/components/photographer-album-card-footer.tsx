@@ -15,7 +15,7 @@ interface PhotographerAlbumCardFooterProps {
 
 /**
  * Rodapé do card do fotógrafo: uma única linha (uma `div`) com
- * Ver detalhes (~flex) + editar, partilhar e excluir.
+ * Detalhes (~flex) + editar, partilhar e excluir.
  * Envio de fotos fica apenas dentro da página do álbum.
  */
 export function PhotographerAlbumCardFooter({
@@ -54,9 +54,9 @@ export function PhotographerAlbumCardFooter({
         type="button"
         className="h-11 min-h-11 min-w-0 flex-1 gap-2 rounded-xl bg-brand px-4 font-medium text-brand-foreground shadow-none hover:bg-brand/90 sm:h-12"
       >
-        <Link href={`/album/${albumId}`} className="flex items-center justify-center gap-2">
+        <Link href={`/album/${albumId}`} className="flex items-center justify-center gap-2 whitespace-nowrap">
           <ExternalLink className="h-4 w-4 shrink-0 opacity-95" aria-hidden />
-          Ver detalhes
+          Detalhes
         </Link>
       </Button>
       <Button
