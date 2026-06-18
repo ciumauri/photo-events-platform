@@ -118,6 +118,9 @@ export default function EventoPublicoPage() {
     !enrollmentStatus &&
     !isEventOrganizer(user?.id, event)
   const isOrganizer = isEventOrganizer(user?.id, event)
+  const isEnrolled =
+    enrollmentStatus === "PENDING" || enrollmentStatus === "APPROVED"
+  const isApproved = enrollmentStatus === "APPROVED"
 
   return (
     <PageShell>
@@ -149,6 +152,14 @@ export default function EventoPublicoPage() {
             {isOrganizer ? (
               <Button size="sm" asChild>
                 <Link href={`/meus-eventos/${event.id}`}>Gerenciar evento</Link>
+              </Button>
+            ) : isApproved ? (
+              <Button size="sm" onClick={() => setDetailOpen(true)}>
+                Ver álbuns e enviar fotos
+              </Button>
+            ) : isEnrolled ? (
+              <Button size="sm" onClick={() => setDetailOpen(true)}>
+                Ver detalhes da inscrição
               </Button>
             ) : (
               <Button size="sm" onClick={() => setDetailOpen(true)}>

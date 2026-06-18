@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import { CalendarDays, Loader2, MapPin, Search, SlidersHorizontal, UserPlus, X } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,7 @@ import { enrollInEvent, fetchMyEventEnrollments, type EnrollmentStatus } from "@
 import {
   fetchAvailableEventsPage,
   fetchAvailableEventFacets,
+  fetchEventAlbums,
   type Event,
 } from "@/lib/api/events"
 import { EventEnrollmentDetailSheet } from "@/components/event-enrollment-detail-sheet"
@@ -41,6 +43,7 @@ import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
 import { CARD_GRID_CLASS } from "@/lib/page-layout"
 
 export function AvailableEventsPanel() {
+  const router = useRouter()
   const { user } = useAuth()
   const [events, setEvents] = useState<Event[]>([])
   const [totalEvents, setTotalEvents] = useState(0)
@@ -192,7 +195,25 @@ export function AvailableEventsPanel() {
     }
   }
 
-  const openDetail = (event: Event) => {
+  const openDetail = async (event: Event) => {
+    const status = enrollmentStatusByEventId.get(event.id)
+    if (status === "APPROVED") {
+      try {
+        const all = await fetchEventAlbums(event.id, true)
+        const roots = all.filter((a) => !a.parentAlbumId)
+        const folders = all.filter((a) => a.parentAlbumId)
+        if (folders.length === 1 && roots.length <= 1) {
+          router.push(`/album/${folders[0].id}`)
+          return
+        }
+        if (roots.length === 1 && folders.length === 0) {
+          router.push(`/album/${roots[0].id}`)
+          return
+        }
+      } catch {
+        /* abre painel com lista de álbuns/pastas */
+      }
+    }
     setSelectedEvent(event)
     setDetailOpen(true)
   }

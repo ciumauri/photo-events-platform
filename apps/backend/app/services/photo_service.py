@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.models.photo import Photo, PhotoProcessingStatus
 from app.repositories.photo_repository import PhotoRepository
 from app.repositories.album_repository import AlbumRepository
+from app.services.album_service import AlbumService
 from app.services.album_permission_service import AlbumPermissionService
 from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
@@ -48,6 +49,11 @@ class PhotoService:
     def _ensure_album_accepts_direct_photos(self, album) -> None:
         """Qualquer álbum raiz aceita fotos na pasta raiz; pastas internas são opcionais."""
         return
+
+    def _activate_album_after_photo(self, album_id: UUID) -> None:
+        album = self.album_repository.get_by_id(album_id)
+        if album:
+            AlbumService(self.db).activate_on_photo_upload(album)
 
     def _apply_ai_if_requested(
         self, file_content: bytes, treat_with_ai: bool, ai_style: str
@@ -178,7 +184,9 @@ class PhotoService:
             existing.processing_status = PhotoProcessingStatus.READY.value
             existing.staging_path = None
             existing.processing_error = None
-            return self.repository.save(existing)
+            saved = self.repository.save(existing)
+            self._activate_album_after_photo(album.id)
+            return saved
 
         photo = Photo(
             id=photo_id,
@@ -192,7 +200,9 @@ class PhotoService:
             ai_style=(ai_style or "enhance").lower().strip()[:64] or "enhance",
             processing_status=PhotoProcessingStatus.READY.value,
         )
-        return self.repository.create(photo)
+        created = self.repository.create(photo)
+        self._activate_album_after_photo(album.id)
+        return created
 
     def upload_photo(
         self,
@@ -437,6 +447,7 @@ class PhotoService:
             photo.processing_status = PhotoProcessingStatus.READY.value
             photo.processing_error = None
             self.repository.save(photo)
+            self._activate_album_after_photo(album.id)
         except Exception as e:
             logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)
             self.mark_photo_failed(photo_id, str(e))

@@ -1,13 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { QrCode, Share2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import {
-  nativeShareAlbum,
-  openWhatsappAlbumShare,
-} from "@/lib/album-share"
+import { copyAlbumShareLink, openWhatsappAlbumShare } from "@/lib/album-share"
 
 interface AlbumShareButtonsProps {
   url: string
@@ -27,26 +23,19 @@ export function AlbumShareButtons({
   onToggleQr,
   className,
 }: AlbumShareButtonsProps) {
-  const [canNativeShare, setCanNativeShare] = useState(false)
-
-  useEffect(() => {
-    setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function")
-  }, [])
-
   return (
     <div className={cn("flex flex-wrap items-center justify-end gap-1.5 sm:gap-2", className)}>
-      {canNativeShare ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="h-9 w-9 shrink-0 rounded-xl border-border bg-muted/40 shadow-sm sm:h-10 sm:w-10"
-          aria-label="Compartilhar álbum"
-          onClick={() => void nativeShareAlbum(url, albumName)}
-        >
-          <Share2 className="h-4 w-4" />
-        </Button>
-      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-9 shrink-0 rounded-xl border-border bg-muted/40 px-2.5 text-[10px] shadow-sm sm:h-10 sm:px-3 sm:text-xs"
+        aria-label="Compartilhar link do álbum"
+        onClick={() => void copyAlbumShareLink(url)}
+      >
+        <Share2 className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+        <span className="truncate">Compartilhar</span>
+      </Button>
 
       <button
         type="button"

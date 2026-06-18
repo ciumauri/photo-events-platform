@@ -448,3 +448,50 @@ class TestPhotoService:
         finally:
             if os.path.exists(tmp_path):
                 os.unlink(tmp_path)
+
+    @patch('app.services.photo_service.normalize_image_bytes_exif', side_effect=lambda b: b)
+    @patch('app.services.photo_service.ThumbnailService')
+    @patch('app.services.photo_service.StorageService')
+    @patch('app.services.photo_service.WatermarkService')
+    def test_upload_photo_activates_draft_album(
+        self, mock_watermark, mock_storage, mock_thumbnail, _mock_exif, db_session, sample_photographer
+    ):
+        """Upload publica automaticamente álbum em rascunho oculto."""
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Draft Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.DRAFT,
+            visible_in_public_list=False,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_instance.upload_photo.side_effect = [
+            "s3://bucket/thumbnail.jpg",
+            "s3://bucket/original.jpg",
+            "s3://bucket/watermark.jpg",
+        ]
+        mock_storage.return_value = mock_storage_instance
+
+        mock_watermark_instance = Mock()
+        mock_watermark_instance.apply_watermark.return_value = b"watermarked_image"
+        mock_watermark.return_value = mock_watermark_instance
+
+        mock_thumbnail_instance = Mock()
+        mock_thumbnail_instance.generate_thumbnail.return_value = b"thumbnail_content"
+        mock_thumbnail.return_value = mock_thumbnail_instance
+
+        service = PhotoService(db_session)
+        service.upload_photo(
+            album_id=album.id,
+            file_content=b"fake_image_content",
+            filename="test.jpg",
+            photographer_id=sample_photographer.id,
+        )
+
+        db_session.refresh(album)
+        assert album.status == AlbumStatus.PUBLISHED
+        assert album.visible_in_public_list is True
