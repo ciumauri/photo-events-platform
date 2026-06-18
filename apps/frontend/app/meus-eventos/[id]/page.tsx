@@ -118,7 +118,7 @@ export default function MeuEventoDetailPage() {
       toast.success("Evento excluído", {
         description: "O evento e os álbuns/pastas vinculados foram removidos.",
       })
-      router.push("/eventos?tab=meus")
+      router.push("/eventos")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao excluir evento")
     } finally {
@@ -255,7 +255,7 @@ export default function MeuEventoDetailPage() {
 
               <div className="mb-6 flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" asChild>
-                  <Link href="/eventos?tab=meus">← Meus eventos</Link>
+                  <Link href="/eventos">← Meus eventos</Link>
                 </Button>
                 <Button size="sm" onClick={() => setAlbumDialogOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />

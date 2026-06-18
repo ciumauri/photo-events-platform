@@ -3,14 +3,14 @@ export type EventHubTab = "disponiveis" | "inscritos" | "meus" | "enviar"
 export const EVENT_HUB_BASE = "/eventos"
 
 export const EVENT_HUB_TABS: { id: EventHubTab; label: string }[] = [
-  { id: "disponiveis", label: "Eventos disponíveis" },
-  { id: "inscritos", label: "Eventos inscritos" },
   { id: "meus", label: "Meus eventos" },
+  { id: "inscritos", label: "Eventos inscritos" },
+  { id: "disponiveis", label: "Eventos disponíveis" },
   { id: "enviar", label: "Álbuns para enviar" },
 ]
 
 const TAB_ALIASES: Record<string, EventHubTab> = {
-  "": "disponiveis",
+  "": "meus",
   disponiveis: "disponiveis",
   "events-available": "disponiveis",
   inscritos: "inscritos",
@@ -23,11 +23,11 @@ const TAB_ALIASES: Record<string, EventHubTab> = {
 
 export function parseEventHubTab(raw: string | null | undefined): EventHubTab {
   const key = (raw ?? "").trim().toLowerCase()
-  return TAB_ALIASES[key] ?? "disponiveis"
+  return TAB_ALIASES[key] ?? "meus"
 }
 
 export function eventHubHref(tab: EventHubTab): string {
-  if (tab === "disponiveis") return EVENT_HUB_BASE
+  if (tab === "meus") return EVENT_HUB_BASE
   return `${EVENT_HUB_BASE}?tab=${tab}`
 }
 
@@ -39,11 +39,11 @@ export function eventHubMeta(tab: EventHubTab): { title: string; description: st
         description:
           "Acompanhe suas inscrições em eventos de outros organizadores e o status de cada pedido.",
       }
-    case "meus":
+    case "disponiveis":
       return {
         title: "Eventos",
         description:
-          "Crie e gerencie eventos que você organiza — álbuns, pastas e aprovação de fotógrafos.",
+          "Inscreva-se em eventos abertos. O organizador precisa autorizar antes de você enviar fotos.",
       }
     case "enviar":
       return {
@@ -55,7 +55,7 @@ export function eventHubMeta(tab: EventHubTab): { title: string; description: st
       return {
         title: "Eventos",
         description:
-          "Inscreva-se em eventos abertos. O organizador precisa autorizar antes de você enviar fotos.",
+          "Crie e gerencie eventos que você organiza — álbuns, pastas e aprovação de fotógrafos.",
       }
   }
 }

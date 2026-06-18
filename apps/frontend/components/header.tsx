@@ -351,7 +351,7 @@ export function Header() {
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/eventos" className="flex items-center">
+                        <Link href="/eventos?tab=disponiveis" className="flex items-center">
                           <Calendar className="mr-2 h-4 w-4" />
                           Eventos disponíveis
                         </Link>
@@ -363,7 +363,7 @@ export function Header() {
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/eventos?tab=meus" className="flex items-center">
+                        <Link href="/eventos" className="flex items-center">
                           <Calendar className="mr-2 h-4 w-4" />
                           Meus eventos
                         </Link>

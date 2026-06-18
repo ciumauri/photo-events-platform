@@ -12,7 +12,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select"
 import { EventCard } from "@/components/event-card"
-import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
+import { enrollInEvent, fetchMyEventEnrollments, type EnrollmentStatus } from "@/lib/api/event-enrollments"
 import {
   fetchAvailableEventsPage,
   fetchAvailableEventFacets,
@@ -49,7 +49,9 @@ export function AvailableEventsPanel() {
   const [locationOptions, setLocationOptions] = useState<string[]>([])
   const [dateMonthOptions, setDateMonthOptions] = useState<string[]>([])
   const [categoryOptions, setCategoryOptions] = useState<{ value: string; label: string }[]>([])
-  const [enrollmentEventIds, setEnrollmentEventIds] = useState<Set<string>>(new Set())
+  const [enrollmentStatusByEventId, setEnrollmentStatusByEventId] = useState<
+    Map<string, EnrollmentStatus>
+  >(new Map())
   const [loading, setLoading] = useState(true)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
@@ -62,20 +64,20 @@ export function AvailableEventsPanel() {
 
   const loadEnrollments = useCallback(async () => {
     if (!user) {
-      setEnrollmentEventIds(new Set())
+      setEnrollmentStatusByEventId(new Map())
       return
     }
     try {
       const mine = await fetchMyEventEnrollments()
-      setEnrollmentEventIds(
-        new Set(
-          mine
-            .filter((e) => e.status === "PENDING" || e.status === "APPROVED")
-            .map((e) => e.eventId),
-        ),
-      )
+      const byEventId = new Map<string, EnrollmentStatus>()
+      for (const enrollment of mine) {
+        if (enrollment.status === "PENDING" || enrollment.status === "APPROVED") {
+          byEventId.set(enrollment.eventId, enrollment.status)
+        }
+      }
+      setEnrollmentStatusByEventId(byEventId)
     } catch {
-      setEnrollmentEventIds(new Set())
+      setEnrollmentStatusByEventId(new Map())
     }
   }, [user])
 
@@ -341,7 +343,7 @@ export function AvailableEventsPanel() {
               <EventCard
                 key={event.id}
                 event={event}
-                enrolled={enrollmentEventIds.has(event.id)}
+                enrollmentStatus={enrollmentStatusByEventId.get(event.id) ?? null}
                 isOrganizer={isEventOrganizer(user?.id, event)}
                 enrolling={submittingId === event.id}
                 onOpenDetail={() => openDetail(event)}
@@ -367,7 +369,9 @@ export function AvailableEventsPanel() {
         event={selectedEvent}
         open={detailOpen}
         onOpenChange={setDetailOpen}
-        enrolled={selectedEvent ? enrollmentEventIds.has(selectedEvent.id) : false}
+        enrollmentStatus={
+          selectedEvent ? enrollmentStatusByEventId.get(selectedEvent.id) ?? null : null
+        }
         enrolling={selectedEvent != null && submittingId === selectedEvent.id}
         onEnroll={() => selectedEvent && !isEventOrganizer(user?.id, selectedEvent) && handleEnroll(selectedEvent.id)}
       />

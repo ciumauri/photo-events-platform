@@ -155,3 +155,14 @@ export function enrollmentStatusLabel(status: EnrollmentStatus): string {
       return status
   }
 }
+
+export function enrollmentStatusBadgeClass(status: EnrollmentStatus): string {
+  switch (status) {
+    case "APPROVED":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+    case "REJECTED":
+      return "border-destructive/30 bg-destructive/10 text-destructive"
+    default:
+      return "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+  }
+}
