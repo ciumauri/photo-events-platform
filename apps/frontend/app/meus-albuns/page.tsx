@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { toast } from '@/lib/utils/toast';
 import { PageHero } from '@/components/page-hero';
 import { PageShell } from '@/components/page-shell';
-import { PAGE_MAIN_CLASS } from '@/lib/page-layout';
+import { PAGE_MAIN_CLASS, CARD_GRID_CLASS, CARD_COVER_SIZES } from '@/lib/page-layout';
 import { ProtectedRoute } from '@/components/protected-route';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import {
 import { fetchMyAlbums, deleteAlbum } from '@/lib/api';
 import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
 import { AlbumCoverMedia } from '@/components/album-cover-media';
+import { compareByNameAsc } from '@/lib/utils';
 import type { Album } from '@/lib/types';
 import { useAuth } from '@/lib/contexts/auth-context';
 import { AlbumFormDialog } from '@/components/album-form-dialog';
@@ -65,7 +66,7 @@ export default function MeusAlbunsPage() {
   /** Só álbuns raiz: pastas internas em "Sessões e datas" ao abrir o álbum principal */
   const rootAlbumsForList = myAlbums
     .filter((a) => !a.parentAlbumId)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .sort((a, b) => compareByNameAsc(a.name, b.name));
 
   const handleConfirmDeleteAlbum = async () => {
     if (!albumToDelete) return;
@@ -145,7 +146,7 @@ export default function MeusAlbunsPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid min-w-0 auto-rows-[1fr] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={CARD_GRID_CLASS}>
               {rootAlbumsForList.map((album) => {
                 const subCount = album.subalbumCount ?? 0;
                 const categoryLabel = getCategoryLabel(album.category);
@@ -154,12 +155,12 @@ export default function MeusAlbunsPage() {
                   key={album.id}
                   className="border-border bg-card flex h-full min-h-0 w-full min-w-0 flex-col gap-0 overflow-hidden shadow-sm"
                 >
-                  <div className="relative aspect-video shrink-0 overflow-hidden bg-secondary">
+                  <div className="relative aspect-square shrink-0 overflow-hidden bg-secondary">
                     <AlbumCoverMedia
                       src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                       alt={album.name}
                       imageClassName="object-cover"
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      sizes={CARD_COVER_SIZES}
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
                     <Badge className="absolute right-2 top-2 z-10 bg-brand text-white border-0 shadow-sm">

@@ -9,6 +9,7 @@ import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { fetchCollaboratingAlbums } from "@/lib/api/album-members"
 import type { Album } from "@/lib/types"
 import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
+import { CARD_GRID_CLASS, CARD_COVER_SIZES } from "@/lib/page-layout"
 
 export function UploadAlbumsPanel() {
   const [albums, setAlbums] = useState<Album[]>([])
@@ -61,16 +62,16 @@ export function UploadAlbumsPanel() {
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className={CARD_GRID_CLASS}>
       {albums.map((album) => (
-        <Link key={album.id} href={`/album/${album.id}`} className="group block">
-          <Card className="overflow-hidden transition-shadow group-hover:shadow-md">
-            <div className="relative aspect-4/3 overflow-hidden bg-secondary">
+        <Link key={album.id} href={`/album/${album.id}`} className="group block h-full">
+          <Card className="flex h-full flex-col overflow-hidden transition-shadow group-hover:shadow-md">
+            <div className="relative aspect-square overflow-hidden bg-secondary">
               <AlbumCoverMedia
                 src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                 alt={album.name}
                 imageClassName="object-cover"
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                sizes={CARD_COVER_SIZES}
               />
             </div>
             <CardContent className="p-4">

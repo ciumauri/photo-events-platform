@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { Calendar, FolderPlus, Loader2, Pencil, Plus, Trash2, UserCheck, Globe, Copy } from "lucide-react"
@@ -32,6 +32,7 @@ import { EventFormDialog } from "@/components/event-form-dialog"
 import { EventCoverSettings } from "@/components/event-cover-settings"
 import { EventShareButton } from "@/components/event-share-button"
 import { getEventShareUrl, shareEventLink } from "@/lib/event-share"
+import { compareByNameAsc } from "@/lib/utils"
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
@@ -128,16 +129,28 @@ export default function MeuEventoDetailPage() {
     }
   }
 
-  const rootAlbums = albums.filter((a) => !a.parentAlbumId)
+  const rootAlbums = useMemo(
+    () =>
+      albums
+        .filter((a) => !a.parentAlbumId)
+        .sort((a, b) => compareByNameAsc(a.name, b.name)),
+    [albums],
+  )
 
-  const foldersByAlbum = albums.reduce<Record<string, Album[]>>((acc, a) => {
-    if (a.parentAlbumId) {
-      const pid = a.parentAlbumId
-      if (!acc[pid]) acc[pid] = []
-      acc[pid].push(a)
+  const foldersByAlbum = useMemo(() => {
+    const acc = albums.reduce<Record<string, Album[]>>((map, a) => {
+      if (a.parentAlbumId) {
+        const pid = a.parentAlbumId
+        if (!map[pid]) map[pid] = []
+        map[pid].push(a)
+      }
+      return map
+    }, {})
+    for (const pid of Object.keys(acc)) {
+      acc[pid].sort((a, b) => compareByNameAsc(a.name, b.name))
     }
     return acc
-  }, {})
+  }, [albums])
 
   return (
     <ProtectedRoute allowedRoles={["PHOTOGRAPHER", "ADMIN"]}>

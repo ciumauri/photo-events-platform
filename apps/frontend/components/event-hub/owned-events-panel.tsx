@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Calendar, Loader2, MapPin, Plus } from "lucide-react"
+import { Calendar, Loader2, MapPin, Plus, Tag } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -11,6 +11,8 @@ import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { fetchMyEvents, eventStatusLabel, type Event } from "@/lib/api/events"
 import { EventShareButton } from "@/components/event-share-button"
 import { toast } from "@/lib/utils/toast"
+import { CARD_GRID_CLASS, CARD_COVER_SIZES } from "@/lib/page-layout"
+import { eventPriceLabel } from "@/lib/event-pricing"
 
 interface OwnedEventsPanelProps {
   onCreateClick: () => void
@@ -88,18 +90,20 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ownedEvents.map((event) => (
-            <Card key={event.id} className="group overflow-hidden rounded-xl border border-border/80 p-0 shadow-sm">
-              <div className="relative aspect-video w-full overflow-hidden bg-secondary">
+        <div className={CARD_GRID_CLASS}>
+          {ownedEvents.map((event) => {
+            const priceLabel = eventPriceLabel(event)
+            return (
+            <Card key={event.id} className="group flex h-full flex-col overflow-hidden rounded-xl border border-border/80 p-0 shadow-sm">
+              <div className="relative aspect-square w-full overflow-hidden bg-secondary">
                 <AlbumCoverMedia
                   src={event.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                   alt={event.name}
-                  imageClassName="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  imageClassName="object-contain"
+                  sizes={CARD_COVER_SIZES}
                 />
               </div>
-              <CardContent className="space-y-3 p-4">
+              <CardContent className="flex flex-1 flex-col space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="line-clamp-2 font-semibold">{event.name}</h2>
                   <Badge variant={event.status === "PUBLISHED" ? "default" : "secondary"}>
@@ -118,10 +122,16 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
                     </span>
                   ) : null}
                 </div>
+                {priceLabel ? (
+                  <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Tag className="h-3.5 w-3.5" />
+                    {priceLabel}
+                  </p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   {event.albumCount} álbum{event.albumCount !== 1 ? "s" : ""}
                 </p>
-                <Button className="w-full" size="sm" asChild>
+                <Button className="mt-auto w-full" size="sm" asChild>
                   <Link href={`/meus-eventos/${event.id}`}>Gerenciar</Link>
                 </Button>
                 <EventShareButton
@@ -132,7 +142,8 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
                 />
               </CardContent>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

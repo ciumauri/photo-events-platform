@@ -1,5 +1,5 @@
 """
-Redimensiona e comprime a capa do evento (banner 16:9 nos cards).
+Redimensiona e comprime a capa do evento (quadrado 1080×1080 nos cards).
 Saída sempre JPEG para ocupar pouco espaço no bucket.
 """
 
@@ -8,8 +8,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 MAX_INPUT_BYTES = 10 * 1024 * 1024
-COVER_MAX_WIDTH = 1920
-COVER_MAX_HEIGHT = 1080
+COVER_MAX_EDGE = 1080
 JPEG_QUALITY = 88
 MAX_PIXELS = 25_000_000
 
@@ -47,7 +46,7 @@ def normalize_event_cover_jpeg(raw: bytes) -> bytes:
             im = im.convert("RGB")
 
         w, h = im.size
-        scale = min(COVER_MAX_WIDTH / w, COVER_MAX_HEIGHT / h, 1.0)
+        scale = min(COVER_MAX_EDGE / w, COVER_MAX_EDGE / h, 1.0)
         if scale < 1.0:
             new_w = max(1, int(w * scale))
             new_h = max(1, int(h * scale))

@@ -202,15 +202,15 @@ export function EventFormDialog({
           <div>
             <Label>Capa do evento (opcional)</Label>
             <p className="mb-2 text-xs text-muted-foreground">
-              Banner nos cards de eventos. Formatos: JPG, PNG, GIF ou WebP.
+              Banner quadrado (1080×1080) nos cards de eventos. Formatos: JPG, PNG, GIF ou WebP.
             </p>
             {coverPreview ? (
-              <div className="relative mb-2 aspect-video w-full max-w-sm overflow-hidden rounded-lg border border-border bg-muted">
+              <div className="relative mb-2 aspect-square w-full max-w-sm overflow-hidden rounded-lg border border-border bg-muted">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={coverPreview} alt="" className="h-full w-full object-cover" />
+                <img src={coverPreview} alt="" className="h-full w-full object-contain" />
               </div>
             ) : (
-              <div className="mb-2 flex aspect-video w-full max-w-sm items-center justify-center rounded-lg border border-dashed border-border bg-muted/50">
+              <div className="mb-2 flex aspect-square w-full max-w-sm items-center justify-center rounded-lg border border-dashed border-border bg-muted/50">
                 <ImageIcon className="h-8 w-8 text-muted-foreground" aria-hidden />
               </div>
             )}

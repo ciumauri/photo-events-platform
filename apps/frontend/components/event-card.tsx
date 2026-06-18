@@ -21,6 +21,8 @@ import {
   type EnrollmentStatus,
 } from '@/lib/api/event-enrollments';
 import { getCategoryLabel } from '@/lib/album-categories';
+import { CARD_COVER_SIZES } from '@/lib/page-layout';
+import { eventPriceLabel } from '@/lib/event-pricing';
 import { cn } from '@/lib/utils';
 
 function formatEventDateTime(start: Date, end?: Date | null): string {
@@ -41,18 +43,6 @@ function formatEventDateTime(start: Date, end?: Date | null): string {
     return `${datePart} — ${startTime} às ${endTime}`;
   }
   return `${datePart} — ${startTime}`;
-}
-
-function formatPriceBrl(value: number): string {
-  return value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function eventPriceLabel(event: Event): string | null {
-  if (event.allowFreeDownload) return 'Download gratuito';
-  if (event.pricePerPhoto != null && Number.isFinite(event.pricePerPhoto)) {
-    return `R$ ${formatPriceBrl(event.pricePerPhoto)} por foto vendida`;
-  }
-  return null;
 }
 
 interface EventCardProps {
@@ -83,7 +73,7 @@ export function EventCard({
 
   return (
     <Card
-      className="group cursor-pointer gap-0 overflow-hidden rounded-xl border border-border/80 bg-card p-0 shadow-sm transition-all hover:border-brand/30 hover:shadow-md"
+      className="group flex h-full cursor-pointer flex-col gap-0 overflow-hidden rounded-xl border border-border/80 bg-card p-0 shadow-sm transition-all hover:border-brand/30 hover:shadow-md"
       onClick={onOpenDetail}
       role="button"
       tabIndex={0}
@@ -95,12 +85,12 @@ export function EventCard({
         }
       }}
     >
-      <div className="relative aspect-video w-full overflow-hidden bg-secondary">
+      <div className="relative aspect-square w-full overflow-hidden bg-secondary">
         <AlbumCoverMedia
           src={event.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
           alt={event.name}
-          imageClassName="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          imageClassName="object-contain"
+          sizes={CARD_COVER_SIZES}
         />
         {categoryLabel ? (
           <Badge className="absolute right-3 top-3 z-10 border-0 bg-brand px-2 py-0.5 text-[11px] font-medium text-brand-foreground shadow-sm">

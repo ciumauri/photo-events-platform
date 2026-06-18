@@ -4,7 +4,7 @@ import { useState, useEffect, type ReactNode } from "react"
 import Link from "next/link"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
-import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
+import { PAGE_MAIN_CLASS, CARD_GRID_CLASS } from "@/lib/page-layout"
 import { AlbumCard } from "@/components/album-card"
 import { Button } from "@/components/ui/button"
 import { Camera, ArrowLeft, Loader2 } from "lucide-react"
@@ -136,7 +136,7 @@ export function PhotographerSlugPage({ slug }: PhotographerSlugPageProps) {
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={CARD_GRID_CLASS}>
             {albums.map((album) => (
               <AlbumCard key={album.id} album={album} />
             ))}

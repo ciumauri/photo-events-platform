@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.album_enrollment import AlbumEnrollment, AlbumEnrollmentStatus
@@ -43,9 +43,10 @@ class AlbumEnrollmentRepository:
     def list_by_user(self, user_id: UUID) -> list[AlbumEnrollment]:
         stmt = (
             select(AlbumEnrollment)
+            .join(Album, AlbumEnrollment.album_id == Album.id)
             .options(joinedload(AlbumEnrollment.album))
             .where(AlbumEnrollment.user_id == user_id)
-            .order_by(AlbumEnrollment.created_at.desc())
+            .order_by(func.lower(Album.name).asc())
         )
         return list(self.db.scalars(stmt).all())
 
@@ -57,7 +58,7 @@ class AlbumEnrollmentRepository:
             .where(Album.deleted_at.is_(None))
             .where(Album.status == AlbumStatus.PUBLISHED)
             .where(Album.accepts_enrollments.is_(True))
-            .order_by(Album.date.desc())
+            .order_by(func.lower(Album.name).asc())
             .offset(skip)
             .limit(limit)
         )

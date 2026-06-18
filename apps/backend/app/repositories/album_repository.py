@@ -174,7 +174,7 @@ class AlbumRepository:
             location=location,
             date_month=date_month,
         )
-        stmt = stmt.order_by(Album.date.desc()).offset(skip).limit(limit)
+        stmt = stmt.order_by(func.lower(Album.name).asc()).offset(skip).limit(limit)
         return list(self.db.scalars(stmt).all())
 
     def public_root_album_facets(self) -> dict[str, list[str]]:
@@ -216,7 +216,7 @@ class AlbumRepository:
             .options(joinedload(Album.photographer))
             .where(Album.photographer_id == photographer_id)
         )
-        stmt = self._not_deleted(stmt)
+        stmt = self._not_deleted(stmt).order_by(func.lower(Album.name).asc())
         return list(self.db.scalars(stmt).all())
 
     def get_published_by_photographer(self, photographer_id: UUID) -> list[Album]:
@@ -229,7 +229,7 @@ class AlbumRepository:
             .where(Album.parent_album_id.is_(None))
             .where(Album.visible_in_public_list.is_(True))
         )
-        stmt = self._not_deleted(stmt)
+        stmt = self._not_deleted(stmt).order_by(func.lower(Album.name).asc())
         return list(self.db.scalars(stmt).all())
 
     def create(self, album: Album) -> Album:
@@ -271,7 +271,7 @@ class AlbumRepository:
         stmt = self._not_deleted(stmt)
         if published_only:
             stmt = stmt.where(Album.status == AlbumStatus.PUBLISHED)
-        stmt = stmt.order_by(Album.date.asc())
+        stmt = stmt.order_by(func.lower(Album.name).asc())
         return list(self.db.scalars(stmt).all())
 
     def count_direct_children(self, parent_id: UUID) -> int:

@@ -265,12 +265,35 @@ class EventService:
         )
         return self.albums.create(folder)
 
+    def resolve_event_pricing(
+        self,
+        event: Event,
+        *,
+        pricing_map: dict | None = None,
+    ) -> dict:
+        """Preço exibido no card: agrega álbuns raiz; sem álbuns usa campos do evento."""
+        aggregated = (
+            pricing_map.get(event.id)
+            if pricing_map and event.id in pricing_map
+            else self.events.aggregate_root_album_pricing_for_event(event.id)
+        )
+        if aggregated.get("has_albums"):
+            return aggregated
+        return {
+            "has_albums": False,
+            "price_per_photo": event.price_per_photo,
+            "price_per_photo_max": None,
+            "allow_free_download": event.allow_free_download,
+            "allow_progressive_discount": event.allow_progressive_discount,
+        }
+
     def build_event_response_dict(
         self,
         event: Event,
         *,
         album_count: int | None = None,
         storage: StorageService | None = None,
+        pricing_map: dict | None = None,
     ) -> dict:
         org = getattr(event, "organizer", None)
         slug = None
@@ -283,6 +306,7 @@ class EventService:
         count = album_count if album_count is not None else self.events.count_albums(event.id)
         status = event.status.value if hasattr(event.status, "value") else event.status
         category = event.category.value if hasattr(event.category, "value") else event.category
+        pricing = self.resolve_event_pricing(event, pricing_map=pricing_map)
         return {
             "id": event.id,
             "organizer_id": event.organizer_id,
@@ -301,9 +325,10 @@ class EventService:
             ),
             "category": category,
             "category_slug": event.category_slug,
-            "price_per_photo": event.price_per_photo,
-            "allow_free_download": event.allow_free_download,
-            "allow_progressive_discount": event.allow_progressive_discount,
+            "price_per_photo": pricing["price_per_photo"],
+            "price_per_photo_max": pricing.get("price_per_photo_max"),
+            "allow_free_download": pricing["allow_free_download"],
+            "allow_progressive_discount": pricing["allow_progressive_discount"],
             "accepts_enrollments": event.accepts_enrollments,
             "visible_in_public_list": event.visible_in_public_list,
             "created_at": event.created_at,

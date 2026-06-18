@@ -86,7 +86,7 @@ class AlbumMemberService:
             for album in event_repo.list_albums(event_id):
                 self._add_collaborating_album_tree(albums, album, user_id)
 
-        return sorted(albums.values(), key=lambda a: a.date, reverse=True)
+        return sorted(albums.values(), key=lambda a: a.name.lower())
 
     def create_invitation(
         self,

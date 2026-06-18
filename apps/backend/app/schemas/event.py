@@ -78,6 +78,7 @@ class EventResponse(EventBase):
     organizer_name: Optional[str] = None
     created_at: datetime
     album_count: int = 0
+    price_per_photo_max: Optional[Decimal] = None
 
     class Config:
         from_attributes = True

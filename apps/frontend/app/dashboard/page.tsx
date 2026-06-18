@@ -5,7 +5,7 @@ import Link from "next/link"
 import { toast } from "@/lib/utils/toast"
 import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
-import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
+import { PAGE_MAIN_CLASS, CARD_GRID_CLASS, CARD_COVER_SIZES } from "@/lib/page-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { StatsCard } from "@/components/stats-card"
 import { Button } from "@/components/ui/button"
@@ -73,7 +73,7 @@ import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PhotographerBadgeSettings } from "@/components/photographer-badge-settings"
 import { PhotographerAlbumCardFooter } from "@/components/photographer-album-card-footer"
-import { cn } from "@/lib/utils"
+import { compareByNameAsc, cn } from "@/lib/utils"
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth()
@@ -208,7 +208,7 @@ export default function DashboardPage() {
   const rootAlbumsForList = useMemo(() => {
     return photographerAlbums
       .filter((a) => !a.parentAlbumId)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .sort((a, b) => compareByNameAsc(a.name, b.name))
   }, [photographerAlbums])
 
   const selectedAlbumBalance = useMemo(
@@ -628,7 +628,7 @@ export default function DashboardPage() {
             </TabsContent>
 
             <TabsContent value="albums" className="w-full max-w-full min-w-0 overflow-x-hidden space-y-6">
-              <div className="grid w-full max-w-full min-w-0 auto-rows-[1fr] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={CARD_GRID_CLASS}>
                 {rootAlbumsForList.map((album) => {
                   const albumWallet = (wallet?.albums ?? []).find((a) => a.albumId === album.id)
                   const subCount = album.subalbumCount ?? 0
@@ -637,12 +637,12 @@ export default function DashboardPage() {
                       key={album.id}
                       className="border-border bg-card flex h-full min-h-0 min-w-0 w-full max-w-full flex-col gap-0 overflow-hidden shadow-sm"
                     >
-                      <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-t-lg bg-secondary sm:h-40">
+                      <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded-t-lg bg-secondary">
                         <AlbumCoverMedia
                           src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                           alt={album.name}
                           imageClassName="object-cover"
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          sizes={CARD_COVER_SIZES}
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-background/80 to-transparent" />
                         <Badge className="absolute right-2 top-2 bg-brand text-white">

@@ -39,6 +39,11 @@ export function coerceBooleanish(value: unknown): boolean {
   return false
 }
 
+/** Ordenação alfabética (pt-BR), ignorando maiúsculas e acentos na comparação base. */
+export function compareByNameAsc(a: string, b: string): number {
+  return a.localeCompare(b, "pt-BR", { sensitivity: "base" })
+}
+
 /** Álbum em que o link público da página do álbum já permite ver/descarregar sem compra. */
 export function albumAllowsPublicAlbumSharePage(album: Album): boolean {
   const raw = album as Album & { allow_free_download?: unknown }

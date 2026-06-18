@@ -22,7 +22,7 @@ def test_normalize_event_cover_jpeg_resizes_large_image():
     raw = _jpeg_bytes(4000, 3000)
     out = normalize_event_cover_jpeg(raw)
     with Image.open(BytesIO(out)) as im:
-        assert im.size[0] <= 1920
+        assert im.size[0] <= 1080
         assert im.size[1] <= 1080
 
 

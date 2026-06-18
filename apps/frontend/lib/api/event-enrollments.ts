@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "./config"
 import { getAccessToken } from "./auth"
 import { resolveCoverImageUrl } from "./albums"
+import { coerceBooleanish } from "@/lib/utils"
 
 export type EnrollmentStatus = "PENDING" | "APPROVED" | "REJECTED"
 
@@ -18,6 +19,9 @@ export interface EventEnrollment {
   organizer_name?: string | null
   organizer_slug?: string | null
   event_category_slug?: string | null
+  event_price_per_photo?: string | number | null
+  event_price_per_photo_max?: string | number | null
+  event_allow_free_download?: boolean
   album_count?: number
   created_at: string
   reviewed_at?: string | null
@@ -37,6 +41,9 @@ export interface EventEnrollmentView {
   organizerName: string
   organizerSlug: string
   eventCategorySlug: string
+  eventPricePerPhoto?: number
+  eventPricePerPhotoMax?: number
+  eventAllowFreeDownload: boolean
   albumCount: number
   createdAt: Date
   reviewedAt: Date | null
@@ -57,6 +64,11 @@ function mapEnrollment(api: EventEnrollment): EventEnrollmentView {
     organizerName: api.organizer_name ?? "",
     organizerSlug: api.organizer_slug ?? "",
     eventCategorySlug: api.event_category_slug ?? "",
+    eventPricePerPhoto:
+      api.event_price_per_photo != null ? Number(api.event_price_per_photo) : undefined,
+    eventPricePerPhotoMax:
+      api.event_price_per_photo_max != null ? Number(api.event_price_per_photo_max) : undefined,
+    eventAllowFreeDownload: coerceBooleanish(api.event_allow_free_download),
     albumCount: api.album_count ?? 0,
     createdAt: new Date(api.created_at),
     reviewedAt: api.reviewed_at ? new Date(api.reviewed_at) : null,

@@ -38,6 +38,7 @@ import { toast } from "@/lib/utils/toast"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { isEventOrganizer } from "@/lib/event-organizer"
 import { useRefreshOnVisible } from "@/lib/hooks/use-refresh-on-visible"
+import { CARD_GRID_CLASS } from "@/lib/page-layout"
 
 export function AvailableEventsPanel() {
   const { user } = useAuth()
@@ -338,7 +339,7 @@ export function AvailableEventsPanel() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={CARD_GRID_CLASS}>
             {events.map((event) => (
               <EventCard
                 key={event.id}

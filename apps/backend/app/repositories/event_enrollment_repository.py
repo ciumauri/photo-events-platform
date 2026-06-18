@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.event_enrollment import EventEnrollment, EventEnrollmentStatus
@@ -44,11 +44,12 @@ class EventEnrollmentRepository:
     def list_by_user(self, user_id: UUID) -> list[EventEnrollment]:
         stmt = (
             select(EventEnrollment)
+            .join(Event, EventEnrollment.event_id == Event.id)
             .options(
                 joinedload(EventEnrollment.event).joinedload(Event.organizer),
             )
             .where(EventEnrollment.user_id == user_id)
-            .order_by(EventEnrollment.created_at.desc())
+            .order_by(func.lower(Event.name).asc())
         )
         return list(self.db.scalars(stmt).all())
 
@@ -59,7 +60,7 @@ class EventEnrollmentRepository:
             .where(Event.deleted_at.is_(None))
             .where(Event.status == AlbumStatus.PUBLISHED)
             .where(Event.accepts_enrollments.is_(True))
-            .order_by(Event.start_date.desc())
+            .order_by(func.lower(Event.name).asc())
             .offset(skip)
             .limit(limit)
         )

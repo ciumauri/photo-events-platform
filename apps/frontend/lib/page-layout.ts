@@ -52,3 +52,14 @@ export const PAGE_HEADER_OFFSET_CLASS = "pt-17 sm:pt-18 lg:pt-20"
 /** Espaço do hero da home (busca + chips). */
 export const PAGE_HERO_HOME_INNER_CLASS =
   "pt-28 pb-14 sm:pt-32 sm:pb-16 lg:pt-36 lg:pb-20"
+
+/**
+ * Grid responsivo de cards (vitrine): 1 col mobile → 2 sm → 4 lg/xl (desktop) → 5 2xl → 6 ultrawide.
+ * Mantém 4 colunas na maioria dos desktops; só aumenta em telas bem largas.
+ */
+export const CARD_GRID_CLASS =
+  "grid min-w-0 auto-rows-[1fr] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 min-[1920px]:grid-cols-6"
+
+/** Atributo `sizes` para capas em grid de cards. */
+export const CARD_COVER_SIZES =
+  "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 25vw, 20vw"
