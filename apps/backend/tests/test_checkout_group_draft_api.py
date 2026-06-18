@@ -75,3 +75,54 @@ def test_group_draft_resume(client, sample_album, sample_photo):
     assert res["id"] == sid
     assert len(res["items"]) == 1
     assert res["items"][0]["photo_id"] == str(sample_photo.id)
+
+
+def test_pending_group_session_hidden_when_photos_already_purchased(
+    client, db_session, sample_album, sample_photo, sample_user, auth_token
+):
+    from app.models.order import Order, OrderItem, OrderStatus
+    from decimal import Decimal
+
+    body = {
+        "payer_email": sample_user.email,
+        "payer_document": "52998224725",
+        "transaction_amount": "10.00",
+        "photo_purchase_group": {
+            "items": [
+                {
+                    "album_id": str(sample_album.id),
+                    "photo_id": str(sample_photo.id),
+                    "price": "10.00",
+                }
+            ],
+        },
+    }
+    r = client.post(
+        "/api/checkout/group-draft",
+        json=body,
+        headers={"Authorization": f"Bearer {auth_token}"},
+    )
+    assert r.status_code == 200, r.text
+    sid = r.json()["checkout_group_session_id"]
+
+    order = Order(
+        user_id=sample_user.id,
+        album_id=sample_album.id,
+        total_amount=Decimal("10.00"),
+        status=OrderStatus.PAID,
+        customer_email=sample_user.email,
+    )
+    db_session.add(order)
+    db_session.flush()
+    db_session.add(
+        OrderItem(order_id=order.id, photo_id=sample_photo.id, price=Decimal("10.00"))
+    )
+    db_session.commit()
+
+    r2 = client.get(
+        "/api/checkout/my-group-sessions",
+        headers={"Authorization": f"Bearer {auth_token}"},
+    )
+    assert r2.status_code == 200, r2.text
+    rows = r2.json()
+    assert all(row["id"] != sid for row in rows)

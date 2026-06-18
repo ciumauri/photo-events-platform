@@ -7,8 +7,10 @@ import json
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.models.order import Order, OrderItem, OrderStatus
 from app.models.photo_checkout_session import PhotoCheckoutSession, PhotoCheckoutStatus
 from app.models.photo_checkout_group_session import PhotoCheckoutGroupSession, PhotoCheckoutGroupStatus
 from app.models.user import User
@@ -27,6 +29,158 @@ from app.services.stripe_settings_service import StripeSettingsService
 from app.utils.checkout_identity import document_hash
 
 log = logging.getLogger(__name__)
+
+
+def group_items_signature(items_raw: list[dict]) -> str:
+    rows: list[tuple[str, str, str]] = []
+    for it in items_raw:
+        rows.append(
+            (
+                str(it.get("album_id")),
+                str(it.get("photo_id")),
+                str(Decimal(str(it.get("price", 0))).quantize(Decimal("0.01"))),
+            )
+        )
+    rows.sort(key=lambda x: (x[0], x[1]))
+    return json.dumps(rows, ensure_ascii=False)
+
+
+def parse_group_session_photo_ids(items_json: str) -> set[UUID]:
+    try:
+        raw = json.loads(items_json or "[]")
+    except Exception:
+        return set()
+    if not isinstance(raw, list):
+        return set()
+    ids: set[UUID] = set()
+    for it in raw:
+        try:
+            ids.add(UUID(str(it.get("photo_id"))))
+        except Exception:
+            continue
+    return ids
+
+
+def get_purchased_photo_ids_for_buyer(
+    db: Session,
+    *,
+    user_id: UUID | None,
+    customer_email: str | None,
+) -> set[UUID]:
+    email_l = (customer_email or "").strip().lower()
+    q = (
+        db.query(OrderItem.photo_id)
+        .join(Order, Order.id == OrderItem.order_id)
+        .filter(Order.status == OrderStatus.PAID)
+    )
+    owner_clauses = []
+    if user_id is not None:
+        owner_clauses.append(Order.user_id == user_id)
+    if email_l:
+        owner_clauses.append(func.lower(Order.customer_email) == email_l)
+    if not owner_clauses:
+        return set()
+    rows = q.filter(or_(*owner_clauses)).all()
+    return {row[0] for row in rows}
+
+
+def group_session_fully_purchased(
+    db: Session,
+    gs: PhotoCheckoutGroupSession,
+    *,
+    user_id: UUID | None = None,
+) -> bool:
+    photo_ids = parse_group_session_photo_ids(gs.items_json)
+    if not photo_ids:
+        return False
+    purchased = get_purchased_photo_ids_for_buyer(
+        db,
+        user_id=user_id or gs.user_id,
+        customer_email=gs.customer_email,
+    )
+    return photo_ids.issubset(purchased)
+
+
+def cancel_obsolete_pending_group_sessions(
+    db: Session,
+    *,
+    photo_ids: set[UUID],
+    user_id: UUID | None,
+    customer_email: str,
+    exclude_session_id: UUID | None = None,
+) -> None:
+    """Cancela rascunhos pendentes cujas fotos já foram compradas."""
+    if not photo_ids:
+        return
+    email_l = (customer_email or "").strip().lower()
+    owner_clauses = []
+    if user_id is not None:
+        owner_clauses.append(PhotoCheckoutGroupSession.user_id == user_id)
+    if email_l:
+        owner_clauses.append(PhotoCheckoutGroupSession.customer_email == email_l)
+    if not owner_clauses:
+        return
+
+    pending = (
+        db.query(PhotoCheckoutGroupSession)
+        .filter(
+            PhotoCheckoutGroupSession.status == PhotoCheckoutGroupStatus.PENDING.value,
+            or_(*owner_clauses),
+        )
+        .all()
+    )
+    purchased = get_purchased_photo_ids_for_buyer(
+        db,
+        user_id=user_id,
+        customer_email=email_l,
+    )
+    changed = False
+    for gs in pending:
+        if exclude_session_id is not None and gs.id == exclude_session_id:
+            continue
+        item_ids = parse_group_session_photo_ids(gs.items_json)
+        if item_ids and item_ids.issubset(purchased):
+            gs.status = PhotoCheckoutGroupStatus.CANCELED.value
+            db.add(gs)
+            changed = True
+    if changed:
+        db.commit()
+
+
+def cancel_duplicate_group_drafts_for_payment(
+    db: Session,
+    *,
+    customer_email: str,
+    payer_document_hash: str | None,
+    items_raw: list[dict],
+    keep_session_id: UUID,
+) -> None:
+    """Remove rascunhos duplicados ao iniciar pagamento numa sessão nova."""
+    email_l = (customer_email or "").strip().lower()
+    if not email_l:
+        return
+    signature = group_items_signature(items_raw)
+    q = db.query(PhotoCheckoutGroupSession).filter(
+        PhotoCheckoutGroupSession.status == PhotoCheckoutGroupStatus.PENDING.value,
+        PhotoCheckoutGroupSession.customer_email == email_l,
+        PhotoCheckoutGroupSession.mercado_pago_payment_id.is_(None),
+        PhotoCheckoutGroupSession.stripe_payment_intent_id.is_(None),
+        PhotoCheckoutGroupSession.id != keep_session_id,
+    )
+    if payer_document_hash:
+        q = q.filter(PhotoCheckoutGroupSession.payer_document_hash == payer_document_hash)
+    changed = False
+    for gs in q.all():
+        try:
+            stored_raw = json.loads(gs.items_json or "[]")
+        except Exception:
+            stored_raw = []
+        if isinstance(stored_raw, list) and group_items_signature(stored_raw) == signature:
+            gs.status = PhotoCheckoutGroupStatus.CANCELED.value
+            db.add(gs)
+            changed = True
+    if changed:
+        db.commit()
 
 
 def create_photo_checkout_session(
@@ -265,6 +419,13 @@ def _fulfill_group(
         s2.order_ids_json = json.dumps([str(x) for x in created_ids], ensure_ascii=False)
         db.add(s2)
         db.commit()
+    cancel_obsolete_pending_group_sessions(
+        db,
+        photo_ids=parse_group_session_photo_ids(session.items_json),
+        user_id=session.user_id,
+        customer_email=session.customer_email,
+        exclude_session_id=session.id,
+    )
     return created_ids
 
 def try_fulfill_mercadopago_payment(

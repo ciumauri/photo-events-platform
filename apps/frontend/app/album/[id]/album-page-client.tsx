@@ -705,6 +705,14 @@ export default function AlbumPageClient({ id }: { id: string }) {
     ? displayPhotos.length
     : totalPhotoCount || albumPhotos.length
 
+  const rootHasDirectPhotos =
+    !isRootAlbum || totalPhotoCount > 0 || albumPhotos.length > 0
+  const showFoldersOnlyView =
+    isRootAlbum &&
+    subalbums.length > 0 &&
+    !rootHasDirectPhotos &&
+    facialResults.length === 0
+
   // URL pública do álbum para compartilhamento
   const albumShareUrl = useMemo(() => getAlbumShareUrl(id), [id])
 
@@ -819,9 +827,16 @@ export default function AlbumPageClient({ id }: { id: string }) {
         {isRootAlbum && (subalbums.length > 0 || isOwner || canUpload) && (
           <section className="mb-6 sm:mb-8" aria-label="Pastas do álbum">
             <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base sm:text-lg font-semibold">
-                {subalbums.length > 0 ? "Pastas" : "Você está na pasta raiz"}
-              </h2>
+              <div>
+                <h2 className="text-base sm:text-lg font-semibold">
+                  {subalbums.length > 0 ? "Pastas" : "Você está na pasta raiz"}
+                </h2>
+                {showFoldersOnlyView ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    As fotos deste evento estão nas pastas abaixo. Escolha uma para ver e comprar.
+                  </p>
+                ) : null}
+              </div>
               {isOwner ? (
                 <Button
                   variant="secondary"
@@ -1008,8 +1023,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </Card>
         )}
 
-        {/* Card de reconhecimento facial — sem fotos no álbum-pasta */}
-        {isClient && (
+        {/* Card de reconhecimento facial — oculto na raiz quando só há pastas */}
+        {isClient && !showFoldersOnlyView && (
           <>
             <div className="mb-4 sm:mb-6 flex justify-center">
               <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">
@@ -1086,7 +1101,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
           </>
         )}
 
-        {(
+        {!showFoldersOnlyView && (
           <div className="min-h-[320px] md:min-h-[400px] flex flex-col">
             {isOwner && (
               <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">

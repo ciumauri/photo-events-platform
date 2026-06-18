@@ -43,8 +43,10 @@ from app.services.mercado_pago_settings_service import MercadoPagoSettingsServic
 from app.services.mercado_pago_user_messages import friendly_mercado_pago_error
 from app.services.payment_routing_service import PaymentRoutingService
 from app.services.photo_checkout_fulfillment import (
+    cancel_duplicate_group_drafts_for_payment,
     create_photo_checkout_session,
     create_photo_checkout_group_session,
+    group_session_fully_purchased,
     try_fulfill_mercadopago_payment,
     try_fulfill_stripe_payment_intent,
     upsert_photo_checkout_group_draft,
@@ -302,7 +304,17 @@ def list_my_group_sessions(
         .order_by(PhotoCheckoutGroupSession.created_at.desc())
     )
     out: list[GroupSessionListItem] = []
+    changed = False
     for gs in q.all():
+        if group_session_fully_purchased(
+            db,
+            gs,
+            user_id=current_user.id if current_user is not None else None,
+        ):
+            gs.status = PhotoCheckoutGroupStatus.CANCELED.value
+            db.add(gs)
+            changed = True
+            continue
         try:
             raw_items = json.loads(gs.items_json or "[]")
         except Exception:
@@ -329,6 +341,8 @@ def list_my_group_sessions(
                 customer_name=gs.customer_name,
             )
         )
+    if changed:
+        db.commit()
     return out
 
 
@@ -633,6 +647,13 @@ def create_mercado_pago_pix_payment(
             group_session.payer_document_hash = dh
             group_session.payer_document_last4 = doc_digits[-4:] if len(doc_digits) >= 4 else None
             ext_ref = str(group_session.id)
+            cancel_duplicate_group_drafts_for_payment(
+                db,
+                customer_email=str(body.payer_email),
+                payer_document_hash=dh,
+                items_raw=items_raw,
+                keep_session_id=group_session.id,
+            )
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
@@ -756,6 +777,13 @@ def create_stripe_payment_intent_route(
                 if len(doc_digits) in (11, 14):
                     group_session.payer_document_hash = document_hash(doc_digits)
                     group_session.payer_document_last4 = doc_digits[-4:] if len(doc_digits) >= 4 else None
+                    cancel_duplicate_group_drafts_for_payment(
+                        db,
+                        customer_email=str(body.payer_email),
+                        payer_document_hash=group_session.payer_document_hash,
+                        items_raw=items_raw,
+                        keep_session_id=group_session.id,
+                    )
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
