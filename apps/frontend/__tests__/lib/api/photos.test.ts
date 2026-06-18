@@ -153,7 +153,7 @@ describe("lib/api/photos", () => {
       expect(result.total).toBe(120)
       expect(result.hasMore).toBe(true)
       expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("page=1")
-      expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("page_size=36")
+      expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("page_size=35")
     })
   })
 

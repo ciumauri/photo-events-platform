@@ -217,7 +217,7 @@ async def upload_photo(
 def list_photos_by_album(
     album_id: UUID,
     page: int = 1,
-    page_size: int = 36,
+    page_size: int = 35,
     ids: str | None = None,
     db: Session = Depends(get_db),
     current_user: User | None = Depends(OptionalUser),
@@ -225,7 +225,7 @@ def list_photos_by_album(
     """
     Lista fotos de um álbum (paginado).
 
-    - **page** / **page_size**: paginação (page_size máx. 100, padrão 36).
+    - **page** / **page_size**: paginação (page_size máx. 100, padrão 35).
     - **ids**: UUIDs separados por vírgula — devolve só essas fotos do álbum (sem paginar).
     """
     permissions = AlbumPermissionService(db)
