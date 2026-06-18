@@ -242,3 +242,16 @@ class StorageService:
         s3_key = f"photographers/{user_id}/badge.jpg"
         self._put_object_bytes(s3_key, jpeg_bytes, "image/jpeg")
         return f"s3://{self.bucket_name}/{s3_key}"
+
+    def upload_event_cover_jpeg(self, event_id: UUID, jpeg_bytes: bytes) -> str:
+        """Grava capa do evento sempre como cover.jpg (conteúdo já normalizado)."""
+        if not self.bucket_name:
+            raise ValueError("S3 bucket não configurado")
+        s3_key = f"events/{event_id}/cover.jpg"
+        self._put_object_bytes(
+            s3_key,
+            jpeg_bytes,
+            "image/jpeg",
+            cache_control=DERIVATIVE_CACHE_CONTROL,
+        )
+        return f"s3://{self.bucket_name}/{s3_key}"

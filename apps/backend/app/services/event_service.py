@@ -10,6 +10,10 @@ from app.repositories.album_repository import AlbumRepository
 from app.schemas.event import EventCreate, EventUpdate, EventAlbumCreate, EventFolderCreate
 from app.data.album_categories_data import resolve_slug_to_category_enum
 from app.services.album_service import AlbumService
+from app.services.storage_service import StorageService
+
+
+_COVER_URL_TTL_SEC = 604800  # 7 dias
 
 
 class EventService:
@@ -80,6 +84,58 @@ class EventService:
         )
         return self.events.create(event)
 
+    def get_resolved_cover_image(self, event: Event, storage: StorageService) -> str | None:
+        """URL da capa: link externo ou presigned/CDN para path no bucket."""
+        raw = (event.cover_image or "").strip()
+        if not raw:
+            return None
+        if raw.startswith("http://") or raw.startswith("https://"):
+            return raw
+        url = storage.get_derivative_url(raw, expiration=_COVER_URL_TTL_SEC)
+        if url:
+            return url
+        return storage.get_presigned_url(raw, expiration=_COVER_URL_TTL_SEC)
+
+    def set_event_cover(
+        self,
+        event_id: UUID,
+        organizer_id: UUID,
+        jpeg_bytes: bytes,
+        storage: StorageService,
+    ) -> Event:
+        event = self.events.get_by_id(event_id)
+        if not event:
+            raise ValueError("Evento não encontrado.")
+        if event.organizer_id != organizer_id:
+            raise ValueError("Evento não pertence ao organizador.")
+
+        if event.cover_image and not (
+            event.cover_image.startswith("http://") or event.cover_image.startswith("https://")
+        ):
+            storage.delete_photo(event.cover_image)
+
+        event.cover_image = storage.upload_event_cover_jpeg(event_id, jpeg_bytes)
+        return self.events.update(event)
+
+    def remove_event_cover(
+        self,
+        event_id: UUID,
+        organizer_id: UUID,
+        storage: StorageService,
+    ) -> Event:
+        event = self.events.get_by_id(event_id)
+        if not event:
+            raise ValueError("Evento não encontrado.")
+        if event.organizer_id != organizer_id:
+            raise ValueError("Evento não pertence ao organizador.")
+
+        if event.cover_image and not (
+            event.cover_image.startswith("http://") or event.cover_image.startswith("https://")
+        ):
+            storage.delete_photo(event.cover_image)
+        event.cover_image = None
+        return self.events.update(event)
+
     def update_event(self, event_id: UUID, data: EventUpdate, organizer_id: UUID) -> Event:
         event = self.events.get_by_id(event_id)
         if not event:
@@ -94,12 +150,22 @@ class EventService:
             setattr(event, field, value)
         return self.events.update(event)
 
-    def delete_event(self, event_id: UUID, organizer_id: UUID) -> None:
+    def delete_event(
+        self,
+        event_id: UUID,
+        organizer_id: UUID,
+        storage: StorageService | None = None,
+    ) -> None:
         event = self.events.get_by_id(event_id)
         if not event:
             raise ValueError("Evento não encontrado.")
         if event.organizer_id != organizer_id:
             raise ValueError("Evento não pertence ao organizador.")
+
+        if storage and event.cover_image and not (
+            event.cover_image.startswith("http://") or event.cover_image.startswith("https://")
+        ):
+            storage.delete_photo(event.cover_image)
 
         for album in self.events.list_albums(event_id):
             self.albums.soft_delete_branch(album)
@@ -199,7 +265,13 @@ class EventService:
         )
         return self.albums.create(folder)
 
-    def build_event_response_dict(self, event: Event, *, album_count: int | None = None) -> dict:
+    def build_event_response_dict(
+        self,
+        event: Event,
+        *,
+        album_count: int | None = None,
+        storage: StorageService | None = None,
+    ) -> dict:
         org = getattr(event, "organizer", None)
         slug = None
         name = None
@@ -222,7 +294,11 @@ class EventService:
             "end_date": event.end_date,
             "status": status,
             "location": event.location,
-            "cover_image": event.cover_image,
+            "cover_image": (
+                self.get_resolved_cover_image(event, storage)
+                if storage
+                else event.cover_image
+            ),
             "category": category,
             "category_slug": event.category_slug,
             "price_per_photo": event.price_per_photo,

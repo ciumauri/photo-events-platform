@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { EventEnrollmentDetailSheet } from "@/components/event-enrollment-detail-sheet"
 import { EventShareButton } from "@/components/event-share-button"
 import { fetchEvent, eventStatusLabel, type Event } from "@/lib/api/events"
-import { enrollInEvent, fetchMyEventEnrollments } from "@/lib/api/event-enrollments"
+import { enrollInEvent, fetchMyEventEnrollments, type EnrollmentStatus } from "@/lib/api/event-enrollments"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { isEventOrganizer } from "@/lib/event-organizer"
 import { toast } from "@/lib/utils/toast"
@@ -25,7 +25,7 @@ export default function EventoPublicoPage() {
   const [event, setEvent] = useState<Event | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [enrolled, setEnrolled] = useState(false)
+  const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus | null>(null)
   const [enrolling, setEnrolling] = useState(false)
   const [detailOpen, setDetailOpen] = useState(true)
 
@@ -49,20 +49,19 @@ export default function EventoPublicoPage() {
 
   useEffect(() => {
     if (!user) {
-      setEnrolled(false)
+      setEnrollmentStatus(null)
       return
     }
     void fetchMyEventEnrollments()
       .then((rows) => {
-        setEnrolled(
-          rows.some(
-            (row) =>
-              row.eventId === eventId &&
-              (row.status === "PENDING" || row.status === "APPROVED"),
-          ),
+        const mine = rows.find(
+          (row) =>
+            row.eventId === eventId &&
+            (row.status === "PENDING" || row.status === "APPROVED"),
         )
+        setEnrollmentStatus(mine?.status ?? null)
       })
-      .catch(() => setEnrolled(false))
+      .catch(() => setEnrollmentStatus(null))
   }, [user, eventId])
 
   const handleEnroll = async () => {
@@ -73,7 +72,7 @@ export default function EventoPublicoPage() {
     setEnrolling(true)
     try {
       await enrollInEvent(eventId)
-      setEnrolled(true)
+      setEnrollmentStatus("PENDING")
       toast.success("Inscrição enviada", {
         description: "Aguarde a aprovação do organizador do evento.",
       })
@@ -104,7 +103,7 @@ export default function EventoPublicoPage() {
             <CardContent className="py-12 text-center text-muted-foreground">
               <p>{loadError ?? "Evento não encontrado."}</p>
               <Button className="mt-4" variant="outline" size="sm" asChild>
-                <Link href="/eventos">Ver eventos disponíveis</Link>
+                <Link href="/eventos?tab=disponiveis">Ver eventos disponíveis</Link>
               </Button>
             </CardContent>
           </Card>
@@ -116,7 +115,7 @@ export default function EventoPublicoPage() {
   const canEnroll =
     event.status === "PUBLISHED" &&
     event.acceptsEnrollments &&
-    !enrolled &&
+    !enrollmentStatus &&
     !isEventOrganizer(user?.id, event)
   const isOrganizer = isEventOrganizer(user?.id, event)
 
@@ -141,7 +140,7 @@ export default function EventoPublicoPage() {
                 compartilhamento ficará ativo quando o organizador publicar o evento.
               </p>
               <Button variant="outline" size="sm" asChild>
-                <Link href="/eventos">Ver eventos disponíveis</Link>
+                <Link href="/eventos?tab=disponiveis">Ver eventos disponíveis</Link>
               </Button>
             </CardContent>
           </Card>
@@ -170,7 +169,7 @@ export default function EventoPublicoPage() {
         event={event}
         open={detailOpen && event.status === "PUBLISHED" && !isOrganizer}
         onOpenChange={setDetailOpen}
-        enrolled={enrolled}
+        enrollmentStatus={enrollmentStatus}
         enrolling={enrolling}
         onEnroll={() => void handleEnroll()}
       />

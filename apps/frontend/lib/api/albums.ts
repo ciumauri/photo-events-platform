@@ -76,7 +76,7 @@ export async function categoryForApiRequest(category?: string | null): Promise<s
 export const ALBUM_DEFAULT_COVER_IMAGE = "/album-empty-cover.svg"
 
 /** Garante URL utilizável para a capa: URL remota, path local ou placeholder. */
-function resolveCoverImageUrl(coverImage: string | null | undefined): string {
+export function resolveCoverImageUrl(coverImage: string | null | undefined): string {
     const raw = coverImage?.trim()
     if (!raw) return ALBUM_DEFAULT_COVER_IMAGE
     if (raw.startsWith("http://") || raw.startsWith("https://")) return raw

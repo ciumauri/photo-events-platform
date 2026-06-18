@@ -8,10 +8,12 @@ from app.api.dependencies import get_current_user, require_role
 from app.models.user import User
 from app.services.event_enrollment_service import EventEnrollmentService
 from app.services.event_service import EventService
+from app.services.storage_service import StorageService
 from app.schemas.event_enrollment import EventEnrollmentResponse
 from app.schemas.event import EventResponse
 
 router = APIRouter(prefix="/api/events", tags=["event-enrollments"])
+_storage = StorageService()
 
 
 def _enrollment_response(
@@ -19,6 +21,7 @@ def _enrollment_response(
     *,
     event_name: str | None = None,
     album_count: int = 0,
+    event_service: EventService | None = None,
 ) -> EventEnrollmentResponse:
     status = enrollment.status
     if hasattr(status, "value"):
@@ -43,7 +46,11 @@ def _enrollment_response(
         event_start_date=event.start_date if event else None,
         event_end_date=event.end_date if event else None,
         event_location=event.location if event else None,
-        event_cover_image=event.cover_image if event else None,
+        event_cover_image=(
+            event_service.get_resolved_cover_image(event, _storage)
+            if event_service and event
+            else (event.cover_image if event else None)
+        ),
         organizer_name=org_name,
         organizer_slug=org_slug,
         event_category_slug=event.category_slug if event else None,
@@ -65,6 +72,7 @@ def list_my_enrollments(
         _enrollment_response(
             r,
             album_count=event_service.events.count_albums(r.event_id),
+            event_service=event_service,
         )
         for r in rows
     ]
@@ -77,12 +85,13 @@ def enroll_in_event(
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     service = EventEnrollmentService(db)
+    event_service = EventService(db)
     try:
         row = service.enroll(event_id, current_user)
         row = service.enrollments.get_by_id(row.id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return _enrollment_response(row)
+    return _enrollment_response(row, event_service=event_service)
 
 
 @router.get("/{event_id}/enrollments", response_model=list[EventEnrollmentResponse])
@@ -92,11 +101,12 @@ def list_pending_enrollments(
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     service = EventEnrollmentService(db)
+    event_service = EventService(db)
     try:
         rows = service.list_pending_for_event(event_id, current_user)
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e))
-    return [_enrollment_response(r) for r in rows]
+    return [_enrollment_response(r, event_service=event_service) for r in rows]
 
 
 @router.post("/{event_id}/enrollments/{enrollment_id}/approve", response_model=EventEnrollmentResponse)
@@ -107,6 +117,7 @@ def approve_enrollment(
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     service = EventEnrollmentService(db)
+    event_service = EventService(db)
     try:
         row = service.approve(event_id, enrollment_id, current_user)
         row = service.enrollments.get_by_id(row.id)
@@ -116,7 +127,7 @@ def approve_enrollment(
         if "não pertence" in msg.lower():
             code = 403
         raise HTTPException(status_code=code, detail=msg)
-    return _enrollment_response(row)
+    return _enrollment_response(row, event_service=event_service)
 
 
 @router.post("/{event_id}/enrollments/{enrollment_id}/reject", response_model=EventEnrollmentResponse)
@@ -127,6 +138,7 @@ def reject_enrollment(
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     service = EventEnrollmentService(db)
+    event_service = EventService(db)
     try:
         row = service.reject(event_id, enrollment_id, current_user)
         row = service.enrollments.get_by_id(row.id)
@@ -136,4 +148,4 @@ def reject_enrollment(
         if "não pertence" in msg.lower():
             code = 403
         raise HTTPException(status_code=code, detail=msg)
-    return _enrollment_response(row)
+    return _enrollment_response(row, event_service=event_service)

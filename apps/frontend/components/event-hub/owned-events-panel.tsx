@@ -6,6 +6,8 @@ import { Calendar, Loader2, MapPin, Plus } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { AlbumCoverMedia } from "@/components/album-cover-media"
+import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { fetchMyEvents, eventStatusLabel, type Event } from "@/lib/api/events"
 import { EventShareButton } from "@/components/event-share-button"
 import { toast } from "@/lib/utils/toast"
@@ -88,7 +90,15 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ownedEvents.map((event) => (
-            <Card key={event.id} className="overflow-hidden">
+            <Card key={event.id} className="group overflow-hidden rounded-xl border border-border/80 p-0 shadow-sm">
+              <div className="relative aspect-video w-full overflow-hidden bg-secondary">
+                <AlbumCoverMedia
+                  src={event.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
+                  alt={event.name}
+                  imageClassName="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                />
+              </div>
               <CardContent className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="line-clamp-2 font-semibold">{event.name}</h2>

@@ -15,6 +15,11 @@ import {
 import { AlbumCoverMedia } from "@/components/album-cover-media"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
 import { fetchEventAlbums, type Event } from "@/lib/api/events"
+import {
+  enrollmentStatusBadgeClass,
+  enrollmentStatusLabel,
+  type EnrollmentStatus,
+} from "@/lib/api/event-enrollments"
 import { getCategoryLabel, fetchAlbumCategoryOptions } from "@/lib/album-categories"
 import type { Album } from "@/lib/types"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +33,7 @@ import {
 } from "@/components/ui/sheet"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { isEventOrganizer } from "@/lib/event-organizer"
+import { cn } from "@/lib/utils"
 
 const PLATFORM_FEE_PERCENT = 10
 const JPEG_MAX_MB = 4
@@ -76,7 +82,7 @@ interface EventEnrollmentDetailSheetProps {
   event: Event | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  enrolled: boolean
+  enrollmentStatus?: EnrollmentStatus | null
   enrolling: boolean
   onEnroll: () => void
 }
@@ -85,7 +91,7 @@ export function EventEnrollmentDetailSheet({
   event,
   open,
   onOpenChange,
-  enrolled,
+  enrollmentStatus = null,
   enrolling,
   onEnroll,
 }: EventEnrollmentDetailSheetProps) {
@@ -253,9 +259,15 @@ export function EventEnrollmentDetailSheet({
             <Button className="w-full" asChild>
               <Link href={`/meus-eventos/${event.id}`}>Gerenciar evento</Link>
             </Button>
-          ) : enrolled ? (
-            <Badge variant="secondary" className="w-full justify-center py-2">
-              Inscrição enviada ou aprovada
+          ) : enrollmentStatus ? (
+            <Badge
+              variant="outline"
+              className={cn(
+                "w-full justify-center border py-2",
+                enrollmentStatusBadgeClass(enrollmentStatus),
+              )}
+            >
+              {enrollmentStatusLabel(enrollmentStatus)}
             </Badge>
           ) : event.acceptsEnrollments ? (
             <Button className="w-full" disabled={enrolling} onClick={onEnroll}>

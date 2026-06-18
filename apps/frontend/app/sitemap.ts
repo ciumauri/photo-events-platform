@@ -9,6 +9,7 @@ const STATIC_PATHS: Array<{ path: string; changeFrequency: ChangeFrequency; prio
   { path: "", changeFrequency: "daily", priority: 1 },
   { path: "/planos", changeFrequency: "weekly", priority: 0.85 },
   { path: "/suporte", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/central-de-ajuda", changeFrequency: "monthly", priority: 0.6 },
   { path: "/quem-somos", changeFrequency: "monthly", priority: 0.55 },
   { path: "/parceiros", changeFrequency: "monthly", priority: 0.55 },
   { path: "/privacidade", changeFrequency: "yearly", priority: 0.4 },

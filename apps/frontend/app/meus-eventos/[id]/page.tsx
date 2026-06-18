@@ -29,6 +29,7 @@ import { toast } from "@/lib/utils/toast"
 import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { EventFormDialog } from "@/components/event-form-dialog"
+import { EventCoverSettings } from "@/components/event-cover-settings"
 import { EventShareButton } from "@/components/event-share-button"
 import { getEventShareUrl, shareEventLink } from "@/lib/event-share"
 
@@ -118,7 +119,7 @@ export default function MeuEventoDetailPage() {
       toast.success("Evento excluído", {
         description: "O evento e os álbuns/pastas vinculados foram removidos.",
       })
-      router.push("/eventos?tab=meus")
+      router.push("/eventos")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao excluir evento")
     } finally {
@@ -153,7 +154,13 @@ export default function MeuEventoDetailPage() {
             />
             <main className={PAGE_MAIN_CLASS}>
               <Card className="mb-6">
-                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <CardContent className="flex flex-col gap-6 p-4">
+                  <EventCoverSettings
+                    event={event}
+                    disabled={event.status === "ARCHIVED"}
+                    onUpdated={setEvent}
+                  />
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-t border-border/60 pt-4">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={event.status === "PUBLISHED" ? "default" : "secondary"}>
@@ -250,12 +257,13 @@ export default function MeuEventoDetailPage() {
                       Excluir
                     </Button>
                   </div>
+                  </div>
                 </CardContent>
               </Card>
 
               <div className="mb-6 flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" asChild>
-                  <Link href="/eventos?tab=meus">← Meus eventos</Link>
+                  <Link href="/eventos">← Meus eventos</Link>
                 </Button>
                 <Button size="sm" onClick={() => setAlbumDialogOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />

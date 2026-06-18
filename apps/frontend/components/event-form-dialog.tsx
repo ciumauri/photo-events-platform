@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Loader2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ImageIcon, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -17,6 +17,7 @@ import {
 import {
   createEvent,
   updateEvent,
+  uploadEventCoverImage,
   type Event,
   type EventCreatePayload,
   type EventUpdatePayload,
@@ -50,6 +51,9 @@ export function EventFormDialog({
   const [location, setLocation] = useState("")
   const [description, setDescription] = useState("")
   const [acceptsEnrollments, setAcceptsEnrollments] = useState(false)
+  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const coverInputRef = useRef<HTMLInputElement>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -63,6 +67,8 @@ export function EventFormDialog({
       setLocation(editingEvent.location || "")
       setDescription(editingEvent.description || "")
       setAcceptsEnrollments(editingEvent.acceptsEnrollments)
+      setCoverFile(null)
+      setCoverPreview(editingEvent.coverImage || null)
     } else {
       setName("")
       setStartDate("")
@@ -70,6 +76,8 @@ export function EventFormDialog({
       setLocation("")
       setDescription("")
       setAcceptsEnrollments(false)
+      setCoverFile(null)
+      setCoverPreview(null)
     }
     setError(null)
   }, [open, editingEvent])
@@ -98,11 +106,17 @@ export function EventFormDialog({
       if (editingEvent) {
         const updatePayload: EventUpdatePayload = basePayload
         saved = await updateEvent(editingEvent.id, updatePayload)
+        if (coverFile) {
+          saved = await uploadEventCoverImage(saved.id, coverFile)
+        }
         toast.success("Evento atualizado", {
           description: "As alterações foram salvas.",
         })
       } else {
         saved = await createEvent({ ...basePayload, status: "DRAFT" })
+        if (coverFile) {
+          saved = await uploadEventCoverImage(saved.id, coverFile)
+        }
         toast.success("Evento criado", {
           description: `${saved.name} — agora adicione álbuns com preço e categoria.`,
         })
@@ -184,6 +198,51 @@ export function EventFormDialog({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Informações gerais sobre o evento"
             />
+          </div>
+          <div>
+            <Label>Capa do evento (opcional)</Label>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Banner nos cards de eventos. Formatos: JPG, PNG, GIF ou WebP.
+            </p>
+            {coverPreview ? (
+              <div className="relative mb-2 aspect-video w-full max-w-sm overflow-hidden rounded-lg border border-border bg-muted">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={coverPreview} alt="" className="h-full w-full object-cover" />
+              </div>
+            ) : (
+              <div className="mb-2 flex aspect-video w-full max-w-sm items-center justify-center rounded-lg border border-dashed border-border bg-muted/50">
+                <ImageIcon className="h-8 w-8 text-muted-foreground" aria-hidden />
+              </div>
+            )}
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ""
+                if (!file) return
+                if (!file.type.startsWith("image/")) {
+                  setError("Escolha um arquivo de imagem para a capa.")
+                  return
+                }
+                if (file.size > 10 * 1024 * 1024) {
+                  setError("Capa muito grande (máximo 10 MB).")
+                  return
+                }
+                setCoverFile(file)
+                setCoverPreview(URL.createObjectURL(file))
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => coverInputRef.current?.click()}
+            >
+              {coverPreview ? "Trocar imagem" : "Escolher imagem"}
+            </Button>
           </div>
           <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
             <div>

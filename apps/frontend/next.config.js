@@ -97,6 +97,11 @@ const nextConfig = {
         destination: '/',
         permanent: true,
       },
+      {
+        source: '/central-de-ajuda',
+        destination: '/suporte',
+        permanent: true,
+      },
     ];
   },
 };

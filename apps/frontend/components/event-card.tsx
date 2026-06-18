@@ -15,6 +15,11 @@ import { Button } from '@/components/ui/button';
 import { AlbumCoverMedia } from '@/components/album-cover-media';
 import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
 import type { Event } from '@/lib/api/events';
+import {
+  enrollmentStatusBadgeClass,
+  enrollmentStatusLabel,
+  type EnrollmentStatus,
+} from '@/lib/api/event-enrollments';
 import { getCategoryLabel } from '@/lib/album-categories';
 import { cn } from '@/lib/utils';
 
@@ -52,17 +57,25 @@ function eventPriceLabel(event: Event): string | null {
 
 interface EventCardProps {
   event: Event;
-  enrolled: boolean;
+  enrollmentStatus?: EnrollmentStatus | null;
   isOrganizer?: boolean;
   enrolling?: boolean;
   onOpenDetail: () => void;
 }
 
-export function EventCard({ event, enrolled, isOrganizer = false, enrolling, onOpenDetail }: EventCardProps) {
+export function EventCard({
+  event,
+  enrollmentStatus = null,
+  isOrganizer = false,
+  enrolling,
+  onOpenDetail,
+}: EventCardProps) {
   const [dateTimeLabel, setDateTimeLabel] = useState('');
   const categoryLabel = getCategoryLabel(event.categorySlug || event.category);
   const organizerDisplay = (event.organizerName || event.organizerSlug || '').trim();
   const priceLabel = eventPriceLabel(event);
+  const isEnrolled =
+    enrollmentStatus === "PENDING" || enrollmentStatus === "APPROVED";
 
   useEffect(() => {
     setDateTimeLabel(formatEventDateTime(event.startDate, event.endDate));
@@ -94,7 +107,7 @@ export function EventCard({ event, enrolled, isOrganizer = false, enrolling, onO
             {categoryLabel}
           </Badge>
         ) : null}
-        {enrolled ? (
+        {isEnrolled ? (
           <Badge
             variant="secondary"
             className="absolute left-3 top-3 z-10 border-0 bg-card/95 px-2 py-0.5 text-[11px] font-medium shadow-sm backdrop-blur-sm"
@@ -139,7 +152,7 @@ export function EventCard({ event, enrolled, isOrganizer = false, enrolling, onO
         <div
           className={cn(
             'mt-auto flex items-center gap-2 border-t border-border/60 pt-3',
-            enrolled ? 'justify-between' : 'justify-between'
+            isEnrolled ? 'justify-between' : 'justify-between'
           )}
         >
           {organizerDisplay ? (
@@ -170,9 +183,15 @@ export function EventCard({ event, enrolled, isOrganizer = false, enrolling, onO
             <Badge variant="outline" className="shrink-0 text-[11px]">
               Seu evento
             </Badge>
-          ) : enrolled ? (
-            <Badge variant="outline" className="shrink-0 text-[11px]">
-              Aguardando ou aprovado
+          ) : enrollmentStatus ? (
+            <Badge
+              variant="outline"
+              className={cn(
+                "shrink-0 border text-[11px]",
+                enrollmentStatusBadgeClass(enrollmentStatus),
+              )}
+            >
+              {enrollmentStatusLabel(enrollmentStatus)}
             </Badge>
           ) : (
             <Button

@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "./config"
 import { getAccessToken } from "./auth"
+import { resolveCoverImageUrl } from "./albums"
 
 export type EnrollmentStatus = "PENDING" | "APPROVED" | "REJECTED"
 
@@ -52,7 +53,7 @@ function mapEnrollment(api: EventEnrollment): EventEnrollmentView {
     eventStartDate: api.event_start_date ? new Date(api.event_start_date) : null,
     eventEndDate: api.event_end_date ? new Date(api.event_end_date) : null,
     eventLocation: api.event_location ?? "",
-    eventCoverImage: api.event_cover_image ?? "",
+    eventCoverImage: resolveCoverImageUrl(api.event_cover_image),
     organizerName: api.organizer_name ?? "",
     organizerSlug: api.organizer_slug ?? "",
     eventCategorySlug: api.event_category_slug ?? "",
@@ -153,5 +154,16 @@ export function enrollmentStatusLabel(status: EnrollmentStatus): string {
       return "Recusada"
     default:
       return status
+  }
+}
+
+export function enrollmentStatusBadgeClass(status: EnrollmentStatus): string {
+  switch (status) {
+    case "APPROVED":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+    case "REJECTED":
+      return "border-destructive/30 bg-destructive/10 text-destructive"
+    default:
+      return "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200"
   }
 }

@@ -19,6 +19,7 @@ import {
   enrollmentStatusLabel,
   type EventEnrollmentView,
   type EnrollmentStatus,
+  enrollmentStatusBadgeClass,
 } from '@/lib/api/event-enrollments';
 import { getCategoryLabel } from '@/lib/album-categories';
 import { cn } from '@/lib/utils';
@@ -44,14 +45,7 @@ function formatEventDateTime(start: Date, end?: Date | null): string {
 }
 
 function statusBadgeClass(status: EnrollmentStatus): string {
-  switch (status) {
-    case 'APPROVED':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
-    case 'REJECTED':
-      return 'border-destructive/30 bg-destructive/10 text-destructive';
-    default:
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200';
-  }
+  return enrollmentStatusBadgeClass(status);
 }
 
 interface EnrollmentCardProps {
@@ -167,7 +161,7 @@ export function EnrollmentCard({ enrollment }: EnrollmentCardProps) {
             </div>
           ) : (
             <Button className="w-full" size="sm" variant="outline" asChild>
-              <Link href="/eventos">Buscar outros eventos</Link>
+              <Link href="/eventos?tab=disponiveis">Buscar outros eventos</Link>
             </Button>
           )}
         </div>

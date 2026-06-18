@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -9,6 +9,7 @@ from app.models.user import User
 from app.services.event_service import EventService
 from app.services.album_service import AlbumService
 from app.services.storage_service import StorageService
+from app.services.event_cover_image_service import normalize_event_cover_jpeg
 from app.schemas.event import EventCreate, EventUpdate, EventResponse, EventListResponse, EventAlbumCreate, EventFolderCreate
 from app.schemas.list_facets import ListFacetsResponse
 from app.schemas.album import AlbumResponse
@@ -19,7 +20,7 @@ _storage = StorageService()
 
 
 def _event_response(service: EventService, event) -> EventResponse:
-    return EventResponse(**service.build_event_response_dict(event))
+    return EventResponse(**service.build_event_response_dict(event, storage=_storage))
 
 
 @router.get("/mine", response_model=list[EventResponse])
@@ -114,6 +115,58 @@ def update_event(
     return _event_response(service, event)
 
 
+@router.post("/{event_id}/cover-image", response_model=EventResponse)
+async def upload_event_cover_image(
+    event_id: UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """Envia imagem de capa do evento; é redimensionada e guardada como JPEG."""
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Arquivo vazio",
+        )
+    try:
+        jpeg_bytes = normalize_event_cover_jpeg(content)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from e
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Não foi possível processar a imagem. Use JPG, PNG, GIF ou WebP.",
+        )
+
+    service = EventService(db)
+    try:
+        event = service.set_event_cover(event_id, current_user.id, jpeg_bytes, _storage)
+    except ValueError as e:
+        code = 404 if "não encontrado" in str(e).lower() else 403
+        raise HTTPException(status_code=code, detail=str(e))
+    return _event_response(service, event)
+
+
+@router.delete("/{event_id}/cover-image", response_model=EventResponse)
+def delete_event_cover_image(
+    event_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """Remove a imagem de capa do evento."""
+    service = EventService(db)
+    try:
+        event = service.remove_event_cover(event_id, current_user.id, _storage)
+    except ValueError as e:
+        code = 404 if "não encontrado" in str(e).lower() else 403
+        raise HTTPException(status_code=code, detail=str(e))
+    return _event_response(service, event)
+
+
 @router.delete("/{event_id}", status_code=204)
 def delete_event(
     event_id: UUID,
@@ -122,7 +175,7 @@ def delete_event(
 ):
     service = EventService(db)
     try:
-        service.delete_event(event_id, current_user.id)
+        service.delete_event(event_id, current_user.id, _storage)
     except ValueError as e:
         code = 404 if "não encontrado" in str(e).lower() else 403
         raise HTTPException(status_code=code, detail=str(e))
