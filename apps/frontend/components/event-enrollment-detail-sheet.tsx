@@ -1,15 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import {
   Calendar,
   Camera,
   CheckCircle2,
+  ChevronRight,
+  FolderOpen,
   Loader2,
   MapPin,
   ScanFace,
   Shirt,
+  Upload,
   Wallet,
 } from "lucide-react"
 import { AlbumCoverMedia } from "@/components/album-cover-media"
@@ -108,9 +111,10 @@ export function EventEnrollmentDetailSheet({
     let cancelled = false
     setLoadingAlbums(true)
     void fetchAlbumCategoryOptions().catch(() => {})
-    fetchEventAlbums(event.id, false)
+    const includeFolders = enrollmentStatus === "APPROVED"
+    fetchEventAlbums(event.id, includeFolders)
       .then((data) => {
-        if (!cancelled) setAlbums(data.filter((a) => !a.parentAlbumId))
+        if (!cancelled) setAlbums(data)
       })
       .catch(() => {
         if (!cancelled) setAlbums([])
@@ -121,17 +125,36 @@ export function EventEnrollmentDetailSheet({
     return () => {
       cancelled = true
     }
-  }, [open, event])
+  }, [open, event, enrollmentStatus])
+
+  const rootAlbums = useMemo(
+    () => albums.filter((a) => !a.parentAlbumId),
+    [albums],
+  )
+  const foldersByAlbum = useMemo(() => {
+    const map: Record<string, Album[]> = {}
+    for (const album of albums) {
+      if (album.parentAlbumId) {
+        if (!map[album.parentAlbumId]) map[album.parentAlbumId] = []
+        map[album.parentAlbumId].push(album)
+      }
+    }
+    return map
+  }, [albums])
 
   if (!event) return null
 
   const bullets = parseDescriptionBullets(event.description)
   const categorySlug =
-    albums[0]?.category || event.categorySlug || event.category
+    rootAlbums[0]?.category || event.categorySlug || event.category
   const categoryLabel = categorySlug ? getCategoryLabel(categorySlug) : ""
   const photographerShare = 100 - PLATFORM_FEE_PERCENT
   const isOrganizer = isEventOrganizer(user?.id, event)
   const summaryPriceLabel = eventPriceLabel(event)
+  const isEnrolled =
+    enrollmentStatus === "PENDING" || enrollmentStatus === "APPROVED"
+  const isApproved = enrollmentStatus === "APPROVED"
+  const isPending = enrollmentStatus === "PENDING"
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -197,19 +220,57 @@ export function EventEnrollmentDetailSheet({
 
           <div className="space-y-2 rounded-lg border p-3">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Álbuns e preços
+              {isApproved ? "Álbuns e pastas" : "Álbuns e preços"}
             </p>
             {loadingAlbums ? (
               <div className="flex justify-center py-3">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
-            ) : albums.length === 0 ? (
+            ) : rootAlbums.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                O organizador ainda não cadastrou álbuns com preço neste evento.
+                O organizador ainda não cadastrou álbuns neste evento.
               </p>
+            ) : isApproved ? (
+              <ul className="space-y-3">
+                {rootAlbums.map((album) => {
+                  const folders = foldersByAlbum[album.id] ?? []
+                  return (
+                    <li key={album.id} className="space-y-2">
+                      <Link
+                        href={`/album/${album.id}`}
+                        onClick={() => onOpenChange(false)}
+                        className="flex items-center gap-2 rounded-md border p-2.5 text-sm transition-colors hover:bg-muted/50"
+                      >
+                        <Camera className="h-4 w-4 shrink-0 text-primary" />
+                        <span className="min-w-0 flex-1 font-medium">{album.name}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                      {folders.length > 0 ? (
+                        <ul className="ml-2 space-y-1 border-l border-border pl-3">
+                          {folders.map((folder) => (
+                            <li key={folder.id}>
+                              <Link
+                                href={`/album/${folder.id}`}
+                                onClick={() => onOpenChange(false)}
+                                className="flex items-center gap-2 rounded-md p-2 text-sm text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                              >
+                                <FolderOpen className="h-4 w-4 shrink-0" />
+                                <span className="min-w-0 flex-1 truncate">
+                                  {folder.name} · {folder.date.toLocaleDateString("pt-BR")}
+                                </span>
+                                <ChevronRight className="h-4 w-4 shrink-0" />
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
             ) : (
               <ul className="space-y-2">
-                {albums.map((album) => (
+                {rootAlbums.map((album) => (
                   <li key={album.id} className="flex items-start gap-2 text-sm">
                     <Camera className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
@@ -251,31 +312,62 @@ export function EventEnrollmentDetailSheet({
             </p>
           </div>
 
-          <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-900 dark:bg-green-950/30">
-            <p className="flex items-center gap-2 text-sm font-medium text-green-800 dark:text-green-200">
-              <CheckCircle2 className="h-4 w-4" />
-              {event.acceptsEnrollments ? "Inscrições abertas" : "Inscrições fechadas"}
-            </p>
-            {event.endDate ? (
-              <p className="mt-1 text-xs text-green-700 dark:text-green-300">
-                Prazo sugerido: até {event.endDate.toLocaleDateString("pt-BR")}
+          {!isEnrolled ? (
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-900 dark:bg-green-950/30">
+              <p className="flex items-center gap-2 text-sm font-medium text-green-800 dark:text-green-200">
+                <CheckCircle2 className="h-4 w-4" />
+                {event.acceptsEnrollments ? "Inscrições abertas" : "Inscrições fechadas"}
               </p>
-            ) : null}
-          </div>
+              {event.endDate ? (
+                <p className="mt-1 text-xs text-green-700 dark:text-green-300">
+                  Prazo sugerido: até {event.endDate.toLocaleDateString("pt-BR")}
+                </p>
+              ) : null}
+            </div>
+          ) : isPending ? (
+            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-100">
+              {enrollmentStatusLabel("PENDING")} — aguarde a aprovação do organizador para enviar
+              fotos.
+            </div>
+          ) : (
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-900 dark:bg-green-950/30">
+              <p className="flex items-center gap-2 text-sm font-medium text-green-800 dark:text-green-200">
+                <CheckCircle2 className="h-4 w-4" />
+                Inscrição aprovada — escolha o álbum ou a pasta abaixo para enviar fotos.
+              </p>
+            </div>
+          )}
 
           {isOrganizer ? (
             <Button className="w-full" asChild>
               <Link href={`/meus-eventos/${event.id}`}>Gerenciar evento</Link>
             </Button>
-          ) : enrollmentStatus ? (
+          ) : isApproved ? (
+            rootAlbums.length === 1 &&
+            (foldersByAlbum[rootAlbums[0].id] ?? []).length === 0 ? (
+              <Button className="w-full" asChild>
+                <Link href={`/album/${rootAlbums[0].id}`} onClick={() => onOpenChange(false)}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Abrir álbum e enviar fotos
+                </Link>
+              </Button>
+            ) : (
+              <Button className="w-full" variant="secondary" asChild>
+                <Link href="/eventos?tab=enviar" onClick={() => onOpenChange(false)}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Ir para envio de fotos
+                </Link>
+              </Button>
+            )
+          ) : isPending ? (
             <Badge
               variant="outline"
               className={cn(
                 "w-full justify-center border py-2",
-                enrollmentStatusBadgeClass(enrollmentStatus),
+                enrollmentStatusBadgeClass("PENDING"),
               )}
             >
-              {enrollmentStatusLabel(enrollmentStatus)}
+              {enrollmentStatusLabel("PENDING")}
             </Badge>
           ) : event.acceptsEnrollments ? (
             <Button className="w-full" disabled={enrolling} onClick={onEnroll}>
