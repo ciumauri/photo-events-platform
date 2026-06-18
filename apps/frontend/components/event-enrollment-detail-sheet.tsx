@@ -139,11 +139,11 @@ export function EventEnrollmentDetailSheet({
           <SheetDescription>Detalhes do evento para inscrição</SheetDescription>
         </SheetHeader>
 
-        <div className="relative -mx-6 -mt-6 aspect-video overflow-hidden bg-secondary">
+        <div className="relative -mx-6 -mt-6 aspect-square overflow-hidden bg-secondary">
           <AlbumCoverMedia
             src={event.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
             alt={event.name}
-            imageClassName="object-cover"
+            imageClassName="object-contain"
           />
         </div>
 

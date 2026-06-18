@@ -22,6 +22,7 @@ import {
   enrollmentStatusBadgeClass,
 } from '@/lib/api/event-enrollments';
 import { getCategoryLabel } from '@/lib/album-categories';
+import { CARD_COVER_SIZES } from '@/lib/page-layout';
 import { cn } from '@/lib/utils';
 
 function formatEventDateTime(start: Date, end?: Date | null): string {
@@ -67,13 +68,13 @@ export function EnrollmentCard({ enrollment }: EnrollmentCardProps) {
   }, [enrollment.eventStartDate, enrollment.eventEndDate]);
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-xl border border-border/80 bg-card p-0 shadow-sm">
-      <div className="relative aspect-video w-full overflow-hidden bg-secondary">
+    <Card className="flex h-full flex-col gap-0 overflow-hidden rounded-xl border border-border/80 bg-card p-0 shadow-sm">
+      <div className="relative aspect-square w-full overflow-hidden bg-secondary">
         <AlbumCoverMedia
           src={enrollment.eventCoverImage || ALBUM_DEFAULT_COVER_IMAGE}
           alt={title}
-          imageClassName="object-cover"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          imageClassName="object-contain"
+          sizes={CARD_COVER_SIZES}
         />
         <Badge
           className={cn(

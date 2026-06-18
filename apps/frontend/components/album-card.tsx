@@ -9,6 +9,7 @@ import { Calendar, MapPin, User } from 'lucide-react';
 import type { Album } from '@/lib/types';
 import { getCategoryLabel } from '@/lib/album-categories';
 import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
+import { CARD_COVER_SIZES } from '@/lib/page-layout';
 import {
   AlbumCoverMedia,
   isAlbumCoverRemoteUrl,
@@ -70,7 +71,7 @@ export function AlbumCard({ album }: AlbumCardProps) {
           src={album.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
           alt={album.name}
           imageClassName="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          sizes={CARD_COVER_SIZES}
           onDisplayModeChange={setCoverDisplayMode}
         />
 

@@ -73,15 +73,15 @@ export function EventCoverSettings({ event, onUpdated, disabled = false }: Event
           Capa do evento
         </h3>
         <p className="text-xs text-muted-foreground">
-          Banner exibido nos cards de eventos (estilo Banlek). JPG, PNG, GIF ou WebP — redimensionado
+          Banner quadrado (1080×1080) nos cards de eventos. JPG, PNG, GIF ou WebP — redimensionado
           automaticamente.
         </p>
       </div>
-      <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-lg border border-border bg-muted">
+      <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-lg border border-border bg-muted">
         <AlbumCoverMedia
           src={previewSrc}
           alt={`Capa de ${event.name}`}
-          imageClassName="object-cover"
+          imageClassName="object-contain"
           sizes="400px"
         />
       </div>

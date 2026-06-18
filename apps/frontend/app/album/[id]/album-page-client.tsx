@@ -55,6 +55,8 @@ import {
   PAGE_CONTENT_MAX_CLASS,
   PAGE_GUTTER_CLASS,
   PAGE_MAIN_PY_CLASS,
+  CARD_GRID_CLASS,
+  CARD_COVER_SIZES,
 } from "@/lib/page-layout"
 import { PAGE_HEADER_OFFSET_CLASS } from "@/lib/page-layout"
 import { ALBUMS_HOME_PATH } from "@/lib/routes"
@@ -858,19 +860,19 @@ export default function AlbumPageClient({ id }: { id: string }) {
               ) : null}
             </div>
             {subalbums.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={CARD_GRID_CLASS}>
                 {subalbums.map((sub) => (
                   <Card
                     key={sub.id}
                     className="flex h-full flex-col overflow-hidden border-border transition-colors hover:border-brand"
                   >
                     <Link href={`/album/${sub.id}`} className="block shrink-0">
-                      <div className="relative aspect-video">
+                      <div className="relative aspect-square">
                         <AlbumCoverMedia
                           src={sub.coverImage || ALBUM_DEFAULT_COVER_IMAGE}
                           alt=""
                           imageClassName="object-cover"
-                          sizes="(max-width: 640px) 100vw, 33vw"
+                          sizes={CARD_COVER_SIZES}
                         />
                       </div>
                     </Link>

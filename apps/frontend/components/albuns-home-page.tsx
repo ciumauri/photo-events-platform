@@ -6,6 +6,7 @@ import { PageHero } from '@/components/page-hero';
 import { PageShell } from '@/components/page-shell';
 import { PAGE_MAIN_CLASS } from '@/lib/page-layout';
 import { AlbumCard } from '@/components/album-card';
+import { CARD_GRID_CLASS } from '@/lib/page-layout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -408,7 +409,7 @@ export function AlbunsHomePage() {
           </div>
         ) : albums.length > 0 ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={CARD_GRID_CLASS}>
               {albums.map((album) => (
                 <AlbumCard key={album.id} album={album} />
               ))}
