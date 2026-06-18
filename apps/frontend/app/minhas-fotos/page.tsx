@@ -117,6 +117,7 @@ export default function MyPhotosPage() {
         setAlbums([])
       } finally {
         setIsLoadingPurchased(false)
+        setIdentityRefresh((n) => n + 1)
       }
     }
     if (!authLoading) void loadPurchasedPhotos()
