@@ -22,6 +22,7 @@ import {
 } from '@/lib/api/event-enrollments';
 import { getCategoryLabel } from '@/lib/album-categories';
 import { CARD_COVER_SIZES } from '@/lib/page-layout';
+import { eventPriceLabel } from '@/lib/event-pricing';
 import { cn } from '@/lib/utils';
 
 function formatEventDateTime(start: Date, end?: Date | null): string {
@@ -42,18 +43,6 @@ function formatEventDateTime(start: Date, end?: Date | null): string {
     return `${datePart} — ${startTime} às ${endTime}`;
   }
   return `${datePart} — ${startTime}`;
-}
-
-function formatPriceBrl(value: number): string {
-  return value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function eventPriceLabel(event: Event): string | null {
-  if (event.allowFreeDownload) return 'Download gratuito';
-  if (event.pricePerPhoto != null && Number.isFinite(event.pricePerPhoto)) {
-    return `R$ ${formatPriceBrl(event.pricePerPhoto)} por foto vendida`;
-  }
-  return null;
 }
 
 interface EventCardProps {

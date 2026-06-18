@@ -7,6 +7,7 @@ import {
   Clock,
   Images,
   MapPin,
+  Tag,
   Upload,
   User,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
 } from '@/lib/api/event-enrollments';
 import { getCategoryLabel } from '@/lib/album-categories';
 import { CARD_COVER_SIZES } from '@/lib/page-layout';
+import { eventPriceLabel } from '@/lib/event-pricing';
 import { cn } from '@/lib/utils';
 
 function formatEventDateTime(start: Date, end?: Date | null): string {
@@ -58,6 +60,11 @@ export function EnrollmentCard({ enrollment }: EnrollmentCardProps) {
   const categoryLabel = getCategoryLabel(enrollment.eventCategorySlug || '');
   const organizerDisplay = (enrollment.organizerName || enrollment.organizerSlug || '').trim();
   const title = enrollment.eventName || 'Evento';
+  const priceLabel = eventPriceLabel({
+    allowFreeDownload: enrollment.eventAllowFreeDownload,
+    pricePerPhoto: enrollment.eventPricePerPhoto,
+    pricePerPhotoMax: enrollment.eventPricePerPhotoMax,
+  });
 
   useEffect(() => {
     if (enrollment.eventStartDate) {
@@ -105,6 +112,12 @@ export function EnrollmentCard({ enrollment }: EnrollmentCardProps) {
             <li className="flex items-start gap-2">
               <Calendar className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <span>{dateTimeLabel}</span>
+            </li>
+          ) : null}
+          {priceLabel ? (
+            <li className="flex items-start gap-2">
+              <Tag className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>{priceLabel}</span>
             </li>
           ) : null}
           {(enrollment.albumCount ?? 0) > 0 ? (

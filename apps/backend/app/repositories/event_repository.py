@@ -9,6 +9,58 @@ from app.repositories.album_repository import _AGGREGATE_SLUG_TO_ENUM, _month_bo
 from app.data.album_categories_data import resolve_slug_to_category_enum
 
 
+def _aggregate_album_pricing_rows(rows: list) -> dict:
+    """Agrega preço dos álbuns raiz de um evento."""
+    if not rows:
+        return {
+            "has_albums": False,
+            "price_per_photo": None,
+            "price_per_photo_max": None,
+            "allow_free_download": False,
+            "allow_progressive_discount": False,
+        }
+
+    all_free = all(bool(getattr(r, "allow_free_download", False)) for r in rows)
+    progressive = any(bool(getattr(r, "allow_progressive_discount", False)) for r in rows)
+    if all_free:
+        return {
+            "has_albums": True,
+            "price_per_photo": None,
+            "price_per_photo_max": None,
+            "allow_free_download": True,
+            "allow_progressive_discount": progressive,
+        }
+
+    from decimal import Decimal
+
+    paid: list[Decimal] = []
+    for r in rows:
+        if getattr(r, "allow_free_download", False):
+            continue
+        raw = getattr(r, "price_per_photo", None)
+        if raw is not None:
+            paid.append(Decimal(str(raw)))
+
+    if not paid:
+        return {
+            "has_albums": True,
+            "price_per_photo": None,
+            "price_per_photo_max": None,
+            "allow_free_download": False,
+            "allow_progressive_discount": progressive,
+        }
+
+    min_p = min(paid)
+    max_p = max(paid)
+    return {
+        "has_albums": True,
+        "price_per_photo": min_p,
+        "price_per_photo_max": max_p if max_p != min_p else None,
+        "allow_free_download": False,
+        "allow_progressive_discount": progressive,
+    }
+
+
 def _event_category_clause(slug: str):
     key = (slug or "").strip()
     if not key:
@@ -204,6 +256,24 @@ class EventRepository:
             .order_by(func.lower(Album.name).asc())
         )
         return list(self.db.scalars(stmt).all())
+
+    def aggregate_root_album_pricing_for_event(self, event_id: UUID) -> dict:
+        rows = self.list_albums(event_id)
+        return _aggregate_album_pricing_rows(rows)
+
+    def aggregate_root_album_pricing_by_event_ids(self, event_ids: list[UUID]) -> dict[UUID, dict]:
+        if not event_ids:
+            return {}
+        stmt = (
+            select(Album)
+            .where(Album.event_id.in_(event_ids))
+            .where(Album.parent_album_id.is_(None))
+            .where(Album.deleted_at.is_(None))
+        )
+        by_event: dict[UUID, list[Album]] = {}
+        for album in self.db.scalars(stmt).all():
+            by_event.setdefault(album.event_id, []).append(album)
+        return {eid: _aggregate_album_pricing_rows(rows) for eid, rows in by_event.items()}
 
     def create(self, event: Event) -> Event:
         self.db.add(event)

@@ -22,6 +22,7 @@ def _enrollment_response(
     event_name: str | None = None,
     album_count: int = 0,
     event_service: EventService | None = None,
+    pricing_map: dict | None = None,
 ) -> EventEnrollmentResponse:
     status = enrollment.status
     if hasattr(status, "value"):
@@ -36,6 +37,11 @@ def _enrollment_response(
             org.email.split("@")[0] if org.email else None
         )
         org_name = org.email.split("@")[0] if org.email else None
+    pricing = (
+        event_service.resolve_event_pricing(event, pricing_map=pricing_map)
+        if event_service and event
+        else {}
+    )
     return EventEnrollmentResponse(
         id=enrollment.id,
         event_id=enrollment.event_id,
@@ -54,6 +60,9 @@ def _enrollment_response(
         organizer_name=org_name,
         organizer_slug=org_slug,
         event_category_slug=event.category_slug if event else None,
+        event_price_per_photo=pricing.get("price_per_photo"),
+        event_price_per_photo_max=pricing.get("price_per_photo_max"),
+        event_allow_free_download=bool(pricing.get("allow_free_download")),
         album_count=album_count,
         created_at=enrollment.created_at,
         reviewed_at=enrollment.reviewed_at,
@@ -68,11 +77,15 @@ def list_my_enrollments(
     service = EventEnrollmentService(db)
     event_service = EventService(db)
     rows = service.list_my_enrollments(current_user.id)
+    pricing_map = event_service.events.aggregate_root_album_pricing_by_event_ids(
+        list({r.event_id for r in rows})
+    )
     return [
         _enrollment_response(
             r,
             album_count=event_service.events.count_albums(r.event_id),
             event_service=event_service,
+            pricing_map=pricing_map,
         )
         for r in rows
     ]
@@ -91,7 +104,11 @@ def enroll_in_event(
         row = service.enrollments.get_by_id(row.id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return _enrollment_response(row, event_service=event_service)
+    return _enrollment_response(
+        row,
+        event_service=event_service,
+        pricing_map=event_service.events.aggregate_root_album_pricing_by_event_ids([row.event_id]),
+    )
 
 
 @router.get("/{event_id}/enrollments", response_model=list[EventEnrollmentResponse])
@@ -106,7 +123,11 @@ def list_pending_enrollments(
         rows = service.list_pending_for_event(event_id, current_user)
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e))
-    return [_enrollment_response(r, event_service=event_service) for r in rows]
+    pricing_map = event_service.events.aggregate_root_album_pricing_by_event_ids([event_id])
+    return [
+        _enrollment_response(r, event_service=event_service, pricing_map=pricing_map)
+        for r in rows
+    ]
 
 
 @router.post("/{event_id}/enrollments/{enrollment_id}/approve", response_model=EventEnrollmentResponse)
@@ -127,7 +148,11 @@ def approve_enrollment(
         if "não pertence" in msg.lower():
             code = 403
         raise HTTPException(status_code=code, detail=msg)
-    return _enrollment_response(row, event_service=event_service)
+    return _enrollment_response(
+        row,
+        event_service=event_service,
+        pricing_map=event_service.events.aggregate_root_album_pricing_by_event_ids([row.event_id]),
+    )
 
 
 @router.post("/{event_id}/enrollments/{enrollment_id}/reject", response_model=EventEnrollmentResponse)
@@ -148,4 +173,8 @@ def reject_enrollment(
         if "não pertence" in msg.lower():
             code = 403
         raise HTTPException(status_code=code, detail=msg)
-    return _enrollment_response(row, event_service=event_service)
+    return _enrollment_response(
+        row,
+        event_service=event_service,
+        pricing_map=event_service.events.aggregate_root_album_pricing_by_event_ids([row.event_id]),
+    )

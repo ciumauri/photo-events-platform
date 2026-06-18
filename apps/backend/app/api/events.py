@@ -19,8 +19,15 @@ router = APIRouter(prefix="/api/events", tags=["events"])
 _storage = StorageService()
 
 
-def _event_response(service: EventService, event) -> EventResponse:
-    return EventResponse(**service.build_event_response_dict(event, storage=_storage))
+def _event_response(
+    service: EventService,
+    event,
+    *,
+    pricing_map: dict | None = None,
+) -> EventResponse:
+    return EventResponse(
+        **service.build_event_response_dict(event, storage=_storage, pricing_map=pricing_map)
+    )
 
 
 @router.get("/mine", response_model=list[EventResponse])
@@ -31,7 +38,8 @@ def list_my_events(
     """Eventos criados pelo organizador (ex.: São João 2026)."""
     service = EventService(db)
     events = service.list_by_organizer(current_user.id)
-    return [_event_response(service, e) for e in events]
+    pricing_map = service.events.aggregate_root_album_pricing_by_event_ids([e.id for e in events])
+    return [_event_response(service, e, pricing_map=pricing_map) for e in events]
 
 
 @router.get("/available/facets", response_model=ListFacetsResponse)
@@ -68,8 +76,9 @@ def list_available_events(
         date_month=date_month,
         exclude_organizer_id=current_user.id if current_user else None,
     )
+    pricing_map = service.events.aggregate_root_album_pricing_by_event_ids([e.id for e in events])
     return EventListResponse(
-        items=[_event_response(service, e) for e in events],
+        items=[_event_response(service, e, pricing_map=pricing_map) for e in events],
         total=total,
         skip=skip,
         limit=limit,

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/sheet"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { isEventOrganizer } from "@/lib/event-organizer"
+import { eventPriceLabel } from "@/lib/event-pricing"
 import { cn } from "@/lib/utils"
 
 const PLATFORM_FEE_PERCENT = 10
@@ -130,6 +131,7 @@ export function EventEnrollmentDetailSheet({
   const categoryLabel = categorySlug ? getCategoryLabel(categorySlug) : ""
   const photographerShare = 100 - PLATFORM_FEE_PERCENT
   const isOrganizer = isEventOrganizer(user?.id, event)
+  const summaryPriceLabel = eventPriceLabel(event)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -185,6 +187,12 @@ export function EventEnrollmentDetailSheet({
               <Calendar className="mt-0.5 h-4 w-4 shrink-0" />
               {formatEventDateTime(event.startDate, event.endDate)}
             </p>
+            {summaryPriceLabel ? (
+              <p className="flex items-start gap-2 text-muted-foreground">
+                <Wallet className="mt-0.5 h-4 w-4 shrink-0" />
+                {summaryPriceLabel}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-2 rounded-lg border p-3">

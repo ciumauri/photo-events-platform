@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Calendar, Loader2, MapPin, Plus } from "lucide-react"
+import { Calendar, Loader2, MapPin, Plus, Tag } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +12,7 @@ import { fetchMyEvents, eventStatusLabel, type Event } from "@/lib/api/events"
 import { EventShareButton } from "@/components/event-share-button"
 import { toast } from "@/lib/utils/toast"
 import { CARD_GRID_CLASS, CARD_COVER_SIZES } from "@/lib/page-layout"
+import { eventPriceLabel } from "@/lib/event-pricing"
 
 interface OwnedEventsPanelProps {
   onCreateClick: () => void
@@ -90,7 +91,9 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
         </Card>
       ) : (
         <div className={CARD_GRID_CLASS}>
-          {ownedEvents.map((event) => (
+          {ownedEvents.map((event) => {
+            const priceLabel = eventPriceLabel(event)
+            return (
             <Card key={event.id} className="group flex h-full flex-col overflow-hidden rounded-xl border border-border/80 p-0 shadow-sm">
               <div className="relative aspect-square w-full overflow-hidden bg-secondary">
                 <AlbumCoverMedia
@@ -119,6 +122,12 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
                     </span>
                   ) : null}
                 </div>
+                {priceLabel ? (
+                  <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Tag className="h-3.5 w-3.5" />
+                    {priceLabel}
+                  </p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   {event.albumCount} álbum{event.albumCount !== 1 ? "s" : ""}
                 </p>
@@ -133,7 +142,8 @@ export function OwnedEventsPanel({ onCreateClick }: OwnedEventsPanelProps) {
                 />
               </CardContent>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

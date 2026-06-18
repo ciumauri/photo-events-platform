@@ -29,6 +29,7 @@ export interface ApiEvent {
   category?: string | null
   category_slug?: string | null
   price_per_photo?: string | number | null
+  price_per_photo_max?: string | number | null
   allow_free_download?: boolean
   allow_progressive_discount?: boolean
   accepts_enrollments?: boolean
@@ -52,6 +53,7 @@ export interface Event {
   category: string
   categorySlug: string
   pricePerPhoto?: number
+  pricePerPhotoMax?: number
   allowFreeDownload: boolean
   allowProgressiveDiscount: boolean
   acceptsEnrollments: boolean
@@ -163,6 +165,8 @@ export function mapApiEventToEvent(api: ApiEvent): Event {
     categorySlug: api.category_slug ?? "",
     pricePerPhoto:
       api.price_per_photo != null ? Number(api.price_per_photo) : undefined,
+    pricePerPhotoMax:
+      api.price_per_photo_max != null ? Number(api.price_per_photo_max) : undefined,
     allowFreeDownload: coerceBooleanish(api.allow_free_download),
     allowProgressiveDiscount: coerceBooleanish(api.allow_progressive_discount),
     acceptsEnrollments: coerceBooleanish(api.accepts_enrollments),
