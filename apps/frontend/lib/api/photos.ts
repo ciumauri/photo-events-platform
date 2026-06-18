@@ -43,7 +43,7 @@ export interface PaginatedAlbumPhotos {
     hasMore: boolean
 }
 
-export const DEFAULT_ALBUM_PHOTOS_PAGE_SIZE = 36
+export const DEFAULT_ALBUM_PHOTOS_PAGE_SIZE = 35
 export const MAX_ALBUM_PHOTOS_PAGE_SIZE = 100
 
 /** iPhone / iPad / iPod e iPadOS com Safari “desktop”. */
