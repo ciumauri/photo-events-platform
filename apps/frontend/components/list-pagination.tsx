@@ -61,7 +61,7 @@ export function ListPagination({
   return (
     <nav
       className={cn(
-        'flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between',
+        'mt-6 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between',
         className
       )}
       aria-label="Paginação da listagem"
