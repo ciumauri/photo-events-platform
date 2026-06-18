@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "./config"
 import { getAccessToken } from "./auth"
+import { resolveCoverImageUrl } from "./albums"
 
 export type EnrollmentStatus = "PENDING" | "APPROVED" | "REJECTED"
 
@@ -52,7 +53,7 @@ function mapEnrollment(api: EventEnrollment): EventEnrollmentView {
     eventStartDate: api.event_start_date ? new Date(api.event_start_date) : null,
     eventEndDate: api.event_end_date ? new Date(api.event_end_date) : null,
     eventLocation: api.event_location ?? "",
-    eventCoverImage: api.event_cover_image ?? "",
+    eventCoverImage: resolveCoverImageUrl(api.event_cover_image),
     organizerName: api.organizer_name ?? "",
     organizerSlug: api.organizer_slug ?? "",
     eventCategorySlug: api.event_category_slug ?? "",

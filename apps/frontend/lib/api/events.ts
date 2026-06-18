@@ -8,6 +8,7 @@ import { getAccessToken } from "./auth"
 import { coerceBooleanish } from "@/lib/utils"
 import { mapApiAlbumToAlbum, type ApiAlbum } from "./albums"
 import { parseApiError } from "./parse-api-error"
+import { resolveCoverImageUrl } from "./albums"
 import type { PaginatedResult } from "@/lib/pagination"
 import { DEFAULT_LIST_PAGE_SIZE } from "@/lib/pagination"
 
@@ -157,7 +158,7 @@ export function mapApiEventToEvent(api: ApiEvent): Event {
     endDate: api.end_date ? new Date(api.end_date) : null,
     status: api.status,
     location: api.location ?? "",
-    coverImage: api.cover_image ?? "",
+    coverImage: resolveCoverImageUrl(api.cover_image),
     category: api.category ?? "",
     categorySlug: api.category_slug ?? "",
     pricePerPhoto:
@@ -268,6 +269,48 @@ export async function deleteEvent(eventId: string): Promise<void> {
   if (!response.ok) {
     throw new Error(await parseApiError(response, "Falha ao excluir evento"))
   }
+}
+
+export async function uploadEventCoverImage(eventId: string, file: File): Promise<Event> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const form = new FormData()
+  form.append("file", file)
+
+  const response = await fetch(`${API_BASE_URL}/api/events/${eventId}/cover-image`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: form,
+  })
+
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, "Erro ao enviar capa do evento"))
+  }
+
+  const data: ApiEvent = await response.json()
+  return mapApiEventToEvent(data)
+}
+
+export async function deleteEventCoverImage(eventId: string): Promise<Event> {
+  const token = getAccessToken()
+  if (!token) throw new Error("Usuário não autenticado")
+
+  const response = await fetch(`${API_BASE_URL}/api/events/${eventId}/cover-image`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, "Erro ao remover capa do evento"))
+  }
+
+  const data: ApiEvent = await response.json()
+  return mapApiEventToEvent(data)
 }
 
 export function eventStatusLabel(status: EventStatus): string {
