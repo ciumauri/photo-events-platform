@@ -34,7 +34,7 @@ describe('BottomNav Component', () => {
   it('renders navigation items', () => {
     render(<BottomNav />);
 
-    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(screen.getByText('Início')).toBeInTheDocument();
     expect(screen.getByText('Buscar')).toBeInTheDocument();
     expect(screen.getByText('Carrinho')).toBeInTheDocument();
     expect(screen.getByText('Fotos')).toBeInTheDocument();
@@ -46,8 +46,8 @@ describe('BottomNav Component', () => {
 
     render(<BottomNav />);
 
-    // Usa getAllByText pois existem múltiplos elementos com o texto "Álbuns"
-    expect(screen.getAllByText('Álbuns')).toHaveLength(2);
+    expect(screen.getByText('Início')).toBeInTheDocument();
+    expect(screen.getByText('Meus')).toBeInTheDocument();
   });
 
   it('shows cart badge when has items', () => {
@@ -72,8 +72,8 @@ describe('BottomNav Component', () => {
 
     render(<BottomNav />);
 
-    const albunsLink = screen.getByText('Home');
-    expect(albunsLink.closest('a')).toHaveClass('text-foreground');
+    const homeLink = screen.getByText('Início');
+    expect(homeLink.closest('a')).toHaveClass('text-foreground');
   });
 
   it('handles cart button click', () => {
@@ -116,8 +116,8 @@ describe('BottomNav Component', () => {
 
     render(<BottomNav />);
 
-    // Usa getAllByText pois existem múltiplos elementos com o texto "Álbuns"
-    expect(screen.getAllByText('Álbuns')).toHaveLength(2);
+    expect(screen.getByText('Início')).toBeInTheDocument();
+    expect(screen.getByText('Meus')).toBeInTheDocument();
   });
 });
 

@@ -1069,8 +1069,8 @@ export default function AdminPage() {
                 <CardHeader>
                   <CardTitle>Álbuns de todos os utilizadores</CardTitle>
                   <CardDescription>
-                    Excluir aplica exclusão lógica (LGPD). Ocultar remove o álbum da listagem
-                    pública (home e perfil do fotógrafo); só é permitido em álbuns raiz.
+                    Excluir aplica exclusão lógica (LGPD). Ocultar remove álbuns raiz da home e do
+                    perfil do fotógrafo; em pastas, controla se aparecem dentro do álbum pai.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -1132,7 +1132,10 @@ export default function AdminPage() {
                               </TableRow>
                             ) : (
                               albumsData.items.map((album) => {
-                                const isRoot = !album.parent_album_id;
+                                const isFolder = Boolean(album.parent_album_id);
+                                const isPubliclyVisible = isFolder
+                                  ? album.status === 'PUBLISHED'
+                                  : album.visible_in_public_list;
                                 return (
                                   <TableRow key={album.id} className="border-border">
                                     <TableCell className="max-w-[200px]">
@@ -1142,7 +1145,7 @@ export default function AdminPage() {
                                       >
                                         {album.name}
                                       </p>
-                                      {!isRoot ? (
+                                      {isFolder ? (
                                         <Badge variant="outline" className="mt-1 text-[10px]">
                                           Pasta
                                         </Badge>
@@ -1155,53 +1158,51 @@ export default function AdminPage() {
                                       {formatDate(album.date)}
                                     </TableCell>
                                     <TableCell>
-                                      {isRoot ? (
-                                        album.visible_in_public_list ? (
-                                          <Badge variant="secondary">Visível</Badge>
-                                        ) : (
-                                          <Badge variant="outline">Oculto</Badge>
-                                        )
+                                      {isPubliclyVisible ? (
+                                        <Badge variant="secondary">Visível</Badge>
                                       ) : (
-                                        <span className="text-xs text-muted-foreground">—</span>
+                                        <Badge variant="outline">Oculto</Badge>
                                       )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                       <div className="flex flex-wrap justify-end gap-1">
-                                        {isRoot ? (
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-8 text-xs"
-                                            disabled={!!albumActionLoading}
-                                            onClick={async () => {
-                                              setAlbumActionLoading(album.id);
-                                              try {
-                                                await adminPatchAlbumVisibility(
-                                                  album.id,
-                                                  !album.visible_in_public_list
-                                                );
-                                                toast.success(
-                                                  album.visible_in_public_list
-                                                    ? 'Álbum oculto da listagem pública'
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-8 text-xs"
+                                          disabled={!!albumActionLoading}
+                                          onClick={async () => {
+                                            setAlbumActionLoading(album.id);
+                                            try {
+                                              await adminPatchAlbumVisibility(
+                                                album.id,
+                                                !isPubliclyVisible
+                                              );
+                                              toast.success(
+                                                isPubliclyVisible
+                                                  ? isFolder
+                                                    ? 'Pasta oculta dentro do álbum'
+                                                    : 'Álbum oculto da listagem pública'
+                                                  : isFolder
+                                                    ? 'Pasta visível dentro do álbum'
                                                     : 'Álbum visível na listagem pública'
-                                                );
-                                                await loadAlbums();
-                                              } catch (err) {
-                                                toast.error('Erro ao atualizar visibilidade', {
-                                                  description:
-                                                    err instanceof Error
-                                                      ? err.message
-                                                      : 'Tente novamente.',
-                                                });
-                                              } finally {
-                                                setAlbumActionLoading(null);
-                                              }
-                                            }}
-                                          >
-                                            {album.visible_in_public_list ? 'Ocultar' : 'Mostrar'}
-                                          </Button>
-                                        ) : null}
+                                              );
+                                              await loadAlbums();
+                                            } catch (err) {
+                                              toast.error('Erro ao atualizar visibilidade', {
+                                                description:
+                                                  err instanceof Error
+                                                    ? err.message
+                                                    : 'Tente novamente.',
+                                              });
+                                            } finally {
+                                              setAlbumActionLoading(null);
+                                            }
+                                          }}
+                                        >
+                                          {isPubliclyVisible ? 'Ocultar' : 'Mostrar'}
+                                        </Button>
                                         <Button
                                           type="button"
                                           variant="outline"

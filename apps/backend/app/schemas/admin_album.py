@@ -26,7 +26,9 @@ class AdminAlbumListResponse(BaseModel):
 
 
 class AdminAlbumVisibilityUpdate(BaseModel):
-    visible_in_public_list: bool = Field(description="Listagem pública (home / perfil do fotógrafo)")
+    visible_in_public_list: bool = Field(
+        description="Álbum raiz: listagem na home/perfil. Pasta: publicada (True) ou rascunho (False)."
+    )
 
 
 def album_to_admin_item(album) -> AdminAlbumItem:

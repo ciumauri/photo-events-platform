@@ -6,7 +6,7 @@ from uuid import UUID
 
 from app.repositories.album_repository import AlbumRepository, album_chain_has_allow_free_download
 from app.schemas.album import AlbumCreate, AlbumUpdate
-from app.models.album import Album, AlbumCategory
+from app.models.album import Album, AlbumCategory, AlbumStatus
 from app.models.photo import Photo
 from app.models.user import UserRole
 from app.data.album_categories_data import resolve_slug_to_category_enum
@@ -284,16 +284,14 @@ class AlbumService:
         self.repository.soft_delete_branch(album)
 
     def admin_set_public_visibility(self, album_id: UUID, visible: bool) -> Album:
-        """Ocultar / mostrar na listagem pública (só álbum raiz)."""
+        """Ocultar / mostrar na listagem pública (raiz) ou publicar pasta (subálbum)."""
         album = self.repository.get_by_id(album_id)
         if not album:
             raise ValueError("Álbum não encontrado")
         if album.parent_album_id is not None:
-            raise ValueError(
-                "A visibilidade na listagem pública só pode ser alterada no álbum raiz. "
-                "Abra o álbum principal ou altere a pasta pelo contexto do pai."
-            )
-        album.visible_in_public_list = visible
+            album.status = AlbumStatus.PUBLISHED if visible else AlbumStatus.DRAFT
+        else:
+            album.visible_in_public_list = visible
         return self.repository.update(album)
 
     def build_album_response_dict(

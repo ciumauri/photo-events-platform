@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Search, ShoppingCart, ImageIcon, Calendar, Menu } from "lucide-react"
+import { Home, Search, ShoppingCart, ImageIcon, Menu } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/contexts/cart-context"
 import { useAuth } from "@/lib/contexts/auth-context"
@@ -24,18 +24,18 @@ export function BottomNav() {
   const active = "text-foreground"
   const inactive = "text-muted-foreground"
 
-  const homeHref = isPhotographer ? "/meus-albuns" : ALBUMS_HOME_PATH
+  const homeHref = ALBUMS_HOME_PATH
   const isActive = (href: string) =>
     href === ALBUMS_HOME_PATH ? pathname === ALBUMS_HOME_PATH : pathname?.startsWith(href)
-  const isHomeActive = isPhotographer ? pathname === "/meus-albuns" : pathname === ALBUMS_HOME_PATH
+  const isHomeActive = pathname === ALBUMS_HOME_PATH
 
   return (
     <>
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/70 lg:hidden">
         <div className={cn("mx-auto grid w-full grid-cols-5", PAGE_CONTENT_MAX_CLASS, PAGE_GUTTER_CLASS)}>
-          <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label={isPhotographer ? "Meus álbuns" : "Home"}>
+          <Link href={homeHref} className={cn(itemBase, isHomeActive ? active : inactive)} aria-label="Início">
             <Home className="h-5 w-5" />
-            {isPhotographer ? "Álbuns" : "Home"}
+            Início
           </Link>
 
           <Link href={`${ALBUMS_HOME_PATH}?focus=search`} className={cn(itemBase, inactive)} aria-label="Buscar">
@@ -64,8 +64,8 @@ export function BottomNav() {
               className={cn(itemBase, isActive("/meus-albuns") ? active : inactive)}
               aria-label="Meus álbuns"
             >
-              <Calendar className="h-5 w-5" />
-              Álbuns
+              <ImageIcon className="h-5 w-5" />
+              Meus
             </Link>
           ) : (
             <Link

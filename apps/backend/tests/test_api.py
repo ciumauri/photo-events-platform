@@ -883,6 +883,39 @@ class TestAdminEndpoint:
         assert response.status_code == 200
         assert response.json()["visible_in_public_list"] is False
 
+    def test_admin_publish_folder_visibility(
+        self, client, sample_admin_token, sample_album, db_session
+    ):
+        folder = Album(
+            id=uuid4(),
+            photographer_id=sample_album.photographer_id,
+            name="Pasta admin",
+            date=datetime.now(timezone.utc),
+            status=AlbumStatus.DRAFT,
+            parent_album_id=sample_album.id,
+            allows_subalbums=False,
+            price_per_photo=10.0,
+        )
+        db_session.add(folder)
+        db_session.flush()
+
+        response = client.patch(
+            f"/api/admin/albums/{folder.id}/visibility",
+            json={"visible_in_public_list": True},
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "PUBLISHED"
+
+        response = client.patch(
+            f"/api/admin/albums/{folder.id}/visibility",
+            json={"visible_in_public_list": False},
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 200
+        assert response.json()["status"] == "DRAFT"
+
     def test_admin_delete_album_soft(self, client, sample_admin_token, sample_album, db_session):
         from app.repositories.album_repository import AlbumRepository
 

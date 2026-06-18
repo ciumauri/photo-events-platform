@@ -87,7 +87,7 @@ describe('Footer Component', () => {
     render(<Footer />);
 
     const logoLink = screen.getByRole('img', { name: 'Registraaê' }).closest('a');
-    expect(logoLink).toHaveAttribute('href', '/meus-albuns');
+    expect(logoLink).toHaveAttribute('href', '/');
 
     expect(screen.getByRole('link', { name: 'Meus álbuns' })).toHaveAttribute('href', '/meus-albuns');
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');

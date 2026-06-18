@@ -19,7 +19,7 @@ export function Footer() {
         <div className="grid gap-8 md:grid-cols-4">
           {/* Logo e Descrição */}
           <div className="space-y-4">
-            <SiteLogo href={isPhotographer ? "/meus-albuns" : ALBUMS_HOME_PATH} />
+            <SiteLogo href={ALBUMS_HOME_PATH} />
             <p className="text-sm text-muted-foreground">
               Sua plataforma para encontrar e comprar fotos de álbuns.
               Momentos especiais capturados para você.
