@@ -2,6 +2,8 @@
 Serviço de autenticação
 """
 
+import logging
+
 from sqlalchemy.orm import Session
 from uuid import UUID
 from fastapi import HTTPException, status
@@ -11,6 +13,8 @@ from app.models.user import User, UserRole
 from app.core.auth import verify_password, get_password_hash, create_access_token, create_refresh_token
 from app.schemas.user import UserCreate, UserLogin, UserUpdateSlug
 from app.services.email_service import email_service
+
+log = logging.getLogger(__name__)
 
 
 class AuthService:
@@ -28,13 +32,7 @@ class AuthService:
             )
 
         # Criar usuário (slug = nick do email para URL: registraae.com/fotografo)
-        nick = user_data.email.split("@")[0].lower()
-        slug = nick
-        for attempt in range(100):
-            if self.repository.get_by_slug(slug) is None:
-                break
-            import uuid
-            slug = f"{nick}-{str(uuid.uuid4())[:8]}"
+        slug = self.repository.generate_unique_slug(user_data.email)
         user = User(
             email=user_data.email,
             password_hash=get_password_hash(user_data.password),
@@ -43,7 +41,11 @@ class AuthService:
         )
         created = self.repository.create(user)
         role_label = "fotógrafo" if user_data.role == UserRole.PHOTOGRAPHER else "cliente"
-        email_service.send_registration_confirmation(user_data.email, role_label=role_label)
+        if not email_service.send_registration_confirmation(user_data.email, role_label=role_label):
+            log.error(
+                "Cadastro criado para %s, mas o email de confirmação não foi enviado (verifique SENDGRID_API_KEY e remetente).",
+                user_data.email,
+            )
         return created
 
     def authenticate_user(self, login_data: UserLogin) -> dict:

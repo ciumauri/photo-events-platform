@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, or_
-from uuid import UUID
+from uuid import UUID, uuid4
 from app.models.user import User, UserRole
 
 
@@ -19,6 +19,15 @@ class UserRepository:
     def get_by_slug(self, slug: str) -> User | None:
         stmt = select(User).where(User.slug == slug.lower()).where(User.deleted_at.is_(None))
         return self.db.scalar(stmt)
+
+    def generate_unique_slug(self, email: str) -> str:
+        nick = email.split("@")[0].lower()
+        slug = nick
+        for _ in range(100):
+            if self.get_by_slug(slug) is None:
+                return slug
+            slug = f"{nick}-{str(uuid4())[:8]}"
+        return f"{nick}-{uuid4().hex[:8]}"
 
     def create(self, user: User) -> User:
         self.db.add(user)

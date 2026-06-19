@@ -42,3 +42,8 @@ def validate_production_startup(settings: Any) -> None:
         logger.warning(
             "SENDGRID_API_KEY não configurado — emails de cadastro e compra não serão enviados."
         )
+    else:
+        logger.info(
+            "SendGrid configurado (remetente: %s).",
+            settings.sendgrid_from_email,
+        )
