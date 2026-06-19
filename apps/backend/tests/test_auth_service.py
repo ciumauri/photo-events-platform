@@ -1,6 +1,7 @@
 """Testes para AuthService"""
 
 import pytest
+from unittest.mock import patch
 from fastapi import HTTPException, status
 from uuid import uuid4
 
@@ -13,7 +14,8 @@ from app.core.auth import get_password_hash
 class TestAuthService:
     """Testes para AuthService"""
 
-    def test_register_user_success(self, db_session):
+    @patch("app.services.auth_service.email_service")
+    def test_register_user_success(self, mock_email, db_session):
         """Testa registro de novo usuário com sucesso"""
         service = AuthService(db_session)
         user_data = UserCreate(
@@ -31,6 +33,7 @@ class TestAuthService:
         # Verificar que senha foi hasheada
         assert user.password_hash != "password123"
         assert len(user.password_hash) > 0
+        mock_email.send_registration_confirmation.assert_called_once()
 
     def test_register_user_duplicate_email(self, db_session, sample_user):
         """Testa registro com email já existente"""

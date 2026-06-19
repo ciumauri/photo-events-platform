@@ -188,11 +188,3 @@ class TestEmailService:
             )
 
             assert result is False
-
-    def test_generate_temp_password(self):
-        """Testa geração de senha temporária"""
-        service = EmailService()
-        password = service._generate_temp_password()
-
-        assert len(password) == 12
-        assert password.isalnum()  # Apenas letras e números
