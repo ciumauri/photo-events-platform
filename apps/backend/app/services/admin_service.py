@@ -3,7 +3,7 @@ Serviço de administração: usuários, bloqueio, exclusão, armazenamento.
 """
 
 from sqlalchemy.orm import Session
-from sqlalchemy import select, delete, func
+from sqlalchemy import select, delete, func, or_
 from uuid import UUID
 from fastapi import HTTPException, status
 
@@ -12,6 +12,11 @@ from app.models.user import User, UserRole, UserPlan
 from app.models.album import Album
 from app.models.photo import Photo
 from app.models.order import Order, OrderItem
+from app.models.event import Event
+from app.models.photo_checkout_session import PhotoCheckoutSession
+from app.models.photo_checkout_group_session import PhotoCheckoutGroupSession
+from app.models.withdrawal_request import WithdrawalRequest
+from app.models.wallet import Wallet, WalletAlbumBalance, WalletTransaction
 from app.schemas.user import AdminUserUpdate
 
 
@@ -69,18 +74,44 @@ class AdminService:
                 detail="Não é permitido excluir outro administrador.",
             )
 
-        # Cascade: order_items -> orders (user ou álbuns do fotógrafo) -> photos -> albums -> user
+        # Cascade manual: sessões de checkout → pedidos → fotos/álbuns/eventos → usuário
         album_ids = [r[0] for r in self.db.execute(select(Album.id).where(Album.photographer_id == user_id)).all()]
         order_stmt = select(Order.id).where(Order.user_id == user_id)
         if album_ids:
             order_stmt = order_stmt.union(select(Order.id).where(Order.album_id.in_(album_ids)))
         order_ids = [r[0] for r in self.db.execute(order_stmt).all()]
+
+        pcs_filters = [PhotoCheckoutSession.user_id == user_id]
+        if album_ids:
+            pcs_filters.append(PhotoCheckoutSession.album_id.in_(album_ids))
+        if order_ids:
+            pcs_filters.append(PhotoCheckoutSession.order_id.in_(order_ids))
+        self.db.execute(delete(PhotoCheckoutSession).where(or_(*pcs_filters)))
+
+        self.db.execute(delete(PhotoCheckoutGroupSession).where(PhotoCheckoutGroupSession.user_id == user_id))
+
+        withdrawal_filters = [WithdrawalRequest.user_id == user_id]
+        if album_ids:
+            withdrawal_filters.append(WithdrawalRequest.album_id.in_(album_ids))
+        self.db.execute(delete(WithdrawalRequest).where(or_(*withdrawal_filters)))
+
+        wallet_id = self.db.scalar(select(Wallet.id).where(Wallet.owner_id == user_id))
+        if wallet_id:
+            self.db.execute(delete(WalletTransaction).where(WalletTransaction.wallet_id == wallet_id))
+            self.db.execute(delete(WalletAlbumBalance).where(WalletAlbumBalance.wallet_id == wallet_id))
+            self.db.execute(delete(Wallet).where(Wallet.id == wallet_id))
+
         if order_ids:
             self.db.execute(delete(OrderItem).where(OrderItem.order_id.in_(order_ids)))
             self.db.execute(delete(Order).where(Order.id.in_(order_ids)))
         if album_ids:
             self.db.execute(delete(Photo).where(Photo.album_id.in_(album_ids)))
-        self.db.execute(delete(Album).where(Album.photographer_id == user_id))
+            self.db.execute(delete(Album).where(Album.id.in_(album_ids)))
+
+        event_ids = [r[0] for r in self.db.execute(select(Event.id).where(Event.organizer_id == user_id)).all()]
+        if event_ids:
+            self.db.execute(delete(Event).where(Event.id.in_(event_ids)))
+
         self.db.execute(delete(User).where(User.id == user_id))
         self.db.commit()
 

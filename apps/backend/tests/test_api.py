@@ -644,6 +644,57 @@ class TestAdminEndpoint:
         repo = UserRepository(db_session)
         assert repo.get_by_id(user_to_delete.id) is None
 
+    def test_delete_user_with_checkout_session(
+        self, client, sample_admin_token, db_session, sample_user, sample_album, sample_photo
+    ):
+        """Admin pode excluir usuário mesmo com sessão de checkout ligada ao pedido."""
+        from decimal import Decimal
+
+        from app.models.order import Order, OrderItem, OrderStatus
+        from app.models.photo_checkout_session import PhotoCheckoutSession, PhotoCheckoutStatus
+
+        order = Order(
+            id=uuid4(),
+            user_id=sample_user.id,
+            album_id=sample_album.id,
+            total_amount=Decimal("10.00"),
+            status=OrderStatus.PAID,
+        )
+        db_session.add(order)
+        db_session.flush()
+        db_session.add(
+            OrderItem(
+                id=uuid4(),
+                order_id=order.id,
+                photo_id=sample_photo.id,
+                price=Decimal("10.00"),
+            )
+        )
+        db_session.add(
+            PhotoCheckoutSession(
+                id=uuid4(),
+                customer_email=sample_user.email,
+                user_id=sample_user.id,
+                album_id=sample_album.id,
+                items_json='[{"photo_id":"x","price":"10.00"}]',
+                expected_total=Decimal("10.00"),
+                order_id=order.id,
+                status=PhotoCheckoutStatus.FULFILLED.value,
+            )
+        )
+        db_session.commit()
+
+        response = client.delete(
+            f"/api/admin/users/{sample_user.id}",
+            headers={"Authorization": f"Bearer {sample_admin_token}"},
+        )
+        assert response.status_code == 204
+
+        from app.repositories.user_repository import UserRepository
+
+        repo = UserRepository(db_session)
+        assert repo.get_by_id(sample_user.id) is None
+
     def test_delete_user_self_forbidden(self, client, sample_admin_token, sample_admin):
         """Admin não pode excluir a si mesmo"""
         response = client.delete(
