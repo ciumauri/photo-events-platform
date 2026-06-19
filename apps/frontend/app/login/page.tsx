@@ -13,10 +13,9 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useAuth } from "@/lib/contexts/auth-context"
-import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
-import { Mail } from "lucide-react"
-import { getApiBaseUrl } from "@/lib/api/config"
+import { Loader2, AlertCircle, CheckCircle2, Mail } from "lucide-react"
 import { getSafeRedirectPath } from "@/lib/utils"
+import { startGoogleOAuth } from "@/lib/google-oauth"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -64,17 +63,7 @@ export default function LoginPage() {
   const handleGoogleLogin = async () => {
     try {
       setIsLoading(true)
-      // Redirecionar para o endpoint de autorização do Google
-      const apiUrl = getApiBaseUrl()
-      const response = await fetch(`${apiUrl}/api/auth/google/authorization-url`)
-      const data = await response.json()
-      
-      if (data.authorization_url) {
-        // Redirecionar para Google OAuth
-        window.location.href = data.authorization_url
-      } else {
-        throw new Error("Não foi possível obter a URL de autorização do Google")
-      }
+      await startGoogleOAuth({ intent: "login" })
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Erro ao iniciar login com Google"
       setError(errorMessage)

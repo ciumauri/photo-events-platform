@@ -46,6 +46,10 @@ def get_google_authorization_url(
 def handle_google_callback(
     code: str = Query(..., description="Código de autorização do Google"),
     state: str = Query("", description="Token de estado CSRF (opcional)"),
+    role: str | None = Query(
+        None,
+        description="CLIENT ou PHOTOGRAPHER — usado apenas ao criar conta nova",
+    ),
     db: Session = Depends(get_db),
 ):
     """
@@ -104,11 +108,20 @@ def handle_google_callback(
         user = db.query(User).filter_by(email=email).first()
 
         if not user:
-            # Novo usuário - criar
+            new_role = UserRole.PHOTOGRAPHER
+            if role:
+                role_normalized = role.strip().upper()
+                try:
+                    new_role = UserRole(role_normalized)
+                except ValueError:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Tipo de conta inválido. Use CLIENT ou PHOTOGRAPHER.",
+                    )
             user = User(
                 email=email,
                 password_hash="",  # Usuários Google não têm senha local
-                role=UserRole.PHOTOGRAPHER,
+                role=new_role,
             )
             db.add(user)
 
