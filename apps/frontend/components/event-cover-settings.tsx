@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react"
+import { Crop, FileImage, HardDrive, Loader2, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/lib/utils/toast"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
@@ -18,6 +18,15 @@ interface EventCoverSettingsProps {
   disabled?: boolean
 }
 
+function coverFormatLabel(src: string): string {
+  const path = src.split("?")[0] ?? ""
+  const ext = path.split(".").pop()?.toUpperCase()
+  if (!ext) return "—"
+  if (ext === "JPEG") return "JPG"
+  if (["JPG", "PNG", "GIF", "WEBP"].includes(ext)) return ext
+  return "—"
+}
+
 export function EventCoverSettings({ event, onUpdated, disabled = false }: EventCoverSettingsProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -25,6 +34,7 @@ export function EventCoverSettings({ event, onUpdated, disabled = false }: Event
 
   const hasCover = Boolean(event.coverImage && event.coverImage !== ALBUM_DEFAULT_COVER_IMAGE)
   const previewSrc = hasCover ? event.coverImage : ALBUM_DEFAULT_COVER_IMAGE
+  const formatLabel = hasCover ? coverFormatLabel(event.coverImage) : "—"
 
   const onPickFile = () => inputRef.current?.click()
 
@@ -66,73 +76,81 @@ export function EventCoverSettings({ event, onUpdated, disabled = false }: Event
   }
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-          <ImageIcon className="h-4 w-4 text-brand" aria-hidden />
-          Capa do evento
-        </h3>
-        <p className="text-xs text-muted-foreground">
-          Banner quadrado (1080×1080) nos cards de eventos. JPG, PNG, GIF ou WebP — redimensionado
-          automaticamente.
-        </p>
-      </div>
-      <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-lg border border-border bg-muted">
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold">Capa do evento</h3>
+
+      <div className="relative aspect-4/3 w-full overflow-hidden rounded-lg border border-border bg-muted">
         <AlbumCoverMedia
           src={previewSrc}
           alt={`Capa de ${event.name}`}
-          imageClassName="object-contain"
-          sizes="400px"
+          imageClassName="object-cover"
+          sizes="320px"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp"
-          className="hidden"
-          onChange={onFileChange}
-          disabled={disabled}
-        />
+
+      <ul className="space-y-2 text-sm text-muted-foreground">
+        <li className="flex items-center gap-2">
+          <Crop className="h-4 w-4 shrink-0" aria-hidden />
+          1080 × 1080 px
+        </li>
+        <li className="flex items-center gap-2">
+          <FileImage className="h-4 w-4 shrink-0" aria-hidden />
+          {formatLabel}
+        </li>
+        <li className="flex items-center gap-2">
+          <HardDrive className="h-4 w-4 shrink-0" aria-hidden />
+          {hasCover ? "Redimensionada automaticamente" : "Nenhuma capa enviada"}
+        </li>
+      </ul>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        className="hidden"
+        onChange={onFileChange}
+        disabled={disabled}
+      />
+
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        disabled={disabled || uploading}
+        onClick={onPickFile}
+      >
+        {uploading ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Enviando...
+          </>
+        ) : (
+          <>
+            <Upload className="mr-2 h-4 w-4" />
+            {hasCover ? "Trocar capa" : "Carregar capa"}
+          </>
+        )}
+      </Button>
+
+      {hasCover ? (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          disabled={disabled || uploading}
-          onClick={onPickFile}
+          className="w-full text-destructive hover:text-destructive"
+          disabled={disabled || removing}
+          onClick={onRemove}
         >
-          {uploading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Enviando...
-            </>
+          {removing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <>
-              <Upload className="mr-2 h-4 w-4" />
-              {hasCover ? "Trocar capa" : "Carregar capa"}
+              <Trash2 className="mr-2 h-4 w-4" />
+              Remover capa
             </>
           )}
         </Button>
-        {hasCover ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:text-destructive"
-            disabled={disabled || removing}
-            onClick={onRemove}
-          >
-            {removing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <Trash2 className="mr-1 h-4 w-4" />
-                Remover
-              </>
-            )}
-          </Button>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   )
 }
