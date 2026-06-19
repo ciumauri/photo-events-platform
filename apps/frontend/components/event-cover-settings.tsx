@@ -77,12 +77,12 @@ export function EventCoverSettings({ event, onUpdated, disabled = false }: Event
           automaticamente.
         </p>
       </div>
-      <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-lg border border-border bg-muted">
+      <div className="relative aspect-square w-full max-w-40 overflow-hidden rounded-lg border border-border bg-muted sm:max-w-44">
         <AlbumCoverMedia
           src={previewSrc}
           alt={`Capa de ${event.name}`}
           imageClassName="object-contain"
-          sizes="400px"
+          sizes="176px"
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
