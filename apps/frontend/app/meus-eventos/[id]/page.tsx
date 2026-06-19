@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { Calendar, FolderPlus, Loader2, Pencil, Plus, Trash2, UserCheck, Globe, Copy } from "lucide-react"
+import { Calendar, Camera, CheckCircle2, Clock, Copy, FolderPlus, Globe, Loader2, Pencil, Plus, Share2, Trash2, User, UserCheck, Users } from "lucide-react"
 import { ProtectedRoute } from "@/components/protected-route"
-import { PageHero } from "@/components/page-hero"
 import { PageShell } from "@/components/page-shell"
 import { PAGE_MAIN_CLASS } from "@/lib/page-layout"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,6 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import {
   fetchEvent,
@@ -36,13 +36,18 @@ import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
 import { AlbumFormDialog } from "@/components/album-form-dialog"
 import { EventFormDialog } from "@/components/event-form-dialog"
 import { EventCoverSettings } from "@/components/event-cover-settings"
-import { EventShareButton } from "@/components/event-share-button"
 import { getEventShareUrl, shareEventLink } from "@/lib/event-share"
 import { compareByNameAsc } from "@/lib/utils"
+import { useAuth } from "@/lib/contexts/auth-context"
+
+function formatEventDate(date: Date): string {
+  return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" })
+}
 
 export default function MeuEventoDetailPage() {
   const params = useParams()
   const router = useRouter()
+  const { user } = useAuth()
   const eventId = String(params.id)
   const [event, setEvent] = useState<Event | null>(null)
   const [albums, setAlbums] = useState<Album[]>([])
@@ -58,6 +63,8 @@ export default function MeuEventoDetailPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
+  const [pageTab, setPageTab] = useState<"overview" | "photographers">("overview")
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -152,6 +159,33 @@ export default function MeuEventoDetailPage() {
     [albums],
   )
 
+  const totalPhotos = useMemo(
+    () => rootAlbums.reduce((sum, album) => sum + album.totalPhotos, 0),
+    [rootAlbums],
+  )
+
+  const lastUpdated = useMemo(() => {
+    const timestamps = [
+      event?.createdAt.getTime() ?? 0,
+      ...enrollments.map((row) =>
+        row.reviewed_at
+          ? new Date(row.reviewed_at).getTime()
+          : new Date(row.created_at).getTime(),
+      ),
+    ]
+    return new Date(Math.max(...timestamps))
+  }, [event, enrollments])
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(getEventShareUrl(eventId))
+      setLinkCopied(true)
+      window.setTimeout(() => setLinkCopied(false), 2500)
+    } catch {
+      toast.error("Não foi possível copiar o link")
+    }
+  }
+
   const foldersByAlbum = useMemo(() => {
     const acc = albums.reduce<Record<string, Album[]>>((map, a) => {
       if (a.parentAlbumId) {
@@ -176,180 +210,236 @@ export default function MeuEventoDetailPage() {
           </div>
         ) : (
           <>
-            <PageHero
-              title={event.name}
-              description={`Evento → Álbum (cidade/equipe) → Pasta (dia). ${event.location || ""}`}
-            />
             <main className={PAGE_MAIN_CLASS}>
-              <Card className="mb-6">
-                <CardContent className="flex flex-col gap-6 p-4">
-                  <EventCoverSettings
-                    event={event}
-                    disabled={event.status === "ARCHIVED"}
-                    onUpdated={setEvent}
-                  />
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-t border-border/60 pt-4">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={event.status === "PUBLISHED" ? "default" : "secondary"}>
-                        {eventStatusLabel(event.status)}
+              <div className="mb-4">
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/eventos">← Meus eventos</Link>
+                </Button>
+              </div>
+
+              <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="space-y-3">
+                  <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{event.name}</h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {event.status === "PUBLISHED" ? (
+                      <Badge className="border-success/30 bg-success/10 text-success hover:bg-success/10">
+                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                        Publicado
                       </Badge>
-                      {event.acceptsEnrollments && event.status === "PUBLISHED" ? (
-                        <Badge variant="outline">Aceita inscrições</Badge>
-                      ) : null}
-                      {pendingCount > 0 ? (
-                        <Badge variant="destructive">{pendingCount} inscrição(ões) pendente(s)</Badge>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Switch
-                        id="accepts-enrollments"
-                        checked={event.acceptsEnrollments}
-                        onCheckedChange={handleToggleEnrollments}
-                        disabled={event.status === "ARCHIVED"}
-                      />
-                      <Label htmlFor="accepts-enrollments" className="text-sm">
-                        Permitir inscrição de fotógrafos
-                      </Label>
-                    </div>
-                    <div className="space-y-2 border-t border-border/60 pt-3">
-                      <Label htmlFor="event-share-link">Link para compartilhar</Label>
-                      <div className="flex flex-col gap-2 sm:flex-row">
+                    ) : (
+                      <Badge variant="secondary">{eventStatusLabel(event.status)}</Badge>
+                    )}
+                    {event.acceptsEnrollments && event.status === "PUBLISHED" ? (
+                      <Badge className="border-success/30 bg-success/10 text-success hover:bg-success/10">
+                        <Users className="mr-1 h-3.5 w-3.5" />
+                        Inscrições abertas
+                      </Badge>
+                    ) : null}
+                    {pendingCount > 0 ? (
+                      <Badge variant="destructive">{pendingCount} pendente(s)</Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-4 w-4" />
+                      {approvedCount} fotógrafo{approvedCount === 1 ? "" : "s"} inscrito
+                      {approvedCount === 1 ? "" : "s"}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Camera className="h-4 w-4" />
+                      {totalPhotos} foto{totalPhotos === 1 ? "" : "s"} enviada
+                      {totalPhotos === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => setEventEditOpen(true)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Editar evento
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setPageTab("photographers")
+                      if (pendingCount > 0) {
+                        setEnrollmentsTab("PENDING")
+                        setEnrollmentsOpen(true)
+                      }
+                    }}
+                  >
+                    <UserCheck className="mr-2 h-4 w-4" />
+                    Inscrições
+                    {pendingCount > 0 ? ` (${pendingCount})` : ""}
+                  </Button>
+                  {event.status === "DRAFT" ? (
+                    <Button size="sm" variant="outline" onClick={handlePublish} disabled={publishing}>
+                      {publishing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Globe className="mr-2 h-4 w-4" />
+                          Publicar
+                        </>
+                      )}
+                    </Button>
+                  ) : null}
+                  {event.status === "PUBLISHED" ? (
+                    <Button size="sm" variant="outline" onClick={handleArchive} disabled={publishing}>
+                      Arquivar
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteDialogOpen(true)}
+                    disabled={deleting}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Excluir
+                  </Button>
+                </div>
+              </div>
+
+              <Tabs
+                value={pageTab}
+                onValueChange={(value) => setPageTab(value as "overview" | "photographers")}
+                className="mb-6"
+              >
+                <TabsList className="bg-secondary">
+                  <TabsTrigger value="overview">Visão geral</TabsTrigger>
+                  <TabsTrigger value="photographers" className="gap-1.5">
+                    Fotógrafos inscritos
+                    {enrollments.length > 0 ? (
+                      <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[10px]">
+                        {enrollments.length}
+                      </Badge>
+                    ) : null}
+                    {pendingCount > 0 ? (
+                      <Badge variant="destructive" className="h-5 min-w-5 px-1.5 text-[10px]">
+                        {pendingCount}
+                      </Badge>
+                    ) : null}
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="overview" className="mt-4 space-y-6">
+              <div className="grid gap-4 lg:grid-cols-[minmax(240px,320px)_1fr]">
+                <Card>
+                  <CardContent className="p-4">
+                    <EventCoverSettings
+                      event={event}
+                      disabled={event.status === "ARCHIVED"}
+                      onUpdated={setEvent}
+                    />
+                  </CardContent>
+                </Card>
+
+                <div className="space-y-4">
+                  <Card>
+                    <CardContent className="space-y-5 p-4">
+                      <h2 className="text-sm font-semibold">Inscrições de fotógrafos</h2>
+
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="accepts-enrollments" className="text-sm font-medium">
+                            Permitir novas inscrições
+                          </Label>
+                          <p className="text-sm text-muted-foreground">
+                            Fotógrafos podem solicitar participação neste evento.
+                          </p>
+                        </div>
+                        <Switch
+                          id="accepts-enrollments"
+                          checked={event.acceptsEnrollments}
+                          onCheckedChange={handleToggleEnrollments}
+                          disabled={event.status === "ARCHIVED"}
+                          className="mt-1 shrink-0"
+                        />
+                      </div>
+
+                      <div className="space-y-3 border-t border-border/60 pt-4">
+                        <p className="text-sm font-medium">Convide fotógrafos</p>
                         <Input
                           id="event-share-link"
                           readOnly
                           value={getEventShareUrl(event.id)}
                           className="bg-secondary font-mono text-xs"
                         />
-                        <div className="flex shrink-0 gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleCopyShareLink()}
+                          >
+                            <Copy className="mr-2 h-4 w-4" />
+                            Copiar link
+                          </Button>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             onClick={() => void shareEventLink(event.id, event.name)}
                           >
-                            <Copy className="mr-2 h-4 w-4" />
-                            Copiar
+                            <Share2 className="mr-2 h-4 w-4" />
+                            Compartilhar
                           </Button>
-                          <EventShareButton
-                            eventId={event.id}
-                            eventName={event.name}
-                            showLabel={false}
-                            size="icon"
-                            className="h-9 w-9"
-                          />
+                        </div>
+                        {linkCopied ? (
+                          <p className="text-xs text-success">Link copiado!</p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            {event.status === "PUBLISHED"
+                              ? "Envie este link para fotógrafos se inscreverem no evento."
+                              : "Publique o evento para o link aceitar inscrições de fotógrafos."}
+                          </p>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardContent className="space-y-4 p-4">
+                      <h2 className="text-sm font-semibold">Informações rápidas</h2>
+                      <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="space-y-1">
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Calendar className="h-3.5 w-3.5" />
+                            Criado em
+                          </p>
+                          <p className="text-sm font-medium">{formatEventDate(event.createdAt)}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Clock className="h-3.5 w-3.5" />
+                            Última atualização
+                          </p>
+                          <p className="text-sm font-medium">{formatEventDate(lastUpdated)}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <User className="h-3.5 w-3.5" />
+                            Criado por
+                          </p>
+                          <p className="text-sm font-medium">
+                            {event.organizerName || user?.name || user?.email || "—"}
+                          </p>
                         </div>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {event.status === "PUBLISHED"
-                          ? "Envie este link para fotógrafos se inscreverem no evento."
-                          : "Publique o evento para o link aceitar inscrições de fotógrafos."}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEventEditOpen(true)}>
-                      <Pencil className="mr-2 h-4 w-4" />
-                      Editar evento
-                    </Button>
-                    {event.status === "DRAFT" ? (
-                      <Button size="sm" onClick={handlePublish} disabled={publishing}>
-                        {publishing ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <>
-                            <Globe className="mr-2 h-4 w-4" />
-                            Publicar evento
-                          </>
-                        )}
-                      </Button>
-                    ) : null}
-                    {event.status === "PUBLISHED" ? (
-                      <Button size="sm" variant="outline" onClick={handleArchive} disabled={publishing}>
-                        Arquivar
-                      </Button>
-                    ) : null}
-                    <Button size="sm" variant="outline" onClick={() => setEnrollmentsOpen(true)}>
-                      <UserCheck className="mr-2 h-4 w-4" />
-                      Inscrições
-                      {pendingCount > 0 ? ` (${pendingCount})` : ""}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => setDeleteDialogOpen(true)}
-                      disabled={deleting}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Excluir
-                    </Button>
-                  </div>
-                  </div>
-                </CardContent>
-              </Card>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
 
-              <div className="mb-6 flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/eventos">← Meus eventos</Link>
-                </Button>
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => setAlbumDialogOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Novo álbum
                 </Button>
               </div>
-
-              <Card className="mb-6">
-                <CardContent className="space-y-4 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-semibold">Fotógrafos inscritos</h2>
-                      <p className="text-sm text-muted-foreground">
-                        {enrollments.length === 0
-                          ? "Nenhum fotógrafo inscrito ainda."
-                          : `${enrollments.length} inscrição${enrollments.length === 1 ? "" : "ões"} · ${approvedCount} aprovada${approvedCount === 1 ? "" : "s"}`}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEnrollmentsTab(pendingCount > 0 ? "PENDING" : "APPROVED")
-                        setEnrollmentsOpen(true)
-                      }}
-                    >
-                      <UserCheck className="mr-2 h-4 w-4" />
-                      Gerenciar inscrições
-                    </Button>
-                  </div>
-                  {enrollments.length > 0 ? (
-                    <ul className="divide-y rounded-md border">
-                      {enrollments.map((row) => (
-                        <li
-                          key={row.id}
-                          className="flex flex-col gap-1 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{row.user_email}</p>
-                            <p className="text-xs text-muted-foreground">
-                              Solicitado em {new Date(row.created_at).toLocaleDateString("pt-BR")}
-                              {row.reviewed_at
-                                ? ` · Analisado em ${new Date(row.reviewed_at).toLocaleDateString("pt-BR")}`
-                                : null}
-                            </p>
-                          </div>
-                          <Badge
-                            variant="outline"
-                            className={enrollmentStatusBadgeClass(row.status)}
-                          >
-                            {enrollmentStatusLabel(row.status)}
-                          </Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </CardContent>
-              </Card>
 
               {rootAlbums.length === 0 ? (
                 <Card>
@@ -438,6 +528,71 @@ export default function MeuEventoDetailPage() {
                   ))}
                 </div>
               )}
+                </TabsContent>
+
+                <TabsContent value="photographers" className="mt-4">
+                  <Card>
+                    <CardContent className="space-y-4 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-base font-semibold">Fotógrafos inscritos</h2>
+                          <p className="text-sm text-muted-foreground">
+                            {enrollments.length === 0
+                              ? "Nenhum fotógrafo inscrito ainda."
+                              : `${enrollments.length} inscrição${enrollments.length === 1 ? "" : "ões"} · ${approvedCount} aprovada${approvedCount === 1 ? "" : "s"}`}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEnrollmentsTab(pendingCount > 0 ? "PENDING" : "APPROVED")
+                            setEnrollmentsOpen(true)
+                          }}
+                        >
+                          <UserCheck className="mr-2 h-4 w-4" />
+                          Gerenciar inscrições
+                        </Button>
+                      </div>
+                      {enrollments.length > 0 ? (
+                        <ul className="divide-y rounded-md border">
+                          {enrollments.map((row) => (
+                            <li
+                              key={row.id}
+                              className="flex flex-col gap-1 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">{row.user_email}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  Solicitado em{" "}
+                                  {new Date(row.created_at).toLocaleDateString("pt-BR")}
+                                  {row.reviewed_at
+                                    ? ` · Analisado em ${new Date(row.reviewed_at).toLocaleDateString("pt-BR")}`
+                                    : null}
+                                </p>
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className={enrollmentStatusBadgeClass(row.status)}
+                              >
+                                {enrollmentStatusLabel(row.status)}
+                              </Badge>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className="rounded-md border border-dashed py-10 text-center text-sm text-muted-foreground">
+                          <Users className="mx-auto mb-2 h-8 w-8 opacity-50" />
+                          <p>Nenhum fotógrafo inscrito neste evento.</p>
+                          <p className="mt-1 text-xs">
+                            Compartilhe o link de inscrição na aba Visão geral.
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </main>
           </>
         )}
