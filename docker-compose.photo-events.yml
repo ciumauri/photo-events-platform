@@ -83,6 +83,7 @@ services:
       - SENDGRID_FROM_EMAIL=${SENDGRID_FROM_EMAIL:-noreply@registraae.com}
       - SENDGRID_FROM_NAME=${SENDGRID_FROM_NAME:-Registraaê}
       - FRONTEND_URL=${FRONTEND_URL:-https://registraae.com}
+      - TRUSTED_HOSTS=${TRUSTED_HOSTS:-api.registraae.com,registraae.com,.registraae.com,localhost,127.0.0.1,photo-events-backend}
       - ENVIRONMENT=${ENVIRONMENT:-production}
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
