@@ -10,6 +10,7 @@ from app.repositories.user_repository import UserRepository
 from app.models.user import User, UserRole
 from app.core.auth import verify_password, get_password_hash, create_access_token, create_refresh_token
 from app.schemas.user import UserCreate, UserLogin, UserUpdateSlug
+from app.services.email_service import email_service
 
 
 class AuthService:
@@ -40,7 +41,10 @@ class AuthService:
             role=user_data.role,
             slug=slug,
         )
-        return self.repository.create(user)
+        created = self.repository.create(user)
+        role_label = "fotógrafo" if user_data.role == UserRole.PHOTOGRAPHER else "cliente"
+        email_service.send_registration_confirmation(user_data.email, role_label=role_label)
+        return created
 
     def authenticate_user(self, login_data: UserLogin) -> dict:
         """Autentica usuário e retorna tokens"""

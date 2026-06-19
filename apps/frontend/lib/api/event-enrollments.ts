@@ -118,12 +118,25 @@ export async function enrollInEvent(eventId: string): Promise<EventEnrollment> {
 }
 
 export async function fetchPendingEventEnrollments(eventId: string): Promise<EventEnrollment[]> {
-  const response = await fetch(`${API_BASE_URL}/api/events/${eventId}/enrollments`, {
-    headers: authHeaders(),
-    cache: "no-store",
-  })
+  return fetchEventEnrollments(eventId, "PENDING")
+}
+
+export type EventEnrollmentFilter = EnrollmentStatus | "ALL"
+
+export async function fetchEventEnrollments(
+  eventId: string,
+  status: EventEnrollmentFilter = "ALL",
+): Promise<EventEnrollment[]> {
+  const params = new URLSearchParams({ status })
+  const response = await fetch(
+    `${API_BASE_URL}/api/events/${eventId}/enrollments?${params.toString()}`,
+    {
+      headers: authHeaders(),
+      cache: "no-store",
+    },
+  )
   if (!response.ok) {
-    throw new Error(await parseError(response, "Falha ao carregar inscrições pendentes"))
+    throw new Error(await parseError(response, "Falha ao carregar inscrições"))
   }
   return response.json()
 }

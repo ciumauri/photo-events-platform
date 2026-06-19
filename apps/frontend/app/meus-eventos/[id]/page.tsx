@@ -23,7 +23,13 @@ import {
   eventStatusLabel,
   type Event,
 } from "@/lib/api/events"
-import { fetchPendingEventEnrollments } from "@/lib/api/event-enrollments"
+import {
+  fetchEventEnrollments,
+  fetchPendingEventEnrollments,
+  enrollmentStatusBadgeClass,
+  enrollmentStatusLabel,
+  type EventEnrollment,
+} from "@/lib/api/event-enrollments"
 import type { Album } from "@/lib/types"
 import { toast } from "@/lib/utils/toast"
 import { EventEnrollmentsDialog } from "@/components/event-enrollments-dialog"
@@ -41,12 +47,14 @@ export default function MeuEventoDetailPage() {
   const [event, setEvent] = useState<Event | null>(null)
   const [albums, setAlbums] = useState<Album[]>([])
   const [pendingCount, setPendingCount] = useState(0)
+  const [enrollments, setEnrollments] = useState<EventEnrollment[]>([])
   const [loading, setLoading] = useState(true)
   const [albumDialogOpen, setAlbumDialogOpen] = useState(false)
   const [eventEditOpen, setEventEditOpen] = useState(false)
   const [editingAlbum, setEditingAlbum] = useState<Album | null>(null)
   const [folderParent, setFolderParent] = useState<{ id: string; name: string } | null>(null)
   const [enrollmentsOpen, setEnrollmentsOpen] = useState(false)
+  const [enrollmentsTab, setEnrollmentsTab] = useState<"PENDING" | "APPROVED" | "REJECTED">("PENDING")
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -54,14 +62,16 @@ export default function MeuEventoDetailPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [ev, alb, pending] = await Promise.all([
+      const [ev, alb, pending, allEnrollments] = await Promise.all([
         fetchEvent(eventId),
         fetchEventAlbums(eventId, true),
         fetchPendingEventEnrollments(eventId).catch(() => []),
+        fetchEventEnrollments(eventId, "ALL").catch(() => []),
       ])
       setEvent(ev)
       setAlbums(alb)
       setPendingCount(pending.length)
+      setEnrollments(allEnrollments)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao carregar evento")
     } finally {
@@ -128,6 +138,11 @@ export default function MeuEventoDetailPage() {
       setDeleteDialogOpen(false)
     }
   }
+
+  const approvedCount = useMemo(
+    () => enrollments.filter((e) => e.status === "APPROVED").length,
+    [enrollments],
+  )
 
   const rootAlbums = useMemo(
     () =>
@@ -284,6 +299,58 @@ export default function MeuEventoDetailPage() {
                 </Button>
               </div>
 
+              <Card className="mb-6">
+                <CardContent className="space-y-4 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold">Fotógrafos inscritos</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {enrollments.length === 0
+                          ? "Nenhum fotógrafo inscrito ainda."
+                          : `${enrollments.length} inscrição${enrollments.length === 1 ? "" : "ões"} · ${approvedCount} aprovada${approvedCount === 1 ? "" : "s"}`}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEnrollmentsTab(pendingCount > 0 ? "PENDING" : "APPROVED")
+                        setEnrollmentsOpen(true)
+                      }}
+                    >
+                      <UserCheck className="mr-2 h-4 w-4" />
+                      Gerenciar inscrições
+                    </Button>
+                  </div>
+                  {enrollments.length > 0 ? (
+                    <ul className="divide-y rounded-md border">
+                      {enrollments.map((row) => (
+                        <li
+                          key={row.id}
+                          className="flex flex-col gap-1 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">{row.user_email}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Solicitado em {new Date(row.created_at).toLocaleDateString("pt-BR")}
+                              {row.reviewed_at
+                                ? ` · Analisado em ${new Date(row.reviewed_at).toLocaleDateString("pt-BR")}`
+                                : null}
+                            </p>
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className={enrollmentStatusBadgeClass(row.status)}
+                          >
+                            {enrollmentStatusLabel(row.status)}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </CardContent>
+              </Card>
+
               {rootAlbums.length === 0 ? (
                 <Card>
                   <CardContent className="py-10 text-center text-muted-foreground">
@@ -390,6 +457,7 @@ export default function MeuEventoDetailPage() {
           eventName={event?.name ?? "Evento"}
           open={enrollmentsOpen}
           onOpenChange={setEnrollmentsOpen}
+          initialTab={enrollmentsTab}
           onChanged={load}
         />
 

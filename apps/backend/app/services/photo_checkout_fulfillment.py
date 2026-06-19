@@ -26,6 +26,7 @@ from app.services.photo_purchase_pricing import (
 )
 from app.services.stripe_payment_intent_verify import get_stripe_payment_intent, verify_stripe_payment_intent_for_order
 from app.services.stripe_settings_service import StripeSettingsService
+from app.services.email_service import email_service
 from app.utils.checkout_identity import document_hash
 
 log = logging.getLogger(__name__)
@@ -426,6 +427,13 @@ def _fulfill_group(
         customer_email=session.customer_email,
         exclude_session_id=session.id,
     )
+    buyer_email = (session.customer_email or "").strip()
+    if buyer_email:
+        email_service.send_purchase_confirmation(
+            buyer_email,
+            str(created_ids[0]) if created_ids else str(session.id),
+            len(raw_items),
+        )
     return created_ids
 
 def try_fulfill_mercadopago_payment(

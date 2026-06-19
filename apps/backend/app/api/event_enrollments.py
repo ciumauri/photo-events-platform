@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.api.dependencies import get_current_user, require_role
 from app.models.user import User
+from app.models.event_enrollment import EventEnrollmentStatus
 from app.services.event_enrollment_service import EventEnrollmentService
 from app.services.event_service import EventService
 from app.services.storage_service import StorageService
@@ -112,15 +113,31 @@ def enroll_in_event(
 
 
 @router.get("/{event_id}/enrollments", response_model=list[EventEnrollmentResponse])
-def list_pending_enrollments(
+def list_event_enrollments(
     event_id: UUID,
+    status: str | None = Query(
+        default="PENDING",
+        description="PENDING, APPROVED, REJECTED ou ALL (todas as inscrições)",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
 ):
     service = EventEnrollmentService(db)
     event_service = EventService(db)
+    status_key = (status or "PENDING").strip().upper()
+    status_filter: EventEnrollmentStatus | None
+    if status_key == "ALL":
+        status_filter = None
+    else:
+        try:
+            status_filter = EventEnrollmentStatus(status_key)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=400,
+                detail="status deve ser PENDING, APPROVED, REJECTED ou ALL",
+            ) from e
     try:
-        rows = service.list_pending_for_event(event_id, current_user)
+        rows = service.list_for_event(event_id, current_user, status=status_filter)
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e))
     pricing_map = event_service.events.aggregate_root_album_pricing_by_event_ids([event_id])

@@ -37,3 +37,8 @@ def validate_production_startup(settings: Any) -> None:
         logger.warning(
             "EXPOSE_API_DOCS está ativo em produção; considere desativar para reduzir superfície de ataque."
         )
+
+    if not (settings.sendgrid_api_key or "").strip():
+        logger.warning(
+            "SENDGRID_API_KEY não configurado — emails de cadastro e compra não serão enviados."
+        )

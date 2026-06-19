@@ -30,6 +30,17 @@ class EventEnrollmentService:
             raise ValueError("Evento não pertence ao organizador.")
         return self.enrollments.list_by_event(event_id, status=EventEnrollmentStatus.PENDING)
 
+    def list_for_event(
+        self,
+        event_id: UUID,
+        actor: User,
+        *,
+        status: EventEnrollmentStatus | None = None,
+    ):
+        if not self.permissions.can_manage_event(actor.id, event_id, role=actor.role):
+            raise ValueError("Evento não pertence ao organizador.")
+        return self.enrollments.list_by_event(event_id, status=status)
+
     def enroll(self, event_id: UUID, user: User) -> EventEnrollment:
         if user.role != UserRole.PHOTOGRAPHER:
             raise ValueError("Apenas fotógrafos podem se inscrever em eventos.")

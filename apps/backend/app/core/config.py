@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     sendgrid_api_key: str = ""
     sendgrid_from_email: str = "noreply@registraae.com"
     sendgrid_from_name: str = "Registraaê"
+    # URL pública do site (links em emails). Ex.: https://registraae.com
+    frontend_url: str = Field(default="", validation_alias="FRONTEND_URL")
     # Recebe cópia automática de pedidos de saque (PIX) dos fotógrafos; vazio = não envia email ao admin
     platform_finance_notification_email: str = ""
 
