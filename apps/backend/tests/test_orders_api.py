@@ -192,8 +192,7 @@ class TestOrdersAPI:
         db_session.add(photo)
         db_session.commit()
 
-        mock_email.send_welcome_email.return_value = True
-        mock_email.send_purchase_confirmation.return_value = True
+        mock_email.send_post_purchase_access_email.return_value = True
 
         response = client.post(
             "/api/orders/guest",
@@ -392,8 +391,7 @@ class TestOrdersAPI:
         db_session.add_all([photo1, photo2])
         db_session.commit()
 
-        mock_email.send_welcome_email.return_value = True
-        mock_email.send_purchase_confirmation.return_value = True
+        mock_email.send_post_purchase_access_email.return_value = True
 
         response = client.post(
             "/api/orders/guest",

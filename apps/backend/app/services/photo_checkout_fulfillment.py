@@ -385,6 +385,9 @@ def _fulfill_group(
 
     created_ids: list[UUID] = []
     svc = OrderService(db)
+    buyer_user: User | None = None
+    buyer_is_new = False
+    buyer_temp_password: str | None = None
     for aid, ois in by_album_items.items():
         # OrderService aplica desconto progressivo baseado no album; `ois` já tem price por item,
         # mas o total será recalculado no serviço, garantindo consistência.
@@ -397,6 +400,7 @@ def _fulfill_group(
                 stripe_payment_intent_id=None,
             )
             order = svc.create_order_from_verified_payment_group(o, session.user_id)
+            buyer_user = db.get(User, session.user_id)
         else:
             g = GuestOrderCreate(
                 album_id=aid,
@@ -407,7 +411,11 @@ def _fulfill_group(
                 mercado_pago_payment_id=None,
                 stripe_payment_intent_id=None,
             )
-            order, _, _ = svc.create_guest_order_from_verified_payment_group(g)
+            order, user, is_new, temp_pw = svc.create_guest_order_from_verified_payment_group(g)
+            buyer_user = user
+            if is_new:
+                buyer_is_new = True
+                buyer_temp_password = temp_pw
         created_ids.append(order.id)
 
     s2 = db.query(PhotoCheckoutGroupSession).filter(PhotoCheckoutGroupSession.id == session.id).first()
@@ -428,11 +436,14 @@ def _fulfill_group(
         exclude_session_id=session.id,
     )
     buyer_email = (session.customer_email or "").strip()
-    if buyer_email:
-        email_service.send_purchase_confirmation(
-            buyer_email,
-            str(created_ids[0]) if created_ids else str(session.id),
-            len(raw_items),
+    if buyer_email and buyer_user:
+        email_service.send_post_purchase_access_email(
+            email=buyer_email,
+            order_id=str(created_ids[0]) if created_ids else str(session.id),
+            photos_count=len(raw_items),
+            user_id=buyer_user.id,
+            is_new_account=buyer_is_new,
+            temp_password=buyer_temp_password,
         )
     return created_ids
 

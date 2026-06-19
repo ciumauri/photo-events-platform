@@ -2,11 +2,13 @@
 Rotas de autenticação e cadastro
 """
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
+from uuid import UUID
 
 from app.core.database import get_db
+from app.core.auth import decode_token
 from app.services.auth_service import AuthService
 from app.services.encryption_service import encrypt_api_key
 from app.services.storage_service import StorageService
@@ -16,6 +18,8 @@ from app.api.dependencies import get_current_user, require_role
 from app.api.auth_helpers import user_response_with_badge
 from app.models.user import User
 from app.services.badge_image_service import normalize_photographer_badge_jpeg
+from app.services.guest_checkout_tokens import build_guest_session_tokens
+from app.schemas.order import GuestSessionUser
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -59,6 +63,52 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
     """
     service = AuthService(db)
     return service.authenticate_user(login_data)
+
+
+class PostPurchaseSessionResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    user: GuestSessionUser
+
+
+@router.post("/post-purchase-session", response_model=PostPurchaseSessionResponse)
+def post_purchase_session(
+    token: str = Query(..., min_length=10),
+    db: Session = Depends(get_db),
+):
+    """
+    Troca o magic link do e-mail pós-compra por tokens JWT (auto-login).
+    Link válido por 7 dias.
+    """
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "post_purchase_login":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Link inválido ou expirado. Faça login com seu email e senha.",
+        )
+
+    try:
+        user_id = UUID(str(payload.get("sub")))
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Link inválido ou expirado. Faça login com seu email e senha.",
+        ) from None
+
+    user = db.get(User, user_id)
+    if not user or user.deleted_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conta não encontrada.",
+        )
+
+    access_token, refresh_token, session_user = build_guest_session_tokens(user)
+    return PostPurchaseSessionResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user=session_user,
+    )
 
 
 @router.get("/me", response_model=UserResponse)

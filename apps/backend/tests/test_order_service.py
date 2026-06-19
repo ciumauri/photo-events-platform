@@ -67,8 +67,7 @@ class TestOrderService:
         db_session.add(photo)
         db_session.commit()
 
-        mock_email.send_welcome_email.return_value = True
-        mock_email.send_purchase_confirmation.return_value = True
+        mock_email.send_post_purchase_access_email.return_value = True
 
         service = OrderService(db_session)
         order_data = GuestOrderCreate(
@@ -88,9 +87,10 @@ class TestOrderService:
         assert order.total_amount == Decimal("50.00")
         assert is_new_user is True
         assert user.email == "newguest@example.com"
-        # Verificar que email foi enviado
-        assert mock_email.send_welcome_email.called
-        assert mock_email.send_purchase_confirmation.called
+        assert mock_email.send_post_purchase_access_email.called
+        call_kwargs = mock_email.send_post_purchase_access_email.call_args.kwargs
+        assert call_kwargs["is_new_account"] is True
+        assert call_kwargs["temp_password"]
 
     @patch('app.services.order_service.email_service')
     def test_create_guest_order_existing_user(self, mock_email, db_session, sample_user, sample_album):
@@ -105,7 +105,7 @@ class TestOrderService:
         db_session.add(photo)
         db_session.commit()
 
-        mock_email.send_purchase_confirmation.return_value = True
+        mock_email.send_post_purchase_access_email.return_value = True
 
         service = OrderService(db_session)
         order_data = GuestOrderCreate(
@@ -123,9 +123,10 @@ class TestOrderService:
         assert order.id is not None
         assert is_new_user is False
         assert user.id == sample_user.id
-        # Não deve enviar email de boas-vindas para usuário existente
-        assert not mock_email.send_welcome_email.called
-        assert mock_email.send_purchase_confirmation.called
+        assert mock_email.send_post_purchase_access_email.called
+        call_kwargs = mock_email.send_post_purchase_access_email.call_args.kwargs
+        assert call_kwargs["is_new_account"] is False
+        assert call_kwargs["temp_password"] is None
 
     def test_create_guest_order_photo_not_found(self, db_session, sample_album):
         """Testa criação de pedido com foto inexistente"""
@@ -364,8 +365,7 @@ class TestOrderService:
         db_session.add_all([photo1, photo2])
         db_session.commit()
 
-        mock_email.send_welcome_email.return_value = True
-        mock_email.send_purchase_confirmation.return_value = True
+        mock_email.send_post_purchase_access_email.return_value = True
 
         service = OrderService(db_session)
         order_data = GuestOrderCreate(

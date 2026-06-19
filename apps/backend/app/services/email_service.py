@@ -2,10 +2,12 @@
 Serviço de envio de emails usando SendGrid
 """
 import logging
+from uuid import UUID
 
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail, Email, To, Content
 
+from app.core.auth import create_post_purchase_login_token
 from app.core.config import settings
 
 log = logging.getLogger(__name__)
@@ -223,10 +225,68 @@ Equipe Registraaê
             context="registration",
         )
 
-    def send_purchase_confirmation(self, email: str, order_id: str, photos_count: int) -> bool:
-        """Confirma compra de fotos."""
+    def send_post_purchase_access_email(
+        self,
+        *,
+        email: str,
+        order_id: str,
+        photos_count: int,
+        user_id: UUID,
+        is_new_account: bool = False,
+        temp_password: str | None = None,
+    ) -> bool:
+        """E-mail único pós-compra: magic link + senha temporária quando conta nova."""
+        token = create_post_purchase_login_token(user_id)
+        photos_access_url = f"{_site_url()}/auth/compra?token={token}"
+        return self.send_purchase_confirmation(
+            email=email,
+            order_id=order_id,
+            photos_count=photos_count,
+            photos_access_url=photos_access_url,
+            is_new_account=is_new_account,
+            temp_password=temp_password,
+        )
+
+    def send_purchase_confirmation(
+        self,
+        email: str,
+        order_id: str,
+        photos_count: int,
+        *,
+        photos_access_url: str,
+        is_new_account: bool = False,
+        temp_password: str | None = None,
+    ) -> bool:
+        """Confirma compra de fotos com link de acesso direto (auto-login)."""
         site = _site_url()
         subject = f"Compra confirmada — {photos_count} foto(s) — Registraaê"
+
+        account_block_text = ""
+        account_block_html = ""
+        if is_new_account and temp_password:
+            account_block_text = f"""
+Conta criada automaticamente para você:
+Email: {email}
+Senha temporária: {temp_password}
+
+Altere sua senha após o primeiro acesso em Configurações da conta.
+"""
+            account_block_html = f"""
+      <div style="background:white;padding:15px;border-radius:5px;margin:20px 0;">
+        <p><strong>Conta criada para você</strong></p>
+        <p><strong>Email:</strong> {email}</p>
+        <p><strong>Senha temporária:</strong> {temp_password}</p>
+        <p style="font-size:14px;color:#666;">Altere sua senha após o primeiro acesso.</p>
+      </div>
+"""
+        elif not is_new_account:
+            account_block_text = """
+Você também pode acessar com seu email e senha habituais em /login.
+"""
+            account_block_html = """
+      <p style="font-size:14px;color:#666;">Você também pode acessar com seu email e senha habituais.</p>
+"""
+
         content_text = f"""
 Olá!
 
@@ -234,9 +294,11 @@ Sua compra foi confirmada com sucesso!
 
 Pedido: {order_id}
 Fotos: {photos_count}
+{account_block_text}
+Clique no link abaixo para ver e baixar suas fotos (login automático):
+{photos_access_url}
 
-Suas fotos estão disponíveis para download em Minhas Fotos:
-{site}/minhas-fotos
+O link é válido por 7 dias.
 
 Atenciosamente,
 Equipe Registraaê
@@ -256,7 +318,9 @@ Equipe Registraaê
         <p><strong>Pedido:</strong> {order_id}</p>
         <p><strong>Fotos:</strong> {photos_count}</p>
       </div>
-      <p><a href="{site}/minhas-fotos" style="display:inline-block;padding:12px 24px;background:#f97316;color:white;text-decoration:none;border-radius:5px;">Ver minhas fotos</a></p>
+      {account_block_html}
+      <p><a href="{photos_access_url}" style="display:inline-block;padding:12px 24px;background:#f97316;color:white;text-decoration:none;border-radius:5px;">Ver e baixar minhas fotos</a></p>
+      <p style="font-size:13px;color:#666;">Link válido por 7 dias. Depois, acesse {site}/login</p>
     </div>
   </div>
 </body>
