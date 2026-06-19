@@ -93,8 +93,28 @@ class EmailService:
                 self._response_body_text(response.body),
             )
             return False
-        except Exception:
-            log.exception("%s: falha ao enviar email para %s", context, to_email)
+        except Exception as exc:
+            status_code = getattr(exc, "status_code", None)
+            body = self._response_body_text(getattr(exc, "body", None))
+            if status_code == 401:
+                log.error(
+                    "%s: SendGrid rejeitou a API key (401 Unauthorized). "
+                    "Gere uma nova chave com permissão Mail Send em https://app.sendgrid.com/settings/api_keys",
+                )
+            elif status_code == 403:
+                log.error(
+                    "%s: SendGrid recusou o envio (403). Verifique se o remetente %s está verificado no SendGrid.",
+                    context,
+                    self.from_email,
+                )
+            else:
+                log.exception(
+                    "%s: falha ao enviar email para %s (HTTP %s%s)",
+                    context,
+                    to_email,
+                    status_code or "?",
+                    f" — {body}" if body else "",
+                )
             return False
 
     def send_welcome_email(self, email: str, temp_password: str, is_new_user: bool = True) -> bool:

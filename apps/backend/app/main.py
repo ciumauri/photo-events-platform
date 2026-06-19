@@ -128,4 +128,12 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    from app.services.email_service import email_service
+
+    return {
+        "status": "ok",
+        "email": {
+            "configured": email_service.is_configured(),
+            "from": email_service.from_email if email_service.is_configured() else None,
+        },
+    }
