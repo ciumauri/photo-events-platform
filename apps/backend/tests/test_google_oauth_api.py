@@ -101,6 +101,29 @@ class TestGoogleOAuthCallback:
         assert data["user"]["role"] == UserRole.PHOTOGRAPHER.value
 
     @patch("app.api.google_oauth.get_oauth_service")
+    def test_callback_new_user_respects_role_param(self, mock_get_service, client, db_session):
+        """Callback com role=CLIENT cria usuário como cliente."""
+        mock_service = Mock()
+        mock_service.exchange_code_for_tokens.return_value = {
+            "access_token": "google_at",
+            "refresh_token": "google_rt",
+            "expires_in": 3600,
+        }
+        mock_service.get_user_info.return_value = {
+            "email": "clientgoogle@example.com",
+            "id": "google_client",
+        }
+        mock_get_service.return_value = mock_service
+
+        response = client.post(
+            "/api/auth/google/callback",
+            params={"code": "auth_code", "state": "csrf_state", "role": "CLIENT"},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["user"]["role"] == UserRole.CLIENT.value
+
+    @patch("app.api.google_oauth.get_oauth_service")
     def test_callback_existing_user_updates_tokens(self, mock_get_service, client, db_session, sample_user):
         """Callback com email existente atualiza tokens e retorna JWT."""
         mock_service = Mock()

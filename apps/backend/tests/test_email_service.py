@@ -76,7 +76,8 @@ class TestEmailService:
             )
 
             assert result is False
-            assert service.client is None
+            assert service._get_client() is None
+            mock_sendgrid_client.assert_not_called()
 
     @patch('app.services.email_service.SendGridAPIClient')
     def test_send_welcome_email_sendgrid_error(self, mock_sendgrid_client):

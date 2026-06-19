@@ -25,10 +25,35 @@ def _site_url() -> str:
 
 class EmailService:
     def __init__(self):
-        self.api_key = settings.sendgrid_api_key
-        self.from_email = settings.sendgrid_from_email
-        self.from_name = settings.sendgrid_from_name
-        self.client = SendGridAPIClient(self.api_key) if self.api_key else None
+        self._client: SendGridAPIClient | None = None
+        self._client_api_key: str | None = None
+
+    def _get_client(self) -> SendGridAPIClient | None:
+        api_key = (settings.sendgrid_api_key or "").strip()
+        if not api_key:
+            return None
+        if self._client is None or self._client_api_key != api_key:
+            self._client = SendGridAPIClient(api_key)
+            self._client_api_key = api_key
+        return self._client
+
+    @property
+    def from_email(self) -> str:
+        return settings.sendgrid_from_email
+
+    @property
+    def from_name(self) -> str:
+        return settings.sendgrid_from_name
+
+    def is_configured(self) -> bool:
+        return bool((settings.sendgrid_api_key or "").strip())
+
+    def _response_body_text(self, body) -> str:
+        if body is None:
+            return ""
+        if isinstance(body, bytes):
+            return body.decode("utf-8", errors="replace")
+        return str(body)
 
     def _send(
         self,
@@ -39,7 +64,8 @@ class EmailService:
         content_html: str,
         context: str,
     ) -> bool:
-        if not self.client:
+        client = self._get_client()
+        if not client:
             log.warning(
                 "%s: SendGrid não configurado (SENDGRID_API_KEY). Email não enviado para %s",
                 context,
@@ -55,7 +81,7 @@ class EmailService:
                 plain_text_content=Content("text/plain", content_text),
                 html_content=Content("text/html", content_html),
             )
-            response = self.client.send(message)
+            response = client.send(message)
             if response.status_code in (200, 201, 202):
                 log.info("%s: email enviado para %s", context, to_email)
                 return True
@@ -64,7 +90,7 @@ class EmailService:
                 context,
                 response.status_code,
                 to_email,
-                response.body,
+                self._response_body_text(response.body),
             )
             return False
         except Exception:
