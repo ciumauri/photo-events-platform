@@ -71,6 +71,17 @@ def decode_token(token: str) -> Optional[dict]:
         return None
 
 
+def create_post_purchase_login_token(user_id: UUID, expires_days: int = 7) -> str:
+    """JWT de uso único implícito (expira) para auto-login após compra via link no e-mail."""
+    expire = datetime.utcnow() + timedelta(days=expires_days)
+    to_encode = {
+        "sub": str(user_id),
+        "exp": expire,
+        "type": "post_purchase_login",
+    }
+    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+
+
 def create_share_download_token(
     buyer_id: UUID, photo_ids: list[UUID], expires_hours: int
 ) -> tuple[str, datetime]:

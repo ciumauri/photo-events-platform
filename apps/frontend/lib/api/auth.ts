@@ -238,6 +238,30 @@ export function persistAuthSessionFromGuestCheckout(res: {
   localStorage.setItem("user", JSON.stringify(res.user))
 }
 
+/** Troca magic link pós-compra por sessão JWT (auto-login). */
+export async function exchangePostPurchaseToken(token: string): Promise<{
+  access_token: string
+  refresh_token: string
+  token_type: string
+  user: { id: string; email: string; role: string; plan?: string | null; slug?: string | null }
+}> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/auth/post-purchase-session?token=${encodeURIComponent(token)}`,
+    { method: "POST" },
+  )
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Link inválido ou expirado. Faça login com seu email e senha.",
+    )
+  }
+
+  return response.json()
+}
+
 /**
  * Obtém usuário do localStorage
  */

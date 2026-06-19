@@ -3,7 +3,7 @@
 import pytest
 from fastapi import status
 from app.models.user import User, UserRole
-from app.core.auth import create_access_token, get_password_hash
+from app.core.auth import create_access_token, create_post_purchase_login_token, get_password_hash
 
 
 class TestAuthAPI:
@@ -170,3 +170,20 @@ class TestAuthAPI:
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_post_purchase_session_success(self, client, sample_user):
+        """Magic link pós-compra devolve tokens JWT."""
+        token = create_post_purchase_login_token(sample_user.id)
+        response = client.post(f"/api/auth/post-purchase-session?token={token}")
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert data["token_type"] == "bearer"
+        assert len(data["access_token"]) > 20
+        assert len(data["refresh_token"]) > 20
+        assert data["user"]["email"] == sample_user.email
+
+    def test_post_purchase_session_invalid_token(self, client):
+        """Token inválido retorna 400."""
+        response = client.post("/api/auth/post-purchase-session?token=invalid-token-value")
+        assert response.status_code == status.HTTP_400_BAD_REQUEST

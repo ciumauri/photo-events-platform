@@ -30,36 +30,33 @@ class OrderService:
         alphabet = string.ascii_letters + string.digits
         return "".join(secrets.choice(alphabet) for i in range(12))
 
-    def _get_or_create_user_by_email(self, email: str, name: Optional[str] = None) -> tuple[User, bool]:
+    def _get_or_create_user_by_email(
+        self, email: str, name: Optional[str] = None
+    ) -> tuple[User, bool, Optional[str]]:
         """
         Busca usuário por email ou cria um novo
-        
+
         Returns:
-            tuple: (User, is_new_user)
+            tuple: (User, is_new_user, temp_password ou None)
         """
         user = self.user_repo.get_by_email(email)
-        
+
         if user:
-            return user, False
-        
-        # Criar novo usuário
+            return user, False, None
+
         temp_password = self._generate_temp_password()
-        # Usa o mesmo helper global de auth (trunca para 72 bytes, compat bcrypt).
         hashed_password = get_password_hash(temp_password)
-        
+
         new_user = User(
             email=email,
             password_hash=hashed_password,
-            role="CLIENT"
+            role="CLIENT",
         )
-        
+
         self.db.add(new_user)
-        self.db.flush()  # Para obter o ID
-        
-        # Enviar email de boas-vindas
-        email_service.send_welcome_email(email, temp_password, is_new_user=True)
-        
-        return new_user, True
+        self.db.flush()
+
+        return new_user, True, temp_password
 
     def _apply_progressive_discount(self, subtotal: Decimal, item_count: int, allow_discount: bool) -> Decimal:
         """Aplica desconto progressivo: >=2 fotos 5%, >=5 10%, >=10 20%."""
@@ -267,9 +264,9 @@ class OrderService:
                 return exo, owner, False
 
         # Buscar ou criar usuário
-        user, is_new_user = self._get_or_create_user_by_email(
+        user, is_new_user, temp_password = self._get_or_create_user_by_email(
             order_data.customer_email,
-            order_data.customer_name
+            order_data.customer_name,
         )
 
         ensure_gateway_before_order_creates_paid(
@@ -302,11 +299,14 @@ class OrderService:
         self.db.commit()
         self.db.refresh(order)
         
-        # Enviar email de confirmação
-        email_service.send_purchase_confirmation(
-            order_data.customer_email,
-            str(order.id),
-            len(order_data.items)
+        # E-mail único: magic link + senha temporária (conta nova)
+        email_service.send_post_purchase_access_email(
+            email=order_data.customer_email,
+            order_id=str(order.id),
+            photos_count=len(order_data.items),
+            user_id=user.id,
+            is_new_account=is_new_user,
+            temp_password=temp_password,
         )
         
         return order, user, is_new_user
@@ -341,7 +341,9 @@ class OrderService:
         except ValueError as e:
             raise ValueError(str(e)) from e
 
-        user, is_new_user = self._get_or_create_user_by_email(order_data.customer_email, order_data.customer_name)
+        user, is_new_user, temp_password = self._get_or_create_user_by_email(
+            order_data.customer_email, order_data.customer_name
+        )
 
         order = Order(
             user_id=user.id,
@@ -367,7 +369,7 @@ class OrderService:
 
         self.db.commit()
         self.db.refresh(order)
-        return order, user, is_new_user
+        return order, user, is_new_user, temp_password
 
     def get_order_by_id(self, order_id: UUID) -> Optional[Order]:
         """Busca pedido por ID"""
