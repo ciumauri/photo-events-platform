@@ -24,5 +24,34 @@ describe('AlbumPhotosPagination', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Próxima/i }));
     expect(onPageChange).toHaveBeenCalledWith(3);
+
+    onPageChange.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /Primeira página/i }));
+    expect(onPageChange).toHaveBeenCalledWith(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Última página/i }));
+    expect(onPageChange).toHaveBeenCalledWith(3);
+  });
+
+  it('disables first and previous on page 1', () => {
+    render(
+      <AlbumPhotosPagination page={1} total={250} pageSize={100} onPageChange={jest.fn()} />
+    );
+
+    expect(screen.getByRole('button', { name: /Primeira página/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Anterior/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Próxima/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Última página/i })).toBeEnabled();
+  });
+
+  it('disables next and last on final page', () => {
+    render(
+      <AlbumPhotosPagination page={3} total={250} pageSize={100} onPageChange={jest.fn()} />
+    );
+
+    expect(screen.getByRole('button', { name: /Primeira página/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Anterior/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Próxima/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Última página/i })).toBeDisabled();
   });
 });
