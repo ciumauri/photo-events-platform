@@ -110,7 +110,7 @@ export function PhotoCard({
           src={imageSrc}
           alt="Foto do álbum"
           fill
-          className={`object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none ${
+          className={`object-cover object-top transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none ${
             isInCart ? "opacity-75" : ""
           }`}
           sizes="(max-width: 640px) 33vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
