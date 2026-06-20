@@ -416,6 +416,8 @@ class PhotoService:
             except Exception as ex:
                 logger.warning("Não apagou miniatura antiga %s: %s", old_thumb_s3, ex)
 
+        self.maybe_schedule_album_watermarks(album.id)
+
     def apply_watermark_for_queued_photo(self, photo_id: UUID) -> None:
         """
         Worker fase 2: gera marca d'água e embedding a partir do original já no storage.
@@ -482,34 +484,103 @@ class PhotoService:
         photo = self.repository.get_by_id(photo_id)
         if not photo:
             return
+        album_id = photo.album_id
         photo.processing_status = PhotoProcessingStatus.FAILED.value
         photo.processing_error = message[:4000] if message else None
         photo.staging_path = None
         self.repository.save(photo)
+        self.maybe_schedule_album_watermarks(album_id)
+
+    def album_phase1_pending_count(self, album_id: UUID) -> int:
+        """
+        Fotos do álbum ainda na fase 1 (miniatura + original).
+        Enquanto > 0, marcas d'água ficam em espera.
+        """
+        pending = 0
+        for photo in self.repository.get_by_album(album_id):
+            if photo.staging_path:
+                pending += 1
+                continue
+            status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
+            if status in (
+                PhotoProcessingStatus.PENDING.value,
+                PhotoProcessingStatus.PROCESSING.value,
+            ):
+                if photo.thumbnail_path and photo.original_path:
+                    continue
+                pending += 1
+                continue
+            if status != PhotoProcessingStatus.FAILED.value and (
+                not photo.thumbnail_path or not photo.original_path
+            ):
+                pending += 1
+        return pending
+
+    def schedule_album_watermarks(self, album_id: UUID) -> dict:
+        """
+        Enfileira marca d'água para todas as fotos prontas (thumb + original) sem watermark.
+        Só corre quando a fase 1 do álbum inteiro terminou.
+        """
+        if self.album_phase1_pending_count(album_id) > 0:
+            return {"scheduled": 0, "skipped_pending_phase1": True}
+
+        from app.workers.tasks import apply_photo_watermark_task
+
+        scheduled = 0
+        for photo in self.repository.get_by_album(album_id):
+            if photo.watermark_path or not photo.original_path:
+                continue
+            apply_photo_watermark_task.delay(str(photo.id))
+            scheduled += 1
+        return {"scheduled": scheduled, "skipped_pending_phase1": False}
+
+    def maybe_schedule_album_watermarks(self, album_id: UUID) -> bool:
+        """Dispara lote de marcas d'água quando não há mais fotos pendentes na fase 1."""
+        if not settings.celery_configured:
+            return False
+        if self.album_phase1_pending_count(album_id) > 0:
+            return False
+        from app.workers.tasks import apply_album_watermarks_task
+
+        apply_album_watermarks_task.delay(str(album_id))
+        return True
 
     def requeue_stuck_photos_for_album(self, album_id: UUID) -> dict:
         """
         Re-enfileira fotos presas em pending/failed/processing.
-        - Com staging_path: fase 1 completa (miniatura + original + marca d'água).
-        - Com original mas sem watermark: só fase 2.
+        - Com staging_path: fase 1 (miniatura + original).
+        - Marcas d'água: só em lote após a fase 1 de todo o álbum.
         """
         if not settings.celery_configured:
             raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
 
-        from app.workers.tasks import apply_photo_watermark_task, process_photo_upload
+        from app.workers.tasks import process_photo_upload
 
         photos = self.repository.get_by_album(album_id)
+        album = self.album_repository.get_by_id(album_id)
         requeued_full = 0
         requeued_watermark = 0
+        healed = 0
         skipped = 0
 
         for photo in photos:
+            if album and self.heal_photo_from_storage(photo, album):
+                healed += 1
+
             status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
             if status == PhotoProcessingStatus.READY.value and photo.watermark_path:
                 skipped += 1
                 continue
 
-            if photo.staging_path:
+            needs_phase1 = (
+                photo.staging_path
+                or status == PhotoProcessingStatus.PENDING.value
+                or (
+                    status == PhotoProcessingStatus.PROCESSING.value
+                    and (not photo.thumbnail_path or not photo.original_path)
+                )
+            )
+            if needs_phase1:
                 photo.processing_status = PhotoProcessingStatus.PENDING.value
                 photo.processing_error = None
                 async_result = process_photo_upload.delay(str(photo.id))
@@ -518,32 +589,83 @@ class PhotoService:
                 requeued_full += 1
                 continue
 
-            if photo.original_path and not photo.watermark_path:
-                photo.processing_status = PhotoProcessingStatus.PROCESSING.value
-                photo.processing_error = None
-                async_result = apply_photo_watermark_task.delay(str(photo.id))
-                photo.celery_task_id = async_result.id
-                self.repository.save(photo)
-                requeued_watermark += 1
-                continue
-
-            if status in (
-                PhotoProcessingStatus.PENDING.value,
-                PhotoProcessingStatus.PROCESSING.value,
-                PhotoProcessingStatus.FAILED.value,
-            ):
+            if status == PhotoProcessingStatus.FAILED.value and not photo.thumbnail_path:
                 skipped += 1
                 continue
 
             skipped += 1
 
+        wm_result = self.schedule_album_watermarks(album_id)
+        requeued_watermark = wm_result.get("scheduled", 0)
+
         return {
             "album_id": album_id,
             "requeued_full": requeued_full,
             "requeued_watermark": requeued_watermark,
+            "healed": healed,
             "skipped": skipped,
             "total": len(photos),
         }
+
+    def _photo_needs_storage_heal(self, photo: Photo) -> bool:
+        status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
+        if status in (
+            PhotoProcessingStatus.PENDING.value,
+            PhotoProcessingStatus.PROCESSING.value,
+            PhotoProcessingStatus.FAILED.value,
+        ):
+            return True
+        return not photo.thumbnail_path
+
+    def heal_photo_from_storage(self, photo: Photo, album) -> bool:
+        """
+        Alinha paths/status com ficheiros já no R2.
+        - thumb no DB mas status preso → ready
+        - thumb só no R2 → grava path e ready
+        """
+        if not album:
+            return False
+
+        changed = False
+
+        if photo.thumbnail_path:
+            if photo.processing_status != PhotoProcessingStatus.READY.value:
+                photo.processing_status = PhotoProcessingStatus.READY.value
+                photo.processing_error = None
+                changed = True
+        else:
+            found_thumb = self.storage.find_derivative_path(album.name, photo.id, "thumbnail")
+            if found_thumb:
+                photo.thumbnail_path = found_thumb
+                photo.processing_status = PhotoProcessingStatus.READY.value
+                photo.processing_error = None
+                changed = True
+
+        if not photo.watermark_path:
+            found_wm = self.storage.find_derivative_path(album.name, photo.id, "watermark")
+            if found_wm:
+                photo.watermark_path = found_wm
+                changed = True
+
+        if not photo.original_path:
+            found_orig = self.storage.find_derivative_path(album.name, photo.id, "original")
+            if found_orig:
+                photo.original_path = found_orig
+                changed = True
+
+        if changed:
+            self.repository.save(photo)
+        return changed
+
+    def _heal_album_photos_if_needed(self, album_id: UUID, photos: list[Photo]) -> None:
+        if not photos:
+            return
+        album = self.album_repository.get_by_id(album_id)
+        if not album:
+            return
+        for photo in photos:
+            if self._photo_needs_storage_heal(photo):
+                self.heal_photo_from_storage(photo, album)
 
     def get_photo(self, photo_id: UUID) -> Photo | None:
         return self.repository.get_by_id(photo_id)
@@ -561,12 +683,15 @@ class PhotoService:
         photos = self.repository.get_by_album_paginated(
             album_id, skip=skip, limit=page_size
         )
+        self._heal_album_photos_if_needed(album_id, photos)
         return photos, total
 
     def list_photos_by_album_ids(
         self, album_id: UUID, photo_ids: list[UUID]
     ) -> list[Photo]:
-        return self.repository.get_by_album_and_ids(album_id, photo_ids)
+        photos = self.repository.get_by_album_and_ids(album_id, photo_ids)
+        self._heal_album_photos_if_needed(album_id, photos)
+        return photos
 
     def delete_photo(self, photo_id: UUID, photographer_id: UUID) -> bool:
         photo = self.repository.get_by_id(photo_id)

@@ -210,7 +210,7 @@ class AlbumRepository:
         ).all()
         months = sorted({m for m in month_rows if m}, reverse=True)
 
-        slug_rows = self.db.scalars(
+        slug_rows = self.db.execute(
             select(Album.category_slug, Album.category).where(*filters).distinct()
         ).all()
         enum_to_agg = {v: k for k, v in _AGGREGATE_SLUG_TO_ENUM.items()}

@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 @celery_app.task(name="photos.process_upload", bind=True)
 def process_photo_upload(self, photo_id: str) -> str:
     """
-    Fase 1: staging → miniatura (+ original) sem marca d'água.
-    Devolve photo_id para a cadeia Celery enfileirar `photos.apply_watermark`.
+    Fase 1: staging → miniatura + original (sem marca d'água).
+    Marcas d'água são enfileiradas em lote só quando todo o álbum conclui a fase 1.
     """
     from uuid import UUID
 
@@ -30,8 +30,6 @@ def process_photo_upload(self, photo_id: str) -> str:
             return photo_id
         service = PhotoService(db)
         service.finalize_queued_upload_fast(pid)
-        # Segunda fase em fila separada: liberta o worker e a UI vê miniatura antes da marca d'água.
-        apply_photo_watermark_task.delay(photo_id)
         return photo_id
     except Exception as e:
         logger.exception("Falha na fase 1 (derivados) da foto %s", photo_id)
@@ -44,9 +42,21 @@ def process_photo_upload(self, photo_id: str) -> str:
         db.close()
 
 
+@celery_app.task(name="photos.apply_album_watermarks", bind=True)
+def apply_album_watermarks_task(self, album_id: str) -> dict:
+    """Fase 2 (lote): marcas d'água após miniaturas + originais de todo o álbum."""
+    from uuid import UUID
+
+    db = SessionLocal()
+    try:
+        return PhotoService(db).schedule_album_watermarks(UUID(album_id))
+    finally:
+        db.close()
+
+
 @celery_app.task(name="photos.apply_watermark", bind=True)
 def apply_photo_watermark_task(self, photo_id: str) -> None:
-    """Fase 2: marca d'água e embedding (enfileirada ao fim da fase 1 com sucesso)."""
+    """Fase 2 (por foto): marca d'água e embedding facial."""
     from uuid import UUID
 
     pid = UUID(photo_id)

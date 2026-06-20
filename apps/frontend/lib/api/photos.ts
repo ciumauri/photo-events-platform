@@ -704,6 +704,7 @@ export async function fetchPurchasedPhotos(): Promise<{ photo: Photo; album: Alb
 export async function requeueAlbumPendingPhotos(albumId: string): Promise<{
     requeuedFull: number
     requeuedWatermark: number
+    healed: number
     skipped: number
     total: number
 }> {
@@ -734,12 +735,14 @@ export async function requeueAlbumPendingPhotos(albumId: string): Promise<{
     const data = (await response.json()) as {
         requeued_full: number
         requeued_watermark: number
+        healed?: number
         skipped: number
         total: number
     }
     return {
         requeuedFull: data.requeued_full,
         requeuedWatermark: data.requeued_watermark,
+        healed: data.healed ?? 0,
         skipped: data.skipped,
         total: data.total,
     }

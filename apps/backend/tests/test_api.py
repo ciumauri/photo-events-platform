@@ -123,6 +123,21 @@ class TestAlbumsEndpoint:
         assert "photographer_slug" in album
         assert "created_at" in album
 
+    def test_list_album_facets(self, client, sample_album, db_session, sample_photographer):
+        """Facets da vitrine pública não deve falhar com category_slug preenchido."""
+        from app.models.album import AlbumCategory
+
+        sample_album.category_slug = "futebol"
+        sample_album.category = AlbumCategory.FUTEBOL
+        sample_album.location = "São Paulo"
+        db_session.commit()
+
+        response = client.get("/api/albums/facets")
+        assert response.status_code == 200
+        data = response.json()
+        assert "futebol" in data["category_slugs"]
+        assert "São Paulo" in data["locations"]
+
     def test_list_albums_excludes_hidden_from_public_list(
         self, client, db_session, sample_photographer
     ):

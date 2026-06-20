@@ -37,6 +37,7 @@ def create_celery() -> Celery:
         task_soft_time_limit=840,
         task_routes={
             "app.workers.tasks.process_photo_upload": {"queue": "photos"},
+            "photos.apply_album_watermarks": {"queue": "photos"},
             "photos.apply_watermark": {"queue": "photos"},
             "photos.extract_face_embedding": {"queue": "photo_ai"},
             "app.workers.tasks.process_photo_ai_edit": {"queue": "photo_ai"},

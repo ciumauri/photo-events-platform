@@ -6,6 +6,7 @@ upload_fileobj com BytesIO pode falhar em produção com MissingContentLength.
 """
 
 import io
+import re
 from typing import BinaryIO, Optional
 from uuid import UUID
 
@@ -15,6 +16,11 @@ from app.services.storage_factory import build_s3_client_and_public_config
 
 # Derivados (thumbnail/watermark) são imutáveis por photo_id — cache longo no browser/CDN.
 DERIVATIVE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+_DERIVATIVE_EXTENSIONS = ("jpg", "jpeg", "png", "webp")
+
+
+def safe_album_storage_name(album_name: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_-]", "_", album_name or "").strip("_") or "album"
 
 
 class StorageService:
@@ -110,7 +116,7 @@ class StorageService:
 
         import re
 
-        safe_album_name = re.sub(r"[^a-zA-Z0-9_-]", "_", album_name).strip("_")
+        safe_album_name = safe_album_storage_name(album_name)
         file_ext = filename.split(".")[-1] if "." in filename else "jpg"
         s3_key = f"photos/{safe_album_name}/{photo_id}/{file_type}.{file_ext}"
         content_type = self._image_content_type(file_ext)
@@ -212,6 +218,38 @@ class StorageService:
         except ClientError as e:
             print(f"Erro ao deletar foto: {str(e)}")
             return False
+
+    def object_exists(self, s3_key: str) -> bool:
+        """Verifica se um object key existe no bucket (HEAD)."""
+        if not s3_key or not self.bucket_name:
+            return False
+        try:
+            self.s3_client.head_object(Bucket=self.bucket_name, Key=s3_key)
+            return True
+        except ClientError as e:
+            code = (e.response.get("Error") or {}).get("Code", "")
+            if code in ("404", "NoSuchKey", "NotFound", "403"):
+                return False
+            raise
+
+    def find_derivative_path(
+        self,
+        album_name: str,
+        photo_id: UUID,
+        file_type: str,
+    ) -> Optional[str]:
+        """
+        Procura derivative no R2 pelo padrão photos/{album}/{photo_id}/{file_type}.{ext}.
+        Usado para alinhar DB quando o worker gravou ficheiros mas não actualizou a linha.
+        """
+        if not self.bucket_name:
+            return None
+        safe_album_name = safe_album_storage_name(album_name)
+        for ext in _DERIVATIVE_EXTENSIONS:
+            key = f"photos/{safe_album_name}/{photo_id}/{file_type}.{ext}"
+            if self.object_exists(key):
+                return f"s3://{self.bucket_name}/{key}"
+        return None
 
     def upload_staging(self, photo_id: UUID, file_content: bytes, filename: str) -> str:
         if not self.bucket_name:

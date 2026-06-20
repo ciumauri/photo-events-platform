@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2 } from 'lucide-react';
 
 type AlbumPhotosPaginationProps = {
   page: number;
@@ -43,6 +43,17 @@ export function AlbumPhotosPagination({
         <Button
           type="button"
           variant="outline"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          disabled={page <= 1 || isLoading}
+          onClick={() => onPageChange(1)}
+          aria-label="Primeira página"
+        >
+          <ChevronsLeft className="h-4 w-4" aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
           size="sm"
           disabled={page <= 1 || isLoading}
           onClick={() => onPageChange(page - 1)}
@@ -59,6 +70,17 @@ export function AlbumPhotosPagination({
         >
           Próxima
           <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          disabled={page >= totalPages || isLoading}
+          onClick={() => onPageChange(totalPages)}
+          aria-label="Última página"
+        >
+          <ChevronsRight className="h-4 w-4" aria-hidden />
         </Button>
         {isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Carregando página" />
