@@ -59,7 +59,7 @@ class TestFacialSearchAPI:
 
         # Mock do PhotoService
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_album.return_value = [photo1, photo2]
+        mock_photo_instance.list_photos_for_facial_search.return_value = [photo1, photo2]
         mock_photo_service.return_value = mock_photo_instance
 
         # Mock do StorageService
@@ -135,7 +135,7 @@ class TestFacialSearchAPI:
         """Testa busca quando evento não tem fotos"""
         # Mock do PhotoService retornando lista vazia
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_album.return_value = []
+        mock_photo_instance.list_photos_for_facial_search.return_value = []
         mock_photo_service.return_value = mock_photo_instance
 
         # Mock do FaceRecognitionService
@@ -190,7 +190,7 @@ class TestFacialSearchAPI:
 
         # Mock do PhotoService
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_album.return_value = [photo]
+        mock_photo_instance.list_photos_for_facial_search.return_value = [photo]
         mock_photo_instance.schedule_album_face_embeddings.return_value = {"scheduled": 1}
         mock_photo_service.return_value = mock_photo_instance
 
@@ -261,7 +261,7 @@ class TestFacialSearchAPI:
 
         # Mock do PhotoService
         mock_photo_instance = Mock()
-        mock_photo_instance.list_photos_by_album.return_value = [photo]
+        mock_photo_instance.list_photos_for_facial_search.return_value = [photo]
         mock_photo_service.return_value = mock_photo_instance
 
         # Mock do StorageService

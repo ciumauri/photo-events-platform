@@ -75,14 +75,14 @@ def apply_photo_watermark_task(self, photo_id: str) -> None:
 
 
 @celery_app.task(name="photos.extract_face_embedding", bind=True)
-def extract_face_embedding_task(self, photo_id: str) -> None:
+def extract_face_embedding_task(self, photo_id: str, force: bool = False) -> None:
     """Fase 3 (fila photo_ai): embedding facial — não bloqueia miniatura/marca d'água."""
     from uuid import UUID
 
     pid = UUID(photo_id)
     db = SessionLocal()
     try:
-        PhotoService(db).extract_face_embedding_for_photo(pid)
+        PhotoService(db).extract_face_embedding_for_photo(pid, force=force)
     except Exception:
         logger.exception("Falha no embedding facial da foto %s", photo_id)
     finally:

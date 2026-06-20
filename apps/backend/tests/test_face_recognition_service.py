@@ -191,6 +191,20 @@ class TestFaceRecognitionService:
         assert result == [False]
 
     @patch('app.services.face_recognition_service.face_recognition')
+    def test_compare_faces_multiple_faces_in_photo(self, mock_face_recognition):
+        """Match quando a selfie corresponde a qualquer face indexada na foto."""
+        service = FaceRecognitionService()
+        query = pickle.dumps(np.array([0.1] * 128))
+        first_face = pickle.dumps(np.array([0.9] * 128))
+        second_face = pickle.dumps(np.array([0.11] * 128))
+        photo_embeddings = [pickle.dumps([pickle.loads(first_face), pickle.loads(second_face)])]
+
+        mock_face_recognition.face_distance.side_effect = [[0.9], [0.3]]
+
+        results = service.compare_faces(query, photo_embeddings, tolerance=0.6)
+        assert results == [True]
+
+    @patch('app.services.face_recognition_service.face_recognition')
     def test_find_matching_photos(self, mock_face_recognition):
         """Testa busca de fotos que correspondem"""
         query_encoding = np.array([0.1] * 128)

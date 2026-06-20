@@ -11,6 +11,9 @@ Uso no servidor (com .env e venv):
 
   # Executar (requer CELERY_BROKER_URL e worker ativo)
   python scripts/requeue_pending_photos.py --album-id 3263db7f-7671-4e04-a599-ed1bb02afebb --execute
+
+  # Reindexar embeddings faciais (todas as faces, inclusive fotos já indexadas)
+  python scripts/requeue_pending_photos.py --album-id 3263db7f-7671-4e04-a599-ed1bb02afebb --execute --force-embeddings
 """
 
 from __future__ import annotations
@@ -71,6 +74,11 @@ def main() -> None:
         action="store_true",
         help="Enfileirar de verdade (sem isto, só mostra contagens)",
     )
+    parser.add_argument(
+        "--force-embeddings",
+        action="store_true",
+        help="Re-enfileira embeddings faciais mesmo quando já existem (reindexação)",
+    )
     args = parser.parse_args()
 
     album_id = UUID(args.album_id)
@@ -100,7 +108,9 @@ def main() -> None:
 
     db = SessionLocal()
     try:
-        result = PhotoService(db).requeue_stuck_photos_for_album(album_id)
+        result = PhotoService(db).requeue_stuck_photos_for_album(
+            album_id, force_embeddings=args.force_embeddings
+        )
     finally:
         db.close()
 
