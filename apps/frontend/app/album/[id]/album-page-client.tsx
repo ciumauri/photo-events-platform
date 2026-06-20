@@ -236,11 +236,18 @@ export default function AlbumPageClient({ id }: { id: string }) {
     try {
       const result = await requeueAlbumPendingPhotos(id)
       const queued = result.requeuedFull + result.requeuedWatermark
-      if (queued === 0) {
+      if (queued === 0 && result.healed === 0) {
         toast.error("Nenhuma foto pendente pôde ser reenfileirada. Verifique se o worker Celery está ativo.")
+      } else if (result.healed > 0 && queued === 0) {
+        toast.success(
+          `${result.healed} foto${result.healed === 1 ? "" : "s"} sincronizada${result.healed === 1 ? "" : "s"} com o storage.`
+        )
+        await reloadCurrentPhotosPage(album, photosPage)
       } else {
         toast.success(
-          `${queued} foto${queued === 1 ? "" : "s"} reenfileirada${queued === 1 ? "" : "s"}. Aguarde o processamento.`
+          `${queued} foto${queued === 1 ? "" : "s"} reenfileirada${queued === 1 ? "" : "s"}` +
+            (result.healed > 0 ? ` · ${result.healed} sincronizada${result.healed === 1 ? "" : "s"}` : "") +
+            ". Aguarde o processamento."
         )
         await reloadCurrentPhotosPage(album, photosPage)
       }
