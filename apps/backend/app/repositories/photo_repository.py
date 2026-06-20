@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,27 @@ from app.models.photo import Photo, PhotoProcessingStatus
 
 class DuplicatePhotoError(ValueError):
     """Foto com o mesmo conteúdo já existe no álbum."""
+
+
+def _album_photo_display_order():
+    """Prioridade na grelha: com miniatura → ready → mais recentes."""
+    has_thumb = case(
+        (
+            and_(
+                Photo.thumbnail_path.isnot(None),
+                Photo.thumbnail_path != "",
+            ),
+            0,
+        ),
+        else_=1,
+    )
+    status_rank = case(
+        (Photo.processing_status == PhotoProcessingStatus.READY.value, 0),
+        (Photo.processing_status == PhotoProcessingStatus.PROCESSING.value, 1),
+        (Photo.processing_status == PhotoProcessingStatus.PENDING.value, 2),
+        else_=3,
+    )
+    return (has_thumb.asc(), status_rank.asc(), Photo.created_at.desc())
 
 
 class PhotoRepository:
@@ -25,7 +46,7 @@ class PhotoRepository:
         stmt = (
             select(Photo)
             .where(Photo.album_id == album_id)
-            .order_by(Photo.created_at.desc())
+            .order_by(*_album_photo_display_order())
         )
         return list(self.db.scalars(stmt).all())
 
@@ -39,7 +60,7 @@ class PhotoRepository:
         stmt = (
             select(Photo)
             .where(Photo.album_id == album_id)
-            .order_by(Photo.created_at.desc())
+            .order_by(*_album_photo_display_order())
             .offset(skip)
             .limit(limit)
         )
@@ -51,7 +72,7 @@ class PhotoRepository:
         stmt = (
             select(Photo)
             .where(Photo.album_id == album_id, Photo.id.in_(photo_ids))
-            .order_by(Photo.created_at.desc())
+            .order_by(*_album_photo_display_order())
         )
         return list(self.db.scalars(stmt).all())
 

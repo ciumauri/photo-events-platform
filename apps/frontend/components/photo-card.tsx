@@ -41,25 +41,34 @@ export function PhotoCard({
   const isProcessing =
     photo.processingStatus === "pending" || photo.processingStatus === "processing"
   const hasDisplayImage = Boolean(
-    photo.thumbnailUrl &&
+    (photo.thumbnailUrl &&
       photo.thumbnailUrl !== "/placeholder.svg" &&
-      (photo.thumbnailUrl.startsWith("http") || photo.thumbnailUrl.startsWith("blob:"))
+      (photo.thumbnailUrl.startsWith("http") || photo.thumbnailUrl.startsWith("blob:"))) ||
+      (photo.originalUrl &&
+        photo.originalUrl !== "/placeholder.svg" &&
+        (photo.originalUrl.startsWith("http") || photo.originalUrl.startsWith("blob:")))
   )
   const showProcessingPlaceholder = isProcessing && !hasDisplayImage
 
   // Reset imageSrc quando photo muda
   useEffect(() => {
-    if (
+    const pick =
       photo.thumbnailUrl &&
       !photo.thumbnailUrl.startsWith("s3://") &&
       (photo.thumbnailUrl.startsWith("http") || photo.thumbnailUrl.startsWith("blob:"))
-    ) {
-      setImageSrc(photo.thumbnailUrl)
+        ? photo.thumbnailUrl
+        : photo.originalUrl &&
+            !photo.originalUrl.startsWith("s3://") &&
+            (photo.originalUrl.startsWith("http") || photo.originalUrl.startsWith("blob:"))
+          ? photo.originalUrl
+          : null
+    if (pick) {
+      setImageSrc(pick)
       setImageError(false)
     } else {
       setImageSrc("/placeholder.svg")
     }
-  }, [photo.thumbnailUrl])
+  }, [photo.thumbnailUrl, photo.originalUrl])
 
   const handleClick = () => {
     // Ao clicar na foto, apenas visualizar

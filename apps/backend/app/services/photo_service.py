@@ -564,7 +564,7 @@ class PhotoService:
         skipped = 0
 
         for photo in photos:
-            if album and self.heal_photo_from_storage(photo, album):
+            if album and self.heal_photo_from_storage(photo, album, scan_storage=True):
                 healed += 1
 
             status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
@@ -617,11 +617,11 @@ class PhotoService:
             return True
         return not photo.thumbnail_path
 
-    def heal_photo_from_storage(self, photo: Photo, album) -> bool:
+    def heal_photo_from_storage(self, photo: Photo, album, *, scan_storage: bool = True) -> bool:
         """
         Alinha paths/status com ficheiros já no R2.
-        - thumb no DB mas status preso → ready
-        - thumb só no R2 → grava path e ready
+        - thumb no DB mas status preso → ready (rápido, sem HEAD)
+        - thumb só no R2 → grava path e ready (scan_storage=True)
         """
         if not album:
             return False
@@ -633,7 +633,7 @@ class PhotoService:
                 photo.processing_status = PhotoProcessingStatus.READY.value
                 photo.processing_error = None
                 changed = True
-        else:
+        elif scan_storage:
             found_thumb = self.storage.find_derivative_path(album.name, photo.id, "thumbnail")
             if found_thumb:
                 photo.thumbnail_path = found_thumb
@@ -641,13 +641,13 @@ class PhotoService:
                 photo.processing_error = None
                 changed = True
 
-        if not photo.watermark_path:
+        if scan_storage and not photo.watermark_path:
             found_wm = self.storage.find_derivative_path(album.name, photo.id, "watermark")
             if found_wm:
                 photo.watermark_path = found_wm
                 changed = True
 
-        if not photo.original_path:
+        if scan_storage and not photo.original_path:
             found_orig = self.storage.find_derivative_path(album.name, photo.id, "original")
             if found_orig:
                 photo.original_path = found_orig
@@ -657,7 +657,10 @@ class PhotoService:
             self.repository.save(photo)
         return changed
 
-    def _heal_album_photos_if_needed(self, album_id: UUID, photos: list[Photo]) -> None:
+    def _heal_album_photos_if_needed(
+        self, album_id: UUID, photos: list[Photo], *, scan_storage: bool = False
+    ) -> None:
+        """Na listagem: só corrige status quando o path já está no DB (sem HEAD no R2)."""
         if not photos:
             return
         album = self.album_repository.get_by_id(album_id)
@@ -665,7 +668,7 @@ class PhotoService:
             return
         for photo in photos:
             if self._photo_needs_storage_heal(photo):
-                self.heal_photo_from_storage(photo, album)
+                self.heal_photo_from_storage(photo, album, scan_storage=scan_storage)
 
     def get_photo(self, photo_id: UUID) -> Photo | None:
         return self.repository.get_by_id(photo_id)
