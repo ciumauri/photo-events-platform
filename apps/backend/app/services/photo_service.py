@@ -155,6 +155,17 @@ class PhotoService:
             logger.warning("Não foi possível extrair embedding facial: %s", e)
             return None
 
+    def _schedule_face_embedding_if_needed(self, photo_id: UUID) -> None:
+        """Enfileira embedding facial quando o original existe e ainda não foi indexado."""
+        if not settings.photo_face_embedding_enabled or not settings.celery_configured:
+            return
+        photo = self.repository.get_by_id(photo_id)
+        if not photo or not photo.original_path or photo.face_embedding is not None:
+            return
+        from app.workers.tasks import extract_face_embedding_task
+
+        extract_face_embedding_task.delay(str(photo_id))
+
     def _ensure_not_duplicate(self, album_id: UUID, content_hash: str) -> None:
         if self.repository.find_active_by_album_and_content_hash(album_id, content_hash):
             raise DuplicatePhotoError("Esta foto já foi enviada para este álbum.")
@@ -416,6 +427,7 @@ class PhotoService:
             except Exception as ex:
                 logger.warning("Não apagou miniatura antiga %s: %s", old_thumb_s3, ex)
 
+        self._schedule_face_embedding_if_needed(photo_id)
         self.maybe_schedule_album_watermarks(album.id)
 
     def apply_watermark_for_queued_photo(self, photo_id: UUID) -> None:
@@ -428,6 +440,7 @@ class PhotoService:
             logger.info("apply_watermark: foto %s inexistente", photo_id)
             return
         if photo.watermark_path:
+            self._schedule_face_embedding_if_needed(photo_id)
             return
         if not photo.original_path:
             logger.warning("apply_watermark: foto %s sem original_path", photo_id)
@@ -457,11 +470,7 @@ class PhotoService:
             photo.processing_error = None
             self.repository.save(photo)
             self._activate_album_after_photo(album.id)
-
-            if settings.photo_face_embedding_enabled:
-                from app.workers.tasks import extract_face_embedding_task
-
-                extract_face_embedding_task.delay(str(photo_id))
+            self._schedule_face_embedding_if_needed(photo_id)
         except Exception as e:
             logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)
             self.mark_photo_failed(photo_id, str(e))
@@ -534,6 +543,19 @@ class PhotoService:
             scheduled += 1
         return {"scheduled": scheduled, "skipped_pending_phase1": False}
 
+    def schedule_album_face_embeddings(self, album_id: UUID) -> dict:
+        """Enfileira embedding facial para fotos com original mas sem índice facial."""
+        if not settings.photo_face_embedding_enabled or not settings.celery_configured:
+            return {"scheduled": 0}
+
+        scheduled = 0
+        for photo in self.repository.get_by_album(album_id):
+            if not photo.original_path or photo.face_embedding is not None:
+                continue
+            self._schedule_face_embedding_if_needed(photo.id)
+            scheduled += 1
+        return {"scheduled": scheduled}
+
     def maybe_schedule_album_watermarks(self, album_id: UUID) -> bool:
         """Dispara lote de marcas d'água quando não há mais fotos pendentes na fase 1."""
         if not settings.celery_configured:
@@ -560,6 +582,7 @@ class PhotoService:
         album = self.album_repository.get_by_id(album_id)
         requeued_full = 0
         requeued_watermark = 0
+        requeued_embedding = 0
         healed = 0
         skipped = 0
 
@@ -597,11 +620,14 @@ class PhotoService:
 
         wm_result = self.schedule_album_watermarks(album_id)
         requeued_watermark = wm_result.get("scheduled", 0)
+        embed_result = self.schedule_album_face_embeddings(album_id)
+        requeued_embedding = embed_result.get("scheduled", 0)
 
         return {
             "album_id": album_id,
             "requeued_full": requeued_full,
             "requeued_watermark": requeued_watermark,
+            "requeued_embedding": requeued_embedding,
             "healed": healed,
             "skipped": skipped,
             "total": len(photos),

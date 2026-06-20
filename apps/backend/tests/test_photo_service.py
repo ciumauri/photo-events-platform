@@ -539,15 +539,18 @@ class TestPhotoService:
         assert updated.celery_task_id == "task-123"
 
     @patch("app.services.photo_service.settings")
+    @patch("app.workers.tasks.extract_face_embedding_task")
     @patch("app.workers.tasks.apply_photo_watermark_task")
     def test_requeue_stuck_photos_watermark_only(
-        self, mock_task, mock_settings, db_session, sample_photographer
+        self, mock_wm_task, mock_embed_task, mock_settings, db_session, sample_photographer
     ):
         """Re-enfileira fase 2 quando original existe mas watermark não."""
         from app.models.photo import PhotoProcessingStatus
 
         mock_settings.celery_configured = True
-        mock_task.delay.return_value = Mock(id="task-wm")
+        mock_settings.photo_face_embedding_enabled = True
+        mock_wm_task.delay.return_value = Mock(id="task-wm")
+        mock_embed_task.delay.return_value = Mock(id="task-embed")
 
         album = Album(
             id=uuid4(),
@@ -574,4 +577,48 @@ class TestPhotoService:
 
         assert result["requeued_full"] == 0
         assert result["requeued_watermark"] == 1
+        assert result["requeued_embedding"] == 1
+        mock_wm_task.delay.assert_called_once_with(str(photo.id))
+        mock_embed_task.delay.assert_called_once_with(str(photo.id))
+
+    @patch("app.services.photo_service.settings")
+    @patch("app.workers.tasks.extract_face_embedding_task")
+    def test_requeue_stuck_photos_face_embedding_only(
+        self, mock_task, mock_settings, db_session, sample_photographer
+    ):
+        """Re-enfileira embeddings quando original existe mas face_embedding não."""
+        from app.models.photo import PhotoProcessingStatus
+
+        mock_settings.celery_configured = True
+        mock_settings.photo_face_embedding_enabled = True
+        mock_task.delay.return_value = Mock(id="task-embed")
+
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Embed Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        photo = Photo(
+            id=uuid4(),
+            album_id=album.id,
+            original_path="s3://bucket/original.jpg",
+            thumbnail_path="s3://bucket/thumbnail.jpg",
+            watermark_path="s3://bucket/watermark.jpg",
+            processing_status=PhotoProcessingStatus.READY.value,
+            face_embedding=None,
+        )
+        db_session.add(photo)
+        db_session.commit()
+
+        service = PhotoService(db_session)
+        result = service.requeue_stuck_photos_for_album(album.id)
+
+        assert result["requeued_full"] == 0
+        assert result["requeued_watermark"] == 0
+        assert result["requeued_embedding"] == 1
         mock_task.delay.assert_called_once_with(str(photo.id))

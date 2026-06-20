@@ -155,6 +155,7 @@ class TestFacialSearchAPI:
             assert response.status_code == status.HTTP_200_OK
             assert response.json() == []
 
+    @patch('app.api.facial_search.settings')
     @patch('app.api.facial_search.StorageService')
     @patch('app.api.facial_search.FaceRecognitionService')
     @patch('app.api.facial_search.PhotoService')
@@ -163,11 +164,14 @@ class TestFacialSearchAPI:
         mock_photo_service,
         mock_face_service,
         mock_storage,
+        mock_settings,
         client: TestClient,
         db_session,
         sample_album: Album
     ):
         """Testa busca quando fotos não têm embeddings"""
+        mock_settings.celery_configured = True
+        mock_settings.photo_face_embedding_enabled = True
         # Criar foto sem embedding
         photo = Photo(
             id=uuid4(),
@@ -187,6 +191,7 @@ class TestFacialSearchAPI:
         # Mock do PhotoService
         mock_photo_instance = Mock()
         mock_photo_instance.list_photos_by_album.return_value = [photo]
+        mock_photo_instance.schedule_album_face_embeddings.return_value = {"scheduled": 1}
         mock_photo_service.return_value = mock_photo_instance
 
         image_file = BytesIO(b"fake_image_content")
@@ -197,8 +202,9 @@ class TestFacialSearchAPI:
             files={"file": ("test.jpg", image_file, "image/jpeg")},
         )
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.json() == []  # Nenhuma foto com embedding
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert "indexado" in response.json()["detail"].lower()
+        mock_photo_instance.schedule_album_face_embeddings.assert_called_once_with(sample_album.id)
 
     @patch('app.api.facial_search.FaceRecognitionService')
     def test_search_faces_error_processing(

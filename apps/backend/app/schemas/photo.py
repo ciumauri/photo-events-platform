@@ -41,6 +41,7 @@ class RequeuePhotosResponse(BaseModel):
     album_id: UUID
     requeued_full: int
     requeued_watermark: int
+    requeued_embedding: int = 0
     healed: int = 0
     skipped: int
     total: int
