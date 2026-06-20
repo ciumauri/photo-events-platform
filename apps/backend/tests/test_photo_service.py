@@ -495,3 +495,83 @@ class TestPhotoService:
         db_session.refresh(album)
         assert album.status == AlbumStatus.PUBLISHED
         assert album.visible_in_public_list is True
+
+    @patch("app.services.photo_service.settings")
+    @patch("app.workers.tasks.process_photo_upload")
+    def test_requeue_stuck_photos_with_staging(
+        self, mock_task, mock_settings, db_session, sample_photographer
+    ):
+        """Re-enfileira fotos pending com staging_path."""
+        from app.models.photo import PhotoProcessingStatus
+
+        mock_settings.celery_configured = True
+        mock_task.delay.return_value = Mock(id="task-123")
+
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Requeue Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        photo = Photo(
+            id=uuid4(),
+            album_id=album.id,
+            staging_path="s3://bucket/staging/raw.jpg",
+            processing_status=PhotoProcessingStatus.PENDING.value,
+        )
+        db_session.add(photo)
+        db_session.commit()
+
+        service = PhotoService(db_session)
+        result = service.requeue_stuck_photos_for_album(album.id)
+
+        assert result["requeued_full"] == 1
+        assert result["requeued_watermark"] == 0
+        assert result["skipped"] == 0
+        mock_task.delay.assert_called_once_with(str(photo.id))
+
+        updated = service.repository.get_by_id(photo.id)
+        assert updated.processing_status == PhotoProcessingStatus.PENDING.value
+        assert updated.celery_task_id == "task-123"
+
+    @patch("app.services.photo_service.settings")
+    @patch("app.workers.tasks.apply_photo_watermark_task")
+    def test_requeue_stuck_photos_watermark_only(
+        self, mock_task, mock_settings, db_session, sample_photographer
+    ):
+        """Re-enfileira fase 2 quando original existe mas watermark não."""
+        from app.models.photo import PhotoProcessingStatus
+
+        mock_settings.celery_configured = True
+        mock_task.delay.return_value = Mock(id="task-wm")
+
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="WM Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        photo = Photo(
+            id=uuid4(),
+            album_id=album.id,
+            original_path="s3://bucket/original.jpg",
+            thumbnail_path="s3://bucket/thumbnail.jpg",
+            processing_status=PhotoProcessingStatus.PROCESSING.value,
+        )
+        db_session.add(photo)
+        db_session.commit()
+
+        service = PhotoService(db_session)
+        result = service.requeue_stuck_photos_for_album(album.id)
+
+        assert result["requeued_full"] == 0
+        assert result["requeued_watermark"] == 1
+        mock_task.delay.assert_called_once_with(str(photo.id))

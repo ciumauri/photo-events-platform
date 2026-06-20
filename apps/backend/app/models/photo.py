@@ -53,6 +53,7 @@ class Photo(Base):
     staging_path = Column(String, nullable=True)  # S3: ficheiro bruto antes do worker finalizar
     processing_error = Column(Text, nullable=True)
     celery_task_id = Column(String(255), nullable=True)
+    content_hash = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

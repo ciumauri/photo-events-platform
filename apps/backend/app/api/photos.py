@@ -18,6 +18,7 @@ from app.schemas.photo import (
     PhotoResponse,
     PhotoUploadResponse,
     PurchasedPhotoItem,
+    RequeuePhotosResponse,
     DownloadZipBody,
     ShareDownloadLinkBody,
     ShareDownloadLinkResponse,
@@ -34,59 +35,44 @@ from app.models.album import Album
 from app.services.album_service import AlbumService
 from app.services.album_permission_service import AlbumPermissionService
 from app.repositories.album_repository import _photographer_slug, album_effective_public_original_download
+from app.repositories.photo_repository import DuplicatePhotoError
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
 
+def _valid_http_url(url: str | None) -> str | None:
+    if url and url.startswith("http"):
+        return url
+    return None
+
+
+def _derivative_http_url(storage: StorageService, path: str | None) -> str | None:
+    if not path:
+        return None
+    return _valid_http_url(storage.get_derivative_url(path, expiration=3600))
+
+
 def _upload_preview_urls(photo: Photo, storage: StorageService) -> tuple[str | None, str | None]:
     """URLs de preview para resposta imediata após upload síncrono."""
-    watermark_url = None
-    thumbnail_url = None
-    if photo.watermark_path:
-        watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=3600)
-    thumbnail_path = photo.thumbnail_path or photo.watermark_path
-    if thumbnail_path:
-        thumbnail_url = storage.get_derivative_url(thumbnail_path, expiration=3600)
-    if watermark_url and not watermark_url.startswith("http"):
-        watermark_url = None
-    if thumbnail_url and not thumbnail_url.startswith("http"):
-        thumbnail_url = watermark_url
+    original_url = _derivative_http_url(storage, photo.original_path)
+    watermark_url = _derivative_http_url(storage, photo.watermark_path)
+    thumbnail_url = _derivative_http_url(
+        storage, photo.thumbnail_path or photo.watermark_path or photo.original_path
+    )
+    watermark_url = watermark_url or original_url
+    thumbnail_url = thumbnail_url or watermark_url or original_url
     return watermark_url, thumbnail_url
 
 
 def _photo_to_response(photo: Photo, storage: StorageService) -> PhotoResponse:
     """Monta PhotoResponse com URLs de preview (públicas se CDN configurado, senão presigned)."""
-    watermark_url = None
-    thumbnail_url = None
-    if photo.watermark_path:
-        watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=3600)
-    thumbnail_path = photo.thumbnail_path or photo.watermark_path
-    if thumbnail_path:
-        thumbnail_url = storage.get_derivative_url(thumbnail_path, expiration=3600)
+    original_url = _derivative_http_url(storage, photo.original_path)
+    watermark_url = _derivative_http_url(storage, photo.watermark_path)
+    thumbnail_path = photo.thumbnail_path or photo.watermark_path or photo.original_path
+    thumbnail_url = _derivative_http_url(storage, thumbnail_path)
 
-    if not watermark_url:
-        print(
-            f"ERRO: Falha ao gerar URL pré-assinada (watermark) para foto {photo.id}, path: {photo.watermark_path}"
-        )
-        watermark_url = None
-    elif not watermark_url.startswith("http"):
-        print(
-            f"ERRO: URL pré-assinada inválida (watermark) para foto {photo.id}: {watermark_url}"
-        )
-        watermark_url = None
-
-    if not thumbnail_url:
-        print(
-            f"ERRO: Falha ao gerar URL pré-assinada (thumbnail) para foto {photo.id}, path: {thumbnail_path}"
-        )
-        thumbnail_url = watermark_url
-    elif not thumbnail_url.startswith("http"):
-        print(
-            f"ERRO: URL pré-assinada inválida (thumbnail) para foto {photo.id}: {thumbnail_url}"
-        )
-        thumbnail_url = (
-            watermark_url if watermark_url and watermark_url.startswith("http") else None
-        )
+    watermark_url = watermark_url or original_url
+    thumbnail_url = thumbnail_url or watermark_url or original_url
 
     return PhotoResponse(
         id=photo.id,
@@ -199,6 +185,8 @@ async def upload_photo(
             celery_task_id=None,
         )
 
+    except DuplicatePhotoError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
     except ValueError as e:
         msg = str(e)
         code = 403 if "permissão" in msg.lower() else 400
@@ -270,6 +258,33 @@ def list_photos_by_album(
         page_size=page_size,
         has_more=has_more,
     )
+
+
+@router.post("/album/{album_id}/requeue-pending", response_model=RequeuePhotosResponse)
+def requeue_pending_album_photos(
+    album_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["PHOTOGRAPHER", "ADMIN"])),
+):
+    """
+    Re-enfileira fotos presas em `pending`/`processing`/`failed` (worker Celery parado ou tarefa perdida).
+    Dono do álbum ou admin.
+    """
+    permissions = AlbumPermissionService(db)
+    if not permissions.can_upload(
+        current_user.id,
+        album_id,
+        is_admin=current_user.role.value == "ADMIN",
+    ):
+        raise HTTPException(status_code=403, detail="Sem permissão para reprocessar fotos neste álbum")
+
+    service = PhotoService(db)
+    try:
+        result = service.requeue_stuck_photos_for_album(album_id)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+
+    return RequeuePhotosResponse(**result)
 
 
 @router.get("/purchased", response_model=list[PurchasedPhotoItem])

@@ -96,7 +96,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                               src={item.photo.thumbnailUrl || "/placeholder.svg"}
                               alt="Foto"
                               fill
-                              className="object-cover"
+                              className="object-cover object-top"
                               sizes="64px"
                               unoptimized={shouldUseUnoptimizedImage(item.photo.thumbnailUrl || "")}
                             />

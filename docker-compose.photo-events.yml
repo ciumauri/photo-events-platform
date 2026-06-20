@@ -30,6 +30,7 @@ services:
     image: redis:7-alpine
     container_name: photo-events-redis
     restart: always
+    command: ["redis-server", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
     expose:
       - "6379"
     healthcheck:
@@ -42,9 +43,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 512M
         reservations:
-          memory: 64M
+          memory: 128M
 
   photo-events-backend:
     build:
@@ -89,6 +90,11 @@ services:
       - PYTHONPATH=/app
       - CELERY_BROKER_URL=${PHOTO_EVENTS_CELERY_BROKER_URL:-redis://photo-events-redis:6379/0}
       - CELERY_RESULT_BACKEND=${PHOTO_EVENTS_CELERY_RESULT_BACKEND:-redis://photo-events-redis:6379/1}
+      - RATE_LIMIT_ENABLED=${RATE_LIMIT_ENABLED:-true}
+      - RATE_LIMIT_REDIS_URL=${RATE_LIMIT_REDIS_URL:-redis://photo-events-redis:6379/2}
+      - RATE_LIMIT_REQUESTS_PER_MINUTE=${RATE_LIMIT_REQUESTS_PER_MINUTE:-120}
+      - RATE_LIMIT_UPLOAD_REQUESTS_PER_MINUTE=${RATE_LIMIT_UPLOAD_REQUESTS_PER_MINUTE:-600}
+      - TRUST_PROXY_HEADERS=${TRUST_PROXY_HEADERS:-true}
       - HUGGINGFACE_TOKEN=${PHOTO_EVENTS_HUGGINGFACE_TOKEN:-}
     # SEGURANÇA: NÃO EXPOR PORTAS - apenas acesso interno via Nginx
     expose:
@@ -139,6 +145,9 @@ services:
       - GENERATED_IMAGES_STORAGE_PATH=${GENERATED_IMAGES_STORAGE_PATH:-/app/generated_images}
       - GENERATED_VIDEOS_STORAGE_PATH=${GENERATED_VIDEOS_STORAGE_PATH:-/app/generated_videos}
       - HUGGINGFACE_TOKEN=${PHOTO_EVENTS_HUGGINGFACE_TOKEN:-}
+      - PHOTO_FACE_EMBEDDING_ENABLED=${PHOTO_FACE_EMBEDDING_ENABLED:-true}
+      - DB_POOL_SIZE=${DB_POOL_SIZE:-5}
+      - DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-20}
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
       - CELERY_BROKER_URL=${PHOTO_EVENTS_CELERY_BROKER_URL:-redis://photo-events-redis:6379/0}
@@ -148,7 +157,64 @@ services:
         condition: service_healthy
       photo-events-redis:
         condition: service_healthy
-    command: ["/bin/sh", "-c", "celery -A app.workers.celery_app worker -l info -Q photos,photo_ai --concurrency=2"]
+    command:
+      [
+        "/bin/sh",
+        "-c",
+        "celery -A app.workers.celery_app worker -l info -Q photos --concurrency=${PHOTO_EVENTS_CELERY_PHOTOS_CONCURRENCY:-6}",
+      ]
+    networks:
+      - photo-events-network
+    deploy:
+      resources:
+        limits:
+          memory: 3G
+        reservations:
+          memory: 512M
+
+  photo-events-worker-ai:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: photo-events-worker-ai
+    restart: always
+    working_dir: /app
+    environment:
+      - DATABASE_URL=postgresql://${PHOTO_EVENTS_POSTGRES_USER:-photo_events_user}:${PHOTO_EVENTS_POSTGRES_PASSWORD:-photo_events_password}@photo-events-db:5432/${PHOTO_EVENTS_POSTGRES_DB:-photo_events}
+      - SECRET_KEY=${PHOTO_EVENTS_SECRET_KEY:-your-secret-key-change-in-production}
+      - DEBUG=${PHOTO_EVENTS_DEBUG:-false}
+      - S3_ENDPOINT_URL=${PHOTO_EVENTS_S3_ENDPOINT_URL:-}
+      - S3_ACCESS_KEY_ID=${PHOTO_EVENTS_S3_ACCESS_KEY_ID:-}
+      - S3_SECRET_ACCESS_KEY=${PHOTO_EVENTS_S3_SECRET_ACCESS_KEY:-}
+      - S3_BUCKET_NAME=${PHOTO_EVENTS_S3_BUCKET_NAME:-}
+      - S3_REGION=${PHOTO_EVENTS_S3_REGION:-us-east-1}
+      - STORAGE_PROVIDER=${PHOTO_EVENTS_STORAGE_PROVIDER:-auto}
+      - STORAGE_PUBLIC_BASE_URL=${PHOTO_EVENTS_STORAGE_PUBLIC_BASE_URL:-}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
+      - GENERATED_IMAGES_STORAGE_PATH=${GENERATED_IMAGES_STORAGE_PATH:-/app/generated_images}
+      - GENERATED_VIDEOS_STORAGE_PATH=${GENERATED_VIDEOS_STORAGE_PATH:-/app/generated_videos}
+      - HUGGINGFACE_TOKEN=${PHOTO_EVENTS_HUGGINGFACE_TOKEN:-}
+      - PHOTO_FACE_EMBEDDING_ENABLED=${PHOTO_FACE_EMBEDDING_ENABLED:-true}
+      - DB_POOL_SIZE=${DB_POOL_SIZE:-3}
+      - DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-10}
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app
+      - CELERY_BROKER_URL=${PHOTO_EVENTS_CELERY_BROKER_URL:-redis://photo-events-redis:6379/0}
+      - CELERY_RESULT_BACKEND=${PHOTO_EVENTS_CELERY_RESULT_BACKEND:-redis://photo-events-redis:6379/1}
+    depends_on:
+      photo-events-db:
+        condition: service_healthy
+      photo-events-redis:
+        condition: service_healthy
+    command:
+      [
+        "/bin/sh",
+        "-c",
+        "celery -A app.workers.celery_app worker -l info -Q photo_ai --concurrency=${PHOTO_EVENTS_CELERY_AI_CONCURRENCY:-2}",
+      ]
     networks:
       - photo-events-network
     deploy:
@@ -173,6 +239,7 @@ services:
     depends_on:
       - photo-events-backend
       - photo-events-worker
+      - photo-events-worker-ai
     networks:
       - photo-events-network
     healthcheck:

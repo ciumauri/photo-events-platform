@@ -525,7 +525,7 @@ function PaymentContent() {
                         src={item.photo.thumbnailUrl || "/placeholder.svg"}
                         alt="Foto comprada"
                         fill
-                        className="object-cover"
+                        className="object-cover object-top"
                         sizes="(max-width: 640px) 42vw, (max-width: 768px) 30vw, (max-width: 1024px) 22vw, (max-width: 1280px) 18vw, 14vw"
                         onContextMenu={(e) => e.preventDefault()}
                         draggable={false}
@@ -685,7 +685,7 @@ function PaymentContent() {
                               src={item.photo.thumbnailUrl || "/placeholder.svg"}
                               alt="Foto"
                               fill
-                              className="object-cover"
+                              className="object-cover object-top"
                               sizes="64px"
                               onContextMenu={(e) => e.preventDefault()}
                               draggable={false}

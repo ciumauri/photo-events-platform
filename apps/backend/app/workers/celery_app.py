@@ -28,9 +28,17 @@ def create_celery() -> Celery:
         enable_utc=True,
         task_track_started=True,
         task_default_queue="photos",
+        # Tarefas longas (PIL + R2): evita prefetch que prende slots com jobs ainda não ack
+        worker_prefetch_multiplier=1,
+        task_acks_late=True,
+        task_reject_on_worker_lost=True,
+        broker_connection_retry_on_startup=True,
+        task_time_limit=900,
+        task_soft_time_limit=840,
         task_routes={
             "app.workers.tasks.process_photo_upload": {"queue": "photos"},
             "photos.apply_watermark": {"queue": "photos"},
+            "photos.extract_face_embedding": {"queue": "photo_ai"},
             "app.workers.tasks.process_photo_ai_edit": {"queue": "photo_ai"},
         },
     )

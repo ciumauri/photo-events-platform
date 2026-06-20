@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = Field(default=True, validation_alias="RATE_LIMIT_ENABLED")
     rate_limit_redis_url: str = Field(default="", validation_alias="RATE_LIMIT_REDIS_URL")
     rate_limit_requests_per_minute: int = Field(default=120, validation_alias="RATE_LIMIT_REQUESTS_PER_MINUTE")
+    rate_limit_upload_requests_per_minute: int = Field(
+        default=600, validation_alias="RATE_LIMIT_UPLOAD_REQUESTS_PER_MINUTE"
+    )
     # Se true, o IP para rate limit usa o primeiro X-Forwarded-For (atrás de proxy/CDN)
     trust_proxy_headers: bool = Field(default=False, validation_alias="TRUST_PROXY_HEADERS")
 
@@ -110,6 +113,13 @@ class Settings(BaseSettings):
     # Celery (Redis como broker; vazio = upload síncrono no processo da API)
     celery_broker_url: str = ""
     celery_result_backend: str = ""
+
+    # Embedding facial no upload (fila photo_ai separada; não bloqueia miniatura)
+    photo_face_embedding_enabled: bool = Field(default=True, validation_alias="PHOTO_FACE_EMBEDDING_ENABLED")
+
+    # Pool SQLAlchemy (API + workers Celery)
+    db_pool_size: int = Field(default=5, validation_alias="DB_POOL_SIZE")
+    db_max_overflow: int = Field(default=20, validation_alias="DB_MAX_OVERFLOW")
 
     @property
     def celery_configured(self) -> bool:

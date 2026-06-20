@@ -12,13 +12,17 @@ if "sqlite" in _db_url.lower():
     _connect_args = {"check_same_thread": False}
     _poolclass = StaticPool
 
-engine = create_engine(
-    _db_url,
-    connect_args=_connect_args,
-    poolclass=_poolclass,
-    pool_pre_ping=not (_poolclass == StaticPool),
-    echo=settings.debug,
-)
+_engine_kwargs: dict = {
+    "connect_args": _connect_args,
+    "poolclass": _poolclass,
+    "pool_pre_ping": not (_poolclass == StaticPool),
+    "echo": settings.debug,
+}
+if _poolclass != StaticPool:
+    _engine_kwargs["pool_size"] = settings.db_pool_size
+    _engine_kwargs["max_overflow"] = settings.db_max_overflow
+
+engine = create_engine(_db_url, **_engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

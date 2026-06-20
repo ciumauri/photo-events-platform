@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.photo import Photo, PhotoProcessingStatus
-from app.repositories.photo_repository import PhotoRepository
+from app.repositories.photo_repository import PhotoRepository, DuplicatePhotoError
 from app.repositories.album_repository import AlbumRepository
 from app.services.album_service import AlbumService
 from app.services.album_permission_service import AlbumPermissionService
@@ -18,6 +18,7 @@ from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
 from app.services.image_orientation import normalize_image_bytes_exif
 from app.services.thumbnail_service import ThumbnailService
+from app.utils.photo_content_hash import compute_photo_content_hash
 
 try:
     from app.services.face_recognition_service import FaceRecognitionService
@@ -154,6 +155,10 @@ class PhotoService:
             logger.warning("Não foi possível extrair embedding facial: %s", e)
             return None
 
+    def _ensure_not_duplicate(self, album_id: UUID, content_hash: str) -> None:
+        if self.repository.find_active_by_album_and_content_hash(album_id, content_hash):
+            raise DuplicatePhotoError("Esta foto já foi enviada para este álbum.")
+
     def _persist_photo_record(
         self,
         album,
@@ -162,6 +167,7 @@ class PhotoService:
         filename: str,
         treat_with_ai: bool,
         ai_style: str,
+        content_hash: str,
         existing: Photo | None = None,
     ) -> Photo:
         processed_file_content, ai_ok = self._apply_ai_if_requested(
@@ -184,6 +190,7 @@ class PhotoService:
             existing.processing_status = PhotoProcessingStatus.READY.value
             existing.staging_path = None
             existing.processing_error = None
+            existing.content_hash = content_hash
             saved = self.repository.save(existing)
             self._activate_album_after_photo(album.id)
             return saved
@@ -199,6 +206,7 @@ class PhotoService:
             ai_processed=ai_ok,
             ai_style=(ai_style or "enhance").lower().strip()[:64] or "enhance",
             processing_status=PhotoProcessingStatus.READY.value,
+            content_hash=content_hash,
         )
         created = self.repository.create(photo)
         self._activate_album_after_photo(album.id)
@@ -217,9 +225,11 @@ class PhotoService:
     ) -> Photo:
         album = self._validate_album(album_id, photographer_id, is_admin=is_admin)
         self._ensure_album_accepts_direct_photos(album)
+        content_hash = compute_photo_content_hash(file_content)
+        self._ensure_not_duplicate(album.id, content_hash)
         photo_id = uuid.uuid4()
         return self._persist_photo_record(
-            album, photo_id, file_content, filename, treat_with_ai, ai_style, existing=None
+            album, photo_id, file_content, filename, treat_with_ai, ai_style, content_hash, existing=None
         )
 
     def enqueue_upload_photo(
@@ -241,6 +251,8 @@ class PhotoService:
             raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
         album = self._validate_album(album_id, photographer_id, is_admin=is_admin)
         self._ensure_album_accepts_direct_photos(album)
+        content_hash = compute_photo_content_hash(file_content)
+        self._ensure_not_duplicate(album_id, content_hash)
         photo_id = uuid.uuid4()
         staging_path = self.storage.upload_staging(photo_id, file_content, filename)
         style = (ai_style or "enhance").lower().strip()[:64] or "enhance"
@@ -250,6 +262,7 @@ class PhotoService:
             original_path=None,
             watermark_path=None,
             thumbnail_path=None,
+            content_hash=content_hash,
             treat_with_ai=treat_with_ai,
             ai_processed=False,
             ai_style=style,
@@ -392,7 +405,9 @@ class PhotoService:
         photo.ai_style = style
         photo.staging_path = None
         photo.processing_error = None
+        photo.processing_status = PhotoProcessingStatus.READY.value
         self.repository.save(photo)
+        self._activate_album_after_photo(album.id)
 
         if old_thumb_s3:
             try:
@@ -413,13 +428,6 @@ class PhotoService:
             return
         if not photo.original_path:
             logger.warning("apply_watermark: foto %s sem original_path", photo_id)
-            return
-        if photo.processing_status != PhotoProcessingStatus.PROCESSING.value:
-            logger.info(
-                "apply_watermark: foto %s estado %s — ignorado",
-                photo_id,
-                photo.processing_status,
-            )
             return
 
         album = self.album_repository.get_by_id(photo.album_id)
@@ -442,15 +450,32 @@ class PhotoService:
                 filename=filename,
                 is_watermark=True,
             )
-            # Embedding a partir do bruto processado (original no bucket)
-            photo.face_embedding = self._face_embedding_from(processed_bytes)
             photo.processing_status = PhotoProcessingStatus.READY.value
             photo.processing_error = None
             self.repository.save(photo)
             self._activate_album_after_photo(album.id)
+
+            if settings.photo_face_embedding_enabled:
+                from app.workers.tasks import extract_face_embedding_task
+
+                extract_face_embedding_task.delay(str(photo_id))
         except Exception as e:
             logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)
             self.mark_photo_failed(photo_id, str(e))
+
+    def extract_face_embedding_for_photo(self, photo_id: UUID) -> None:
+        """Worker fase 3: embedding facial (fila photo_ai, não bloqueia galeria)."""
+        photo = self.repository.get_by_id(photo_id)
+        if not photo or not photo.original_path:
+            return
+        if photo.face_embedding is not None:
+            return
+        try:
+            processed_bytes = self.storage.download_file(photo.original_path)
+            photo.face_embedding = self._face_embedding_from(processed_bytes)
+            self.repository.save(photo)
+        except Exception as e:
+            logger.warning("Embedding facial falhou para foto %s: %s", photo_id, e)
 
     def mark_photo_failed(self, photo_id: UUID, message: str) -> None:
         photo = self.repository.get_by_id(photo_id)
@@ -460,6 +485,64 @@ class PhotoService:
         photo.processing_error = message[:4000] if message else None
         photo.staging_path = None
         self.repository.save(photo)
+
+    def requeue_stuck_photos_for_album(self, album_id: UUID) -> dict:
+        """
+        Re-enfileira fotos presas em pending/failed/processing.
+        - Com staging_path: fase 1 completa (miniatura + original + marca d'água).
+        - Com original mas sem watermark: só fase 2.
+        """
+        if not settings.celery_configured:
+            raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
+
+        from app.workers.tasks import apply_photo_watermark_task, process_photo_upload
+
+        photos = self.repository.get_by_album(album_id)
+        requeued_full = 0
+        requeued_watermark = 0
+        skipped = 0
+
+        for photo in photos:
+            status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
+            if status == PhotoProcessingStatus.READY.value and photo.watermark_path:
+                skipped += 1
+                continue
+
+            if photo.staging_path:
+                photo.processing_status = PhotoProcessingStatus.PENDING.value
+                photo.processing_error = None
+                async_result = process_photo_upload.delay(str(photo.id))
+                photo.celery_task_id = async_result.id
+                self.repository.save(photo)
+                requeued_full += 1
+                continue
+
+            if photo.original_path and not photo.watermark_path:
+                photo.processing_status = PhotoProcessingStatus.PROCESSING.value
+                photo.processing_error = None
+                async_result = apply_photo_watermark_task.delay(str(photo.id))
+                photo.celery_task_id = async_result.id
+                self.repository.save(photo)
+                requeued_watermark += 1
+                continue
+
+            if status in (
+                PhotoProcessingStatus.PENDING.value,
+                PhotoProcessingStatus.PROCESSING.value,
+                PhotoProcessingStatus.FAILED.value,
+            ):
+                skipped += 1
+                continue
+
+            skipped += 1
+
+        return {
+            "album_id": album_id,
+            "requeued_full": requeued_full,
+            "requeued_watermark": requeued_watermark,
+            "skipped": skipped,
+            "total": len(photos),
+        }
 
     def get_photo(self, photo_id: UUID) -> Photo | None:
         return self.repository.get_by_id(photo_id)

@@ -83,7 +83,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if path == "/health" or path.startswith("/health/"):
             return await call_next(request)
 
-        limit = max(1, settings.rate_limit_requests_per_minute)
+        is_upload = request.method == "POST" and path.startswith("/api/photos/upload/")
+        limit = max(
+            1,
+            settings.rate_limit_upload_requests_per_minute
+            if is_upload
+            else settings.rate_limit_requests_per_minute,
+        )
         ip = _client_ip(request)
         redis_client = getattr(request.app.state, "rate_limit_redis", None)
 

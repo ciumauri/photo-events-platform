@@ -35,6 +35,7 @@ import {
   fetchPhotosByAlbumPage,
   DEFAULT_ALBUM_PHOTOS_PAGE_SIZE,
   deletePhoto,
+  requeueAlbumPendingPhotos,
   fetchSubalbumsByAlbumId,
 } from "@/lib/api"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
@@ -110,6 +111,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
   const [isRefreshingPhotosAfterUpload, setIsRefreshingPhotosAfterUpload] = useState(false)
+  const [isRequeueingPhotos, setIsRequeueingPhotos] = useState(false)
   const [subalbums, setSubalbums] = useState<Album[]>([])
   const [parentForSubalbumDialog, setParentForSubalbumDialog] = useState<{ id: string; name: string } | null>(null)
   const [editingSubalbum, setEditingSubalbum] = useState<Album | null>(null)
@@ -209,6 +211,28 @@ export default function AlbumPageClient({ id }: { id: string }) {
     return batch
   }
 
+  const handleRequeuePendingPhotos = async () => {
+    if (!album || isRequeueingPhotos) return
+    setIsRequeueingPhotos(true)
+    try {
+      const result = await requeueAlbumPendingPhotos(id)
+      const queued = result.requeuedFull + result.requeuedWatermark
+      if (queued === 0) {
+        toast.error("Nenhuma foto pendente pôde ser reenfileirada. Verifique se o worker Celery está ativo.")
+      } else {
+        toast.success(
+          `${queued} foto${queued === 1 ? "" : "s"} reenfileirada${queued === 1 ? "" : "s"}. Aguarde o processamento.`
+        )
+        await reloadCurrentPhotosPage(album, photosPage)
+      }
+    } catch (e) {
+      console.error("Error requeueing photos:", e)
+      toast.error(e instanceof Error ? e.message : "Não foi possível reprocessar as fotos pendentes.")
+    } finally {
+      setIsRequeueingPhotos(false)
+    }
+  }
+
   const loadAlbumData = async () => {
     try {
       setIsLoading(true)
@@ -291,7 +315,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   useEffect(() => {
     if (!album || !photosStillProcessing) return
     let ticks = 0
-    const maxTicks = 40
+    const maxTicks = Math.min(400, Math.max(60, Math.ceil(totalPhotoCount / 5)))
     const poll = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return
       ticks += 1
@@ -316,7 +340,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
     const iv = setInterval(() => void poll(), 3000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, mergeWithOptimisticPhotos, releaseServerThumbnails])
+  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, totalPhotoCount, mergeWithOptimisticPhotos, releaseServerThumbnails])
 
   useEffect(() => {
     if (album) {
@@ -599,22 +623,83 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
   }
 
+  const displayPhotos = useMemo(() => {
+    if (facialResults.length > 0) {
+      return facialResultPhotos
+    }
+    return albumPhotos
+  }, [albumPhotos, facialResults.length, facialResultPhotos])
+
+  const totalPhotoPages = Math.max(1, Math.ceil(totalPhotoCount / photosPageSize))
+  const hasFacialFilter = facialResults.length > 0
+
   const currentPhotoIndex = useMemo(() => {
     if (!viewingPhoto) return -1
-    return albumPhotos.findIndex((p) => p.id === viewingPhoto.id)
-  }, [viewingPhoto, albumPhotos])
+    return displayPhotos.findIndex((p) => p.id === viewingPhoto.id)
+  }, [viewingPhoto, displayPhotos])
 
-  const handlePreviousPhoto = () => {
+  const hasPreviousPhoto = hasFacialFilter
+    ? currentPhotoIndex > 0
+    : currentPhotoIndex > 0 || photosPage > 1
+
+  const hasNextPhoto = hasFacialFilter
+    ? currentPhotoIndex >= 0 && currentPhotoIndex < displayPhotos.length - 1
+    : (currentPhotoIndex >= 0 && currentPhotoIndex < displayPhotos.length - 1) ||
+      photosPage < totalPhotoPages
+
+  const handlePreviousPhoto = async () => {
+    if (isLoadingPhotosPage) return
+
     if (currentPhotoIndex > 0) {
-      setViewingPhoto(albumPhotos[currentPhotoIndex - 1])
+      setViewingPhoto(displayPhotos[currentPhotoIndex - 1])
+      return
+    }
+
+    if (hasFacialFilter || photosPage <= 1 || !album) return
+
+    setIsLoadingPhotosPage(true)
+    try {
+      const batch = await loadPhotosPage(album, photosPage - 1, photosPageSize)
+      const items = batch.items
+      if (items.length > 0) {
+        setViewingPhoto(items[items.length - 1])
+      }
+    } catch (e) {
+      console.error("Error loading previous photos page:", e)
+      toast.error("Não foi possível carregar a página anterior.")
+    } finally {
+      setIsLoadingPhotosPage(false)
     }
   }
 
-  const handleNextPhoto = () => {
-    if (currentPhotoIndex < albumPhotos.length - 1) {
-      setViewingPhoto(albumPhotos[currentPhotoIndex + 1])
+  const handleNextPhoto = async () => {
+    if (isLoadingPhotosPage) return
+
+    if (currentPhotoIndex >= 0 && currentPhotoIndex < displayPhotos.length - 1) {
+      setViewingPhoto(displayPhotos[currentPhotoIndex + 1])
+      return
+    }
+
+    if (hasFacialFilter || photosPage >= totalPhotoPages || !album) return
+
+    setIsLoadingPhotosPage(true)
+    try {
+      const batch = await loadPhotosPage(album, photosPage + 1, photosPageSize)
+      const items = batch.items
+      if (items.length > 0) {
+        setViewingPhoto(items[0])
+      }
+    } catch (e) {
+      console.error("Error loading next photos page:", e)
+      toast.error("Não foi possível carregar a próxima página.")
+    } finally {
+      setIsLoadingPhotosPage(false)
     }
   }
+
+  const photoCountLabel = facialResults.length > 0
+    ? displayPhotos.length
+    : totalPhotoCount || albumPhotos.length
 
   const cancelFacialSearch = () => {
     facialSearchAbortRef.current?.abort()
@@ -693,17 +778,6 @@ export default function AlbumPageClient({ id }: { id: string }) {
       setIsSearching(false)
     }
   }
-
-  const displayPhotos = useMemo(() => {
-    if (facialResults.length > 0) {
-      return facialResultPhotos
-    }
-    return albumPhotos
-  }, [albumPhotos, facialResults.length, facialResultPhotos])
-
-  const photoCountLabel = facialResults.length > 0
-    ? displayPhotos.length
-    : totalPhotoCount || albumPhotos.length
 
   const rootHasDirectPhotos =
     !isRootAlbum || totalPhotoCount > 0 || albumPhotos.length > 0
@@ -1125,6 +1199,25 @@ export default function AlbumPageClient({ id }: { id: string }) {
                       : "Preço por definir/foto"}
                   </Badge>
                 )}
+                {isOwner && photosStillProcessing && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={isRequeueingPhotos}
+                    onClick={() => void handleRequeuePendingPhotos()}
+                  >
+                    {isRequeueingPhotos ? (
+                      <>
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                        Reprocessando…
+                      </>
+                    ) : (
+                      "Reprocessar pendentes"
+                    )}
+                  </Button>
+                )}
               </div>
 
               <AlbumShareButtons
@@ -1248,13 +1341,13 @@ export default function AlbumPageClient({ id }: { id: string }) {
         onRemoveFromCart={showClientFeatures && viewingPhoto ? handleRemoveFromCart : undefined}
         onDelete={isOwner ? handleDeletePhoto : undefined}
         onDeleteMultiple={isOwner ? handleDeleteMultiplePhotos : undefined}
-        onPrevious={handlePreviousPhoto}
-        onNext={handleNextPhoto}
-        hasPrevious={currentPhotoIndex > 0}
-        hasNext={currentPhotoIndex < albumPhotos.length - 1}
+        onPrevious={() => void handlePreviousPhoto()}
+        onNext={() => void handleNextPhoto()}
+        hasPrevious={hasPreviousPhoto}
+        hasNext={hasNextPhoto}
         isOwner={!!isOwner}
         isInCart={showClientFeatures && viewingPhoto ? isInCart(viewingPhoto.id) : false}
-        allPhotos={albumPhotos}
+        allPhotos={displayPhotos}
         album={album}
         hasAiAccess={user?.plan != null && user.plan !== "FREE"}
         onImproveWithAI={(photo) => {
