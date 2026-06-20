@@ -310,7 +310,7 @@ class AlbumService:
         *,
         actor_role: UserRole | None = None,
     ) -> None:
-        """Exclusão lógica do álbum e subálbuns diretos (dono ou administrador)."""
+        """Exclusão lógica do álbum e de todos os descendentes (dono ou administrador)."""
         album = self.repository.get_by_id_include_deleted(album_id)
         if not album:
             raise ValueError("Álbum não encontrado")

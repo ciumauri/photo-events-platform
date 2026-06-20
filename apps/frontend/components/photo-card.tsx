@@ -40,12 +40,20 @@ export function PhotoCard({
   const [imageSrc, setImageSrc] = useState<string>(photo.thumbnailUrl || "/placeholder.svg")
   const isProcessing =
     photo.processingStatus === "pending" || photo.processingStatus === "processing"
-  const showProcessingPlaceholder =
-    isProcessing && (!photo.thumbnailUrl || photo.thumbnailUrl === "/placeholder.svg")
+  const hasDisplayImage = Boolean(
+    photo.thumbnailUrl &&
+      photo.thumbnailUrl !== "/placeholder.svg" &&
+      (photo.thumbnailUrl.startsWith("http") || photo.thumbnailUrl.startsWith("blob:"))
+  )
+  const showProcessingPlaceholder = isProcessing && !hasDisplayImage
 
   // Reset imageSrc quando photo muda
   useEffect(() => {
-    if (photo.thumbnailUrl && !photo.thumbnailUrl.startsWith("s3://")) {
+    if (
+      photo.thumbnailUrl &&
+      !photo.thumbnailUrl.startsWith("s3://") &&
+      (photo.thumbnailUrl.startsWith("http") || photo.thumbnailUrl.startsWith("blob:"))
+    ) {
       setImageSrc(photo.thumbnailUrl)
       setImageError(false)
     } else {

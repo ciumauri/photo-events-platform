@@ -372,15 +372,24 @@ class AlbumRepository:
         return self.db.scalar(stmt) or 0
 
     def soft_delete_branch(self, album: Album) -> None:
-        """Soft delete do álbum e de todos os subálbuns diretos."""
+        """Soft delete do álbum e de todos os descendentes (BFS)."""
+        from collections import deque
         from datetime import datetime, timezone
 
         now = datetime.now(timezone.utc)
-        for child in self.get_children(album.id, published_only=False):
-            child.deleted_at = now
-            self.db.add(child)
-        album.deleted_at = now
-        self.db.add(album)
+        to_delete: list[UUID] = []
+        queue: deque[UUID] = deque([album.id])
+
+        while queue:
+            current_id = queue.popleft()
+            to_delete.append(current_id)
+            queue.extend(self.get_child_ids(current_id))
+
+        for album_id in to_delete:
+            row = self.db.get(Album, album_id)
+            if row is not None and row.deleted_at is None:
+                row.deleted_at = now
+                self.db.add(row)
         self.db.commit()
 
     def admin_list_albums(

@@ -281,9 +281,8 @@ class PhotoService:
     def finalize_queued_upload_fast(self, photo_id: UUID) -> None:
         """
         Worker fase 1: staging → miniatura cedo → original (sem marca d'água).
-        Grava no DB sem marca d'água; `processing_status` mantém-se `processing`.
-        Sem IA: o upload do original para o R2 corre em paralelo com a geração/envio da miniatura.
-        A tarefa `apply_photo_watermark_task` é enfileirada ao fim desta fase.
+        Após gravar a miniatura, `processing_status` passa a `ready` para a galeria
+        expor `thumbnail_url` de imediato; a marca d'água corre na fase 2.
         """
         photo = self.repository.get_by_id(photo_id)
         if not photo or photo.processing_status != PhotoProcessingStatus.PROCESSING.value:
@@ -333,6 +332,7 @@ class PhotoService:
             )
             photo.staging_path = None
             photo.processing_error = None
+            photo.processing_status = PhotoProcessingStatus.READY.value
             self.repository.save(photo)
 
             processed_file_content, ai_ok = self._apply_ai_if_requested(
@@ -373,6 +373,7 @@ class PhotoService:
                 )
                 photo.staging_path = None
                 photo.processing_error = None
+                photo.processing_status = PhotoProcessingStatus.READY.value
                 self.repository.save(photo)
                 photo.original_path = fut_original.result()
 
