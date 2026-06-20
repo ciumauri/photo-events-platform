@@ -86,6 +86,64 @@ class TestPhotosAPI:
         assert data["album_id"] == str(album.id)
         assert "watermark_url" in data
 
+    @patch("app.api.photos.StorageService")
+    @patch("app.services.photo_service.ThumbnailService")
+    @patch("app.services.photo_service.StorageService")
+    @patch("app.services.photo_service.WatermarkService")
+    def test_upload_photo_duplicate_returns_409(
+        self,
+        mock_watermark,
+        mock_storage_service,
+        mock_thumbnail,
+        mock_storage_api,
+        client,
+        db_session,
+        sample_photographer,
+    ):
+        album = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Dup API Album",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+        )
+        db_session.add(album)
+        db_session.commit()
+
+        from app.utils.photo_content_hash import compute_photo_content_hash
+
+        content = b"duplicate-for-api"
+        db_session.add(
+            Photo(
+                id=uuid4(),
+                album_id=album.id,
+                content_hash=compute_photo_content_hash(content),
+                processing_status="ready",
+                original_path="s3://b/o.jpg",
+                watermark_path="s3://b/w.jpg",
+            )
+        )
+        db_session.commit()
+
+        mock_storage_instance = Mock()
+        mock_storage_service.return_value = mock_storage_instance
+        mock_storage_api.return_value = mock_storage_instance
+        mock_watermark.return_value = Mock(apply_watermark=Mock(return_value=b"wm"))
+        mock_thumbnail.return_value = Mock(generate_thumbnail=Mock(return_value=b"thumb"))
+
+        token = create_access_token({
+            "sub": str(sample_photographer.id),
+            "email": sample_photographer.email,
+            "role": sample_photographer.role.value,
+        })
+        response = client.post(
+            f"/api/photos/upload/{album.id}",
+            headers={"Authorization": f"Bearer {token}"},
+            files={"file": ("test.jpg", BytesIO(content), "image/jpeg")},
+        )
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert "já foi enviada" in response.json()["detail"].lower()
+
     def test_upload_photo_not_photographer(self, client, sample_user, sample_album):
         """Testa upload quando usuário não é fotógrafo"""
         token_data = {

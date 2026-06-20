@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.photo import Photo, PhotoProcessingStatus
-from app.repositories.photo_repository import PhotoRepository
+from app.repositories.photo_repository import PhotoRepository, DuplicatePhotoError
 from app.repositories.album_repository import AlbumRepository
 from app.services.album_service import AlbumService
 from app.services.album_permission_service import AlbumPermissionService
@@ -18,6 +18,7 @@ from app.services.storage_service import StorageService
 from app.services.watermark_service import WatermarkService
 from app.services.image_orientation import normalize_image_bytes_exif
 from app.services.thumbnail_service import ThumbnailService
+from app.utils.photo_content_hash import compute_photo_content_hash
 
 try:
     from app.services.face_recognition_service import FaceRecognitionService
@@ -154,6 +155,10 @@ class PhotoService:
             logger.warning("Não foi possível extrair embedding facial: %s", e)
             return None
 
+    def _ensure_not_duplicate(self, album_id: UUID, content_hash: str) -> None:
+        if self.repository.find_active_by_album_and_content_hash(album_id, content_hash):
+            raise DuplicatePhotoError("Esta foto já foi enviada para este álbum.")
+
     def _persist_photo_record(
         self,
         album,
@@ -162,6 +167,7 @@ class PhotoService:
         filename: str,
         treat_with_ai: bool,
         ai_style: str,
+        content_hash: str,
         existing: Photo | None = None,
     ) -> Photo:
         processed_file_content, ai_ok = self._apply_ai_if_requested(
@@ -184,6 +190,7 @@ class PhotoService:
             existing.processing_status = PhotoProcessingStatus.READY.value
             existing.staging_path = None
             existing.processing_error = None
+            existing.content_hash = content_hash
             saved = self.repository.save(existing)
             self._activate_album_after_photo(album.id)
             return saved
@@ -199,6 +206,7 @@ class PhotoService:
             ai_processed=ai_ok,
             ai_style=(ai_style or "enhance").lower().strip()[:64] or "enhance",
             processing_status=PhotoProcessingStatus.READY.value,
+            content_hash=content_hash,
         )
         created = self.repository.create(photo)
         self._activate_album_after_photo(album.id)
@@ -217,9 +225,11 @@ class PhotoService:
     ) -> Photo:
         album = self._validate_album(album_id, photographer_id, is_admin=is_admin)
         self._ensure_album_accepts_direct_photos(album)
+        content_hash = compute_photo_content_hash(file_content)
+        self._ensure_not_duplicate(album.id, content_hash)
         photo_id = uuid.uuid4()
         return self._persist_photo_record(
-            album, photo_id, file_content, filename, treat_with_ai, ai_style, existing=None
+            album, photo_id, file_content, filename, treat_with_ai, ai_style, content_hash, existing=None
         )
 
     def enqueue_upload_photo(
@@ -241,6 +251,8 @@ class PhotoService:
             raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
         album = self._validate_album(album_id, photographer_id, is_admin=is_admin)
         self._ensure_album_accepts_direct_photos(album)
+        content_hash = compute_photo_content_hash(file_content)
+        self._ensure_not_duplicate(album_id, content_hash)
         photo_id = uuid.uuid4()
         staging_path = self.storage.upload_staging(photo_id, file_content, filename)
         style = (ai_style or "enhance").lower().strip()[:64] or "enhance"
@@ -250,6 +262,7 @@ class PhotoService:
             original_path=None,
             watermark_path=None,
             thumbnail_path=None,
+            content_hash=content_hash,
             treat_with_ai=treat_with_ai,
             ai_processed=False,
             ai_style=style,

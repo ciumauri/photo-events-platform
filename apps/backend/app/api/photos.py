@@ -35,6 +35,7 @@ from app.models.album import Album
 from app.services.album_service import AlbumService
 from app.services.album_permission_service import AlbumPermissionService
 from app.repositories.album_repository import _photographer_slug, album_effective_public_original_download
+from app.repositories.photo_repository import DuplicatePhotoError
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
@@ -184,6 +185,8 @@ async def upload_photo(
             celery_task_id=None,
         )
 
+    except DuplicatePhotoError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
     except ValueError as e:
         msg = str(e)
         code = 403 if "permissão" in msg.lower() else 400

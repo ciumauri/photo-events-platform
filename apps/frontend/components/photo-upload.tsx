@@ -45,6 +45,26 @@ async function uploadPhotoWithRetry(
   throw lastError ?? new Error("Erro ao fazer upload")
 }
 
+function fileSelectionKey(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`
+}
+
+function dedupeSelectedFiles(files: File[]): { unique: File[]; skipped: number } {
+  const seen = new Set<string>()
+  const unique: File[] = []
+  let skipped = 0
+  for (const file of files) {
+    const key = fileSelectionKey(file)
+    if (seen.has(key)) {
+      skipped += 1
+      continue
+    }
+    seen.add(key)
+    unique.push(file)
+  }
+  return { unique, skipped }
+}
+
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -136,8 +156,19 @@ export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instruc
   }
 
   const processFiles = async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"))
-    if (files.length === 0) return
+    const incoming = Array.from(fileList).filter((f) => f.type.startsWith("image/"))
+    if (incoming.length === 0) return
+
+    const { unique: files, skipped: skippedInSelection } = dedupeSelectedFiles(incoming)
+    if (files.length === 0) {
+      toast.error("Todas as fotos selecionadas são duplicadas na mesma seleção.")
+      return
+    }
+    if (skippedInSelection > 0) {
+      toast.warning(
+        `${skippedInSelection} foto${skippedInSelection === 1 ? "" : "s"} duplicada${skippedInSelection === 1 ? "" : "s"} ignorada${skippedInSelection === 1 ? "" : "s"} na seleção.`
+      )
+    }
 
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
     objectUrlsRef.current = []
@@ -156,6 +187,7 @@ export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instruc
     const photoIds: string[] = []
     let processedCount = 0
     let skippedCount = 0
+    let duplicateCount = 0
 
     const setItemStatus = (index: number, status: UploadItemStatus, errorMessage?: string) => {
       setUploadItems((prev) => {
@@ -174,23 +206,37 @@ export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instruc
         const batchPromises = batch.map(async (file, idx) => {
           const fileIndex = batchStart + idx
           const objectUrl = urls[fileIndex]
-          const uploadResponse = await uploadPhotoWithRetry(albumId, file, treatWithAI, aiStyle)
-          successfulUploads.push(file.name)
-          photoIds.push(uploadResponse.id)
-          setUploadedFiles((prev) => [...prev, file.name])
-          setItemStatus(fileIndex, "done")
-          setUploadProgress(((fileIndex + 1) / files.length) * 100)
-          objectUrlsRef.current = objectUrlsRef.current.filter((u) => u !== objectUrl)
-          onPhotoUploaded?.({
-            id: uploadResponse.id,
-            previewUrl: objectUrl,
-            watermarkUrl: uploadResponse.watermark_url,
-            thumbnailUrl: uploadResponse.thumbnail_url,
-            processingStatus: uploadResponse.processing_status,
-          })
-          return {
-            processed: Boolean(uploadResponse.ai_processed),
-            skipped: treatWithAI && !uploadResponse.ai_processed,
+          try {
+            const uploadResponse = await uploadPhotoWithRetry(albumId, file, treatWithAI, aiStyle)
+            successfulUploads.push(file.name)
+            photoIds.push(uploadResponse.id)
+            setUploadedFiles((prev) => [...prev, file.name])
+            setItemStatus(fileIndex, "done")
+            setUploadProgress(((fileIndex + 1) / files.length) * 100)
+            objectUrlsRef.current = objectUrlsRef.current.filter((u) => u !== objectUrl)
+            onPhotoUploaded?.({
+              id: uploadResponse.id,
+              previewUrl: objectUrl,
+              watermarkUrl: uploadResponse.watermark_url,
+              thumbnailUrl: uploadResponse.thumbnail_url,
+              processingStatus: uploadResponse.processing_status,
+            })
+            return {
+              processed: Boolean(uploadResponse.ai_processed),
+              skipped: treatWithAI && !uploadResponse.ai_processed,
+              duplicate: false,
+            }
+          } catch (err) {
+            const status =
+              err instanceof Error && "status" in err ? (err as Error & { status?: number }).status : undefined
+            const message = err instanceof Error ? err.message : "Erro ao fazer upload"
+            if (status === 409) {
+              duplicateCount += 1
+              setItemStatus(fileIndex, "error", "Foto já enviada neste álbum")
+              setUploadProgress(((fileIndex + 1) / files.length) * 100)
+              return { processed: false, skipped: false, duplicate: true }
+            }
+            throw err
           }
         })
 
@@ -203,6 +249,23 @@ export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instruc
       setUploadProgress(100)
       setAiProcessedCount(processedCount)
       setAiSkippedCount(skippedCount)
+
+      if (duplicateCount > 0 && successfulUploads.length === 0) {
+        setError("Todas as fotos selecionadas já existem neste álbum.")
+        toast.error("Fotos duplicadas", {
+          description: "Estas imagens já foram enviadas para este álbum.",
+        })
+      } else if (duplicateCount > 0) {
+        toast.warning(
+          `${duplicateCount} foto${duplicateCount === 1 ? "" : "s"} ignorada${duplicateCount === 1 ? "" : "s"} por já existirem no álbum.`
+        )
+      }
+
+      if (successfulUploads.length === 0) {
+        setIsFinalizing(false)
+        setUploadItems(null)
+        return
+      }
 
       const styleLabel = AI_STYLE_OPTIONS.find((o) => o.value === aiStyle)?.label ?? aiStyle
       if (treatWithAI && processedCount > 0) {

@@ -1,9 +1,14 @@
 from uuid import UUID
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.photo import Photo, PhotoProcessingStatus
+
+
+class DuplicatePhotoError(ValueError):
+    """Foto com o mesmo conteúdo já existe no álbum."""
 
 
 class PhotoRepository:
@@ -50,6 +55,23 @@ class PhotoRepository:
         )
         return list(self.db.scalars(stmt).all())
 
+    def find_active_by_album_and_content_hash(
+        self, album_id: UUID, content_hash: str
+    ) -> Photo | None:
+        """Foto não-falha com o mesmo hash no álbum (bloqueia duplicata exata)."""
+        if not content_hash:
+            return None
+        stmt = (
+            select(Photo)
+            .where(
+                Photo.album_id == album_id,
+                Photo.content_hash == content_hash,
+                Photo.processing_status != PhotoProcessingStatus.FAILED.value,
+            )
+            .limit(1)
+        )
+        return self.db.scalar(stmt)
+
     def save(self, photo: Photo) -> Photo:
         """Cria ou atualiza foto."""
         self.db.add(photo)
@@ -60,7 +82,11 @@ class PhotoRepository:
 
     def create(self, photo: Photo) -> Photo:
         """Cria uma nova foto"""
-        return self.save(photo)
+        try:
+            return self.save(photo)
+        except IntegrityError:
+            self.db.rollback()
+            raise DuplicatePhotoError("Esta foto já foi enviada para este álbum.") from None
 
     def claim_photo_for_processing(self, photo_id: UUID) -> bool:
         """pending → processing (uma linha). Retorna True se esta instância ganhou o job."""
