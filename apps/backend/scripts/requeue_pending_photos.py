@@ -38,11 +38,14 @@ def _dry_run_counts(album_id: UUID) -> dict:
     db = SessionLocal()
     try:
         photos = PhotoRepository(db).get_by_album(album_id)
-        requeued_full = requeued_watermark = skipped = 0
+        requeued_full = requeued_watermark = requeued_embedding = skipped = 0
         for photo in photos:
             status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
             if status == PhotoProcessingStatus.READY.value and photo.watermark_path:
-                skipped += 1
+                if photo.original_path and photo.face_embedding is None:
+                    requeued_embedding += 1
+                else:
+                    skipped += 1
             elif photo.staging_path:
                 requeued_full += 1
             elif photo.original_path and not photo.watermark_path:
@@ -52,6 +55,7 @@ def _dry_run_counts(album_id: UUID) -> dict:
         return {
             "requeued_full": requeued_full,
             "requeued_watermark": requeued_watermark,
+            "requeued_embedding": requeued_embedding,
             "skipped": skipped,
             "total": len(photos),
         }
@@ -82,10 +86,11 @@ def main() -> None:
     if not args.execute:
         counts = _dry_run_counts(album_id)
         logger.info(
-            "DRY-RUN: total=%s requeue_fase1=%s requeue_fase2=%s skipped=%s",
+            "DRY-RUN: total=%s requeue_fase1=%s requeue_fase2=%s requeue_embedding=%s skipped=%s",
             counts["total"],
             counts["requeued_full"],
             counts["requeued_watermark"],
+            counts["requeued_embedding"],
             counts["skipped"],
         )
         raise SystemExit(0)
@@ -100,10 +105,11 @@ def main() -> None:
         db.close()
 
     logger.info(
-        "Concluído: total=%s requeue_fase1=%s requeue_fase2=%s skipped=%s",
+        "Concluído: total=%s requeue_fase1=%s requeue_fase2=%s requeue_embedding=%s skipped=%s",
         result["total"],
         result["requeued_full"],
         result["requeued_watermark"],
+        result.get("requeued_embedding", 0),
         result["skipped"],
     )
 

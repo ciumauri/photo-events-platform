@@ -60,6 +60,9 @@ export async function searchFacesInAlbum(
                 if (errorMessageLower.includes("nenhuma face detectada") ||
                     errorMessageLower.includes("no face detected")) {
                     userFriendlyMessage = "Nenhuma face detectada na imagem. Por favor, envie uma foto com seu rosto visível e bem iluminado."
+                } else if (errorMessageLower.includes("indexado para reconhecimento facial")) {
+                    userFriendlyMessage =
+                        "O álbum ainda está sendo preparado para busca facial. Aguarde alguns minutos e tente novamente."
                 } else if (errorMessageLower.includes("arquivo deve ser uma imagem")) {
                     userFriendlyMessage = "O arquivo enviado não é uma imagem válida. Por favor, envie uma foto (JPG ou PNG)."
                 } else {

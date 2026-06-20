@@ -8,9 +8,11 @@ from uuid import UUID
 from typing import List
 
 from app.core.database import get_db
+from app.core.config import settings
 from app.services.photo_service import PhotoService
 from app.services.storage_service import StorageService
 from app.schemas.photo import PhotoResponse
+from app.api.photos import _photo_to_response
 
 # Import opcional do serviço de reconhecimento facial
 try:
@@ -84,8 +86,15 @@ async def search_faces_in_album(
                 photos_with_embeddings.append(photo)
         
         if not photo_embeddings:
-            # Nenhuma foto do álbum tem embedding facial
-            return []
+            if settings.celery_configured and settings.photo_face_embedding_enabled:
+                photo_service.schedule_album_face_embeddings(album_id)
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "O álbum ainda está sendo indexado para reconhecimento facial. "
+                    "Aguarde alguns minutos e tente novamente."
+                ),
+            )
         
         # Comparar embedding de busca com embeddings das fotos
         matches = face_service.compare_faces(
@@ -103,18 +112,7 @@ async def search_faces_in_album(
         storage = StorageService()
         result = []
         for photo in matching_photos:
-            watermark_url = storage.get_derivative_url(photo.watermark_path, expiration=604800)
-            
-            result.append(
-                PhotoResponse(
-                    id=photo.id,
-                    album_id=photo.album_id,
-                    original_path=photo.original_path,
-                    watermark_path=photo.watermark_path,
-                    watermark_url=watermark_url,
-                    created_at=photo.created_at,
-                )
-            )
+            result.append(_photo_to_response(photo, storage))
         
         return result
     
