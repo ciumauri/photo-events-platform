@@ -85,6 +85,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [photosPage, setPhotosPage] = useState(1)
   const photosPageSize = DEFAULT_ALBUM_PHOTOS_PAGE_SIZE
   const [isLoadingPhotosPage, setIsLoadingPhotosPage] = useState(false)
+  const [isLoadingAlbum, setIsLoadingAlbum] = useState(true)
   const [facialResultPhotos, setFacialResultPhotos] = useState<Photo[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -261,7 +262,9 @@ export default function AlbumPageClient({ id }: { id: string }) {
 
   const loadAlbumData = async () => {
     try {
+      setIsLoadingAlbum(true)
       setIsLoading(true)
+      setIsLoadingPhotosPage(true)
       setError(null)
       setFacialResults([])
       setFacialResultPhotos([])
@@ -269,10 +272,11 @@ export default function AlbumPageClient({ id }: { id: string }) {
       const albumData = await fetchAlbumById(id)
       if (!albumData) {
         setError("Álbum não encontrado")
-        setIsLoading(false)
         return
       }
       setAlbum(albumData)
+      setIsLoadingAlbum(false)
+      setIsLoading(false)
 
       const folderRoot = Boolean(!albumData.parentAlbumId)
       const [subsResult, photosResult] = await Promise.all([
@@ -298,7 +302,9 @@ export default function AlbumPageClient({ id }: { id: string }) {
       const errorMessage = err instanceof Error ? err.message : "Erro ao carregar álbum. Tente novamente mais tarde."
       setError(errorMessage)
     } finally {
+      setIsLoadingAlbum(false)
       setIsLoading(false)
+      setIsLoadingPhotosPage(false)
     }
   }
 
@@ -816,7 +822,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   // URL pública do álbum para compartilhamento
   const albumShareUrl = useMemo(() => getAlbumShareUrl(id), [id])
 
-  if (isLoading) {
+  if (isLoadingAlbum) {
     return (
       <PageShell>
         <div
@@ -1291,9 +1297,18 @@ export default function AlbumPageClient({ id }: { id: string }) {
               id="album-photos-grid"
               className={cn(
                 'grid grid-cols-3 gap-1 sm:gap-2 md:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
-                isLoadingPhotosPage && 'pointer-events-none opacity-60'
+                isLoadingPhotosPage && albumPhotos.length > 0 && 'pointer-events-none opacity-60'
               )}
             >
+              {isLoadingPhotosPage && albumPhotos.length === 0 ? (
+                Array.from({ length: Math.min(photosPageSize, 15) }).map((_, i) => (
+                  <div
+                    key={`photo-skeleton-${i}`}
+                    className="aspect-square animate-pulse rounded-lg bg-muted"
+                    aria-hidden
+                  />
+                ))
+              ) : null}
               {displayPhotos.map((photo) => {
                 const photoIsInCart = isInCart(photo.id)
                 const isSelected = isOwner
