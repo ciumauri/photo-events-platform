@@ -196,10 +196,64 @@ class TestPhotoService:
         db_session.commit()
 
         service = PhotoService(db_session)
-        photos = service.list_photos_for_facial_search(root.id)
+        root_id, photos = service.list_photos_for_facial_search(root.id)
         photo_ids = {p.id for p in photos}
+        assert root_id == root.id
         assert root_photo.id in photo_ids
         assert child_photo.id in photo_ids
+
+    def test_list_photos_for_facial_search_from_folder_includes_siblings(
+        self, db_session, sample_photographer
+    ):
+        """Busca a partir de uma pasta inclui fotos de pastas irmãs (escopo = raiz)."""
+        root = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Root",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            allows_subalbums=True,
+        )
+        folder_a = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Dia 1",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            parent_album_id=root.id,
+        )
+        folder_b = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Dia 2",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            parent_album_id=root.id,
+        )
+        db_session.add_all([root, folder_a, folder_b])
+        db_session.commit()
+
+        photo_a = Photo(
+            id=uuid4(),
+            album_id=folder_a.id,
+            original_path="s3://bucket/a.jpg",
+            watermark_path="s3://bucket/a_wm.jpg",
+        )
+        photo_b = Photo(
+            id=uuid4(),
+            album_id=folder_b.id,
+            original_path="s3://bucket/b.jpg",
+            watermark_path="s3://bucket/b_wm.jpg",
+        )
+        db_session.add_all([photo_a, photo_b])
+        db_session.commit()
+
+        service = PhotoService(db_session)
+        root_id, photos = service.list_photos_for_facial_search(folder_a.id)
+        photo_ids = {p.id for p in photos}
+        assert root_id == root.id
+        assert photo_a.id in photo_ids
+        assert photo_b.id in photo_ids
 
     @patch('app.services.photo_service.StorageService')
     def test_delete_photo_success(self, mock_storage, db_session, sample_photographer):

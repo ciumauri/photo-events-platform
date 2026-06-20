@@ -552,7 +552,7 @@ class PhotoService:
         if not settings.photo_face_embedding_enabled or not settings.celery_configured:
             return {"scheduled": 0}
 
-        album_ids = self.album_repository.get_branch_album_ids(album_id)
+        album_ids = self.get_facial_search_album_ids(album_id)[1]
         scheduled = 0
         for photo in self.repository.get_by_album_ids(album_ids):
             if not photo.original_path:
@@ -709,10 +709,16 @@ class PhotoService:
     def list_photos_by_album(self, album_id: UUID) -> list[Photo]:
         return self.repository.get_by_album(album_id)
 
-    def list_photos_for_facial_search(self, album_id: UUID) -> list[Photo]:
-        """Fotos do álbum e subpastas — usado na busca facial."""
-        album_ids = self.album_repository.get_branch_album_ids(album_id)
-        return self.repository.get_by_album_ids(album_ids)
+    def get_facial_search_album_ids(self, album_id: UUID) -> tuple[UUID, list[UUID]]:
+        """Raiz do álbum + todos os descendentes (pastas incluídas)."""
+        root_id = self.album_repository.get_root_album_id(album_id)
+        branch_ids = self.album_repository.get_branch_album_ids(root_id)
+        return root_id, branch_ids
+
+    def list_photos_for_facial_search(self, album_id: UUID) -> tuple[UUID, list[Photo]]:
+        """Fotos da raiz e subpastas — usado na busca facial."""
+        root_id, album_ids = self.get_facial_search_album_ids(album_id)
+        return root_id, self.repository.get_by_album_ids(album_ids)
 
     def list_photos_by_album_paginated(
         self, album_id: UUID, *, page: int = 1, page_size: int = 100
