@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Check, ShoppingCart, Download, Share2, Eye, Trash2 } from "lucide-react"
+import { Check, ShoppingCart, Download, Share2, Eye, Trash2, Loader2 } from "lucide-react"
 import { cn, shouldUseUnoptimizedImage } from "@/lib/utils"
 import type { Photo } from "@/lib/types"
 
@@ -38,6 +38,10 @@ export function PhotoCard({
   const [isHovered, setIsHovered] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [imageSrc, setImageSrc] = useState<string>(photo.thumbnailUrl || "/placeholder.svg")
+  const isProcessing =
+    photo.processingStatus === "pending" || photo.processingStatus === "processing"
+  const showProcessingPlaceholder =
+    isProcessing && (!photo.thumbnailUrl || photo.thumbnailUrl === "/placeholder.svg")
 
   // Reset imageSrc quando photo muda
   useEffect(() => {
@@ -112,7 +116,7 @@ export function PhotoCard({
           fill
           className={`object-cover object-top transition-transform duration-300 group-hover:scale-105 cursor-pointer select-none ${
             isInCart ? "opacity-75" : ""
-          }`}
+          } ${showProcessingPlaceholder ? "opacity-40" : ""}`}
           sizes="(max-width: 640px) 33vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
           onContextMenu={(e) => e.preventDefault()}
           draggable={false}
@@ -122,6 +126,13 @@ export function PhotoCard({
           onError={handleImageError}
           unoptimized={shouldUseUnoptimizedImage(imageSrc)}
         />
+
+        {showProcessingPlaceholder && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-muted/50 pointer-events-none">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Processando…</span>
+          </div>
+        )}
         
         {/* Overlay quando está no carrinho */}
         {isInCart && (

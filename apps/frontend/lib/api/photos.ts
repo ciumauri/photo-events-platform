@@ -699,6 +699,53 @@ export async function fetchPurchasedPhotos(): Promise<{ photo: Photo; album: Alb
 }
 
 /**
+ * Re-enfileira fotos presas em pending/processing (worker Celery parado ou tarefa perdida).
+ */
+export async function requeueAlbumPendingPhotos(albumId: string): Promise<{
+    requeuedFull: number
+    requeuedWatermark: number
+    skipped: number
+    total: number
+}> {
+    const token = getAccessToken()
+    if (!token) {
+        throw new Error("Usuário não autenticado. Por favor, faça login novamente.")
+    }
+
+    const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.requeueAlbumPhotos(albumId)}`, {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+        },
+    })
+
+    if (!response.ok) {
+        let detail = response.statusText
+        try {
+            const err = (await response.json()) as { detail?: string }
+            if (err.detail) detail = err.detail
+        } catch {
+            /* ignore */
+        }
+        throw new Error(detail)
+    }
+
+    const data = (await response.json()) as {
+        requeued_full: number
+        requeued_watermark: number
+        skipped: number
+        total: number
+    }
+    return {
+        requeuedFull: data.requeued_full,
+        requeuedWatermark: data.requeued_watermark,
+        skipped: data.skipped,
+        total: data.total,
+    }
+}
+
+/**
  * Deleta uma foto
  */
 export async function deletePhoto(photoId: string): Promise<void> {

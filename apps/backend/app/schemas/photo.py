@@ -35,6 +35,16 @@ class PhotoListResponse(BaseModel):
     has_more: bool
 
 
+class RequeuePhotosResponse(BaseModel):
+    """Resultado ao re-enfileirar fotos presas no pipeline Celery."""
+
+    album_id: UUID
+    requeued_full: int
+    requeued_watermark: int
+    skipped: int
+    total: int
+
+
 class PhotoUploadResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

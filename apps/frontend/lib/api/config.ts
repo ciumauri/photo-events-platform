@@ -65,6 +65,7 @@ export const API_ENDPOINTS = {
   photosShareDownloadManifest: "/api/photos/share-download-manifest",
   uploadPhoto: (albumId: string) => `/api/photos/upload/${albumId}`,
   photosByAlbum: (albumId: string) => `/api/photos/album/${albumId}`,
+  requeueAlbumPhotos: (albumId: string) => `/api/photos/album/${albumId}/requeue-pending`,
   photosPurchased: "/api/photos/purchased",
   orders: "/api/orders/",
   dashboardStats: "/api/dashboard/stats",

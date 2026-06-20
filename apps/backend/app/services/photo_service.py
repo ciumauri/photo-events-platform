@@ -461,6 +461,56 @@ class PhotoService:
         photo.staging_path = None
         self.repository.save(photo)
 
+    def requeue_stuck_photos_for_album(self, album_id: UUID) -> dict:
+        """
+        Re-enfileira fotos presas em pending/failed/processing.
+        - Com staging_path: fase 1 completa (miniatura + original + marca d'água).
+        - Com original mas sem watermark: só fase 2.
+        """
+        if not settings.celery_configured:
+            raise RuntimeError("Fila desabilitada: defina CELERY_BROKER_URL")
+
+        from app.workers.tasks import apply_photo_watermark_task, process_photo_upload
+
+        photos = self.repository.get_by_album(album_id)
+        requeued_full = 0
+        requeued_watermark = 0
+        skipped = 0
+
+        for photo in photos:
+            status = getattr(photo, "processing_status", None) or PhotoProcessingStatus.READY.value
+            if status == PhotoProcessingStatus.READY.value and photo.watermark_path:
+                skipped += 1
+                continue
+
+            if photo.staging_path:
+                photo.processing_status = PhotoProcessingStatus.PENDING.value
+                photo.processing_error = None
+                async_result = process_photo_upload.delay(str(photo.id))
+                photo.celery_task_id = async_result.id
+                self.repository.save(photo)
+                requeued_full += 1
+                continue
+
+            if photo.original_path and not photo.watermark_path:
+                photo.processing_status = PhotoProcessingStatus.PROCESSING.value
+                photo.processing_error = None
+                async_result = apply_photo_watermark_task.delay(str(photo.id))
+                photo.celery_task_id = async_result.id
+                self.repository.save(photo)
+                requeued_watermark += 1
+                continue
+
+            skipped += 1
+
+        return {
+            "album_id": album_id,
+            "requeued_full": requeued_full,
+            "requeued_watermark": requeued_watermark,
+            "skipped": skipped,
+            "total": len(photos),
+        }
+
     def get_photo(self, photo_id: UUID) -> Photo | None:
         return self.repository.get_by_id(photo_id)
 

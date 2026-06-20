@@ -35,6 +35,7 @@ import {
   fetchPhotosByAlbumPage,
   DEFAULT_ALBUM_PHOTOS_PAGE_SIZE,
   deletePhoto,
+  requeueAlbumPendingPhotos,
   fetchSubalbumsByAlbumId,
 } from "@/lib/api"
 import { ALBUM_DEFAULT_COVER_IMAGE } from "@/lib/api/albums"
@@ -110,6 +111,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const [selectedPhotosForCart, setSelectedPhotosForCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para adicionar ao carrinho
   const [selectedPhotosForRemoveFromCart, setSelectedPhotosForRemoveFromCart] = useState<Set<string>>(new Set()) // Fotos selecionadas para remover do carrinho
   const [isRefreshingPhotosAfterUpload, setIsRefreshingPhotosAfterUpload] = useState(false)
+  const [isRequeueingPhotos, setIsRequeueingPhotos] = useState(false)
   const [subalbums, setSubalbums] = useState<Album[]>([])
   const [parentForSubalbumDialog, setParentForSubalbumDialog] = useState<{ id: string; name: string } | null>(null)
   const [editingSubalbum, setEditingSubalbum] = useState<Album | null>(null)
@@ -207,6 +209,28 @@ export default function AlbumPageClient({ id }: { id: string }) {
       batch = await loadPhotosPage(albumData, batch.page - 1, photosPageSize)
     }
     return batch
+  }
+
+  const handleRequeuePendingPhotos = async () => {
+    if (!album || isRequeueingPhotos) return
+    setIsRequeueingPhotos(true)
+    try {
+      const result = await requeueAlbumPendingPhotos(id)
+      const queued = result.requeuedFull + result.requeuedWatermark
+      if (queued === 0) {
+        toast.error("Nenhuma foto pendente pôde ser reenfileirada. Verifique se o worker Celery está ativo.")
+      } else {
+        toast.success(
+          `${queued} foto${queued === 1 ? "" : "s"} reenfileirada${queued === 1 ? "" : "s"}. Aguarde o processamento.`
+        )
+        await reloadCurrentPhotosPage(album, photosPage)
+      }
+    } catch (e) {
+      console.error("Error requeueing photos:", e)
+      toast.error(e instanceof Error ? e.message : "Não foi possível reprocessar as fotos pendentes.")
+    } finally {
+      setIsRequeueingPhotos(false)
+    }
   }
 
   const loadAlbumData = async () => {
@@ -1174,6 +1198,25 @@ export default function AlbumPageClient({ id }: { id: string }) {
                       ? `R$ ${album.pricePerPhoto.toFixed(2)}/foto`
                       : "Preço por definir/foto"}
                   </Badge>
+                )}
+                {isOwner && photosStillProcessing && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={isRequeueingPhotos}
+                    onClick={() => void handleRequeuePendingPhotos()}
+                  >
+                    {isRequeueingPhotos ? (
+                      <>
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                        Reprocessando…
+                      </>
+                    ) : (
+                      "Reprocessar pendentes"
+                    )}
+                  </Button>
                 )}
               </div>
 
