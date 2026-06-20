@@ -178,6 +178,44 @@ export async function login(data: LoginData): Promise<AuthResponse> {
   }
 }
 
+/** Solicita e-mail de redefinição de senha. */
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(
+      typeof data.detail === "string" ? data.detail : "Erro ao solicitar redefinição de senha.",
+    )
+  }
+
+  return response.json()
+}
+
+/** Redefine a senha com o token recebido por e-mail. */
+export async function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Link inválido ou expirado. Solicite uma nova redefinição.",
+    )
+  }
+
+  return response.json()
+}
+
 /**
  * Faz logout
  */

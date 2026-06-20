@@ -1,6 +1,7 @@
 """Testes para rotas de autenticação da API"""
 
 import pytest
+from unittest.mock import patch
 from fastapi import status
 from app.models.user import User, UserRole
 from app.core.auth import create_access_token, create_post_purchase_login_token, get_password_hash
@@ -187,3 +188,40 @@ class TestAuthAPI:
         """Token inválido retorna 400."""
         response = client.post("/api/auth/post-purchase-session?token=invalid-token-value")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    @patch("app.services.auth_service.email_service")
+    def test_forgot_password_success(self, mock_email, client, sample_user):
+        """Solicitação de reset retorna mensagem genérica."""
+        mock_email.send_password_reset_email.return_value = True
+        response = client.post(
+            "/api/auth/forgot-password",
+            json={"email": sample_user.email},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert "Se existir uma conta" in response.json()["message"]
+        mock_email.send_password_reset_email.assert_called_once()
+
+    def test_reset_password_api_success(self, client, db_session):
+        """API redefine senha com token válido."""
+        from app.core.auth import create_password_reset_token, verify_password
+
+        user = User(
+            id=None,
+            email="api-reset@example.com",
+            password_hash=get_password_hash("oldpass123"),
+            role=UserRole.CLIENT,
+        )
+        db_session.add(user)
+        db_session.commit()
+        db_session.refresh(user)
+
+        token = create_password_reset_token(user.id)
+        response = client.post(
+            "/api/auth/reset-password",
+            json={"token": token, "new_password": "newpass456"},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert "redefinida" in response.json()["message"].lower()
+
+        db_session.refresh(user)
+        assert verify_password("newpass456", user.password_hash)

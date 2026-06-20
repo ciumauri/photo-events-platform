@@ -58,7 +58,12 @@ const nextConfig = {
         hostname: 'api.qrserver.com',
         pathname: '/**',
       },
-      ...(storageCdnHost
+      {
+        protocol: 'https',
+        hostname: 'cdn.registraae.com',
+        pathname: '/**',
+      },
+      ...(storageCdnHost && storageCdnHost !== 'cdn.registraae.com'
         ? [
             {
               protocol: 'https',

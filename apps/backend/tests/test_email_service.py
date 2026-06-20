@@ -227,3 +227,29 @@ class TestEmailService:
             assert result is True
             assert mock_create_token.called
             assert mock_client.send.called
+
+    @patch("app.services.email_service.create_password_reset_token")
+    @patch("app.services.email_service.SendGridAPIClient")
+    def test_send_password_reset_email_success(self, mock_sendgrid_client, mock_create_token):
+        """E-mail de reset inclui link com token."""
+        from uuid import uuid4
+
+        mock_create_token.return_value = "reset-token-xyz"
+        mock_client = Mock()
+        mock_response = Mock()
+        mock_response.status_code = 202
+        mock_client.send.return_value = mock_response
+        mock_sendgrid_client.return_value = mock_client
+
+        with patch("app.services.email_service.settings") as mock_settings:
+            mock_settings.sendgrid_api_key = "test_key"
+            mock_settings.sendgrid_from_email = "test@example.com"
+            mock_settings.sendgrid_from_name = "Test"
+            mock_settings.cors_origins_list = ["http://localhost:3000"]
+
+            service = EmailService()
+            result = service.send_password_reset_email("user@example.com", uuid4())
+
+            assert result is True
+            assert mock_create_token.called
+            assert mock_client.send.called

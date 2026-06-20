@@ -12,7 +12,7 @@ from app.core.auth import decode_token
 from app.services.auth_service import AuthService
 from app.services.encryption_service import encrypt_api_key
 from app.services.storage_service import StorageService
-from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdateSlug
+from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdateSlug, ForgotPasswordRequest, ResetPasswordRequest, MessageResponse
 from app.schemas.withdrawal import UserPayoutProfileUpdate
 from app.api.dependencies import get_current_user, require_role
 from app.api.auth_helpers import user_response_with_badge
@@ -109,6 +109,24 @@ def post_purchase_session(
         refresh_token=refresh_token,
         user=session_user,
     )
+
+
+@router.post("/forgot-password", response_model=MessageResponse)
+def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """
+    Solicita redefinição de senha por e-mail.
+
+    Sempre retorna a mesma mensagem, independentemente de o e-mail existir na base.
+    """
+    service = AuthService(db)
+    return service.request_password_reset(data)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Redefine a senha com o token recebido no e-mail (válido por 1 hora)."""
+    service = AuthService(db)
+    return service.reset_password(data)
 
 
 @router.get("/me", response_model=UserResponse)

@@ -62,6 +62,26 @@ class UserLogin(BaseModel):
     password: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_length(cls, v: str) -> str:
+        if len(v) < 6:
+            raise ValueError("A senha deve ter pelo menos 6 caracteres")
+        return v
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
 class AdminUserResponse(BaseModel):
     """Resposta de usuário para painel admin (inclui bloqueio e plano)."""
     id: UUID

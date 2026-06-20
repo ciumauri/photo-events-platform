@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { ShoppingCart, Trash2, CreditCard } from "lucide-react"
 import type { CartItem } from "@/lib/types"
 import { computeCartTotals } from "@/lib/contexts/cart-context"
+import { shouldUseUnoptimizedImage } from "@/lib/utils"
 import { useMemo } from "react"
 
 interface CartSidebarProps {
@@ -97,6 +98,7 @@ export function CartSidebar({ isOpen, onClose, items, onRemoveItem, onCheckout }
                               fill
                               className="object-cover"
                               sizes="64px"
+                              unoptimized={shouldUseUnoptimizedImage(item.photo.thumbnailUrl || "")}
                             />
                           </div>
                           <div className="col-span-1 min-w-0">

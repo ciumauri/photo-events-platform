@@ -226,3 +226,62 @@ class TestAuthService:
         assert user.slug.startswith("nick-")
         assert user.slug != "nick"
         assert len(user.slug) > 6
+
+    @patch("app.services.auth_service.email_service")
+    def test_request_password_reset_sends_email(self, mock_email, db_session, sample_user):
+        """Pedido de reset envia e-mail quando usuário existe."""
+        from app.schemas.user import ForgotPasswordRequest
+
+        mock_email.send_password_reset_email.return_value = True
+        service = AuthService(db_session)
+        result = service.request_password_reset(ForgotPasswordRequest(email=sample_user.email))
+        assert "Se existir uma conta" in result["message"]
+        mock_email.send_password_reset_email.assert_called_once_with(sample_user.email, sample_user.id)
+
+    @patch("app.services.auth_service.email_service")
+    def test_request_password_reset_unknown_email(self, mock_email, db_session):
+        """E-mail inexistente retorna mesma mensagem genérica."""
+        service = AuthService(db_session)
+        from app.schemas.user import ForgotPasswordRequest
+
+        result = service.request_password_reset(ForgotPasswordRequest(email="ghost@example.com"))
+        assert "Se existir uma conta" in result["message"]
+        mock_email.send_password_reset_email.assert_not_called()
+
+    def test_reset_password_success(self, db_session):
+        """Redefine senha com token válido."""
+        from app.core.auth import create_password_reset_token
+        from app.schemas.user import ResetPasswordRequest
+
+        user = User(
+            id=uuid4(),
+            email="reset@example.com",
+            password_hash=get_password_hash("oldpass123"),
+            role=UserRole.CLIENT,
+        )
+        db_session.add(user)
+        db_session.commit()
+
+        token = create_password_reset_token(user.id)
+        service = AuthService(db_session)
+        result = service.reset_password(
+            ResetPasswordRequest(token=token, new_password="newpass456")
+        )
+        assert "redefinida" in result["message"].lower()
+
+        db_session.refresh(user)
+        from app.core.auth import verify_password
+
+        assert verify_password("newpass456", user.password_hash)
+        assert not verify_password("oldpass123", user.password_hash)
+
+    def test_reset_password_invalid_token(self, db_session):
+        """Token inválido retorna 400."""
+        from app.schemas.user import ResetPasswordRequest
+
+        service = AuthService(db_session)
+        with pytest.raises(HTTPException) as exc_info:
+            service.reset_password(
+                ResetPasswordRequest(token="invalid-token", new_password="newpass456")
+            )
+        assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST

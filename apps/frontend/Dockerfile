@@ -17,6 +17,9 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 WORKDIR /app
 
+ARG NEXT_PUBLIC_STORAGE_CDN_HOST=cdn.registraae.com
+ENV NEXT_PUBLIC_STORAGE_CDN_HOST=$NEXT_PUBLIC_STORAGE_CDN_HOST
+
 # Copiar dependências
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/frontend/node_modules ./apps/frontend/node_modules

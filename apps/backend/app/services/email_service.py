@@ -7,7 +7,7 @@ from uuid import UUID
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail, Email, To, Content
 
-from app.core.auth import create_post_purchase_login_token
+from app.core.auth import create_post_purchase_login_token, create_password_reset_token
 from app.core.config import settings
 
 log = logging.getLogger(__name__)
@@ -223,6 +223,53 @@ Equipe Registraaê
             content_text=content_text,
             content_html=content_html,
             context="registration",
+        )
+
+    def send_password_reset_email(self, email: str, user_id: UUID) -> bool:
+        """Envia link para redefinir senha (válido por 1 hora)."""
+        site = _site_url()
+        token = create_password_reset_token(user_id)
+        reset_url = f"{site}/redefinir-senha?token={token}"
+        subject = "Redefinir senha — Registraaê"
+        content_text = f"""
+Olá!
+
+Recebemos um pedido para redefinir a senha da sua conta no Registraaê.
+
+Se foi você, clique no link abaixo para escolher uma nova senha:
+{reset_url}
+
+O link é válido por 1 hora.
+
+Se você não solicitou esta alteração, ignore este e-mail. Sua senha permanece a mesma.
+
+Atenciosamente,
+Equipe Registraaê
+"""
+        content_html = f"""
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:Arial,sans-serif;line-height:1.6;color:#333;">
+  <div style="max-width:600px;margin:0 auto;padding:20px;">
+    <div style="background:#f97316;color:white;padding:20px;text-align:center;">
+      <h1 style="margin:0;">Redefinir senha</h1>
+    </div>
+    <div style="padding:20px;background:#f9fafb;">
+      <p>Recebemos um pedido para redefinir a senha da conta <strong>{email}</strong>.</p>
+      <p><a href="{reset_url}" style="display:inline-block;padding:12px 24px;background:#f97316;color:white;text-decoration:none;border-radius:5px;">Escolher nova senha</a></p>
+      <p style="font-size:13px;color:#666;">Link válido por 1 hora. Se não foi você, ignore este e-mail.</p>
+    </div>
+  </div>
+</body>
+</html>
+"""
+        return self._send(
+            to_email=email,
+            subject=subject,
+            content_text=content_text,
+            content_html=content_html,
+            context="password_reset",
         )
 
     def send_post_purchase_access_email(
