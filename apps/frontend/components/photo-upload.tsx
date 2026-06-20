@@ -14,8 +14,36 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 
 const ACCEPTED_TYPES = "image/jpeg,image/png,image/heic,image/webp"
-/** Número de uploads simultâneos para evitar NetworkError com muitas fotos */
-const UPLOAD_BATCH_SIZE = 4
+/** Uploads paralelos por lote (rate limit de upload é mais alto que o global). */
+const UPLOAD_BATCH_SIZE = 8
+const UPLOAD_MAX_RETRIES = 5
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function uploadPhotoWithRetry(
+  albumId: string,
+  file: File,
+  treatWithAI: boolean,
+  aiStyle: AIUploadStyle
+) {
+  let lastError: Error | null = null
+  for (let attempt = 0; attempt < UPLOAD_MAX_RETRIES; attempt += 1) {
+    try {
+      return await uploadPhoto(albumId, file, treatWithAI, aiStyle)
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err))
+      const status =
+        err instanceof Error && "status" in err ? (err as Error & { status?: number }).status : undefined
+      if (status !== 429 && status !== 503 && status !== 502) {
+        throw lastError
+      }
+      await sleep(800 * (attempt + 1))
+    }
+  }
+  throw lastError ?? new Error("Erro ao fazer upload")
+}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -146,7 +174,7 @@ export function PhotoUpload({ albumId, onPhotoUploaded, onUploadSuccess, instruc
         const batchPromises = batch.map(async (file, idx) => {
           const fileIndex = batchStart + idx
           const objectUrl = urls[fileIndex]
-          const uploadResponse = await uploadPhoto(albumId, file, treatWithAI, aiStyle)
+          const uploadResponse = await uploadPhotoWithRetry(albumId, file, treatWithAI, aiStyle)
           successfulUploads.push(file.name)
           photoIds.push(uploadResponse.id)
           setUploadedFiles((prev) => [...prev, file.name])

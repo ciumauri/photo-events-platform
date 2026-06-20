@@ -392,7 +392,9 @@ class PhotoService:
         photo.ai_style = style
         photo.staging_path = None
         photo.processing_error = None
+        photo.processing_status = PhotoProcessingStatus.READY.value
         self.repository.save(photo)
+        self._activate_album_after_photo(album.id)
 
         if old_thumb_s3:
             try:
@@ -413,13 +415,6 @@ class PhotoService:
             return
         if not photo.original_path:
             logger.warning("apply_watermark: foto %s sem original_path", photo_id)
-            return
-        if photo.processing_status != PhotoProcessingStatus.PROCESSING.value:
-            logger.info(
-                "apply_watermark: foto %s estado %s — ignorado",
-                photo_id,
-                photo.processing_status,
-            )
             return
 
         album = self.album_repository.get_by_id(photo.album_id)
@@ -442,15 +437,32 @@ class PhotoService:
                 filename=filename,
                 is_watermark=True,
             )
-            # Embedding a partir do bruto processado (original no bucket)
-            photo.face_embedding = self._face_embedding_from(processed_bytes)
             photo.processing_status = PhotoProcessingStatus.READY.value
             photo.processing_error = None
             self.repository.save(photo)
             self._activate_album_after_photo(album.id)
+
+            if settings.photo_face_embedding_enabled:
+                from app.workers.tasks import extract_face_embedding_task
+
+                extract_face_embedding_task.delay(str(photo_id))
         except Exception as e:
             logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)
             self.mark_photo_failed(photo_id, str(e))
+
+    def extract_face_embedding_for_photo(self, photo_id: UUID) -> None:
+        """Worker fase 3: embedding facial (fila photo_ai, não bloqueia galeria)."""
+        photo = self.repository.get_by_id(photo_id)
+        if not photo or not photo.original_path:
+            return
+        if photo.face_embedding is not None:
+            return
+        try:
+            processed_bytes = self.storage.download_file(photo.original_path)
+            photo.face_embedding = self._face_embedding_from(processed_bytes)
+            self.repository.save(photo)
+        except Exception as e:
+            logger.warning("Embedding facial falhou para foto %s: %s", photo_id, e)
 
     def mark_photo_failed(self, photo_id: UUID, message: str) -> None:
         photo = self.repository.get_by_id(photo_id)
@@ -499,6 +511,14 @@ class PhotoService:
                 photo.celery_task_id = async_result.id
                 self.repository.save(photo)
                 requeued_watermark += 1
+                continue
+
+            if status in (
+                PhotoProcessingStatus.PENDING.value,
+                PhotoProcessingStatus.PROCESSING.value,
+                PhotoProcessingStatus.FAILED.value,
+            ):
+                skipped += 1
                 continue
 
             skipped += 1

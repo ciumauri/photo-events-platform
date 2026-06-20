@@ -315,7 +315,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
   useEffect(() => {
     if (!album || !photosStillProcessing) return
     let ticks = 0
-    const maxTicks = 40
+    const maxTicks = Math.min(400, Math.max(60, Math.ceil(totalPhotoCount / 5)))
     const poll = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return
       ticks += 1
@@ -340,7 +340,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
     const iv = setInterval(() => void poll(), 3000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, mergeWithOptimisticPhotos, releaseServerThumbnails])
+  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, totalPhotoCount, mergeWithOptimisticPhotos, releaseServerThumbnails])
 
   useEffect(() => {
     if (album) {
