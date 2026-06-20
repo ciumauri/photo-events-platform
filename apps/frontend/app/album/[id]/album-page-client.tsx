@@ -818,6 +818,8 @@ export default function AlbumPageClient({ id }: { id: string }) {
     subalbums.length > 0 &&
     !rootHasDirectPhotos &&
     facialResults.length === 0
+  const photosInAlbumTree = (album?.totalPhotos ?? 0) > 0 || totalPhotoCount > 0
+  const showFacialSearch = (isClient || isOwner) && photosInAlbumTree
 
   // URL pública do álbum para compartilhamento
   const albumShareUrl = useMemo(() => getAlbumShareUrl(id), [id])
@@ -1130,7 +1132,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         )}
 
         {/* Card de reconhecimento facial — oculto na raiz quando só há pastas */}
-        {isClient && !showFoldersOnlyView && (
+        {showFacialSearch && (
           <>
             <div className="mb-4 sm:mb-6 flex justify-center">
               <Card className="w-full max-w-3xl border-0 bg-white dark:bg-card shadow-md">

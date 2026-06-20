@@ -348,6 +348,18 @@ class AlbumRepository:
         stmt = self._not_deleted(stmt)
         return list(self.db.scalars(stmt).all())
 
+    def get_branch_album_ids(self, album_id: UUID) -> list[UUID]:
+        """Álbum + todos os subálbuns (BFS), para busca facial e indexação."""
+        from collections import deque
+
+        ids: list[UUID] = []
+        queue: deque[UUID] = deque([album_id])
+        while queue:
+            current_id = queue.popleft()
+            ids.append(current_id)
+            queue.extend(self.get_child_ids(current_id))
+        return ids
+
     def get_children(
         self, parent_id: UUID, published_only: bool = False
     ) -> list[Album]:

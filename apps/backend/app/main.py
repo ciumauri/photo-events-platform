@@ -130,8 +130,17 @@ async def root():
 async def health():
     from app.services.email_service import email_service
 
+    face_recognition_available = False
+    try:
+        import face_recognition  # noqa: F401
+
+        face_recognition_available = True
+    except ImportError:
+        pass
+
     return {
         "status": "ok",
+        "face_recognition": face_recognition_available,
         "email": {
             "configured": email_service.is_configured(),
             "from": email_service.from_email if email_service.is_configured() else None,

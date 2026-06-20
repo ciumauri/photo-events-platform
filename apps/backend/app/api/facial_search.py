@@ -69,9 +69,9 @@ async def search_faces_in_album(
                 detail="Nenhuma face detectada na imagem enviada. Por favor, envie uma foto com seu rosto visível."
             )
         
-        # Buscar todas as fotos do álbum
+        # Buscar fotos do álbum (inclui subpastas)
         photo_service = PhotoService(db)
-        photos = photo_service.list_photos_by_album(album_id)
+        photos = photo_service.list_photos_for_facial_search(album_id)
         
         if not photos:
             return []

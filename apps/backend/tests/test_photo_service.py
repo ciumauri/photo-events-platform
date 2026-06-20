@@ -157,6 +157,50 @@ class TestPhotoService:
         assert photo1.id in photo_ids
         assert photo2.id in photo_ids
 
+    def test_list_photos_for_facial_search_includes_subalbums(
+        self, db_session, sample_photographer
+    ):
+        """Busca facial inclui fotos das subpastas."""
+        root = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Root",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            allows_subalbums=True,
+        )
+        child = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Child",
+            date=datetime.now() + timedelta(days=30),
+            status=AlbumStatus.PUBLISHED,
+            parent_album_id=root.id,
+        )
+        db_session.add_all([root, child])
+        db_session.commit()
+
+        root_photo = Photo(
+            id=uuid4(),
+            album_id=root.id,
+            original_path="s3://bucket/root.jpg",
+            watermark_path="s3://bucket/root_wm.jpg",
+        )
+        child_photo = Photo(
+            id=uuid4(),
+            album_id=child.id,
+            original_path="s3://bucket/child.jpg",
+            watermark_path="s3://bucket/child_wm.jpg",
+        )
+        db_session.add_all([root_photo, child_photo])
+        db_session.commit()
+
+        service = PhotoService(db_session)
+        photos = service.list_photos_for_facial_search(root.id)
+        photo_ids = {p.id for p in photos}
+        assert root_photo.id in photo_ids
+        assert child_photo.id in photo_ids
+
     @patch('app.services.photo_service.StorageService')
     def test_delete_photo_success(self, mock_storage, db_session, sample_photographer):
         """Testa deleção de foto com sucesso"""
@@ -275,7 +319,7 @@ class TestPhotoService:
 
         embedding_bytes = pickle.dumps(np.array([0.1] * 128))
         mock_face_instance = Mock()
-        mock_face_instance.extract_face_embedding.return_value = embedding_bytes
+        mock_face_instance.serialize_photo_face_embeddings.return_value = embedding_bytes
         mock_face_service.return_value = mock_face_instance
 
         service = PhotoService(db_session)
@@ -322,7 +366,7 @@ class TestPhotoService:
         mock_thumbnail.return_value = mock_thumbnail_instance
 
         mock_face_instance = Mock()
-        mock_face_instance.extract_face_embedding.side_effect = Exception("No face")
+        mock_face_instance.serialize_photo_face_embeddings.side_effect = Exception("No face")
         mock_face_service.return_value = mock_face_instance
 
         service = PhotoService(db_session)

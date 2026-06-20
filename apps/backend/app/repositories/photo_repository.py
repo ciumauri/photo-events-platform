@@ -50,6 +50,17 @@ class PhotoRepository:
         )
         return list(self.db.scalars(stmt).all())
 
+    def get_by_album_ids(self, album_ids: list[UUID]) -> list[Photo]:
+        """Obtém fotos de vários álbuns (ex.: álbum raiz + subpastas)."""
+        if not album_ids:
+            return []
+        stmt = (
+            select(Photo)
+            .where(Photo.album_id.in_(album_ids))
+            .order_by(*_album_photo_display_order())
+        )
+        return list(self.db.scalars(stmt).all())
+
     def count_by_album(self, album_id: UUID) -> int:
         stmt = select(func.count()).select_from(Photo).where(Photo.album_id == album_id)
         return int(self.db.scalar(stmt) or 0)

@@ -150,21 +150,25 @@ class PhotoService:
         if not self.face_recognition_service:
             return None
         try:
-            return self.face_recognition_service.extract_face_embedding(raw_file_content)
+            return self.face_recognition_service.serialize_photo_face_embeddings(
+                raw_file_content
+            )
         except Exception as e:
             logger.warning("Não foi possível extrair embedding facial: %s", e)
             return None
 
-    def _schedule_face_embedding_if_needed(self, photo_id: UUID) -> None:
+    def _schedule_face_embedding_if_needed(self, photo_id: UUID, *, force: bool = False) -> None:
         """Enfileira embedding facial quando o original existe e ainda não foi indexado."""
         if not settings.photo_face_embedding_enabled or not settings.celery_configured:
             return
         photo = self.repository.get_by_id(photo_id)
-        if not photo or not photo.original_path or photo.face_embedding is not None:
+        if not photo or not photo.original_path:
+            return
+        if photo.face_embedding is not None and not force:
             return
         from app.workers.tasks import extract_face_embedding_task
 
-        extract_face_embedding_task.delay(str(photo_id))
+        extract_face_embedding_task.delay(str(photo_id), force=force)
 
     def _ensure_not_duplicate(self, album_id: UUID, content_hash: str) -> None:
         if self.repository.find_active_by_album_and_content_hash(album_id, content_hash):
@@ -475,12 +479,12 @@ class PhotoService:
             logger.exception("Marca d'água ou embedding falhou para foto %s", photo_id)
             self.mark_photo_failed(photo_id, str(e))
 
-    def extract_face_embedding_for_photo(self, photo_id: UUID) -> None:
+    def extract_face_embedding_for_photo(self, photo_id: UUID, *, force: bool = False) -> None:
         """Worker fase 3: embedding facial (fila photo_ai, não bloqueia galeria)."""
         photo = self.repository.get_by_id(photo_id)
         if not photo or not photo.original_path:
             return
-        if photo.face_embedding is not None:
+        if photo.face_embedding is not None and not force:
             return
         try:
             processed_bytes = self.storage.download_file(photo.original_path)
@@ -543,16 +547,19 @@ class PhotoService:
             scheduled += 1
         return {"scheduled": scheduled, "skipped_pending_phase1": False}
 
-    def schedule_album_face_embeddings(self, album_id: UUID) -> dict:
+    def schedule_album_face_embeddings(self, album_id: UUID, *, force: bool = False) -> dict:
         """Enfileira embedding facial para fotos com original mas sem índice facial."""
         if not settings.photo_face_embedding_enabled or not settings.celery_configured:
             return {"scheduled": 0}
 
+        album_ids = self.album_repository.get_branch_album_ids(album_id)
         scheduled = 0
-        for photo in self.repository.get_by_album(album_id):
-            if not photo.original_path or photo.face_embedding is not None:
+        for photo in self.repository.get_by_album_ids(album_ids):
+            if not photo.original_path:
                 continue
-            self._schedule_face_embedding_if_needed(photo.id)
+            if photo.face_embedding is not None and not force:
+                continue
+            self._schedule_face_embedding_if_needed(photo.id, force=force)
             scheduled += 1
         return {"scheduled": scheduled}
 
@@ -567,7 +574,7 @@ class PhotoService:
         apply_album_watermarks_task.delay(str(album_id))
         return True
 
-    def requeue_stuck_photos_for_album(self, album_id: UUID) -> dict:
+    def requeue_stuck_photos_for_album(self, album_id: UUID, *, force_embeddings: bool = False) -> dict:
         """
         Re-enfileira fotos presas em pending/failed/processing.
         - Com staging_path: fase 1 (miniatura + original).
@@ -620,7 +627,7 @@ class PhotoService:
 
         wm_result = self.schedule_album_watermarks(album_id)
         requeued_watermark = wm_result.get("scheduled", 0)
-        embed_result = self.schedule_album_face_embeddings(album_id)
+        embed_result = self.schedule_album_face_embeddings(album_id, force=force_embeddings)
         requeued_embedding = embed_result.get("scheduled", 0)
 
         return {
@@ -701,6 +708,11 @@ class PhotoService:
 
     def list_photos_by_album(self, album_id: UUID) -> list[Photo]:
         return self.repository.get_by_album(album_id)
+
+    def list_photos_for_facial_search(self, album_id: UUID) -> list[Photo]:
+        """Fotos do álbum e subpastas — usado na busca facial."""
+        album_ids = self.album_repository.get_branch_album_ids(album_id)
+        return self.repository.get_by_album_ids(album_ids)
 
     def list_photos_by_album_paginated(
         self, album_id: UUID, *, page: int = 1, page_size: int = 100
