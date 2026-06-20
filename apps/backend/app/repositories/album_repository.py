@@ -348,6 +348,18 @@ class AlbumRepository:
         stmt = self._not_deleted(stmt)
         return list(self.db.scalars(stmt).all())
 
+    def get_root_album_id(self, album_id: UUID) -> UUID:
+        """Sobe na hierarquia até o álbum raiz (sem parent)."""
+        current = self.get_by_id(album_id)
+        if not current:
+            return album_id
+        while current.parent_album_id:
+            parent = self.get_by_id(current.parent_album_id)
+            if not parent:
+                break
+            current = parent
+        return current.id
+
     def get_branch_album_ids(self, album_id: UUID) -> list[UUID]:
         """Álbum + todos os subálbuns (BFS), para busca facial e indexação."""
         from collections import deque

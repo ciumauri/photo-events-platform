@@ -194,6 +194,27 @@ export function PhotoCard({
           </Badge>
         )}
 
+        {typeof photo.matchConfidence === "number" && (
+          <Badge
+            className={cn(
+              "absolute right-2 top-2 text-[10px] sm:text-xs",
+              photo.matchConfidence >= 70
+                ? "bg-success text-success-foreground"
+                : photo.matchConfidence >= 55
+                  ? "bg-brand text-white"
+                  : "bg-amber-500 text-white"
+            )}
+          >
+            {Math.round(photo.matchConfidence)}%
+          </Badge>
+        )}
+
+        {photo.folderName && (
+          <Badge className="absolute left-2 top-2 max-w-[85%] truncate bg-background/90 text-foreground text-[10px] sm:text-xs">
+            {photo.folderName}
+          </Badge>
+        )}
+
           {/* Hover overlay - apenas para ações do dono */}
           {isOwner && (isHovered || showActions) && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">

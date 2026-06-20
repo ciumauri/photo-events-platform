@@ -744,8 +744,10 @@ export default function AlbumPageClient({ id }: { id: string }) {
     setIsSearching(true)
 
     try {
-      const matchingPhotos = await searchFacesInAlbum(id, file, 0.6, ac.signal)
+      const price = album?.pricePerPhoto ?? 0
+      const searchResult = await searchFacesInAlbum(id, file, 0.55, price, ac.signal)
 
+      const matchingPhotos = searchResult.photos
       const resultIds = matchingPhotos.map((p) => p.id)
       setFacialResultPhotos(matchingPhotos)
       setFacialResults(resultIds)
@@ -753,9 +755,19 @@ export default function AlbumPageClient({ id }: { id: string }) {
       setFacialSearchModalOpen(false)
 
       if (resultIds.length === 0) {
-        toast.info("Nenhuma foto encontrada com reconhecimento facial")
+        const indexHint =
+          searchResult.indexedPhotos < searchResult.totalPhotos
+            ? ` (${searchResult.indexedPhotos}/${searchResult.totalPhotos} fotos indexadas em ${searchResult.albumsSearched} pasta(s))`
+            : ""
+        toast.info(`Nenhuma foto encontrada com reconhecimento facial${indexHint}`)
       } else {
-        toast.success(`${resultIds.length} foto(s) encontrada(s) com reconhecimento facial`)
+        const avgConfidence = Math.round(
+          matchingPhotos.reduce((sum, p) => sum + (p.matchConfidence ?? 0), 0) /
+            matchingPhotos.length
+        )
+        toast.success(
+          `${resultIds.length} foto(s) encontrada(s) — confiança média ${avgConfidence}%`
+        )
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
@@ -1189,7 +1201,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
                     {displayPhotos.length !== 1 ? "s" : ""} com seu rosto
                   </p>
                   <p className="text-xs sm:text-sm text-muted-foreground">
-                    Baseado no reconhecimento facial da sua selfie
+                    Busca em todo o álbum e subpastas · ordenadas por confiança
                   </p>
                 </div>
                 <Button

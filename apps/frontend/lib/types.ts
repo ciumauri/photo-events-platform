@@ -64,6 +64,10 @@ export interface Photo {
     ai_processed?: boolean // Processada com IA
     /** pending | processing | ready | failed — fila Celery / pipeline de derivados */
     processingStatus?: string
+    /** Pasta de origem (busca facial em subálbuns) */
+    folderName?: string | null
+    /** Confiança do match facial 0–100 */
+    matchConfidence?: number
 }
 
 export interface CartItem {

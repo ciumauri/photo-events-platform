@@ -24,15 +24,38 @@ export class FacialSearchError extends Error {
     }
 }
 
+export interface ApiFacialSearchPhoto extends ApiPhoto {
+    match_confidence?: number
+    match_distance?: number
+    folder_name?: string | null
+}
+
+export interface FacialSearchApiResponse {
+    photos: ApiFacialSearchPhoto[]
+    total_photos: number
+    indexed_photos: number
+    albums_searched: number
+    search_root_album_id: string
+}
+
+export interface FacialSearchResult {
+    photos: Photo[]
+    totalPhotos: number
+    indexedPhotos: number
+    albumsSearched: number
+    searchRootAlbumId: string
+}
+
 /**
- * Busca fotos em um álbum usando reconhecimento facial
+ * Busca fotos no álbum raiz e subpastas usando reconhecimento facial
  */
 export async function searchFacesInAlbum(
     albumId: string,
     file: File,
-    tolerance: number = 0.6,
+    tolerance: number = 0.55,
+    pricePerPhoto?: number,
     signal?: AbortSignal
-): Promise<Photo[]> {
+): Promise<FacialSearchResult> {
     try {
         const formData = new FormData()
         formData.append("file", file)
@@ -55,7 +78,6 @@ export async function searchFacesInAlbum(
                 const errorData = await response.json()
                 errorMessage = errorData.detail || errorData.message || errorMessage
 
-                // Mensagens amigáveis baseadas no tipo de erro
                 const errorMessageLower = errorMessage.toLowerCase()
                 if (errorMessageLower.includes("nenhuma face detectada") ||
                     errorMessageLower.includes("no face detected")) {
@@ -69,7 +91,6 @@ export async function searchFacesInAlbum(
                     userFriendlyMessage = errorMessage
                 }
             } catch {
-                // Se não conseguir parsear JSON, usar statusText
                 if (errorCode === 400) {
                     userFriendlyMessage = "Erro ao processar a imagem. Verifique se o arquivo é uma foto válida."
                 } else if (errorCode === 500) {
@@ -77,17 +98,35 @@ export async function searchFacesInAlbum(
                 }
             }
 
-            // Lançar erro customizado
             throw new FacialSearchError(errorMessage, errorCode, userFriendlyMessage)
         }
 
-        const data: ApiPhoto[] = await response.json()
+        const data: FacialSearchApiResponse = await response.json()
+        const price =
+            typeof pricePerPhoto === "number" && Number.isFinite(pricePerPhoto)
+                ? pricePerPhoto
+                : 0
 
-        // Converter para o formato do frontend
-        // Usar preço do álbum (precisaremos passar isso como parâmetro depois)
-        return data.map((photo) =>
-            mapApiPhotoToPhoto(photo, photo.watermark_url || undefined, 0)
-        )
+        const photos = data.photos.map((photo) => {
+            const mapped = mapApiPhotoToPhoto(
+                photo,
+                photo.watermark_url || undefined,
+                price
+            )
+            return {
+                ...mapped,
+                matchConfidence: photo.match_confidence,
+                folderName: photo.folder_name ?? null,
+            }
+        })
+
+        return {
+            photos,
+            totalPhotos: data.total_photos,
+            indexedPhotos: data.indexed_photos,
+            albumsSearched: data.albums_searched,
+            searchRootAlbumId: data.search_root_album_id,
+        }
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
             throw error
@@ -106,6 +145,5 @@ export async function searchFacesInAlbum(
     }
 }
 
-// Alias para compatibilidade (deprecated)
 /** @deprecated Use searchFacesInAlbum instead */
 export const searchFacesInEvent = searchFacesInAlbum
