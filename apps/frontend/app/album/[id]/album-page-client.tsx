@@ -122,22 +122,41 @@ export default function AlbumPageClient({ id }: { id: string }) {
   const releaseServerThumbnails = useCallback((items: Photo[]) => {
     items.forEach((p) => {
       const blob = optimisticBlobUrlsRef.current.get(p.id)
-      if (blob && p.thumbnailUrl && !p.thumbnailUrl.startsWith("blob:")) {
+      if (blob && p.thumbnailUrl && p.thumbnailUrl.startsWith("http")) {
         URL.revokeObjectURL(blob)
         optimisticBlobUrlsRef.current.delete(p.id)
       }
     })
   }, [])
 
+  /** Mantém preview local (blob) enquanto a API ainda não devolve thumbnail_url. */
+  const withOptimisticThumbnails = useCallback((items: Photo[]): Photo[] => {
+    return items.map((p) => {
+      const blob = optimisticBlobUrlsRef.current.get(p.id)
+      if (!blob) return p
+      const hasServerThumb =
+        p.thumbnailUrl &&
+        p.thumbnailUrl !== "/placeholder.svg" &&
+        p.thumbnailUrl.startsWith("http")
+      if (hasServerThumb) return p
+      return {
+        ...p,
+        thumbnailUrl: blob,
+        originalUrl: p.originalUrl?.startsWith("http") ? p.originalUrl : blob,
+      }
+    })
+  }, [])
+
   const mergeWithOptimisticPhotos = useCallback(
     (serverItems: Photo[], prev: Photo[]) => {
-      const serverIds = new Set(serverItems.map((p) => p.id))
+      const mergedServer = withOptimisticThumbnails(serverItems)
+      const serverIds = new Set(mergedServer.map((p) => p.id))
       const optimisticOnly = prev.filter(
         (p) => !serverIds.has(p.id) && optimisticBlobUrlsRef.current.has(p.id)
       )
-      return [...optimisticOnly, ...serverItems]
+      return [...optimisticOnly, ...mergedServer]
     },
-    []
+    [withOptimisticThumbnails]
   )
 
   const isOwner =
@@ -164,7 +183,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
     if (page === 1) {
       setAlbumPhotos((prev) => mergeWithOptimisticPhotos(batch.items, prev))
     } else {
-      setAlbumPhotos(batch.items)
+      setAlbumPhotos(withOptimisticThumbnails(batch.items))
     }
     return batch
   }
@@ -331,7 +350,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
         if (photosPage === 1) {
           setAlbumPhotos((prev) => mergeWithOptimisticPhotos(batch.items, prev))
         } else {
-          setAlbumPhotos(batch.items)
+          setAlbumPhotos(withOptimisticThumbnails(batch.items))
         }
       } catch {
         /* ignorar rede intermitente */
@@ -340,7 +359,7 @@ export default function AlbumPageClient({ id }: { id: string }) {
     }
     const iv = setInterval(() => void poll(), 3000)
     return () => clearInterval(iv)
-  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, totalPhotoCount, mergeWithOptimisticPhotos, releaseServerThumbnails])
+  }, [album, id, photosStillProcessing, album?.pricePerPhoto, photosPage, photosPageSize, totalPhotoCount, mergeWithOptimisticPhotos, releaseServerThumbnails, withOptimisticThumbnails])
 
   useEffect(() => {
     if (album) {
