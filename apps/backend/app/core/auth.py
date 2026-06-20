@@ -82,6 +82,17 @@ def create_post_purchase_login_token(user_id: UUID, expires_days: int = 7) -> st
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
 
+def create_password_reset_token(user_id: UUID, expires_hours: int = 1) -> str:
+    """JWT para redefinição de senha via link no e-mail."""
+    expire = datetime.utcnow() + timedelta(hours=expires_hours)
+    to_encode = {
+        "sub": str(user_id),
+        "exp": expire,
+        "type": "password_reset",
+    }
+    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+
+
 def create_share_download_token(
     buyer_id: UUID, photo_ids: list[UUID], expires_hours: int
 ) -> tuple[str, datetime]:

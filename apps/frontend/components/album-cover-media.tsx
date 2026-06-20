@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { ImageIcon } from 'lucide-react';
 import { ALBUM_DEFAULT_COVER_IMAGE } from '@/lib/api/albums';
-import { cn } from '@/lib/utils';
+import { cn, shouldUseUnoptimizedImage } from '@/lib/utils';
 
 /** URLs presigned / remotas — o resto (path local, vazio) usa ilustração inline (next/image falha com SVG em muitos setups). */
 export function isAlbumCoverRemoteUrl(src: string | undefined | null): boolean {
@@ -83,6 +83,7 @@ export function AlbumCoverMedia({
       className={imageClassName}
       sizes={sizes}
       priority={priority}
+      unoptimized={shouldUseUnoptimizedImage(normalized)}
       onError={() => setShowRemote(false)}
     />
   );

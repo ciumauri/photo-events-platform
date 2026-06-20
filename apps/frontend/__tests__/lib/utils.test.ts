@@ -19,7 +19,8 @@ describe('Utils', () => {
       expect(isPresignedStorageUrl('https://cdn.example.com/x.jpg')).toBe(false)
     })
 
-    it('uses unoptimized only for presigned remote URLs', () => {
+    it('uses unoptimized for presigned and public CDN URLs', () => {
+      expect(shouldUseUnoptimizedImage('https://cdn.registraae.com/photos/album/id/thumbnail.JPG')).toBe(true)
       expect(shouldUseUnoptimizedImage('https://cdn.example.com/thumb.jpg')).toBe(false)
       expect(shouldUseUnoptimizedImage('https://cdn.example.com/t.jpg?X-Amz-Signature=abc')).toBe(true)
       expect(shouldUseUnoptimizedImage('/placeholder.svg')).toBe(false)

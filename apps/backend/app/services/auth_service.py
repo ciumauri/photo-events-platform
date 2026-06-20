@@ -10,8 +10,14 @@ from fastapi import HTTPException, status
 
 from app.repositories.user_repository import UserRepository
 from app.models.user import User, UserRole
-from app.core.auth import verify_password, get_password_hash, create_access_token, create_refresh_token
-from app.schemas.user import UserCreate, UserLogin, UserUpdateSlug
+from app.core.auth import (
+    verify_password,
+    get_password_hash,
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+)
+from app.schemas.user import UserCreate, UserLogin, UserUpdateSlug, ForgotPasswordRequest, ResetPasswordRequest
 from app.services.email_service import email_service
 
 log = logging.getLogger(__name__)
@@ -92,6 +98,49 @@ class AuthService:
                 "role": user.role.value,
             }
         }
+
+    _PASSWORD_RESET_SENT_MESSAGE = (
+        "Se existir uma conta com este e-mail, enviaremos instruções para redefinir a senha."
+    )
+
+    def request_password_reset(self, data: ForgotPasswordRequest) -> dict:
+        """Solicita redefinição de senha. Resposta genérica para não revelar se o e-mail existe."""
+        user = self.repository.get_by_email(data.email)
+        if user:
+            if not email_service.send_password_reset_email(user.email, user.id):
+                log.error(
+                    "Pedido de reset para %s, mas o e-mail não foi enviado (verifique SENDGRID_API_KEY).",
+                    user.email,
+                )
+        return {"message": self._PASSWORD_RESET_SENT_MESSAGE}
+
+    def reset_password(self, data: ResetPasswordRequest) -> dict:
+        """Redefine a senha usando o token recebido por e-mail."""
+        payload = decode_token(data.token)
+        if not payload or payload.get("type") != "password_reset":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Link inválido ou expirado. Solicite uma nova redefinição de senha.",
+            )
+
+        try:
+            user_id = UUID(str(payload.get("sub")))
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Link inválido ou expirado. Solicite uma nova redefinição de senha.",
+            ) from None
+
+        user = self.repository.get_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Link inválido ou expirado. Solicite uma nova redefinição de senha.",
+            )
+
+        user.password_hash = get_password_hash(data.new_password)
+        self.repository.update(user)
+        return {"message": "Senha redefinida com sucesso. Faça login com a nova senha."}
 
     def get_user_by_id(self, user_id: UUID) -> User | None:
         """Obtém usuário por ID"""

@@ -33,7 +33,7 @@ import {
   upsertGroupCheckoutDraft,
 } from "@/lib/api/checkout"
 import { getSiteUrl } from "@/lib/site-url"
-import { albumAllowsPublicAlbumSharePage } from "@/lib/utils"
+import { albumAllowsPublicAlbumSharePage, shouldUseUnoptimizedImage } from "@/lib/utils"
 import type { Photo, Album, CartItem } from "@/lib/types"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { useCart } from "@/lib/contexts/cart-context"
@@ -529,6 +529,7 @@ function PaymentContent() {
                         sizes="(max-width: 640px) 42vw, (max-width: 768px) 30vw, (max-width: 1024px) 22vw, (max-width: 1280px) 18vw, 14vw"
                         onContextMenu={(e) => e.preventDefault()}
                         draggable={false}
+                        unoptimized={shouldUseUnoptimizedImage(item.photo.thumbnailUrl || "")}
                       />
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col p-2 sm:p-3">
@@ -688,6 +689,7 @@ function PaymentContent() {
                               sizes="64px"
                               onContextMenu={(e) => e.preventDefault()}
                               draggable={false}
+                              unoptimized={shouldUseUnoptimizedImage(item.photo.thumbnailUrl || "")}
                             />
                           </div>
                           <div className="min-w-0 flex-1 basis-[min(100%,8rem)] sm:basis-auto">

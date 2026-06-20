@@ -90,7 +90,7 @@ export const HELP_FAQ_ITEMS: HelpFaqItem[] = [
     id: "esqueci-senha",
     question: "Esqueci minha senha",
     answer:
-      "Na tela de login, use a opção de recuperação de senha (quando disponível) ou entre em contato pelo suporte informando o e-mail da conta. Nossa equipe orienta a redefinição com segurança.",
+      "Na tela de login, clique em «Esqueceu a senha?» e informe o e-mail da conta. Enviaremos um link válido por 1 hora para escolher uma nova senha. Verifique também a pasta de spam.",
   },
   {
     id: "encontrar-foto",

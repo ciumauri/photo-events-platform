@@ -165,6 +165,11 @@ export default function LoginPage() {
                       )}
                     </Button>
                   </div>
+                  <div className="text-right">
+                    <Link href="/recuperar-senha" className="text-sm text-brand hover:underline">
+                      Esqueceu a senha?
+                    </Link>
+                  </div>
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col space-y-4">
