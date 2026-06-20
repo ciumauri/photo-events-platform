@@ -223,3 +223,32 @@ class TestAlbumRepository:
         found = repo.get_by_id(created.id)
         assert found is not None
         assert found.name == created.name
+
+    def test_soft_delete_branch_deletes_all_descendants(self, db_session, sample_photographer):
+        """Soft delete recursivo remove álbum raiz e todas as pastas filhas."""
+        repo = AlbumRepository(db_session)
+        root = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Root",
+            date=datetime.now(),
+            status=AlbumStatus.PUBLISHED,
+            allows_subalbums=True,
+        )
+        folder = Album(
+            id=uuid4(),
+            photographer_id=sample_photographer.id,
+            name="Folder",
+            date=datetime.now(),
+            status=AlbumStatus.PUBLISHED,
+            parent_album_id=root.id,
+        )
+        db_session.add_all([root, folder])
+        db_session.commit()
+
+        repo.soft_delete_branch(root)
+
+        assert repo.get_by_id(root.id) is None
+        assert repo.get_by_id(folder.id) is None
+        assert repo.get_by_id_include_deleted(root.id) is not None
+        assert repo.get_by_id_include_deleted(folder.id) is not None

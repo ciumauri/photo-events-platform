@@ -39,6 +39,18 @@ import { EventCoverSettings } from "@/components/event-cover-settings"
 import { getEventShareUrl, shareEventLink } from "@/lib/event-share"
 import { compareByNameAsc } from "@/lib/utils"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { deleteAlbum } from "@/lib/api/albums"
+
+function albumDeleteDescription(album: Album, folderCount = 0): string {
+  const subCount = album.subalbumCount ?? folderCount
+  const foldersNote =
+    subCount > 0
+      ? subCount === 1
+        ? " A pasta interna também será excluída."
+        : ` As ${subCount} pastas também serão excluídas.`
+      : ""
+  return `Tem certeza que deseja excluir "${album.name}"?${foldersNote} As fotos deixarão de aparecer no evento. Esta ação não pode ser desfeita.`
+}
 
 function formatEventDate(date: Date): string {
   return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" })
@@ -61,6 +73,8 @@ export default function MeuEventoDetailPage() {
   const [enrollmentsOpen, setEnrollmentsOpen] = useState(false)
   const [enrollmentsTab, setEnrollmentsTab] = useState<"PENDING" | "APPROVED" | "REJECTED">("PENDING")
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [albumToDelete, setAlbumToDelete] = useState<Album | null>(null)
+  const [deletingAlbum, setDeletingAlbum] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
@@ -127,6 +141,26 @@ export default function MeuEventoDetailPage() {
       toast.success(checked ? "Inscrições abertas" : "Inscrições fechadas")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao atualizar evento")
+    }
+  }
+
+  const handleConfirmDeleteAlbum = async () => {
+    if (!albumToDelete) return
+    setDeletingAlbum(true)
+    try {
+      await deleteAlbum(albumToDelete.id)
+      toast.success(
+        albumToDelete.parentAlbumId ? "Pasta excluída" : "Álbum excluído",
+        {
+          description: "Pode criar um novo álbum ou pasta com o mesmo nome se quiser.",
+        },
+      )
+      setAlbumToDelete(null)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao excluir")
+    } finally {
+      setDeletingAlbum(false)
     }
   }
 
@@ -489,6 +523,15 @@ export default function MeuEventoDetailPage() {
                             <Button variant="secondary" size="sm" asChild>
                               <Link href={`/album/${album.id}`}>Abrir</Link>
                             </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => setAlbumToDelete(album)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Excluir
+                            </Button>
                           </div>
                         </div>
                         {(foldersByAlbum[album.id] ?? []).length > 0 ? (
@@ -513,6 +556,15 @@ export default function MeuEventoDetailPage() {
                                     onClick={() => setEditingAlbum(folder)}
                                   >
                                     <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                                    aria-label={`Excluir pasta ${folder.name}`}
+                                    onClick={() => setAlbumToDelete(folder)}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
                                   </Button>
                                 </div>
                               </li>
@@ -642,6 +694,26 @@ export default function MeuEventoDetailPage() {
             setFolderParent(null)
             void load()
           }}
+        />
+
+        <ConfirmDialog
+          open={!!albumToDelete}
+          onOpenChange={(open) => !open && setAlbumToDelete(null)}
+          title={albumToDelete?.parentAlbumId ? "Excluir pasta" : "Excluir álbum"}
+          description={
+            albumToDelete
+              ? albumDeleteDescription(
+                  albumToDelete,
+                  albumToDelete.parentAlbumId
+                    ? 0
+                    : (foldersByAlbum[albumToDelete.id] ?? []).length,
+                )
+              : ""
+          }
+          confirmText={deletingAlbum ? "Excluindo…" : "Excluir"}
+          cancelText="Cancelar"
+          variant="destructive"
+          onConfirm={handleConfirmDeleteAlbum}
         />
 
         <ConfirmDialog
